@@ -37,6 +37,10 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
         durationSeconds={live.durationSeconds}
         previousVersion={live.previousVersion}
         nextVersion={live.nextVersion}
+        versionTrail={live.versionTrail}
+        beats={live.beats}
+        momentum={live.momentum}
+        fixPlan={live.fixPlan}
       />
     );
   }
@@ -52,6 +56,8 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
       assetUrl={live.assetUrl}
       previousVersion={live.previousVersion}
       nextVersion={live.nextVersion}
+      versionTrail={live.versionTrail}
+      fixPlan={live.fixPlan}
     />
   );
 }

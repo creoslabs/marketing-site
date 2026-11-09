@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import type { Asset, Format, Platform } from "./data";
+import { PLATFORMS, PLATFORM_LABEL, type Asset, type Format, type Platform } from "./data";
 import { DeleteAssetButton } from "./delete-asset-button";
 import { Button, Card, CardHead, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { Icon } from "@/components/app/icons";
@@ -21,7 +21,7 @@ const SORT_OPTIONS: { value: SortValue; label: string }[] = [
   { value: "issues", label: "Most issues" },
 ];
 
-const ALL_PLATFORMS: Platform[] = ["TikTok", "Meta"];
+const ALL_PLATFORMS: Platform[] = PLATFORMS;
 
 function percentileLabel(percentile: number | null, format: Format) {
   if (percentile === null) return `first ${format}`;
@@ -72,7 +72,7 @@ function FiltersMenu({
               style={platformFilter === p ? { color: "var(--ws-accent)" } : undefined}
               onClick={() => onPlatformChange(p)}
             >
-              {p === "all" ? "All platforms" : p}
+              {p === "all" ? "All platforms" : PLATFORM_LABEL[p]}
               {platformFilter === p && <Icon name="check" size={14} />}
             </button>
           ))}
@@ -95,7 +95,7 @@ function AssetCard({ row, winner }: { row: Row; winner: boolean }) {
         <MediaTile
           src={asset.assetUrl}
           platform={asset.format === "video" ? "9:16 · Video" : "Static"}
-          label={asset.platforms[0]}
+          label={PLATFORM_LABEL[asset.platforms[0]]}
           score={String(Math.round(asset.score))}
           scoreAccent={winner}
           height={290}

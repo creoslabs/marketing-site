@@ -19,6 +19,26 @@ function getGroqKey(overrideKey?: string | null) {
   return key;
 }
 
+// Asks Groq to list its models — free, and answers in a fraction of a second —
+// so a dead key is found before any paid work (an Apify video fetch, a
+// download, an ffmpeg pass) is spent on a post that could never be
+// transcribed. Only a clear rejection fails it; a network blip lets the real
+// call proceed and report its own error.
+export async function assertGroqKeyWorks(overrideKey?: string | null) {
+  const key = getGroqKey(overrideKey);
+  let res: Response;
+  try {
+    res = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: `Bearer ${key}` } });
+  } catch {
+    return;
+  }
+  if (res.status === 401 || res.status === 403) {
+    throw new Error(
+      "Your Groq API key was rejected (expired or invalid), so nothing was downloaded or charged. Replace it on the Account tab (Testing → API Keys), then retry."
+    );
+  }
+}
+
 function getAnthropicClient(overrideKey?: string | null) {
   const apiKey = overrideKey || process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {

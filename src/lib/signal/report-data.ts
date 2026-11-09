@@ -1,4 +1,4 @@
-import type { Asset, Criterion, StaticFinding, VideoFinding } from "@/app/signal/data";
+import { PLATFORM_LABEL, type Asset, type Criterion, type StaticFinding, type VideoFinding } from "@/app/signal/data";
 
 // The data contract signal-report-template/README.md documents, unchanged —
 // this is what src/lib/signal/report-html.ts renders.
@@ -131,7 +131,7 @@ export function buildReportData(data: PdfReportData): ReportData {
     file: {
       name: asset.filename,
       format_tag: isVideo ? `VIDEO · ${asset.duration ?? ""} · 9:16` : "STATIC · 4:5",
-      platform: asset.platforms.join(" + "),
+      platform: asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + "),
       date: asset.postedAt,
       aspect_label: isVideo ? "9:16" : "4:5",
     },

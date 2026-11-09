@@ -6,12 +6,10 @@ import { randomUUID } from "node:crypto";
 import { getVerifiedUser } from "@/lib/supabase/data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runVideoPipeline, runStaticPipeline } from "@/lib/signal/pipeline";
-import type { Platform, StaticFinding, VideoFinding } from "@/app/signal/data";
+import { isPlatform, type Platform, type StaticFinding, type VideoFinding } from "@/app/signal/data";
 import { shouldNotify } from "@/lib/notification-prefs";
 import { emitSafe, kickDelivery } from "@/lib/integrations/deliver";
 import { buildScorecardPayload } from "@/lib/integrations/messages";
-
-const VALID_PLATFORMS: Platform[] = ["TikTok", "Meta"];
 
 // Video analysis (ffmpeg + a Claude vision call per frame batch) can run
 // well past Vercel's default 10s function timeout — this needs at least a
@@ -30,7 +28,7 @@ export async function POST(request: Request) {
   const filename = typeof body?.filename === "string" ? body.filename : null;
   const format: "video" | "static" | null = body?.format === "video" || body?.format === "static" ? body.format : null;
   const platforms: Platform[] = Array.isArray(body?.platforms)
-    ? body.platforms.filter((p: unknown): p is Platform => VALID_PLATFORMS.includes(p as Platform))
+    ? [...new Set<Platform>(body.platforms.filter(isPlatform))]
     : [];
   if (platforms.length === 0) platforms.push("Meta");
   const revisionOf = typeof body?.revisionOf === "string" ? body.revisionOf : null;
@@ -110,6 +108,31 @@ export async function POST(request: Request) {
       })
       .eq("id", assetId);
 
+    // The fix plan, beats and per-frame momentum live in columns/tables added
+    // by migration 0022. They're saved separately and never fail the analysis:
+    // until that migration has been run these writes are simply skipped, and
+    // the report shows its "upload a revision to unlock" state instead.
+    const softWrite = async (label: string, run: () => PromiseLike<{ error: { message: string } | null }>) => {
+      const { error } = await run();
+      if (error) console.warn(`[signal] could not save ${label}: ${error.message}`);
+    };
+    await softWrite("fix plan", () => admin.from("signal_assets").update({ fix_plan: result.fixPlan }).eq("id", assetId));
+    if (format === "video" && result.beats && result.beats.length > 0) {
+      await softWrite("beats", () =>
+        admin.from("signal_beats").insert(
+          result.beats!.map((b, i) => ({
+            asset_id: assetId,
+            name: b.name,
+            start_s: b.start,
+            end_s: b.end,
+            score: b.score,
+            summary: b.summary,
+            sort_order: i,
+          }))
+        )
+      );
+    }
+
     await admin.from("signal_criteria").insert(
       result.criteria.map((c, i) => ({
         asset_id: assetId,
@@ -181,6 +204,16 @@ export async function POST(request: Request) {
         if (framesInsertError) {
           throw new Error(`Could not save keyframe records: ${framesInsertError.message}`);
         }
+        const momentumByT = new Map((result.momentum ?? []).map((m) => [m.t, m.momentum]));
+        await Promise.all(
+          persisted
+            .filter((u) => momentumByT.has(u.t))
+            .map((u) =>
+              softWrite("frame momentum", () =>
+                admin.from("signal_frames").update({ momentum: momentumByT.get(u.t) }).eq("asset_id", assetId).eq("t", u.t)
+              )
+            )
+        );
         await admin.storage.from("signal-assets").remove([storagePath]);
       }
     } else {

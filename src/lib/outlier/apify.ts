@@ -29,8 +29,11 @@ export type RawPost = {
 export type PullResult = { posts: RawPost[]; avatarUrl: string | null };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Apify's dataset items are untyped JSON; each puller below narrows the fields it needs.
-async function runActor(actorId: string, input: object, token: string): Promise<any[]> {
-  const res = await fetch(`${APIFY_BASE}/acts/${actorId}/run-sync-get-dataset-items?token=${encodeURIComponent(token)}`, {
+async function runActor(actorId: string, input: object, token: string, maxItems: number): Promise<any[]> {
+  // maxItems is Apify's own cap on billed results for a run. The scrapers'
+  // own limit fields (resultsLimit, resultsPerPage…) are requests the actor
+  // can overshoot; this is the ceiling on what gets charged either way.
+  const res = await fetch(`${APIFY_BASE}/acts/${actorId}/run-sync-get-dataset-items?token=${encodeURIComponent(token)}&maxItems=${maxItems}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -52,7 +55,8 @@ export async function pullTikTok(handle: string, token: string, limit = 30): Pro
       resultsPerPage: limit,
       excludePinnedPosts: false,
     },
-    token
+    token,
+    limit
   );
 
   const filtered = items.filter((item) => item && item.id && !item.error);
@@ -90,7 +94,8 @@ export async function pullInstagram(handle: string, token: string, limit = 30): 
       resultsType: "posts",
       resultsLimit: limit,
     },
-    token
+    token,
+    limit
   );
 
   const filtered = items.filter((item) => item && item.id && (item.videoPlayCount != null || item.videoViewCount != null));
@@ -148,7 +153,8 @@ export async function pullYouTube(handle: string, token: string, limit = 30): Pr
       maxResultStreams: 0,
       sortVideosBy: "NEWEST",
     },
-    token
+    token,
+    limit
   );
 
   const filtered = items.filter((item) => item && item.id);
@@ -184,7 +190,8 @@ export async function fetchTikTokVideoUrl(postUrl: string, token: string): Promi
       shouldDownloadVideos: true,
       resultsPerPage: 1,
     },
-    token
+    token,
+    1
   );
   const item = items.find((i) => i && !i.error);
   const mediaUrl = item?.mediaUrls?.[0];

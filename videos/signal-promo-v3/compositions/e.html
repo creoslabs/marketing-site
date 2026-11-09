@@ -1,0 +1,142 @@
+<template>
+  <style>
+    #root { position:absolute; inset:0; overflow:hidden; font-family: Poppins, Inter, Arial, sans-serif; color:#0b0b0a; }
+    .bg { position:absolute; inset:0; }
+    .disp { font-family: "Archivo Black", sans-serif; font-weight:400; line-height:0.96; letter-spacing:-0.01em; text-transform:uppercase; white-space:nowrap; }
+    .abs { position:absolute; }
+    .ctr { transform-origin: 50% 50%; }
+    .card { position:absolute; background:#fff; border:6px solid #0b0b0a; border-radius:44px; box-shadow:10px 12px 0 #0b0b0a; transform-origin:50% 50%; }
+    .pill { position:absolute; display:flex; align-items:center; justify-content:center; gap:12px; height:92px; padding:0 36px; border:6px solid #0b0b0a; border-radius:46px; box-shadow:6px 8px 0 #0b0b0a; font-weight:700; font-size:40px; white-space:nowrap; transform-origin:50% 50%; }
+    .block { position:absolute; display:flex; align-items:center; justify-content:center; border:6px solid #0b0b0a; border-radius:34px; box-shadow:6px 8px 0 #0b0b0a; font-family:"Archivo Black",sans-serif; transform-origin:50% 50%; }
+    .emo { position:absolute; line-height:1; transform-origin:50% 50%; filter: drop-shadow(0 8px 0 rgba(11,11,10,0.2)); }
+    .hl { display:inline-block; padding:0.02em 0.22em 0.06em; border:6px solid #0b0b0a; border-radius:0.28em; box-shadow:6px 8px 0 #0b0b0a; }
+    .ad { position:absolute; width:380px; height:676px; border-radius:52px; overflow:hidden; background:linear-gradient(165deg,#f8e1cf 0%,#ecb99f 100%); box-shadow:0 0 0 10px #fff, 0 20px 0 10px rgba(11,11,10,0.22), 0 40px 60px rgba(11,11,10,0.22); transform-origin:50% 50%; color:#0b0b0a; }
+    .ad-pain { position:absolute; left:38px; top:46px; font-size:60px; font-weight:700; letter-spacing:-0.035em; line-height:1; white-space:nowrap; }
+    .ad-bottle { position:absolute; left:0; right:0; top:150px; text-align:center; font-size:236px; line-height:1; }
+    .ad-cta { position:absolute; height:66px; border-radius:33px; font-size:30px; font-weight:700; letter-spacing:-0.01em; display:flex; align-items:center; justify-content:center; white-space:nowrap; }
+    .ad-cta.a { left:36px; top:484px; width:230px; background:#0b0b0a; color:#f2f0ea; }
+    .ad-cta.b { left:118px; top:528px; width:246px; background:#e5483a; color:#fff; }
+    .ad-bar { position:absolute; left:28px; right:28px; top:628px; height:8px; border-radius:4px; background:rgba(255,255,255,0.55); overflow:hidden; }
+    .ad-bar i { position:absolute; left:0; top:0; bottom:0; width:92%; background:#fff; }
+    .cur { position:absolute; left:0; top:0; width:92px; height:92px; z-index:30; }
+
+    #e-burstw { left:280px; top:150px; width:520px; height:520px; }
+    #e-burstw svg { position:absolute; inset:0; }
+    #e-badge { left:390px; top:260px; width:300px; height:300px; border-radius:50%; background:#fff; border:8px solid #0b0b0a; box-shadow:8px 10px 0 #0b0b0a; display:flex; align-items:center; justify-content:center; font-size:158px; }
+    #e-chart { left:90px; top:700px; width:900px; height:330px; }
+    #e-band { left:80%; top:-20px; width:20%; height:350px; border-radius:28px; background:rgba(255,255,255,0.5); border:5px solid #0b0b0a; }
+    #e-base { left:0; bottom:0; width:100%; height:8px; background:#0b0b0a; border-radius:4px; transform-origin:0 50%; }
+    #e-me { left:calc(88% - 85px); bottom:116px; width:170px; height:170px; }
+    #e-me svg { position:absolute; inset:0; }
+    #e-met { position:absolute; left:0; right:0; top:60px; text-align:center; font-size:52px; }
+    #e-trophy { left:760px; top:540px; font-size:150px; }
+    #e-cap { left:60px; top:1075px; width:960px; height:230px; border-radius:44px; }
+    #e-cap .t { position:absolute; left:46px; top:36px; font-size:54px; font-weight:800; line-height:1.16; letter-spacing:-0.02em; }
+    #e-bg2 { background:#ffd60a; }
+    #e-claim { left:70px; top:330px; width:960px; }
+    #e-claim .disp { font-size:122px; }
+    #e-spark { left:70px; top:900px; font-size:150px; }
+    #e-target { left:770px; top:820px; font-size:190px; }
+    #e-c1 { left:-220px; top:1440px; width:620px; height:620px; border-radius:50%; background:#ffd60a; border:6px solid #0b0b0a; }
+    #e-c2 { left:720px; top:1520px; width:520px; height:520px; border-radius:50%; background:#ff6b57; border:6px solid #0b0b0a; }
+    #e-c3 { left:-220px; top:1440px; width:620px; height:620px; border-radius:50%; background:#7cc8ff; border:6px solid #0b0b0a; }
+    #e-c4 { left:720px; top:1520px; width:520px; height:520px; border-radius:50%; background:#fff8ec; border:6px solid #0b0b0a; }
+
+  </style>
+
+  <div id="root" data-composition-id="e" data-width="1080" data-height="1920">
+    <div id="e-bg" class="bg" style="background:#7cc8ff"></div>
+    <div id="e-c1" class="abs" data-layout-ignore></div><div id="e-c2" class="abs" data-layout-ignore></div>
+
+    <div id="e-burstw" class="abs ctr"><svg id="e-burst" viewBox="0 0 520 520" aria-hidden="true"><polygon points="260.0,10.0 306.7,55.3 368.5,34.8 390.9,95.8 455.5,104.1 449.2,168.9 503.7,204.4 470.0,260.0 503.7,315.6 449.2,351.1 455.5,415.9 390.9,424.2 368.5,485.2 306.7,464.7 260.0,510.0 213.3,464.7 151.5,485.2 129.1,424.2 64.5,415.9 70.8,351.1 16.3,315.6 50.0,260.0 16.3,204.4 70.8,168.9 64.5,104.1 129.1,95.8 151.5,34.8 213.3,55.3" fill="#ffd60a" stroke="#0b0b0a" stroke-width="7" stroke-linejoin="round" /></svg></div>
+    <div id="e-badge" class="abs disp">82</div>
+
+    <div id="e-chart" class="abs">
+      <div id="e-band" class="abs"></div>
+      <div id="e-base" class="abs"></div>
+      <div id="e-d0" class="abs" style="left:calc(4% - 27px);bottom:58px;width:54px;height:54px;border-radius:50%;background:#ff6b57;border:5px solid #0b0b0a;box-shadow:4px 5px 0 #0b0b0a"></div>
+      <div id="e-d1" class="abs" style="left:calc(12% - 27px);bottom:114px;width:54px;height:54px;border-radius:50%;background:#7be0b0;border:5px solid #0b0b0a;box-shadow:4px 5px 0 #0b0b0a"></div>
+      <div id="e-d2" class="abs" style="left:calc(20% - 27px);bottom:44px;width:54px;height:54px;border-radius:50%;background:#ffd60a;border:5px solid #0b0b0a;box-shadow:4px 5px 0 #0b0b0a"></div>
+      <div id="e-d3" class="abs" style="left:calc(28% - 27px);bottom:142px;width:54px;height:54px;border-radius:50%;background:#c7b5ff;border:5px solid #0b0b0a;box-shadow:4px 5px 0 #0b0b0a"></div>
+      <div id="e-d4" class="abs" style="left:calc(36% - 27px);bottom:86px;width:54px;height:54px;border-radius:50%;background:#ffffff;border:5px solid #0b0b0a;box-shadow:4px 5px 0 #0b0b0a"></div>
+      <div id="e-d5" class="abs" style="left:calc(44% - 27px);bottom:170px;width:54px;height:54px;border-radius:50%;background:#ff6b57;border:5px solid #0b0b0a;box-shadow:4px 5px 0 #0b0b0a"></div>
+      <div id="e-d6" class="abs" style="left:calc(52% - 27px);bottom:72px;width:54px;height:54px;border-radius:50%;background:#7be0b0;border:5px solid #0b0b0a;box-shadow:4px 5px 0 #0b0b0a"></div>
+      <div id="e-d7" class="abs" style="left:calc(60% - 27px);bottom:128px;width:54px;height:54px;border-radius:50%;background:#ffd60a;border:5px solid #0b0b0a;box-shadow:4px 5px 0 #0b0b0a"></div>
+      <div id="e-d8" class="abs" style="left:calc(68% - 27px);bottom:198px;width:54px;height:54px;border-radius:50%;background:#c7b5ff;border:5px solid #0b0b0a;box-shadow:4px 5px 0 #0b0b0a"></div>
+      <div id="e-d9" class="abs" style="left:calc(76% - 27px);bottom:100px;width:54px;height:54px;border-radius:50%;background:#ffffff;border:5px solid #0b0b0a;box-shadow:4px 5px 0 #0b0b0a"></div>
+      <div id="e-me" class="abs ctr"><svg viewBox="0 0 170 170" aria-hidden="true"><polygon points="85.0,3.0 121.4,34.8 163.0,59.7 144.0,104.2 133.2,151.3 85.0,147.0 36.8,151.3 26.0,104.2 7.0,59.7 48.6,34.8" fill="#ffd60a" stroke="#0b0b0a" stroke-width="6" stroke-linejoin="round" /></svg><div id="e-met" class="disp">82</div></div>
+    </div>
+    <div id="e-trophy" class="emo">🏆</div>
+    <div id="e-cap" class="card"><div class="t">Top 10% of your 24<br />other 9:16 assets</div></div>
+
+    <div id="e-bg2" class="bg"></div>
+    <div id="e-c3" class="abs" data-layout-ignore></div><div id="e-c4" class="abs" data-layout-ignore></div>
+    <div id="e-claim" class="abs">
+      <div id="e-k1" class="disp">Know which</div>
+      <div id="e-k2" class="disp" style="margin-top:14px"><span class="hl" style="background:#ff6b57;color:#fff">beat</span> to</div>
+      <div id="e-k3" class="disp" style="margin-top:14px">change.</div>
+    </div>
+    <div id="e-spark" class="emo">✨</div>
+    <div id="e-target" class="emo">🎯</div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const seen = new Set();
+    // First authored tween on a target keeps immediateRender; later ones don't, so seeking
+    // before they run leaves the earliest "from" state in place.
+    function ft(target, from, to, at) {
+      const later = seen.has(target);
+      seen.add(target);
+      return tl.fromTo(target, from, later ? { ...to, immediateRender: false } : to, at);
+    }
+    // a sticker popping in: overshoot, with a wobble that settles on its resting tilt
+    function pop(sel, at, o = {}) {
+      const rot = o.rot ?? 0;
+      ft(sel, { scale: o.from ?? 0.15, rotation: rot - (o.wob ?? 14), opacity: 0 }, { scale: o.to ?? 1, rotation: rot, opacity: 1, duration: o.d ?? 0.5, ease: o.ease ?? "back.out(2.4)" }, at);
+    }
+    // and popping out again, spinning away
+    function out(sel, at, o = {}) {
+      ft(sel, { scale: o.from ?? 1, rotation: o.rot ?? 0, opacity: 1 }, { scale: 0.1, rotation: (o.rot ?? 0) + (o.spin ?? 16), opacity: 0, duration: 0.3, ease: "back.in(2)" }, at);
+    }
+    // a colour field spreading from a point (the cause of the cut)
+    function wipe(sel, x, y, at, d) {
+      ft(sel, { clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(2700px at ${x}px ${y}px)`, duration: d ?? 0.55, ease: "power2.in" }, at);
+    }
+    const blurIn = { opacity: 0, filter: "blur(8px)" };
+    const blurOn = { opacity: 1, filter: "blur(0px)" };
+
+
+    wipe("#e-bg", 540, 880, 0.0, 0.5);
+    ft("#e-c1", { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(2)" }, 0.4);
+    ft("#e-c2", { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(2)" }, 0.5);
+    // the 82, on a burst
+    pop("#e-burstw", 0.4, { from: 0.2, wob: 40, d: 0.6 });
+    ft("#e-burst", { rotation: 0 }, { rotation: 140, duration: 3.0, ease: "none" }, 0.4);
+    pop("#e-badge", 0.5, { from: 0.4, wob: 10 });
+    // where it lands among your other 9:16 assets
+    ft("#e-base", { scaleX: 0 }, { scaleX: 1, duration: 0.4, ease: "power2.out" }, 0.85);
+    pop("#e-band", 1.2, { from: 0.4, wob: 0, ease: "back.out(1.6)" });
+    for (let i = 0; i < 10; i++) pop("#e-d" + i, 0.95 + i * 0.05, { rot: 0, wob: 20, from: 0.2, d: 0.4 });
+    pop("#e-me", 1.65, { rot: 8, from: 0.1, wob: 50, d: 0.6 });
+    pop("#e-trophy", 1.95, { rot: 12, from: 0.2, wob: 40 });
+    pop("#e-cap", 2.1, { rot: -1, from: 0.7, wob: 4 });
+
+    // the next world spreads from the star
+    wipe("#e-bg2", 882, 820, 3.4, 0.5);
+    ft("#e-c3", { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(2)" }, 3.85);
+    ft("#e-c4", { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(2)" }, 3.95);
+    ["#e-burstw", "#e-badge", "#e-chart", "#e-trophy", "#e-cap", "#e-c1", "#e-c2"].forEach((sel) => ft(sel, { opacity: 1 }, { opacity: 0, duration: 0.02, ease: "none" }, 3.92));
+    pop("#e-k1", 3.95, { rot: -1 });
+    pop("#e-k2", 4.1, { rot: 2 });
+    pop("#e-k3", 4.25, { rot: -1 });
+    pop("#e-spark", 4.4, { rot: -10 });
+    pop("#e-target", 4.5, { rot: 12 });
+    // and out again, so the end card has a clean yellow field
+    ["#e-k1", "#e-k2", "#e-k3"].forEach((sel, i) => out(sel, 6.05 + i * 0.04, { rot: [-1, 2, -1][i] }));
+    out("#e-spark", 6.05, { rot: -10 });
+    out("#e-target", 6.08, { rot: 12 });
+
+    window.__timelines["e"] = tl;
+  </script>
+</template>

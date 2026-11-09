@@ -376,12 +376,23 @@ export function PullHandlesButton({
         body: JSON.stringify({ handleId: h.id, postLimit }),
       });
       const data = await res.json().catch(() => null);
-      return res.ok ? { ok: true as const, newCount: data.newCount ?? 0, autoAnalyzed: Boolean(data.autoAnalyzed) } : { ok: false as const };
+      return res.ok
+        ? { ok: true as const, newCount: data.newCount ?? 0, autoAnalyzed: Boolean(data.autoAnalyzed), skipped: Boolean(data.skipped) }
+        : { ok: false as const };
     });
     const totalNew = results.reduce((sum, r) => sum + (r.ok ? r.newCount : 0), 0);
     const autoAnalyzedCount = results.filter((r) => r.ok && r.autoAnalyzed).length;
     const failures = results.filter((r) => !r.ok).length;
+    const skipped = results.filter((r) => r.ok && r.skipped).length;
     setPulling(false);
+    if (skipped === results.length) {
+      toast(
+        handles.length === 1
+          ? `@${handles[0].handle} was pulled in the last 30 minutes — skipped to save Apify credit.`
+          : `All ${handles.length} handles were pulled in the last 30 minutes — skipped to save Apify credit.`
+      );
+      return;
+    }
     const analyzedSuffix = autoAnalyzedCount > 0 ? ` · top outlier${autoAnalyzedCount === 1 ? "" : "s"} analyzed automatically` : "";
     if (handles.length === 1) {
       if (failures === 0) toast(`Pulled @${handles[0].handle} — ${totalNew} new post${totalNew === 1 ? "" : "s"}${analyzedSuffix}.`, "success");

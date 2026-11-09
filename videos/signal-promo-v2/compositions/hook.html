@@ -1,0 +1,318 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      font-family: Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      color: #0b0b0a;
+    }
+    #hk-bg {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 90% 60% at 50% 36%, #f9f7f2 0%, #efece4 55%, #e6e2d9 100%);
+    }
+    #hk-ink {
+      position: absolute;
+      inset: 0;
+      background: #0b0b0a;
+      opacity: 0;
+    }
+    #hk-spot {
+      position: absolute;
+      left: 40px;
+      top: 398px;
+      width: 1000px;
+      height: 1000px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 50%, rgba(255, 238, 215, 0.13) 0%, rgba(255, 238, 215, 0.05) 38%, rgba(255, 238, 215, 0) 68%);
+      opacity: 0;
+    }
+    .hk-disp {
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: -0.045em;
+      line-height: 0.92;
+      white-space: nowrap;
+    }
+    .hk-mono {
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    /* ---- the ad: the hero object of the whole film ---- */
+    .ad {
+      position: absolute;
+      width: 380px;
+      height: 676px;
+      border-radius: 52px;
+      overflow: hidden;
+      background: linear-gradient(165deg, #f8e1cf 0%, #ecb99f 100%);
+      box-shadow: 0 2px 0 rgba(255, 255, 255, 0.5) inset, 0 50px 90px rgba(11, 11, 10, 0.34), 0 14px 28px rgba(11, 11, 10, 0.2);
+      transform-origin: 0 0;
+      color: #0b0b0a;
+    }
+    .ad-pain {
+      position: absolute;
+      left: 38px;
+      top: 46px;
+      font-size: 60px;
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .ad-bottle {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 150px;
+      text-align: center;
+      font-size: 236px;
+      line-height: 1;
+    }
+    .ad-cta {
+      position: absolute;
+      height: 66px;
+      border-radius: 33px;
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }
+    .ad-cta.a {
+      left: 36px;
+      top: 484px;
+      width: 230px;
+      background: #0b0b0a;
+      color: #f2f0ea;
+    }
+    .ad-cta.b {
+      left: 118px;
+      top: 528px;
+      width: 246px;
+      background: #e5483a;
+      color: #ffffff;
+    }
+    .ad-bar {
+      position: absolute;
+      left: 28px;
+      right: 28px;
+      top: 628px;
+      height: 8px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.55);
+      overflow: hidden;
+    }
+    .ad-bar i {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 92%;
+      background: #ffffff;
+    }
+    #hk-box {
+      position: absolute;
+      left: 24px;
+      top: 34px;
+      width: 332px;
+      height: 84px;
+      border-radius: 20px;
+      border: 4px solid #0b0b0a;
+    }
+    #hk-playhead {
+      position: absolute;
+      left: 30px;
+      top: 566px;
+      height: 46px;
+      padding: 0 16px;
+      border-radius: 23px;
+      background: #0b0b0a;
+      color: #f2f0ea;
+      font-size: 28px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+    }
+    #hk-scan {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: -20px;
+      height: 14px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.9) 50%, rgba(255, 255, 255, 0) 100%);
+    }
+
+    /* ---- hook layout ---- */
+    #hk-h {
+      position: absolute;
+      left: 90px;
+      top: 176px;
+      width: 900px;
+    }
+    #hk-h .hk-disp {
+      font-size: 132px;
+    }
+    #hk-ready {
+      position: absolute;
+      left: 530px;
+      top: 838px;
+      font-size: 28px;
+      color: #55534d;
+    }
+    #hk-go {
+      position: absolute;
+      left: 520px;
+      top: 890px;
+      width: 460px;
+      height: 124px;
+      border-radius: 62px;
+      background: #0b0b0a;
+      color: #f2f0ea;
+      font-size: 52px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: 50% 50%;
+      z-index: 3;
+    }
+    #hk-cur {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 84px;
+      height: 84px;
+      z-index: 9;
+    }
+
+    /* ---- questions ---- */
+    .hk-q {
+      position: absolute;
+      left: 90px;
+      top: 184px;
+      width: 900px;
+      color: #f2f0ea;
+    }
+    .hk-q .w {
+      display: inline-block;
+      opacity: 0;
+      margin-right: 0.2em;
+    }
+    #hk-q1 .l1 { font-size: 124px; }
+    #hk-q1 .l2 { font-size: 204px; margin-top: 8px; }
+    #hk-q2 .l1,
+    #hk-q2 .l2 { font-size: 152px; }
+    #hk-q3 .l1 { font-size: 210px; }
+    #hk-q3 .l2 { font-size: 152px; margin-top: 8px; }
+  </style>
+
+  <div id="root" data-composition-id="hook" data-width="1080" data-height="1920">
+    <div id="hk-bg"></div>
+    <div id="hk-ink"></div>
+    <div id="hk-spot"></div>
+
+    <div id="hk-h">
+      <div class="hk-disp">Before you</div>
+      <div class="hk-disp">spend a</div>
+      <div class="hk-disp">dollar.</div>
+    </div>
+
+    <div id="hk-ready" class="hk-mono">Ready to publish</div>
+    <div id="hk-go" data-layout-allow-overlap>Go live →</div>
+
+    <div id="hk-q1" class="hk-q hk-disp">
+      <div class="l1"><span class="w">Hook</span><span class="w">in</span></div>
+      <div class="l2"><span class="w">1.5</span><span class="w">s?</span></div>
+    </div>
+    <div id="hk-q2" class="hk-q hk-disp">
+      <div class="l1"><span class="w">Pain</span><span class="w">on</span></div>
+      <div class="l2"><span class="w">screen?</span></div>
+    </div>
+    <div id="hk-q3" class="hk-q hk-disp">
+      <div class="l1"><span class="w">Who</span></div>
+      <div class="l2"><span class="w">checked?</span></div>
+    </div>
+
+    <div id="hk-tile" class="ad" style="left: 90px; top: 640px; z-index: 6">
+      <div class="ad-pain">Dry skin?</div>
+      <div class="ad-bottle">🧴</div>
+      <div class="ad-cta a" data-layout-allow-occlusion data-layout-allow-overlap>Shop now</div>
+      <div class="ad-cta b" data-layout-allow-overlap>50% off today</div>
+      <div class="ad-bar"><i></i></div>
+      <div id="hk-box"></div>
+      <div id="hk-playhead">1.5 s</div>
+      <div id="hk-scan" data-layout-allow-overflow></div>
+    </div>
+
+    <svg id="hk-cur" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 2l7.2 18.5 2.6-7.4 7.4-2.6L3 2z" fill="#ffffff" stroke="#0b0b0a" stroke-width="1.6" stroke-linejoin="round" />
+    </svg>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const seen = new Set();
+    // First authored tween on a target keeps immediateRender; later ones don't, so seeking
+    // before they run leaves the earliest "from" state in place.
+    function ft(target, from, to, at) {
+      const later = seen.has(target);
+      seen.add(target);
+      return tl.fromTo(target, from, later ? { ...to, immediateRender: false } : to, at);
+    }
+    const blurIn = { opacity: 0, filter: "blur(8px)" };
+    const blurOn = { opacity: 1, filter: "blur(0px)" };
+    function words(sel, at) {
+      ft(sel + " .w", blurIn, { ...blurOn, duration: 0.15, stagger: 0.07, ease: "power2.out" }, at);
+    }
+    function leave(sel, at) {
+      ft(sel, { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(8px)", duration: 0.18, ease: "power2.in" }, at);
+    }
+
+    // ---- 0 - 1.9 s: the ad is ready; the cursor closes in on "Go live" (frame 0 is already the hook)
+    ft("#hk-cur", { x: 1130, y: 1520, scale: 1 }, { x: 740, y: 943, duration: 1.3, ease: "power3.out" }, 0.1);
+    ft("#hk-go", { scale: 1, backgroundColor: "#0b0b0a" }, { scale: 1.04, backgroundColor: "#22211e", duration: 0.2, ease: "power2.out" }, 1.4);
+    // press
+    ft("#hk-go", { scale: 1.04 }, { scale: 0.96, duration: 0.09, ease: "power2.in" }, 1.8);
+    ft("#hk-cur", { scale: 1 }, { scale: 0.88, duration: 0.09, ease: "power2.in" }, 1.8);
+
+    // ---- 1.95 - 2.5 s: zoom through the button. Its fill becomes the world; the ad stays on top.
+    ft("#hk-go", { scale: 0.96 }, { scale: 17, duration: 0.5, ease: "power3.in" }, 1.95);
+    ft("#hk-cur", { opacity: 1 }, { opacity: 0, duration: 0.12, ease: "power2.in" }, 1.95);
+    ft("#hk-h", { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(12px)", duration: 0.25, ease: "power2.in" }, 1.98);
+    ft("#hk-ready", { opacity: 1 }, { opacity: 0, duration: 0.15, ease: "power2.in" }, 1.98);
+    ft("#hk-ink", { opacity: 0 }, { opacity: 1, duration: 0.02, ease: "none" }, 2.47);
+    // once the pill has filled the frame it has done its job; get it out from over the questions
+    ft("#hk-go", { opacity: 1 }, { opacity: 0, duration: 0.02, ease: "none" }, 2.5);
+    ft("#hk-spot", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, 2.5);
+
+    // ---- 2.45 - 3.05 s: the ad glides to centre stage and settles
+    ft("#hk-tile", { x: 0, y: 0 }, { x: 260, y: -80, duration: 0.6, ease: "power3.inOut" }, 2.45);
+
+    // ---- three questions about the ad, each pointing at a part of it
+    words("#hk-q1", 3.0);
+    ft("#hk-playhead", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, 3.2);
+    leave("#hk-q1", 4.05);
+    ft("#hk-playhead", { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(6px)", duration: 0.15, ease: "power2.in" }, 4.3);
+
+    words("#hk-q2", 4.3);
+    ft("#hk-box", { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 0.25, ease: "power3.out" }, 4.45);
+    leave("#hk-q2", 5.2);
+    ft("#hk-box", { opacity: 1 }, { opacity: 0, duration: 0.15, ease: "power2.in" }, 5.2);
+
+    words("#hk-q3", 5.5);
+    // a scan line sweeps the ad: nobody has looked at it yet
+    ft("#hk-scan", { opacity: 0, y: 0 }, { opacity: 1, y: 0, duration: 0.05, ease: "none" }, 5.6);
+    ft("#hk-scan", { y: 0 }, { y: 700, duration: 0.7, ease: "power2.inOut" }, 5.6);
+    ft("#hk-scan", { opacity: 1 }, { opacity: 0, duration: 0.1, ease: "none" }, 6.3);
+    leave("#hk-q3", 6.2);
+
+    window.__timelines["hook"] = tl;
+  </script>
+</template>

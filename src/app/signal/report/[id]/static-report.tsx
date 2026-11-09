@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import type { Asset, Criterion, Platform, PlatformScore, StaticFinding } from "../../data";
+import type { Asset, Criterion, FixPlan, Platform, PlatformScore, StaticFinding } from "../../data";
+import { PLATFORM_LABEL, placementReadiness } from "../../data";
+import type { VersionStep } from "../../live-data";
+import { FixPlanCard, PlacementCard, VersionTrail } from "./report-depth";
 import { SAFE_ZONE_THRESHOLDS } from "../../data";
 import { useCountUp, useRevealed } from "./score-reveal";
 import type { PdfReportData } from "./report-pdf";
@@ -25,6 +28,8 @@ export function StaticReport({
   assetUrl,
   previousVersion,
   nextVersion,
+  versionTrail,
+  fixPlan,
 }: {
   asset: Asset;
   criteria: Criterion[];
@@ -36,6 +41,8 @@ export function StaticReport({
   assetUrl?: string | null;
   previousVersion?: VersionLink;
   nextVersion?: VersionLink;
+  versionTrail: VersionStep[];
+  fixPlan: FixPlan | null;
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
@@ -49,6 +56,10 @@ export function StaticReport({
   const isStalePlatform = selectedPlatform !== asset.platforms[0] && !altPlatform;
   const activeScore = altPlatform ? altPlatform.score : asset.score;
   const displayCriteria = altPlatform ? altPlatform.criteria : criteria;
+  const placements = placementReadiness(
+    [{ platform: asset.platforms[0], score: asset.score, criteria }, ...platformScores.map((p) => ({ platform: p.platform, score: p.score, criteria: p.criteria }))],
+    "static"
+  );
 
   const displayScore = useCountUp(activeScore);
   const revealed = useRevealed();
@@ -66,6 +77,7 @@ export function StaticReport({
   return (
     <AppMain>
       <ReportHeader asset={asset} pdfData={pdfData} previousVersion={previousVersion} nextVersion={nextVersion} />
+      <VersionTrail steps={versionTrail} />
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
         <div style={{ flex: "0 1 320px", minWidth: 0, width: 320, display: "flex", flexDirection: "column", gap: 12 }}>
@@ -79,7 +91,7 @@ export function StaticReport({
                   🖼️
                 </span>
               )}
-              <span className={cx(s.mono, s.tileLabel)}>Safe zone · {selectedPlatform}</span>
+              <span className={cx(s.mono, s.tileLabel)}>Safe zone · {PLATFORM_LABEL[selectedPlatform]}</span>
             </div>
             <div
               style={{ position: "absolute", left: 10, right: 10, top: `${zone.topPct}%`, bottom: `${zone.bottomPct}%`, border: "1.5px dashed var(--ws-accent)", borderRadius: 10, pointerEvents: "none" }}
@@ -159,11 +171,12 @@ export function StaticReport({
             revealed={revealed}
             stale={
               isStalePlatform
-                ? `${selectedPlatform} hasn’t been scored with the current criteria yet — showing ${asset.platforms[0]}’s result instead. Upload a revision to refresh it.`
+                ? `${PLATFORM_LABEL[selectedPlatform]} hasn’t been scored with the current criteria yet — showing ${PLATFORM_LABEL[asset.platforms[0]]}’s result instead. Upload a revision to refresh it.`
                 : null
             }
           />
           <MedianBar score={activeScore} median={median} format="static" />
+          <PlacementCard placements={placements} />
           <TierList title="Tier 1 · structural" criteria={tier1} />
           <TierList title="Tier 2 · contextual" criteria={tier2} />
           <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.4 }}>Video-only checks are absent by design — a greyed row would read like a failure.</span>
@@ -171,6 +184,7 @@ export function StaticReport({
 
         <div style={{ flex: "1 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
           <TopFixCard topFix={topFix} />
+          <FixPlanCard fixPlan={fixPlan} topFix={topFix} criteria={displayCriteria} format="static" />
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <FindingsHeader title="Findings · spatial" hint="Hover to highlight" />
             {findings.map((finding) => {

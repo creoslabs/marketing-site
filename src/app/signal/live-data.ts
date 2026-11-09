@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import type { Asset, Criterion, FailureStreak, FailureTheme, Format, Platform, PlatformScore, StaticFinding, VideoFinding } from "./data";
+import type { Asset, Beat, Criterion, FailureStreak, FailureTheme, FixPlan, Format, MomentumPoint, Platform, PlatformScore, StaticFinding, VideoFinding } from "./data";
 
 function isSupabaseConfigured() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -191,6 +191,9 @@ export const getSignalSummary = cache(
 
 type VersionLink = { id: string; filename: string; score: number };
 
+// One step in a creative's revision history, oldest first.
+export type VersionStep = { id: string; filename: string; score: number; postedAt: string; current: boolean };
+
 type AssetDetail = {
   asset: Asset;
   criteria: Criterion[];
@@ -206,6 +209,14 @@ type AssetDetail = {
   // did I try right before this" is the useful question here.
   previousVersion: VersionLink | null;
   nextVersion: VersionLink | null;
+  // The whole revision chain this asset sits in (oldest first), so the report
+  // can show how the score moved from one attempt to the next.
+  versionTrail: VersionStep[];
+  // Video only. Empty when the asset was analysed before beats existed (or
+  // before migration 0022 was run) — the report shows an "unlock" state.
+  beats: Beat[];
+  momentum: MomentumPoint[];
+  fixPlan: FixPlan | null;
 };
 
 // cache() dedupes this across generateMetadata and the page component,
@@ -224,7 +235,7 @@ export const getAssetDetail = cache(async (id: string): Promise<AssetDetail | nu
   // of waterfalling sequential round-trips. Videos no longer have a source
   // file to sign (deleted after analysis) — they get their persisted
   // keyframes instead; statics still sign their one original file.
-  const [{ data: criteriaRows }, { data: findingRows }, { data: signedUrlData }, { data: frameRows }, { data: platformScoreRows }] =
+  const [{ data: criteriaRows }, { data: findingRows }, { data: signedUrlData }, { data: frameRows }, { data: platformScoreRows }, { data: beatRows }] =
     await Promise.all([
       supabase.from("signal_criteria").select("*").eq("asset_id", id).order("sort_order"),
       supabase.from("signal_findings").select("*").eq("asset_id", id).order("sort_order"),
@@ -232,9 +243,12 @@ export const getAssetDetail = cache(async (id: string): Promise<AssetDetail | nu
         ? Promise.resolve({ data: null })
         : supabase.storage.from("signal-assets").createSignedUrl(assetRow.storage_path, 60 * 60),
       isVideo
-        ? supabase.from("signal_frames").select("t, storage_path").eq("asset_id", id).order("t")
-        : Promise.resolve({ data: [] as { t: number; storage_path: string }[] }),
+        ? supabase.from("signal_frames").select("*").eq("asset_id", id).order("t")
+        : Promise.resolve({ data: [] as { t: number; storage_path: string; momentum?: number | null }[] }),
       supabase.from("signal_platform_scores").select("*").eq("asset_id", id),
+      // Added by migration 0022 — a missing table just comes back as an error
+      // with no data, which reads as "no beats yet".
+      isVideo ? supabase.from("signal_beats").select("*").eq("asset_id", id).order("sort_order") : Promise.resolve({ data: null }),
     ]);
 
   let frames: { t: number; url: string }[] | undefined;
@@ -249,6 +263,25 @@ export const getAssetDetail = cache(async (id: string): Promise<AssetDetail | nu
       .map((f, i) => ({ t: f.t, url: signedFrameUrls[i]?.data?.signedUrl ?? "" }))
       .filter((f) => f.url);
   }
+
+  const momentum: MomentumPoint[] = (frameRows ?? [])
+    .filter((f: { momentum?: number | null }) => typeof f.momentum === "number")
+    .map((f: { t: number; momentum?: number | null }) => ({ t: f.t, momentum: f.momentum as number }));
+  const beats: Beat[] = (beatRows ?? []).map((b: { name: string; start_s: number | string; end_s: number | string; score: number; summary: string }) => ({
+    name: b.name,
+    start: Number(b.start_s),
+    end: Number(b.end_s),
+    score: b.score,
+    summary: b.summary,
+  }));
+  const fixPlan: FixPlan | null =
+    assetRow.fix_plan && Array.isArray(assetRow.fix_plan.changes)
+      ? {
+          changes: assetRow.fix_plan.changes,
+          hookLines: Array.isArray(assetRow.fix_plan.hookLines) ? assetRow.fix_plan.hookLines : [],
+          ctaLines: Array.isArray(assetRow.fix_plan.ctaLines) ? assetRow.fix_plan.ctaLines : [],
+        }
+      : null;
 
   const asset: Asset = {
     id: assetRow.id,
@@ -316,6 +349,33 @@ export const getAssetDetail = cache(async (id: string): Promise<AssetDetail | nu
   const previousVersion: VersionLink | null = previousRow ? { id: previousRow.id, filename: previousRow.filename, score: previousRow.score ?? 0 } : null;
   const nextVersion: VersionLink | null = nextRow ? { id: nextRow.id, filename: nextRow.filename, score: nextRow.score ?? 0 } : null;
 
+  // Walk the chain both ways from this asset (a handful of hops at most —
+  // nobody revises one ad dozens of times) to show the score moving from one
+  // attempt to the next. Sequential on purpose: each hop depends on the last.
+  type TrailRow = { id: string; filename: string; score: number | null; created_at: string; revision_of: string | null };
+  const MAX_HOPS = 8;
+  const earlier: TrailRow[] = [];
+  let cursor: string | null = assetRow.revision_of;
+  for (let hop = 0; cursor && hop < MAX_HOPS; hop++) {
+    const { data: row } = await supabase.from("signal_assets").select("id, filename, score, created_at, revision_of").eq("id", cursor).eq("status", "done").maybeSingle<TrailRow>();
+    if (!row) break;
+    earlier.unshift(row);
+    cursor = row.revision_of;
+  }
+  const later: TrailRow[] = [];
+  let forward: string = id;
+  for (let hop = 0; hop < MAX_HOPS; hop++) {
+    const { data: row } = await supabase.from("signal_assets").select("id, filename, score, created_at, revision_of").eq("revision_of", forward).eq("status", "done").order("created_at", { ascending: false }).limit(1).maybeSingle<TrailRow>();
+    if (!row) break;
+    later.push(row);
+    forward = row.id;
+  }
+  const toStep = (r: TrailRow, current = false): VersionStep => ({ id: r.id, filename: r.filename, score: r.score ?? 0, postedAt: formatDate(r.created_at), current });
+  const versionTrail: VersionStep[] =
+    earlier.length === 0 && later.length === 0
+      ? []
+      : [...earlier.map((r) => toStep(r)), { id: assetRow.id, filename: assetRow.filename, score: assetRow.score ?? 0, postedAt: formatDate(assetRow.created_at), current: true }, ...later.map((r) => toStep(r))];
+
   return {
     asset,
     criteria,
@@ -327,6 +387,10 @@ export const getAssetDetail = cache(async (id: string): Promise<AssetDetail | nu
     durationSeconds: assetRow.duration_seconds ?? undefined,
     previousVersion,
     nextVersion,
+    versionTrail,
+    beats,
+    momentum,
+    fixPlan,
   };
 });
 

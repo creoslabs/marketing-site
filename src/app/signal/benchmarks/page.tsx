@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { Asset, FailureStreak, FailureTheme } from "../data";
+import { PLATFORM_SHORT, type Asset, type FailureStreak, type FailureTheme } from "../data";
 import { getLibrary, medianOf, computeScoreTrend, getFailureThemes, getRecurringPasses, getFailureStreaks } from "../live-data";
 import { AppMain, Button, Card, CardHead, Chip, Mono, PageHeader, appStyles as s } from "@/components/app/ui";
 
-const PLATFORM_SHORT: Record<Asset["platforms"][number], string> = { TikTok: "TT", Meta: "META" };
 
 export const metadata: Metadata = {
   title: "Benchmarks — Signal",

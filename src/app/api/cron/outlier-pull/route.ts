@@ -12,7 +12,20 @@ import { pullHandle, type HandleToPull } from "@/lib/outlier/pull-handle";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-const DUE_AFTER_MS = 20 * 60 * 60 * 1000;
+// How often a handle is re-scraped. Apify bills per result, so spend is
+// handles × posts × pulls: the default is daily, and setting
+// OUTLIER_PULL_INTERVAL_HOURS (e.g. 72 or 168) in the environment makes it
+// less often with no code change. The cron itself still fires daily — it just
+// finds nothing due on the days in between. The 4h buffer keeps a same-day
+// manual pull from being re-run if the cron fires a little early.
+const INTERVAL_HOURS = Math.max(24, Number(process.env.OUTLIER_PULL_INTERVAL_HOURS) || 24);
+const DUE_AFTER_MS = (INTERVAL_HOURS - 4) * 60 * 60 * 1000;
+
+// A handle's first pull backfills its history; every later scheduled pull only
+// needs the newest posts (and refreshed counts on recent ones), so it asks for
+// fewer — roughly halving the standing daily cost.
+const FIRST_PULL_LIMIT = 50;
+const REFRESH_PULL_LIMIT = 25;
 
 export async function GET(request: Request) {
   const cronSecret = process.env.CRON_SECRET;
@@ -33,9 +46,9 @@ export async function GET(request: Request) {
   const cutoff = new Date(Date.now() - DUE_AFTER_MS).toISOString();
   const { data: dueHandles, error } = await admin
     .from("outlier_handles")
-    .select("id, user_id, creator_id, platform, handle")
+    .select("id, user_id, creator_id, platform, handle, last_pulled_at")
     .or(`last_pulled_at.is.null,last_pulled_at.lt.${cutoff}`)
-    .returns<HandleToPull[]>();
+    .returns<(HandleToPull & { last_pulled_at: string | null })[]>();
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -63,7 +76,7 @@ export async function GET(request: Request) {
       userKeyCache.set(handle.user_id, apiKeys);
     }
 
-    const result = await pullHandle(admin, handle, apiKeys);
+    const result = await pullHandle(admin, handle, apiKeys, handle.last_pulled_at ? REFRESH_PULL_LIMIT : FIRST_PULL_LIMIT);
     results.push(
       result.ok
         ? { handleId: handle.id, handle: handle.handle, ok: true, newCount: result.newCount }

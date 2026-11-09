@@ -1,0 +1,162 @@
+<template>
+  <style>
+    #root { position:absolute; inset:0; overflow:hidden; font-family: Poppins, Inter, Arial, sans-serif; color:#0b0b0a; }
+    .bg { position:absolute; inset:0; }
+    .disp { font-family: "Archivo Black", sans-serif; font-weight:400; line-height:0.96; letter-spacing:-0.01em; text-transform:uppercase; white-space:nowrap; }
+    .abs { position:absolute; }
+    .ctr { transform-origin: 50% 50%; }
+    .card { position:absolute; background:#fff; border:6px solid #0b0b0a; border-radius:44px; box-shadow:10px 12px 0 #0b0b0a; transform-origin:50% 50%; }
+    .pill { position:absolute; display:flex; align-items:center; justify-content:center; gap:12px; height:92px; padding:0 36px; border:6px solid #0b0b0a; border-radius:46px; box-shadow:6px 8px 0 #0b0b0a; font-weight:700; font-size:40px; white-space:nowrap; transform-origin:50% 50%; }
+    .block { position:absolute; display:flex; align-items:center; justify-content:center; border:6px solid #0b0b0a; border-radius:34px; box-shadow:6px 8px 0 #0b0b0a; font-family:"Archivo Black",sans-serif; transform-origin:50% 50%; }
+    .emo { position:absolute; line-height:1; transform-origin:50% 50%; filter: drop-shadow(0 8px 0 rgba(11,11,10,0.2)); }
+    .hl { display:inline-block; padding:0.02em 0.22em 0.06em; border:6px solid #0b0b0a; border-radius:0.28em; box-shadow:6px 8px 0 #0b0b0a; }
+    .ad { position:absolute; width:380px; height:676px; border-radius:52px; overflow:hidden; background:linear-gradient(165deg,#f8e1cf 0%,#ecb99f 100%); box-shadow:0 0 0 10px #fff, 0 20px 0 10px rgba(11,11,10,0.22), 0 40px 60px rgba(11,11,10,0.22); transform-origin:50% 50%; color:#0b0b0a; }
+    .ad-pain { position:absolute; left:38px; top:46px; font-size:60px; font-weight:700; letter-spacing:-0.035em; line-height:1; white-space:nowrap; }
+    .ad-bottle { position:absolute; left:0; right:0; top:150px; text-align:center; font-size:236px; line-height:1; }
+    .ad-cta { position:absolute; height:66px; border-radius:33px; font-size:30px; font-weight:700; letter-spacing:-0.01em; display:flex; align-items:center; justify-content:center; white-space:nowrap; }
+    .ad-cta.a { left:36px; top:484px; width:230px; background:#0b0b0a; color:#f2f0ea; }
+    .ad-cta.b { left:118px; top:528px; width:246px; background:#e5483a; color:#fff; }
+    .ad-bar { position:absolute; left:28px; right:28px; top:628px; height:8px; border-radius:4px; background:rgba(255,255,255,0.55); overflow:hidden; }
+    .ad-bar i { position:absolute; left:0; top:0; bottom:0; width:92%; background:#fff; }
+    .cur { position:absolute; left:0; top:0; width:92px; height:92px; z-index:30; }
+
+    .cb { top:190px; width:150px; height:150px; font-size:104px; }
+    #c-asset { left:60px; top:400px; width:960px; height:250px; }
+    #c-name { left:200px; top:30px; font-size:46px; font-weight:700; letter-spacing:-0.02em; white-space:nowrap; }
+    #c-sub { left:200px; top:92px; font-size:32px; font-weight:500; color:#3a3934; white-space:nowrap; }
+    #c-barwrap { left:200px; top:150px; width:730px; height:46px; border:5px solid #0b0b0a; border-radius:23px; background:#fff; overflow:hidden; }
+    #c-barfill { position:absolute; inset:0; background:repeating-linear-gradient(135deg,#ff6b57 0 16px,#ff9b8a 16px 32px); transform-origin:0 50%; }
+    #c-st1 { right:40px; top:30px; font-size:32px; font-weight:700; white-space:nowrap; }
+    #c-st2 { right:40px; top:30px; font-size:32px; font-weight:700; white-space:nowrap; }
+    #c-tile { left:-41px; top:187px; z-index:6; }
+    #c-burstw { left:280px; top:660px; width:520px; height:520px; }
+    #c-burstw svg { position:absolute; inset:0; }
+    #c-badge { left:375px; top:755px; width:330px; height:330px; border-radius:50%; background:#fff; border:8px solid #0b0b0a; box-shadow:8px 10px 0 #0b0b0a; transform-origin:50% 50%; }
+    #c-score { position:absolute; left:0; right:0; top:44px; text-align:center; font-size:172px; }
+    #c-of { position:absolute; left:0; right:0; bottom:50px; text-align:center; font-size:36px; font-weight:700; }
+    .cp { top:1120px; }
+    .crow { left:60px; width:960px; height:210px; border-radius:40px; }
+    .crow .em2 { position:absolute; left:36px; top:50px; font-size:96px; line-height:1; }
+    .crow .t { position:absolute; left:170px; top:24px; width:590px; font-size:37px; font-weight:700; line-height:1.12; letter-spacing:-0.02em; }
+    .crow .n { position:absolute; left:170px; bottom:26px; font-size:30px; font-weight:500; color:#3a3934; white-space:nowrap; }
+    .crow .vd { position:absolute; right:30px; top:74px; height:62px; padding:0 26px; border:5px solid #0b0b0a; border-radius:31px; font-size:28px; font-weight:700; display:flex; align-items:center; letter-spacing:0.06em; text-transform:uppercase; }
+    #c-oopsw { left:690px; top:850px; width:300px; height:300px; z-index:8; }
+    #c-oopsw svg { position:absolute; inset:0; }
+    #c-oopst { position:absolute; left:0; right:0; top:104px; text-align:center; font-size:62px; color:#fff; text-shadow:4px 5px 0 #0b0b0a; }
+    #c-c1 { left:-220px; top:1440px; width:620px; height:620px; border-radius:50%; background:#ffd60a; border:6px solid #0b0b0a; }
+    #c-c2 { left:720px; top:1520px; width:520px; height:520px; border-radius:50%; background:#c7b5ff; border:6px solid #0b0b0a; }
+
+  </style>
+
+  <div id="root" data-composition-id="c" data-width="1080" data-height="1920">
+    <div id="c-bg" class="bg" style="background:#7be0b0"></div>
+    <div id="c-c1" class="abs" data-layout-ignore></div><div id="c-c2" class="abs" data-layout-ignore></div>
+    <div id="c-b0" class="block cb" style="left:55px;background:#ffd60a;color:#0b0b0a">S</div>
+    <div id="c-b1" class="block cb" style="left:219px;background:#ff6b57;color:#0b0b0a">I</div>
+    <div id="c-b2" class="block cb" style="left:383px;background:#7cc8ff;color:#0b0b0a">G</div>
+    <div id="c-b3" class="block cb" style="left:547px;background:#c7b5ff;color:#0b0b0a">N</div>
+    <div id="c-b4" class="block cb" style="left:711px;background:#ffffff;color:#0b0b0a">A</div>
+    <div id="c-b5" class="block cb" style="left:875px;background:#0b0b0a;color:#ffffff">L</div>
+
+    <div id="c-asset" class="card">
+      <div id="c-name" class="abs">serum_15s.mp4</div>
+      <div id="c-sub" class="abs">9:16 · before launch</div>
+      <div id="c-barwrap" class="abs"><div id="c-barfill"></div></div>
+      <div id="c-st1" class="abs">Analysing…</div>
+      <div id="c-st2" class="abs">✅ Done</div>
+    </div>
+    <div id="c-tile" class="ad"><div class="ad-pain">Dry skin?</div>
+      <div class="ad-bottle">🧴</div>
+      <div class="ad-cta a" data-layout-allow-occlusion data-layout-allow-overlap>Shop now</div>
+      <div class="ad-cta b" data-layout-allow-overlap>50% off today</div>
+      <div class="ad-bar"><i></i></div></div>
+
+    <div id="c-burstw" class="abs ctr"><svg id="c-burst" viewBox="0 0 520 520" aria-hidden="true"><polygon points="260.0,10.0 306.3,57.2 368.5,34.8 389.7,97.4 455.5,104.1 447.4,169.8 503.7,204.4 468.0,260.0 503.7,315.6 447.4,350.2 455.5,415.9 389.7,422.6 368.5,485.2 306.3,462.8 260.0,510.0 213.7,462.8 151.5,485.2 130.3,422.6 64.5,415.9 72.6,350.2 16.3,315.6 52.0,260.0 16.3,204.4 72.6,169.8 64.5,104.1 130.3,97.4 151.5,34.8 213.7,57.2" fill="#ffd60a" stroke="#0b0b0a" stroke-width="7" stroke-linejoin="round" /></svg></div>
+    <div id="c-badge" class="abs"><div id="c-score" class="disp">0</div><div id="c-of">/100</div></div>
+    <div id="c-p1" class="pill cp" style="left:50px;background:#fff"><span>✅</span>6 pass</div>
+    <div id="c-p2" class="pill cp" style="left:360px;background:#ffd60a"><span>⚠️</span>2 partial</div>
+    <div id="c-p3" class="pill cp" style="left:760px;background:#ff6b57"><span>❌</span>1 fail</div>
+
+    <div id="c-r1" class="card crow" style="top:230px"><div class="em2">✅</div><div class="t">Hook lands in the first 1.5 s</div><div class="n">Lands at 1.2 s</div><div class="vd" style="background:#7be0b0">Pass</div></div>
+    <div id="c-r2" class="card crow" style="top:462px"><div class="em2">✅</div><div class="t">Pain named on screen</div><div class="n">Text overlay in frame one</div><div class="vd" style="background:#7be0b0">Pass</div></div>
+    <div id="c-r3" class="card crow" style="top:694px"><div class="em2">⚠️</div><div class="t">Face or product in the first frame</div><div class="n">Face enters at 0.8 s</div><div class="vd" style="background:#ffd60a">Partial</div></div>
+    <div id="c-r4" class="card crow" style="top:926px;background:#ffd9d2"><div class="em2">❌</div><div class="t">One clear CTA</div><div class="n">Two offers in the last 3 s</div><div class="vd" style="background:#ff6b57;color:#fff">Fail</div></div>
+    <div id="c-oopsw" class="abs ctr"><svg viewBox="0 0 300 300" aria-hidden="true"><polygon points="150.0,5.0 181.6,42.5 228.4,28.0 234.6,76.7 281.9,89.8 260.9,134.1 293.5,170.6 251.9,196.5 259.6,245.0 210.6,244.2 190.9,289.1 150.0,262.0 109.1,289.1 89.4,244.2 40.4,245.0 48.1,196.5 6.5,170.6 39.1,134.1 18.1,89.8 65.4,76.7 71.6,28.0 118.4,42.5" fill="#ff6b57" stroke="#0b0b0a" stroke-width="7" stroke-linejoin="round" /></svg><div id="c-oopst" class="disp">Oops!</div></div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const seen = new Set();
+    // First authored tween on a target keeps immediateRender; later ones don't, so seeking
+    // before they run leaves the earliest "from" state in place.
+    function ft(target, from, to, at) {
+      const later = seen.has(target);
+      seen.add(target);
+      return tl.fromTo(target, from, later ? { ...to, immediateRender: false } : to, at);
+    }
+    // a sticker popping in: overshoot, with a wobble that settles on its resting tilt
+    function pop(sel, at, o = {}) {
+      const rot = o.rot ?? 0;
+      ft(sel, { scale: o.from ?? 0.15, rotation: rot - (o.wob ?? 14), opacity: 0 }, { scale: o.to ?? 1, rotation: rot, opacity: 1, duration: o.d ?? 0.5, ease: o.ease ?? "back.out(2.4)" }, at);
+    }
+    // and popping out again, spinning away
+    function out(sel, at, o = {}) {
+      ft(sel, { scale: o.from ?? 1, rotation: o.rot ?? 0, opacity: 1 }, { scale: 0.1, rotation: (o.rot ?? 0) + (o.spin ?? 16), opacity: 0, duration: 0.3, ease: "back.in(2)" }, at);
+    }
+    // a colour field spreading from a point (the cause of the cut)
+    function wipe(sel, x, y, at, d) {
+      ft(sel, { clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(2700px at ${x}px ${y}px)`, duration: d ?? 0.55, ease: "power2.in" }, at);
+    }
+    const blurIn = { opacity: 0, filter: "blur(8px)" };
+    const blurOn = { opacity: 1, filter: "blur(0px)" };
+
+
+    const rots = [-6, 4, -3, 6, -5, 3];
+    gsap.set("#c-tile", { scale: 0.34 });
+    wipe("#c-bg", 540, 860, 0.0, 0.5);
+    ft("#c-c1", { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(2)" }, 0.4);
+    ft("#c-c2", { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(2)" }, 0.5);
+    // the product's name, as alphabet blocks
+    for (let i = 0; i < 6; i++) pop("#c-b" + i, 0.35 + i * 0.07, { rot: rots[i], wob: 20 });
+
+    // upload
+    pop("#c-asset", 0.95, { from: 0.6, wob: 5 });
+    pop("#c-tile", 1.05, { rot: -6, from: 0.1, to: 0.34 });
+    ft("#c-barfill", { scaleX: 0 }, { scaleX: 1, duration: 0.95, ease: "power2.inOut" }, 1.35);
+    ft("#c-st1", { opacity: 1 }, { opacity: 0, duration: 0.12, ease: "power2.in" }, 2.3);
+    pop("#c-st2", 2.3, { from: 0.4, wob: 10 });
+
+    // score: a burst, a badge, a count-up
+    const sc = { v: 0 };
+    pop("#c-burstw", 2.5, { from: 0.2, wob: 40, d: 0.6 });
+    ft("#c-burst", { rotation: 0 }, { rotation: 160, duration: 2.2, ease: "none" }, 2.5);
+    pop("#c-badge", 2.6, { from: 0.4, wob: 8 });
+    ft(sc, { v: 0 }, { v: 82, duration: 1.2, ease: "power2.out", onUpdate: () => { document.getElementById("c-score").textContent = String(Math.round(sc.v)); } }, 2.75);
+    ft("#c-badge", { scale: 1 }, { scale: 1.08, duration: 0.14, ease: "power2.out" }, 3.95);
+    ft("#c-badge", { scale: 1.08 }, { scale: 1, duration: 0.3, ease: "back.out(3)" }, 4.09);
+    pop("#c-p1", 4.0, { rot: -4 });
+    pop("#c-p2", 4.15, { rot: 3 });
+    pop("#c-p3", 4.3, { rot: -3 });
+
+    // everything pops away; the checklist takes over
+    ["#c-b0", "#c-b1", "#c-b2", "#c-b3", "#c-b4", "#c-b5"].forEach((sel, i) => out(sel, 4.6 + i * 0.03, { rot: rots[i] }));
+    out("#c-asset", 4.6, { rot: 0 });
+    out("#c-tile", 4.6, { rot: -6, from: 0.34 });
+    out("#c-burstw", 4.62, { rot: 0 });
+    out("#c-badge", 4.62, { rot: 0 });
+    out("#c-p1", 4.64, { rot: -4 });
+    out("#c-p2", 4.66, { rot: 3 });
+    out("#c-p3", 4.68, { rot: -3 });
+
+    const slide = (sel, at, rot) => ft(sel, { x: 900, opacity: 0, rotation: rot }, { x: 0, opacity: 1, rotation: 0, duration: 0.55, ease: "back.out(1.7)" }, at);
+    slide("#c-r1", 5.05, 6);
+    slide("#c-r2", 5.35, -6);
+    slide("#c-r3", 5.65, 6);
+    // the fail slams in and shakes
+    ft("#c-r4", { scale: 1.45, opacity: 0, rotation: -6 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.35, ease: "back.out(2.6)" }, 6.15);
+    [[10, 6.5], [-10, 6.57], [8, 6.64], [-8, 6.71], [0, 6.78]].forEach(([x, t]) => ft("#c-r4", { x: 0 }, { x, duration: 0.07, ease: "power1.inOut" }, t));
+    pop("#c-oopsw", 6.35, { rot: 12, from: 0.2, wob: 30, d: 0.5 });
+
+    window.__timelines["c"] = tl;
+  </script>
+</template>

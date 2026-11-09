@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { Asset, Criterion, Platform } from "../../data";
+import { PLATFORM_LABEL, type Asset, type Criterion, type Platform } from "../../data";
 import { Button, Card, Chip, Mono, Status, appStyles as s, cx, statusEmoji, type StatusKind } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
 import { Icon } from "@/components/app/icons";
@@ -43,7 +43,7 @@ export function ReportHeader({
       </span>
       <Chip variant="outline">{asset.format === "video" ? `Video · ${asset.duration} · 9:16` : "Static"}</Chip>
       <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>
-        {asset.platforms.join(" + ")} · {asset.postedAt}
+        {asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")} · {asset.postedAt}
       </span>
       {previousVersion && (
         <Link href={`/signal/report/${previousVersion.id}`} style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>
@@ -141,7 +141,7 @@ export function ScoreCard({
               label="Platform criteria"
               value={selectedPlatform}
               onChange={onSelectPlatform}
-              options={platforms.map((p) => ({ value: p, label: p }))}
+              options={platforms.map((p) => ({ value: p, label: PLATFORM_LABEL[p] }))}
             />
           )}
           {stale && <span style={{ fontSize: 13, color: "var(--ws-warn)", lineHeight: 1.4 }}>{stale}</span>}

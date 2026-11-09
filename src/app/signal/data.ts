@@ -5,11 +5,51 @@
 export type Format = "video" | "static";
 export type Verdict = "pass" | "partial" | "fail";
 export type Tier = 1 | 2;
-// Facebook and Instagram share one placement/safe-zone standard for Reels
-// and Stories, so they're one "Meta" bucket rather than two — TikTok's UI
-// chrome (caption/CTA cluster, icon rail) sits differently, which is the
-// one criterion (safe-zone overlap) that actually varies by platform today.
-export type Platform = "TikTok" | "Meta";
+// A "platform" here is really a *placement*: the surface an ad runs on, which
+// is what decides the UI chrome over the frame, how fast the hook has to
+// land, and which aspect ratios are accepted. Facebook and Instagram share
+// one standard per placement, so Meta is split by placement (Reels, Stories,
+// Feed) rather than by app.
+//
+// "Meta" is kept as the stored value for Meta Reels — it's what every
+// existing analysis in the database already says — and is only *labelled*
+// "Meta Reels" in the UI (see PLATFORM_LABEL), so no data needs migrating.
+export type Platform = "TikTok" | "Meta" | "Meta Stories" | "Meta Feed" | "YouTube Shorts" | "Snapchat" | "Pinterest";
+
+export const PLATFORMS: Platform[] = ["TikTok", "Meta", "Meta Stories", "Meta Feed", "YouTube Shorts", "Snapchat", "Pinterest"];
+
+export const PLATFORM_LABEL: Record<Platform, string> = {
+  TikTok: "TikTok",
+  Meta: "Meta Reels",
+  "Meta Stories": "Meta Stories",
+  "Meta Feed": "Meta Feed",
+  "YouTube Shorts": "YouTube Shorts",
+  Snapchat: "Snapchat",
+  Pinterest: "Pinterest",
+};
+
+export const PLATFORM_SHORT: Record<Platform, string> = {
+  TikTok: "TT",
+  Meta: "REELS",
+  "Meta Stories": "STORY",
+  "Meta Feed": "FEED",
+  "YouTube Shorts": "SHORTS",
+  Snapchat: "SNAP",
+  Pinterest: "PIN",
+};
+
+// How the picker groups placements, for display only.
+export const PLATFORM_GROUPS: { name: string; targets: Platform[] }[] = [
+  { name: "TikTok", targets: ["TikTok"] },
+  { name: "Meta", targets: ["Meta", "Meta Stories", "Meta Feed"] },
+  { name: "YouTube", targets: ["YouTube Shorts"] },
+  { name: "Snapchat", targets: ["Snapchat"] },
+  { name: "Pinterest", targets: ["Pinterest"] },
+];
+
+export function isPlatform(value: unknown): value is Platform {
+  return typeof value === "string" && (PLATFORMS as string[]).includes(value);
+}
 
 // Safe-zone overlap is the one criterion whose verdict depends on which
 // platform an asset targets — kept here (not in lib/signal/criteria.ts,
@@ -20,13 +60,20 @@ export const SAFE_ZONE_CRITERION_NAME: Record<Format, string> = {
   static: "Safe-zone overlap",
 };
 
-// Approximate, publicly-documented safe-zone margins for each platform's own
-// UI chrome — Meta's Reels/Stories overlay (caption + CTA, lower-right icon
-// rail) vs TikTok's (heavier bottom caption/music/CTA cluster, right-side
-// icon rail).
+// Margins each placement's own UI chrome (caption, CTA cluster, icon rail,
+// progress bar) leaves covered, as a percentage of frame height. These are
+// approximations of each platform's published creative guidance, not an
+// official spec — platforms revise them, so re-check against the current
+// docs before treating a "partial" as gospel. Feed has almost no overlay
+// chrome, so it only asks for a small edge margin against tight crops.
 export const SAFE_ZONE_THRESHOLDS: Record<Platform, { topPct: number; bottomPct: number }> = {
-  Meta: { topPct: 15, bottomPct: 20 },
   TikTok: { topPct: 8, bottomPct: 24 },
+  Meta: { topPct: 14, bottomPct: 35 },
+  "Meta Stories": { topPct: 14, bottomPct: 20 },
+  "Meta Feed": { topPct: 5, bottomPct: 5 },
+  "YouTube Shorts": { topPct: 9, bottomPct: 22 },
+  Snapchat: { topPct: 8, bottomPct: 16 },
+  Pinterest: { topPct: 6, bottomPct: 12 },
 };
 
 export type Criterion = {
@@ -96,3 +143,236 @@ export type PlatformScore = {
   failedChecks: number;
   criteria: Criterion[];
 };
+
+// ---------------------------------------------------------------------
+// Per-placement rules
+// ---------------------------------------------------------------------
+
+// Per-placement pacing rules. These are working approximations of each
+// platform's own published creative guidance (TikTok and Meta document hook
+// timing and length most precisely; the others are looser), not official
+// specs — platforms revise them, so treat them as defaults to tune.
+//
+// Hook window: how fast something has to land before a viewer swipes.
+// TikTok's own guidance puts the deciding window around the first ~3s; Meta's
+// Reels/Stories hooks need to land faster (0.5-1.5s per Meta's playbook)
+// because they autoplay into a denser feed — 2s is a workable middle without
+// being unmeasurably tight against 1-2s frame sampling. Feed autoplays muted
+// and is judged on a 3s view, so it gets the longer window.
+export const HOOK_WINDOW_SECONDS: Record<Platform, number> = {
+  TikTok: 3,
+  Meta: 2,
+  "Meta Stories": 2,
+  "Meta Feed": 3,
+  "YouTube Shorts": 3,
+  Snapchat: 2,
+  Pinterest: 3,
+};
+
+// Duration: TikTok performs best short and direct-response-paced (9-15s
+// optimal, outer sweet spot around 21-34s); Meta's Reels and Feed reward
+// longer, up to 30-60s, while a Story card runs 15s. Snapchat favours very
+// short; Pinterest recommends 6-15s.
+export const DURATION_THRESHOLDS: Record<Platform, { passSeconds: number; partialSeconds: number }> = {
+  TikTok: { passSeconds: 15, partialSeconds: 34 },
+  Meta: { passSeconds: 30, partialSeconds: 60 },
+  "Meta Stories": { passSeconds: 15, partialSeconds: 60 },
+  "Meta Feed": { passSeconds: 30, partialSeconds: 60 },
+  "YouTube Shorts": { passSeconds: 30, partialSeconds: 60 },
+  Snapchat: { passSeconds: 10, partialSeconds: 30 },
+  Pinterest: { passSeconds: 15, partialSeconds: 30 },
+};
+
+// The same product story is often cut roughly 2x faster on TikTok than the
+// equivalent Reels edit — TikTok's pacing expectation is tighter, and Feed
+// and Pinterest sit at the slower, scroll-and-linger end.
+export const CUT_PACE_THRESHOLDS: Record<Platform, { fastSeconds: number; moderateSeconds: number }> = {
+  TikTok: { fastSeconds: 2, moderateSeconds: 4 },
+  Meta: { fastSeconds: 3, moderateSeconds: 6 },
+  "Meta Stories": { fastSeconds: 3, moderateSeconds: 6 },
+  "Meta Feed": { fastSeconds: 4, moderateSeconds: 8 },
+  "YouTube Shorts": { fastSeconds: 3, moderateSeconds: 6 },
+  Snapchat: { fastSeconds: 2, moderateSeconds: 4 },
+  Pinterest: { fastSeconds: 4, moderateSeconds: 8 },
+};
+
+// Aspect ratios each placement accepts, per format. The first entry is the
+// preferred one, named in the evidence. TikTok and Meta Reels keep the ratios
+// Signal has always checked (9:16 video, 4:5 static).
+const R_9_16 = { ratio: 9 / 16, label: "9:16" };
+const R_4_5 = { ratio: 4 / 5, label: "4:5" };
+const R_1_1 = { ratio: 1, label: "1:1" };
+const R_2_3 = { ratio: 2 / 3, label: "2:3" };
+export const ASPECT_TARGETS: Record<Platform, Record<Format, { ratio: number; label: string }[]>> = {
+  TikTok: { video: [R_9_16], static: [R_4_5] },
+  Meta: { video: [R_9_16], static: [R_4_5] },
+  "Meta Stories": { video: [R_9_16], static: [R_9_16] },
+  "Meta Feed": { video: [R_4_5, R_1_1], static: [R_4_5, R_1_1] },
+  "YouTube Shorts": { video: [R_9_16], static: [R_9_16] },
+  Snapchat: { video: [R_9_16], static: [R_9_16] },
+  Pinterest: { video: [R_2_3, R_4_5, R_1_1, R_9_16], static: [R_2_3, R_4_5, R_1_1] },
+};
+
+// ---------------------------------------------------------------------
+// Beats, momentum and the fix plan
+// ---------------------------------------------------------------------
+
+export const BEAT_NAMES = ["Hook", "Problem", "Demonstration", "Proof", "Offer", "Call to action"] as const;
+
+// One stretch of a video ad doing one job, scored on how well it does it.
+// Times are seconds from the start; beats run back to back across the whole
+// runtime (the pipeline normalises whatever the model returns to that).
+export type Beat = {
+  name: string;
+  start: number;
+  end: number;
+  score: number;
+  summary: string;
+};
+
+// Signal's read of how well each sampled moment holds a viewer who has
+// watched up to that point. A judgement from the frames, NOT measured
+// retention — the UI says so wherever it's drawn.
+export type MomentumPoint = { t: number; momentum: number };
+
+export type FixChange = { target: string; instruction: string };
+
+// Concrete edits plus ready-to-test copy, produced alongside the top fix.
+// For statics, hookLines are headline options and changes target layout
+// elements rather than beats.
+export type FixPlan = {
+  changes: FixChange[];
+  hookLines: string[];
+  ctaLines: string[];
+};
+
+const VERDICT_WEIGHT: Record<Verdict, number> = { pass: 1, partial: 0.5, fail: 0 };
+
+// The same weighted score the pipeline computes (pass = 1, partial = ½),
+// kept here so the report can re-run it on a hypothetical set of criteria.
+export function scoreOfCriteria(criteria: Pick<Criterion, "verdict">[]): number {
+  if (criteria.length === 0) return 0;
+  const total = criteria.reduce((sum, c) => sum + VERDICT_WEIGHT[c.verdict], 0);
+  return Math.round((total / criteria.length) * 100);
+}
+
+// What the score would be if the named criteria were fixed. Only counts
+// criteria that exist and aren't already passing — so the result is honest
+// about how much one fix is really worth — and returns null when the fix
+// names nothing that would change the score.
+export function projectScore(
+  criteria: Criterion[],
+  fixed: string[]
+): { projected: number; flipped: string[] } | null {
+  const wanted = new Set(fixed.map((n) => n.trim().toLowerCase()));
+  const flipped: string[] = [];
+  const next = criteria.map((c) => {
+    if (c.verdict !== "pass" && wanted.has(c.name.trim().toLowerCase())) {
+      flipped.push(c.name);
+      return { ...c, verdict: "pass" as Verdict };
+    }
+    return c;
+  });
+  if (flipped.length === 0) return null;
+  return { projected: scoreOfCriteria(next), flipped };
+}
+
+// ---------------------------------------------------------------------
+// Placement readiness
+// ---------------------------------------------------------------------
+
+// The criteria whose verdict depends on which placement an ad runs on — every
+// other criterion is judged once and is identical everywhere, so it can't be
+// a reason one placement needs a different edit from another.
+const PLACEMENT_CRITERIA = new Set([
+  "Aspect ratio",
+  "Duration",
+  "Cut frequency vs platform pacing",
+  "Hook window audio onset",
+  "Hook window motion detected",
+  "Hook window face detected",
+  "Hook window text on screen",
+  "Message clarity in hook window",
+  "Safe-zone overlap across full runtime",
+  "Safe-zone overlap",
+]);
+
+export type PlacementIssue = {
+  criterion: string;
+  verdict: "partial" | "fail";
+  // What to change, specific to this placement.
+  action: string;
+};
+
+export type PlacementReadiness = {
+  platform: Platform;
+  score: number;
+  issues: PlacementIssue[];
+};
+
+function actionFor(criterion: string, verdict: "partial" | "fail", platform: Platform, format: Format, durationSeconds?: number): string {
+  const label = PLATFORM_LABEL[platform];
+  // A hook element that lands inside the window but late is a "partial": the
+  // ask is to bring it forward, to the first half of the window. A "fail"
+  // means it misses the window or never appears.
+  const window = HOOK_WINDOW_SECONDS[platform];
+  const hookWhen = verdict === "partial" ? `earlier — aim for the first ${window / 2}s` : `inside the first ${window}s`;
+  switch (criterion) {
+    case "Aspect ratio": {
+      const accepted = ASPECT_TARGETS[platform][format];
+      const wanted = accepted.length === 1 ? accepted[0].label : `${accepted[0].label} (or ${accepted.slice(1).map((t) => t.label).join(", ")})`;
+      return `Re-export at ${wanted} for ${label}.`;
+    }
+    case "Duration": {
+      const { passSeconds } = DURATION_THRESHOLDS[platform];
+      const now = durationSeconds ? ` (it runs ${Math.round(durationSeconds)}s)` : "";
+      return `Cut a version of ${passSeconds}s or less for ${label}${now}.`;
+    }
+    case "Cut frequency vs platform pacing": {
+      const { fastSeconds } = CUT_PACE_THRESHOLDS[platform];
+      return `Tighten the edit: ${label} favours a cut every ${fastSeconds}s or faster.`;
+    }
+    case "Hook window audio onset":
+      return `Start the audio ${hookWhen} on ${label}.`;
+    case "Hook window motion detected":
+      return `Get visible motion on screen ${hookWhen} on ${label}.`;
+    case "Hook window face detected":
+      return `Bring a face in ${hookWhen} on ${label}.`;
+    case "Hook window text on screen":
+      return `Put text on screen ${hookWhen} on ${label}.`;
+    case "Message clarity in hook window":
+      return `Make the core message clear ${hookWhen} on ${label}.`;
+    default: {
+      const { topPct, bottomPct } = SAFE_ZONE_THRESHOLDS[platform];
+      return `Keep text, logo and product at least ${topPct}% from the top and ${bottomPct}% from the bottom — the interface covers the rest on ${label}.`;
+    }
+  }
+}
+
+// For each placement an asset was scored on: what, specifically, would have
+// to change for it to run there. Built only from the placement-dependent
+// criteria, so what it reports is a real difference between placements, not
+// the shared issues that follow the ad everywhere. Placements with an empty
+// criteria list are stale (scored before the current criteria set) and are
+// skipped rather than reported as ready.
+export function placementReadiness(
+  results: { platform: Platform; score: number; criteria: Criterion[] }[],
+  format: Format,
+  durationSeconds?: number
+): PlacementReadiness[] {
+  return results
+    .filter((r) => r.criteria.length > 0)
+    .map((r) => ({
+      platform: r.platform,
+      score: r.score,
+      issues: r.criteria
+        .filter((c) => PLACEMENT_CRITERIA.has(c.name) && c.verdict !== "pass")
+        .map((c) => ({
+          criterion: c.name === "Safe-zone overlap across full runtime" ? "Safe zone" : c.name === "Safe-zone overlap" ? "Safe zone" : c.name,
+          verdict: c.verdict as "partial" | "fail",
+          action: actionFor(c.name, c.verdict as "partial" | "fail", r.platform, format, durationSeconds),
+        }))
+        // Fails before partials, so the thing that blocks a placement leads.
+        .sort((a, b) => (a.verdict === b.verdict ? 0 : a.verdict === "fail" ? -1 : 1)),
+    }));
+}

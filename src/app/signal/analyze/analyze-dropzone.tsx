@@ -4,12 +4,14 @@ import { useEffect, useRef, useState, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import type { Platform } from "../data";
+import { PLATFORM_GROUPS, PLATFORM_LABEL, type Platform } from "../data";
 import { Button, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
 
-type Target = "TikTok" | "Meta" | "Both";
-const TARGET_PLATFORMS: Record<Target, Platform[]> = { TikTok: ["TikTok"], Meta: ["Meta"], Both: ["TikTok", "Meta"] };
+// Which placement chips show under each platform name in the picker — Meta
+// splits into Reels / Stories / Feed because each has different UI chrome,
+// pacing and accepted ratios; everything else is a single surface.
+const CHIP_LABEL: Partial<Record<Platform, string>> = { Meta: "Reels", "Meta Stories": "Stories", "Meta Feed": "Feed" };
 
 type QueueItem = {
   id: string;
@@ -194,8 +196,13 @@ export function AnalyzeDropzone() {
   const [dragOver, setDragOver] = useState(false);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [running, setRunning] = useState(false);
-  const [target, setTarget] = useState<Target>("Meta");
-  const platforms = TARGET_PLATFORMS[target];
+  // Ordered: the first placement picked is the primary one (its score is the
+  // headline number in the library); the rest are scored alongside it from the
+  // same analysis at no extra cost.
+  const [platforms, setPlatforms] = useState<Platform[]>(["Meta"]);
+  function togglePlatform(p: Platform) {
+    setPlatforms((prev) => (prev.includes(p) ? (prev.length > 1 ? prev.filter((x) => x !== p) : prev) : [...prev, p]));
+  }
   const [scorecardSort, setScorecardSort] = useState<ScorecardSort>("score");
   const inputRef = useRef<HTMLInputElement>(null);
   const isBatch = queue.length > 1;
@@ -265,18 +272,47 @@ export function AnalyzeDropzone() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
       {idle && (
-        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 14 }}>
-          <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>Where will this run?</span>
-          <Segmented
-            label="Where will this run?"
-            value={target}
-            onChange={setTarget}
-            options={[
-              { value: "TikTok", label: "TikTok" },
-              { value: "Meta", label: "Meta" },
-              { value: "Both", label: "Both" },
-            ]}
-          />
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>Where will this run? Pick every placement — each one is scored against its own rules.</span>
+          <div role="group" aria-label="Where will this run?" style={{ display: "flex", flexWrap: "wrap", gap: 18 }}>
+            {PLATFORM_GROUPS.map((group) => (
+              <div key={group.name} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <Mono className={s.cardLabel} style={{ fontSize: 9 }}>
+                  {group.name}
+                </Mono>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {group.targets.map((p) => {
+                    const on = platforms.includes(p);
+                    const isPrimary = platforms[0] === p;
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={on}
+                        onClick={() => togglePlatform(p)}
+                        title={isPrimary && platforms.length > 1 ? "Primary — its score is the headline number" : PLATFORM_LABEL[p]}
+                        style={{
+                          padding: "8px 14px",
+                          borderRadius: 999,
+                          border: `1px solid ${on ? "var(--ws-accent)" : "var(--ws-hairline-strong)"}`,
+                          background: on ? "var(--ws-accent)" : "var(--ws-surface)",
+                          color: on ? "var(--ws-accent-ink)" : "var(--ws-ink)",
+                          font: "inherit",
+                          fontSize: 13,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {CHIP_LABEL[p] ?? PLATFORM_LABEL[p]}
+                        {isPrimary && platforms.length > 1 ? " ·1" : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

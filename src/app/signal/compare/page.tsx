@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PLATFORM_LABEL } from "../data";
 import { getAssetDetail, getLibrary } from "../live-data";
 import { AssetPicker, ExportCompareButton, SwapButton } from "./compare-controls";
 import { AppMain, Button, Card, Chip, PageHeader, appStyles as s, statusEmoji, type StatusKind } from "@/components/app/ui";
@@ -109,7 +110,7 @@ export default async function ComparePage(props: PageProps<"/signal/compare">) {
                     <span style={{ color: "var(--ws-ink-45)" }}>/100</span>
                   </div>
                   <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>
-                    {d.asset.format === "video" ? "9:16 video" : "Static"} · {d.asset.platforms.join(" + ")}
+                    {d.asset.format === "video" ? "9:16 video" : "Static"} · {d.asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")}
                   </span>
                 </div>
               </div>

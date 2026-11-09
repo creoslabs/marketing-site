@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Asset, Criterion, Platform, PlatformScore, VideoFinding } from "../../data";
+import type { Asset, Beat, Criterion, FixPlan, MomentumPoint, Platform, PlatformScore, VideoFinding } from "../../data";
+import { PLATFORM_LABEL, placementReadiness } from "../../data";
+import type { VersionStep } from "../../live-data";
+import { BeatTimeline, FixPlanCard, PlacementCard, VersionTrail } from "./report-depth";
 import { SAFE_ZONE_THRESHOLDS } from "../../data";
 import { useCountUp, useRevealed } from "./score-reveal";
 import type { PdfReportData } from "./report-pdf";
@@ -39,6 +42,10 @@ export function VideoReport({
   durationSeconds,
   previousVersion,
   nextVersion,
+  versionTrail,
+  beats,
+  momentum,
+  fixPlan,
 }: {
   asset: Asset;
   criteria: Criterion[];
@@ -51,6 +58,10 @@ export function VideoReport({
   durationSeconds?: number;
   previousVersion?: VersionLink;
   nextVersion?: VersionLink;
+  versionTrail: VersionStep[];
+  beats: Beat[];
+  momentum: MomentumPoint[];
+  fixPlan: FixPlan | null;
 }) {
   const duration = Math.max(1, Math.round(durationSeconds ?? 18));
   const [t, setT] = useState(0);
@@ -85,6 +96,10 @@ export function VideoReport({
   const isStalePlatform = selectedPlatform !== asset.platforms[0] && !altPlatform;
   const activeScore = altPlatform ? altPlatform.score : asset.score;
   const displayCriteria = altPlatform ? altPlatform.criteria : criteria;
+  const placements = placementReadiness(
+    [{ platform: asset.platforms[0], score: asset.score, criteria }, ...platformScores.map((p) => ({ platform: p.platform, score: p.score, criteria: p.criteria }))],
+    "video", durationSeconds
+  );
   const PLAYER_HEIGHT = 520;
   const zone = SAFE_ZONE_THRESHOLDS[selectedPlatform];
   const inViolation = findings.some((f) => f.failure && f.criterion.toLowerCase().includes("safe-zone") && Math.abs(f.t - t) <= 1);
@@ -113,6 +128,7 @@ export function VideoReport({
   return (
     <AppMain>
       <ReportHeader asset={asset} pdfData={pdfData} previousVersion={previousVersion} nextVersion={nextVersion} />
+      <VersionTrail steps={versionTrail} />
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
         {/* Player */}
@@ -135,7 +151,7 @@ export function VideoReport({
               <span className={cx(s.mono, s.tileChip)}>
                 {formatTime(t)} / {formatTime(duration)}
               </span>
-              <span className={cx(s.mono, s.tileLabel)}>Safe zone · {selectedPlatform}</span>
+              <span className={cx(s.mono, s.tileLabel)}>Safe zone · {PLATFORM_LABEL[selectedPlatform]}</span>
               {inViolation && (
                 <span className={cx(s.mono, s.tileChip)} style={{ top: "auto", bottom: 10, background: "var(--ws-warn)", color: "var(--ws-warn-ink)" }}>
                   Outside safe zone
@@ -176,7 +192,7 @@ export function VideoReport({
             revealed={revealed}
             stale={
               isStalePlatform
-                ? `${selectedPlatform} hasn’t been scored with the current criteria yet — showing ${asset.platforms[0]}’s result instead. Upload a revision to refresh it.`
+                ? `${PLATFORM_LABEL[selectedPlatform]} hasn’t been scored with the current criteria yet — showing ${PLATFORM_LABEL[asset.platforms[0]]}’s result instead. Upload a revision to refresh it.`
                 : null
             }
           />
@@ -219,6 +235,10 @@ export function VideoReport({
             </div>
           </div>
 
+          <BeatTimeline beats={beats} momentum={momentum} duration={duration} t={t} onSeek={seekTo} />
+
+          <PlacementCard placements={placements} />
+
           <TierList title="Tier 1 · structural" criteria={tier1} />
           <TierList title="Tier 2 · contextual" criteria={tier2} />
         </div>
@@ -226,6 +246,7 @@ export function VideoReport({
         {/* Findings */}
         <div style={{ flex: "1 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
           <TopFixCard topFix={topFix} />
+          <FixPlanCard fixPlan={fixPlan} topFix={topFix} criteria={displayCriteria} format="video" />
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <FindingsHeader title="Findings · timestamped" hint="Click to jump" />
             {findings.map((finding) => {

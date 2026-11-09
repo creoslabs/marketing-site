@@ -1,0 +1,506 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #0b0b0a;
+      font-family: Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      color: #f2f0ea;
+    }
+    .ap-mono {
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+    .ap-disp {
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: -0.045em;
+      line-height: 0.92;
+      white-space: nowrap;
+    }
+    #ap-spot {
+      position: absolute;
+      left: 40px;
+      top: 398px;
+      width: 1000px;
+      height: 1000px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 50%, rgba(255, 238, 215, 0.13) 0%, rgba(255, 238, 215, 0.05) 38%, rgba(255, 238, 215, 0) 68%);
+    }
+
+    /* ---- the ad (same object as the hook, same state at the seam) ---- */
+    .ad {
+      position: absolute;
+      width: 380px;
+      height: 676px;
+      border-radius: 52px;
+      overflow: hidden;
+      background: linear-gradient(165deg, #f8e1cf 0%, #ecb99f 100%);
+      box-shadow: 0 2px 0 rgba(255, 255, 255, 0.5) inset, 0 50px 90px rgba(11, 11, 10, 0.34), 0 14px 28px rgba(11, 11, 10, 0.2);
+      transform-origin: 0 0;
+      color: #0b0b0a;
+    }
+    .ad-pain {
+      position: absolute;
+      left: 38px;
+      top: 46px;
+      font-size: 60px;
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .ad-bottle {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 150px;
+      text-align: center;
+      font-size: 236px;
+      line-height: 1;
+    }
+    .ad-cta {
+      position: absolute;
+      height: 66px;
+      border-radius: 33px;
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }
+    .ad-cta.a { left: 36px; top: 484px; width: 230px; background: #0b0b0a; color: #f2f0ea; }
+    .ad-cta.b { left: 118px; top: 528px; width: 246px; background: #e5483a; color: #ffffff; }
+    .ad-bar {
+      position: absolute;
+      left: 28px;
+      right: 28px;
+      top: 628px;
+      height: 8px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.55);
+      overflow: hidden;
+    }
+    .ad-bar i {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 92%;
+      background: #ffffff;
+    }
+    #ap-tile {
+      left: 350px;
+      top: 560px;
+      z-index: 6;
+    }
+
+    /* ---- title ---- */
+    #ap-title {
+      position: absolute;
+      left: 90px;
+      top: 172px;
+      width: 900px;
+      font-size: 176px;
+    }
+    #ap-title .ch {
+      display: inline-block;
+      opacity: 0;
+    }
+
+    /* ---- the report document (camera pans through it) ---- */
+    #ap-doc {
+      position: absolute;
+      left: 60px;
+      top: 360px;
+      width: 960px;
+      height: 1500px;
+      border-radius: 56px;
+      background: #151513;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+      opacity: 0;
+    }
+    #ap-name {
+      position: absolute;
+      left: 196px;
+      top: 34px;
+      font-size: 52px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      white-space: nowrap;
+      opacity: 0;
+    }
+    #ap-sub {
+      position: absolute;
+      left: 196px;
+      top: 104px;
+      font-size: 30px;
+      color: #9a978f;
+      white-space: nowrap;
+      opacity: 0;
+    }
+    .ap-chip {
+      position: absolute;
+      left: 196px;
+      top: 156px;
+      height: 54px;
+      padding: 0 24px;
+      border-radius: 27px;
+      background: #1c1b19;
+      box-shadow: inset 0 0 0 1px #2a2925;
+      display: flex;
+      align-items: center;
+      font-size: 28px;
+      opacity: 0;
+    }
+    #ap-barwrap {
+      position: absolute;
+      left: 196px;
+      top: 238px;
+      width: 740px;
+      height: 14px;
+      border-radius: 7px;
+      background: #2a2925;
+      overflow: hidden;
+      opacity: 0;
+    }
+    #ap-barfill {
+      position: absolute;
+      inset: 0;
+      background: #f2f0ea;
+      transform-origin: 0 0;
+    }
+    #ap-ring {
+      position: absolute;
+      left: 310px;
+      top: 370px;
+      width: 340px;
+      height: 340px;
+      opacity: 0;
+    }
+    #ap-ring svg {
+      position: absolute;
+      inset: 0;
+    }
+    #ap-score {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 92px;
+      text-align: center;
+      font-size: 156px;
+      font-weight: 700;
+      letter-spacing: -0.05em;
+      line-height: 1;
+    }
+    #ap-of {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 252px;
+      text-align: center;
+      font-size: 34px;
+      color: #9a978f;
+    }
+    #ap-pills {
+      position: absolute;
+      left: 165px;
+      top: 770px;
+      display: flex;
+      gap: 12px;
+    }
+    .ap-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      height: 70px;
+      padding: 0 24px;
+      border-radius: 35px;
+      background: #1c1b19;
+      box-shadow: inset 0 0 0 1px #2a2925;
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      opacity: 0;
+      white-space: nowrap;
+    }
+    .ap-pill.fail {
+      background: #2a1712;
+      color: #ff7a59;
+      box-shadow: inset 0 0 0 1px #4a2a1f;
+    }
+    .ap-row {
+      position: absolute;
+      left: 24px;
+      width: 912px;
+      height: 100px;
+      border-radius: 28px;
+      background: #1c1b19;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+      opacity: 0;
+      transform-origin: 50% 50%;
+    }
+    .ap-row .em { position: absolute; left: 30px; top: 24px; font-size: 52px; line-height: 1; }
+    .ap-row .t {
+      position: absolute;
+      left: 110px;
+      top: 12px;
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+    }
+    .ap-row .n { position: absolute; left: 110px; top: 58px; font-size: 28px; color: #9a978f; white-space: nowrap; }
+    .ap-row .v { position: absolute; right: 30px; top: 35px; font-size: 26px; color: #b9b6ae; }
+    .ap-row.fail { background: #1f1410; box-shadow: inset 0 0 0 2px #4a2a1f; }
+    .ap-row.fail .v { color: #ff7a59; }
+    #ap-r1 { top: 900px; }
+    #ap-r2 { top: 1008px; }
+    #ap-r3 { top: 1116px; }
+    #ap-r4 { top: 1224px; }
+
+    /* ---- the evidence: the ad again, the fail on the ad itself, then the fix ---- */
+    #ev-tile {
+      left: 316px;
+      top: 506px;
+      opacity: 0;
+      z-index: 5;
+    }
+    #ev-box {
+      position: absolute;
+      left: 18px;
+      top: 470px;
+      width: 346px;
+      height: 144px;
+      border-radius: 36px;
+      border: 4px solid #d62d20;
+      opacity: 0;
+    }
+    #ev-mark {
+      position: absolute;
+      left: 287px;
+      top: 623px;
+      width: 65px;
+      height: 20px;
+      border-radius: 6px;
+      background: repeating-linear-gradient(135deg, #d62d20 0 8px, #ff7a59 8px 16px);
+      opacity: 0;
+    }
+    #ev-h1,
+    #ev-h2 {
+      position: absolute;
+      left: 90px;
+      top: 188px;
+      width: 900px;
+    }
+    #ev-h1 { font-size: 94px; }
+    #ev-h2 { font-size: 118px; }
+    #ev-h1 .w,
+    #ev-h2 .w {
+      display: inline-block;
+      opacity: 0;
+      margin-right: 0.2em;
+    }
+    #ev-h1 .w.er { color: #ff7a59; }
+    #ev-beat {
+      position: absolute;
+      left: 600px;
+      top: 470px;
+      height: 58px;
+      padding: 0 26px;
+      border-radius: 29px;
+      background: #f2f0ea;
+      color: #0b0b0a;
+      font-size: 28px;
+      display: flex;
+      align-items: center;
+      opacity: 0;
+      z-index: 8;
+    }
+
+    /* ---- hero numeral that hands off to the payoff scene ---- */
+    #ap-82 {
+      position: absolute;
+      left: 0;
+      width: 1080px;
+      top: 380px;
+      text-align: center;
+      font-size: 520px;
+      line-height: 1;
+      opacity: 0;
+    }
+    #ap-82of {
+      position: absolute;
+      left: 0;
+      width: 1080px;
+      top: 910px;
+      text-align: center;
+      font-size: 56px;
+      color: #9a978f;
+      opacity: 0;
+    }
+  </style>
+
+  <div id="root" data-composition-id="app" data-width="1080" data-height="1920">
+    <div id="ap-spot"></div>
+
+    <div id="ap-title" class="ap-disp"><span class="ch">S</span><span class="ch">I</span><span class="ch">G</span><span class="ch">N</span><span class="ch">A</span><span class="ch">L</span></div>
+
+    <div id="ap-doc">
+      <div id="ap-name">serum_15s.mp4</div>
+      <div id="ap-sub">9:16 · before launch</div>
+      <div id="ap-chipa" class="ap-chip">Analysing…</div>
+      <div id="ap-chipb" class="ap-chip">✅ Done</div>
+      <div id="ap-barwrap"><div id="ap-barfill"></div></div>
+
+      <div id="ap-ring" data-layout-allow-occlusion data-layout-allow-overlap>
+        <svg viewBox="0 0 340 340" aria-hidden="true">
+          <circle cx="170" cy="170" r="150" fill="none" stroke="#2a2925" stroke-width="26" />
+          <circle id="ap-arc" cx="170" cy="170" r="150" fill="none" stroke="#ffd60a" stroke-width="26" stroke-linecap="round" transform="rotate(-90 170 170)" stroke-dasharray="942.5" stroke-dashoffset="942.5" />
+        </svg>
+        <div id="ap-score">0</div>
+        <div id="ap-of" class="ap-mono">/100</div>
+      </div>
+      <div id="ap-pills" data-layout-allow-occlusion data-layout-allow-overlap>
+        <span id="ap-p1" class="ap-pill"><span>✅</span>6 pass</span>
+        <span id="ap-p2" class="ap-pill"><span>⚠️</span>2 partial</span>
+        <span id="ap-p3" class="ap-pill fail"><span>❌</span>1 fail</span>
+      </div>
+
+      <div id="ap-r1" class="ap-row" data-layout-allow-occlusion data-layout-allow-overlap>
+        <span class="em">✅</span><span class="t">Hook lands in the first 1.5 s</span><span class="n">Lands at 1.2 s</span><span class="v ap-mono">Pass</span>
+      </div>
+      <div id="ap-r2" class="ap-row" data-layout-allow-occlusion data-layout-allow-overlap>
+        <span class="em">✅</span><span class="t">Pain named on screen</span><span class="n">Text overlay in frame one</span><span class="v ap-mono">Pass</span>
+      </div>
+      <div id="ap-r3" class="ap-row" data-layout-allow-occlusion data-layout-allow-overlap>
+        <span class="em">⚠️</span><span class="t">Face or product in the first frame</span><span class="n">Face enters at 0.8 s</span><span class="v ap-mono">Partial</span>
+      </div>
+      <div id="ap-r4" class="ap-row fail" data-layout-allow-occlusion data-layout-allow-overlap>
+        <span class="em">❌</span><span class="t">One clear CTA</span><span class="n">Two offers in the last 3 s</span><span class="v ap-mono">Fail</span>
+      </div>
+    </div>
+
+    <div id="ap-tile" class="ad" data-layout-ignore>
+      <div class="ad-pain">Dry skin?</div>
+      <div class="ad-bottle">🧴</div>
+      <div class="ad-cta a" data-layout-allow-occlusion data-layout-allow-overlap>Shop now</div>
+      <div class="ad-cta b" data-layout-allow-overlap>50% off today</div>
+      <div class="ad-bar"><i></i></div>
+    </div>
+
+    <div id="ev-h1" class="ap-disp" data-layout-allow-occlusion data-layout-allow-overlap>
+      <div><span class="w er">Two</span><span class="w er">offers</span></div>
+      <div><span class="w">in</span><span class="w">the</span><span class="w">last</span><span class="w">3</span><span class="w">s</span></div>
+    </div>
+    <div id="ev-h2" class="ap-disp" data-layout-allow-occlusion data-layout-allow-overlap>
+      <div><span class="w">→</span><span class="w">One</span><span class="w">clear</span></div>
+      <div><span class="w">CTA</span></div>
+    </div>
+    <div id="ev-tile" class="ad">
+      <div class="ad-pain">Dry skin?</div>
+      <div class="ad-bottle">🧴</div>
+      <div id="ev-ctaa" class="ad-cta a" data-layout-allow-occlusion data-layout-allow-overlap>Shop now</div>
+      <div id="ev-ctab" class="ad-cta b" data-layout-allow-overlap>50% off today</div>
+      <div class="ad-bar"><i></i></div>
+      <div id="ev-mark"></div>
+      <div id="ev-box"></div>
+    </div>
+    <div id="ev-beat" class="ap-mono">Beat 12–15 s</div>
+
+    <div id="ap-82" class="ap-disp" data-layout-allow-occlusion data-layout-allow-overlap>82</div>
+    <div id="ap-82of" class="ap-mono" data-layout-allow-occlusion data-layout-allow-overlap>/100</div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const seen = new Set();
+    // First authored tween on a target keeps immediateRender; later ones don't, so seeking
+    // before they run leaves the earliest "from" state in place.
+    function ft(target, from, to, at) {
+      const later = seen.has(target);
+      seen.add(target);
+      return tl.fromTo(target, from, later ? { ...to, immediateRender: false } : to, at);
+    }
+    const blurIn = { opacity: 0, filter: "blur(8px)" };
+    const blurOn = { opacity: 1, filter: "blur(0px)" };
+    const blurOut = { opacity: 0, filter: "blur(8px)" };
+
+    gsap.set("#ev-tile", { scale: 1.18, transformOrigin: "0 0" });
+
+    // The report card grows with its content instead of sitting there empty:
+    // top strip first, then the score area, then the rest as the camera pans.
+    const CLIP = (b) => `inset(0px 0px ${b}px 0px round 56px)`;
+    ft("#ap-doc", { clipPath: CLIP(1180) }, { clipPath: CLIP(560), duration: 0.5, ease: "power3.out" }, 2.4);
+    ft("#ap-doc", { clipPath: CLIP(560) }, { clipPath: CLIP(0), duration: 0.6, ease: "power2.inOut" }, 4.8);
+
+    // ---- 0 - 1.2 s: the ad flies into the report; the product is named
+    ft("#ap-spot", { opacity: 1 }, { opacity: 0, duration: 0.5, ease: "power2.inOut" }, 0.3);
+    ft("#ap-title .ch", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, stagger: 0.08, ease: "power2.out" }, 0.1);
+    ft("#ap-doc", { opacity: 0, scale: 0.95, filter: "blur(10px)", transformOrigin: "50% 40%" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.55, ease: "power3.out" }, 0.35);
+    ft("#ap-tile", { x: 0, y: 0, scale: 1 }, { x: -266, y: -176, scale: 0.385, duration: 0.75, ease: "power3.inOut" }, 0.45);
+
+    // ---- upload (1.25 - 2.4 s)
+    ft("#ap-name", blurIn, { ...blurOn, duration: 0.25, ease: "power2.out" }, 1.25);
+    ft("#ap-sub", blurIn, { ...blurOn, duration: 0.25, ease: "power2.out" }, 1.35);
+    ft("#ap-chipa", blurIn, { ...blurOn, duration: 0.2, ease: "power2.out" }, 1.45);
+    ft("#ap-barwrap", { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "power2.out" }, 1.45);
+    ft("#ap-barfill", { scaleX: 0 }, { scaleX: 1, duration: 0.85, ease: "power2.inOut" }, 1.5);
+    ft("#ap-chipa", { opacity: 1 }, { opacity: 0, duration: 0.12, ease: "power2.in" }, 2.4);
+    ft("#ap-chipb", blurIn, { ...blurOn, duration: 0.2, ease: "power2.out" }, 2.4);
+
+    // ---- score (2.6 - 4.1 s): the ring fills while the number counts up to 82
+    const sc = { v: 0 };
+    ft("#ap-ring", { opacity: 0, scale: 0.9, filter: "blur(8px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.3, ease: "power3.out" }, 2.6);
+    ft("#ap-arc", { attr: { "stroke-dashoffset": 942.5 } }, { attr: { "stroke-dashoffset": 942.5 * (1 - 0.82) }, duration: 1.45, ease: "power2.out" }, 2.7);
+    ft(sc, { v: 0 }, { v: 82, duration: 1.45, ease: "power2.out", onUpdate: () => { document.getElementById("ap-score").textContent = String(Math.round(sc.v)); } }, 2.7);
+    ft("#ap-p1", blurIn, { ...blurOn, duration: 0.15, ease: "power2.out" }, 4.2);
+    ft("#ap-p2", blurIn, { ...blurOn, duration: 0.15, ease: "power2.out" }, 4.35);
+    ft("#ap-p3", blurIn, { ...blurOn, duration: 0.15, ease: "power2.out" }, 4.5);
+
+    // ---- the camera pans down the report (4.75 - 5.5 s); the title leaves first
+    ft("#ap-title", { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(12px)", duration: 0.2, ease: "power2.in" }, 4.65);
+    ft("#ap-doc", { y: 0 }, { y: -420, duration: 0.75, ease: "power2.inOut" }, 4.8);
+    // the asset row scrolls out of frame; fade it as it goes rather than leave it cut off at the edge
+    ["#ap-name", "#ap-sub", "#ap-chipb", "#ap-barwrap"].forEach((sel) => ft(sel, { opacity: 1 }, { opacity: 0, duration: 0.3, ease: "power2.in" }, 4.8));
+    ft("#ap-tile", { y: -176 }, { y: -596, duration: 0.75, ease: "power2.inOut" }, 4.8);
+    ft("#ap-r1", blurIn, { ...blurOn, duration: 0.18, ease: "power2.out" }, 5.4);
+    ft("#ap-r2", blurIn, { ...blurOn, duration: 0.18, ease: "power2.out" }, 5.65);
+    ft("#ap-r3", blurIn, { ...blurOn, duration: 0.18, ease: "power2.out" }, 5.9);
+
+    // ---- the fail slams in; the others step back (6.4 - 7.4 s)
+    ["#ap-r1", "#ap-r2", "#ap-r3"].forEach((sel) => ft(sel, { opacity: 1 }, { opacity: 0.3, duration: 0.2, ease: "power2.out" }, 6.4));
+    ft("#ap-r4", { opacity: 0, scale: 1.1, filter: "blur(8px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.3, ease: "power3.out" }, 6.5);
+
+    // ---- the report gives way to the ad itself (7.45 - 7.9 s): the evidence
+    ft("#ap-tile", { opacity: 1 }, { opacity: 0, duration: 0.3, ease: "power2.in" }, 4.8);
+    ft("#ap-doc", { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(10px)", duration: 0.2, ease: "power2.in" }, 7.4);
+    ft("#ev-tile", { opacity: 0, scale: 0.94, filter: "blur(10px)" }, { opacity: 1, scale: 1.18, filter: "blur(0px)", duration: 0.4, ease: "power3.out" }, 7.55);
+    ft("#ev-h1 .w", blurIn, { ...blurOn, duration: 0.15, stagger: 0.07, ease: "power2.out" }, 7.85);
+    ft("#ev-box", { opacity: 0, scale: 1.1 }, { opacity: 1, scale: 1, duration: 0.3, ease: "power3.out" }, 8.4);
+
+    // ---- the fix, shown on the ad (9.3 - 10.5 s)
+    ft("#ev-h1", { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(10px)", duration: 0.18, ease: "power2.in" }, 9.3);
+    ft("#ev-h2 .w", blurIn, { ...blurOn, duration: 0.15, stagger: 0.09, ease: "power2.out" }, 9.5);
+    ft("#ev-box", { opacity: 1 }, { opacity: 0, duration: 0.15, ease: "power2.in" }, 9.55);
+    ft("#ev-ctab", { opacity: 1, scale: 1, filter: "blur(0px)" }, { opacity: 0, scale: 0.6, filter: "blur(8px)", duration: 0.3, ease: "power3.in" }, 9.7);
+    ft("#ev-ctaa", { x: 0 }, { x: 39, duration: 0.4, ease: "power3.out" }, 9.85);
+    ft("#ev-mark", { opacity: 0, scaleY: 0.4 }, { opacity: 1, scaleY: 1, duration: 0.25, ease: "power3.out" }, 10.3);
+    ft("#ev-beat", { opacity: 0, scale: 0.9, filter: "blur(6px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.25, ease: "power3.out" }, 10.1);
+
+    // ---- hand-off (11.3 - 12.6 s): the ad leaves, the 82 stays and carries into the payoff
+    ["#ev-tile", "#ev-h2", "#ev-beat"].forEach((sel) => {
+      const base = sel === "#ev-tile" ? { opacity: 1, filter: "blur(0px)" } : { opacity: 1, filter: "blur(0px)" };
+      ft(sel, base, { opacity: 0, filter: "blur(10px)", duration: 0.2, ease: "power2.in" }, 11.5);
+    });
+    ft("#ap-82", blurIn, { ...blurOn, duration: 0.25, ease: "power2.out" }, 11.72);
+    ft("#ap-82of", blurIn, { ...blurOn, duration: 0.25, ease: "power2.out" }, 11.77);
+
+    window.__timelines["app"] = tl;
+  </script>
+</template>

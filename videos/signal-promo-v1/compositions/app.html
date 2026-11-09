@@ -1,0 +1,556 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #0b0b0a;
+      font-family: Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      color: #f2f0ea;
+    }
+    .ap-mono {
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+    .ap-disp {
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: -0.04em;
+      line-height: 0.92;
+      white-space: nowrap;
+    }
+
+    /* ---- the carried file card (same object and same state as the hook's last frame) ---- */
+    #ap-card {
+      position: absolute;
+      left: 90px;
+      top: 200px;
+      width: 900px;
+      height: 250px;
+      border-radius: 44px;
+      background: #ffffff;
+      transform-origin: 0 0;
+      color: #0b0b0a;
+      z-index: 5;
+    }
+    #ap-tile {
+      position: absolute;
+      left: 40px;
+      top: 40px;
+      width: 170px;
+      height: 170px;
+      border-radius: 36px;
+      background: #f2f0ea;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 104px;
+      line-height: 1;
+    }
+    #ap-name {
+      position: absolute;
+      left: 246px;
+      top: 44px;
+      font-size: 58px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    #ap-sub {
+      position: absolute;
+      left: 246px;
+      top: 120px;
+      font-size: 34px;
+      color: #55534d;
+      white-space: nowrap;
+    }
+    #ap-bar {
+      position: absolute;
+      left: 246px;
+      right: 44px;
+      top: 184px;
+      height: 16px;
+      border-radius: 8px;
+      background: #e6e3db;
+      overflow: hidden;
+    }
+    #ap-barfill {
+      position: absolute;
+      inset: 0;
+      background: #0b0b0a;
+      transform-origin: 0 0;
+    }
+
+    /* ---- title + dropzone ---- */
+    #ap-title {
+      position: absolute;
+      left: 90px;
+      top: 190px;
+      width: 900px;
+      font-size: 214px;
+    }
+    #ap-title .ch {
+      display: inline-block;
+      opacity: 0;
+    }
+    #ap-dz {
+      position: absolute;
+      left: 90px;
+      top: 600px;
+      width: 900px;
+      height: 640px;
+      border-radius: 52px;
+      border: 6px dashed #3a3934;
+      opacity: 0;
+    }
+
+    /* ---- the report panel ---- */
+    #ap-panel {
+      position: absolute;
+      left: 90px;
+      top: 380px;
+      width: 900px;
+      height: 900px;
+      border-radius: 52px;
+      background: #151513;
+      border: 2px solid #2a2925;
+      opacity: 0;
+    }
+    #ap-ring {
+      position: absolute;
+      left: 370px;
+      top: 710px;
+      width: 340px;
+      height: 340px;
+      opacity: 0;
+      transform-origin: 50% 50%;
+    }
+    #ap-ring svg {
+      position: absolute;
+      inset: 0;
+    }
+    #ap-score {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 92px;
+      text-align: center;
+      font-size: 156px;
+      font-weight: 700;
+      letter-spacing: -0.05em;
+      line-height: 1;
+    }
+    #ap-of {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 252px;
+      text-align: center;
+      font-size: 34px;
+      color: #9a978f;
+    }
+    #ap-pills {
+      position: absolute;
+      left: 36px;
+      top: 720px;
+      display: flex;
+      gap: 12px;
+      opacity: 0;
+      transform-origin: 0 0;
+    }
+    .ap-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      height: 70px;
+      padding: 0 20px;
+      border-radius: 35px;
+      background: #1c1b19;
+      border: 1px solid #2a2925;
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      opacity: 0;
+      white-space: nowrap;
+    }
+    .ap-pill.fail {
+      background: #2a1712;
+      color: #ff7a59;
+      border-color: #4a2a1f;
+    }
+    .ap-row {
+      position: absolute;
+      left: 36px;
+      width: 828px;
+      height: 96px;
+      border-radius: 26px;
+      background: #1c1b19;
+      opacity: 0;
+    }
+    .ap-row .em {
+      position: absolute;
+      left: 26px;
+      top: 22px;
+      font-size: 50px;
+      line-height: 1;
+    }
+    .ap-row .t {
+      position: absolute;
+      left: 102px;
+      top: 10px;
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+    .ap-row .n {
+      position: absolute;
+      left: 102px;
+      top: 54px;
+      font-size: 28px;
+      color: #9a978f;
+      white-space: nowrap;
+    }
+    .ap-row .v {
+      position: absolute;
+      right: 28px;
+      top: 33px;
+      font-size: 26px;
+      color: #b9b6ae;
+    }
+    .ap-row.fail {
+      background: #1f1410;
+      box-shadow: inset 0 0 0 2px #4a2a1f;
+    }
+    .ap-row.fail .v {
+      color: #ff7a59;
+    }
+    #ap-r1 { top: 430px; }
+    #ap-r2 { top: 534px; }
+    #ap-r3 { top: 638px; }
+    #ap-r4 { top: 742px; }
+
+    /* ---- the top-fix card ---- */
+    #ap-fix {
+      position: absolute;
+      left: 90px;
+      top: 380px;
+      width: 900px;
+      height: 760px;
+      border-radius: 52px;
+      background: #f2f0ea;
+      box-shadow: inset 0 0 0 5px #ffd60a;
+      color: #0b0b0a;
+      opacity: 0;
+    }
+    #ap-fixlabel {
+      position: absolute;
+      left: 48px;
+      top: 48px;
+      font-size: 28px;
+      color: #55534d;
+    }
+    #ap-fixbeat {
+      position: absolute;
+      right: 48px;
+      top: 38px;
+      height: 56px;
+      padding: 0 26px;
+      border-radius: 28px;
+      background: #0b0b0a;
+      color: #f2f0ea;
+      font-size: 26px;
+      display: flex;
+      align-items: center;
+    }
+    #ap-old {
+      position: absolute;
+      left: 48px;
+      top: 140px;
+      font-size: 46px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #8c8a84;
+      white-space: nowrap;
+    }
+    #ap-strike {
+      position: absolute;
+      left: 0;
+      top: 50%;
+      height: 5px;
+      width: 100%;
+      background: #ff7a59;
+      transform-origin: 0 0;
+    }
+    #ap-new {
+      position: absolute;
+      left: 48px;
+      top: 224px;
+      font-size: 80px;
+    }
+    #ap-new .w {
+      display: inline-block;
+      opacity: 0;
+      margin-right: 0.2em;
+    }
+    #ap-strip {
+      position: absolute;
+      left: 48px;
+      top: 440px;
+      width: 804px;
+      height: 130px;
+      border-radius: 24px;
+      overflow: hidden;
+      display: flex;
+    }
+    #ap-strip i {
+      display: block;
+      height: 100%;
+    }
+    #ap-sa { width: 20%; background: #0b0b0a; }
+    #ap-sb { width: 40%; background: #5e5c56; }
+    #ap-sc { width: 40%; background: #b9b6ae; }
+    #ap-labels {
+      position: absolute;
+      left: 48px;
+      top: 590px;
+      width: 804px;
+      height: 80px;
+      font-size: 26px;
+      color: #55534d;
+    }
+    #ap-labels div {
+      position: absolute;
+      top: 0;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+    #ap-labels b {
+      display: block;
+      color: #0b0b0a;
+      font-size: 26px;
+    }
+    #ap-mark {
+      position: absolute;
+      left: 48px;
+      top: 440px;
+      width: 804px;
+      height: 130px;
+      pointer-events: none;
+    }
+    #ap-markfill {
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 20%;
+      height: 100%;
+      border-radius: 0 24px 24px 0;
+      background: repeating-linear-gradient(135deg, #ff7a59 0 14px, #ff9b80 14px 28px);
+      opacity: 0;
+      transform-origin: 100% 50%;
+    }
+    #ap-marklabel {
+      position: absolute;
+      right: 0;
+      top: -68px;
+      height: 54px;
+      padding: 0 22px;
+      border-radius: 27px;
+      background: #ff7a59;
+      color: #0b0b0a;
+      font-size: 28px;
+      display: flex;
+      align-items: center;
+      opacity: 0;
+      white-space: nowrap;
+    }
+
+    /* ---- the hero numeral that hands off to the payoff scene ---- */
+    #ap-82 {
+      position: absolute;
+      left: 0;
+      width: 1080px;
+      top: 380px;
+      text-align: center;
+      font-size: 520px;
+      line-height: 1;
+      opacity: 0;
+    }
+    #ap-82of {
+      position: absolute;
+      left: 0;
+      width: 1080px;
+      top: 910px;
+      text-align: center;
+      font-size: 56px;
+      color: #9a978f;
+      opacity: 0;
+    }
+
+    #ap-cur {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 84px;
+      height: 84px;
+      z-index: 9;
+      opacity: 0;
+    }
+  </style>
+
+  <div id="root" data-composition-id="app" data-width="1080" data-height="1920">
+    <div id="ap-title" class="ap-disp"><span class="ch">S</span><span class="ch">I</span><span class="ch">G</span><span class="ch">N</span><span class="ch">A</span><span class="ch">L</span></div>
+    <div id="ap-dz"></div>
+
+    <div id="ap-panel"></div>
+    <div id="ap-ring" data-layout-allow-occlusion data-layout-allow-overlap>
+      <svg viewBox="0 0 340 340" aria-hidden="true">
+        <circle cx="170" cy="170" r="150" fill="none" stroke="#2a2925" stroke-width="26" />
+        <circle id="ap-arc" cx="170" cy="170" r="150" fill="none" stroke="#ffd60a" stroke-width="26" stroke-linecap="round" transform="rotate(-90 170 170)" stroke-dasharray="942.5" stroke-dashoffset="942.5" />
+      </svg>
+      <div id="ap-score">0</div>
+      <div id="ap-of" class="ap-mono">/100</div>
+    </div>
+    <div id="ap-pills" data-layout-allow-occlusion data-layout-allow-overlap style="left: 126px; top: 1100px">
+      <span id="ap-p1" class="ap-pill"><span>✅</span>6 pass</span>
+      <span id="ap-p2" class="ap-pill"><span>⚠️</span>2 partial</span>
+      <span id="ap-p3" class="ap-pill fail"><span>❌</span>1 fail</span>
+    </div>
+
+    <div id="ap-r1" data-layout-allow-occlusion data-layout-allow-overlap class="ap-row" style="left: 126px; top: 810px">
+      <span class="em">✅</span><span class="t">Hook lands in the first 1.5 s</span><span class="n">Lands at 1.2 s</span><span class="v ap-mono">Pass</span>
+    </div>
+    <div id="ap-r2" data-layout-allow-occlusion data-layout-allow-overlap class="ap-row" style="left: 126px; top: 914px">
+      <span class="em">✅</span><span class="t">Pain named on screen</span><span class="n">Text overlay in frame one</span><span class="v ap-mono">Pass</span>
+    </div>
+    <div id="ap-r3" data-layout-allow-occlusion data-layout-allow-overlap class="ap-row" style="left: 126px; top: 1018px">
+      <span class="em">⚠️</span><span class="t">Face or product in the first frame</span><span class="n">Face enters at 0.8 s</span><span class="v ap-mono">Partial</span>
+    </div>
+    <div id="ap-r4" data-layout-allow-occlusion data-layout-allow-overlap class="ap-row fail" style="left: 126px; top: 1122px">
+      <span class="em">❌</span><span class="t">One clear CTA</span><span class="n">Two offers in the last 3 s</span><span class="v ap-mono">Fail</span>
+    </div>
+
+    <div id="ap-card">
+      <div id="ap-tile">🧴</div>
+      <div id="ap-name">serum_15s.mp4</div>
+      <div id="ap-sub">9:16 · before launch</div>
+      <div id="ap-bar"><div id="ap-barfill"></div></div>
+    </div>
+
+    <div id="ap-fix" data-layout-allow-occlusion data-layout-allow-overlap>
+      <div id="ap-fixlabel" class="ap-mono">Top fix</div>
+      <div id="ap-fixbeat" class="ap-mono">Beat 12–15 s</div>
+      <div id="ap-old">Two offers in the last 3 s<span id="ap-strike"></span></div>
+      <div id="ap-new" class="ap-disp"><span class="w">→</span><span class="w">One</span><span class="w">clear</span><span class="w">CTA</span></div>
+      <div id="ap-strip"><i id="ap-sa"></i><i id="ap-sb"></i><i id="ap-sc"></i></div>
+      <div id="ap-mark"><div id="ap-markfill"></div><div id="ap-marklabel" class="ap-mono">12–15 s</div></div>
+      <div id="ap-labels" class="ap-mono">
+        <div style="left: 0"><b>Problem</b>0–3 s</div>
+        <div style="left: 168px"><b>Demonstration</b>3–9 s</div>
+        <div style="left: 490px"><b>Proof</b>9–15 s</div>
+      </div>
+    </div>
+
+    <div id="ap-82" data-layout-allow-occlusion data-layout-allow-overlap class="ap-disp">82</div>
+    <div id="ap-82of" data-layout-allow-occlusion data-layout-allow-overlap class="ap-mono">/100</div>
+
+    <svg id="ap-cur" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 2l7.2 18.5 2.6-7.4 7.4-2.6L3 2z" fill="#ffffff" stroke="#0b0b0a" stroke-width="1.6" stroke-linejoin="round" />
+    </svg>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const seen = new Set();
+    // First authored tween on a target keeps immediateRender; later ones don't, so seeking
+    // before they run leaves the earliest "from" state in place.
+    function ft(target, from, to, at) {
+      const later = seen.has(target);
+      seen.add(target);
+      return tl.fromTo(target, from, later ? { ...to, immediateRender: false } : to, at);
+    }
+
+    const blurIn = { opacity: 0, filter: "blur(8px)" };
+    const blurOn = { opacity: 1, filter: "blur(0px)" };
+    const blurOut = { opacity: 0, filter: "blur(8px)" };
+
+    // The carried chip: exactly the hook's last frame (scale 0.62 at 90,200; sub and bar hidden).
+    gsap.set("#ap-card", { scale: 0.62, transformOrigin: "0 0" });
+    gsap.set("#ap-sub", { opacity: 0 });
+    gsap.set("#ap-bar", { opacity: 0 });
+    gsap.set("#ap-barfill", { scaleX: 0 });
+
+    // ---- S3 reveal (0 - 2 s): the cursor drags the chip into the dropzone; the product is named.
+    ft("#ap-cur", { opacity: 1, x: 1140, y: 640 }, { opacity: 1, x: 320, y: 273, duration: 0.5, ease: "power3.out" }, 0);
+    ft("#ap-dz", blurIn, { ...blurOn, duration: 0.3, ease: "power2.out" }, 0.25);
+    // drag: chip (x,y offsets) and cursor travel together
+    ft("#ap-card", { x: 0, y: 0 }, { x: 171, y: 643, duration: 0.8, ease: "power3.inOut" }, 0.5);
+    ft("#ap-cur", { x: 320, y: 273 }, { x: 491, y: 916, duration: 0.8, ease: "power3.inOut" }, 0.5);
+    // drop at 1.3: the dashed border solidifies, the label leaves
+    ft("#ap-dz", { borderColor: "#3a3934" }, { borderColor: "#f2f0ea", duration: 0.1, ease: "none" }, 1.3);
+    ft("#ap-cur", { opacity: 1 }, { opacity: 0, duration: 0.15, ease: "power2.in" }, 1.45);
+    // the product is named as the chip leaves the top of the frame
+    ft("#ap-title .ch", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, stagger: 0.08, ease: "power2.out" }, 0.95);
+
+    // ---- S4 proof, 1.4 - 7.7 s: the real states, one verb each.
+    // dropzone and title give way to the report panel; the chip is carried into it as the asset row.
+    ft("#ap-title", { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(10px)", duration: 0.2, ease: "power2.in" }, 1.75);
+    ft("#ap-dz", { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(8px)", duration: 0.25, ease: "power2.in" }, 1.55);
+    ft("#ap-panel", blurIn, { ...blurOn, duration: 0.3, ease: "power2.out" }, 1.55);
+    ft("#ap-card", { x: 171, y: 643, scale: 0.62 }, { x: 36, y: 210, scale: 0.8, duration: 0.6, ease: "power3.inOut" }, 1.55);
+    ft("#ap-sub", { opacity: 0 }, { opacity: 1, duration: 0.25, ease: "power2.out" }, 2.0);
+    ft("#ap-bar", { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "power2.out" }, 2.0);
+    // upload (2.0 - 2.7)
+    ft("#ap-barfill", { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: "power2.inOut" }, 2.05);
+
+    // score (2.75 - 4.2): the ring fills while the number counts up to 82, landing at 4.2
+    const sc = { v: 0 };
+    ft("#ap-ring", { opacity: 0, scale: 0.9, filter: "blur(8px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.3, ease: "power3.out" }, 2.75);
+    ft("#ap-arc", { attr: { "stroke-dashoffset": 942.5 } }, { attr: { "stroke-dashoffset": 942.5 * (1 - 0.82) }, duration: 1.4, ease: "power2.out" }, 2.85);
+    ft(sc, { v: 0 }, { v: 82, duration: 1.4, ease: "power2.out", onUpdate: () => { document.getElementById("ap-score").textContent = String(Math.round(sc.v)); } }, 2.85);
+    ft("#ap-pills", { opacity: 1 }, { opacity: 1, duration: 0.01 }, 4.2);
+    ft("#ap-p1", blurIn, { ...blurOn, duration: 0.15, ease: "power2.out" }, 4.3);
+    ft("#ap-p2", blurIn, { ...blurOn, duration: 0.15, ease: "power2.out" }, 4.45);
+    ft("#ap-p3", blurIn, { ...blurOn, duration: 0.15, ease: "power2.out" }, 4.6);
+
+    ft("#ap-of", { opacity: 1 }, { opacity: 0, duration: 0.2, ease: "power2.in" }, 4.85);
+    // criteria (4.9 - 6.4): the ring compacts up-left, three rows fill in
+    ft("#ap-ring", { x: 0, y: 0, scale: 1 }, { x: -342, y: -178, scale: 0.42, duration: 0.5, ease: "power3.inOut" }, 4.9);
+    ft("#ap-pills", { x: 0, y: 0 }, { x: 162, y: -450, duration: 0.5, ease: "power3.inOut" }, 4.9);
+    ft("#ap-r1", blurIn, { ...blurOn, duration: 0.18, ease: "power2.out" }, 5.35);
+    ft("#ap-r2", blurIn, { ...blurOn, duration: 0.18, ease: "power2.out" }, 5.65);
+    ft("#ap-r3", blurIn, { ...blurOn, duration: 0.18, ease: "power2.out" }, 5.95);
+
+    // the fail (6.5 - 7.7): others step back, the failed row lands and holds
+    ["#ap-r1", "#ap-r2", "#ap-r3"].forEach((sel) => ft(sel, { opacity: 1 }, { opacity: 0.32, duration: 0.2, ease: "power2.out" }, 6.45));
+    ft("#ap-r4", blurIn, { ...blurOn, duration: 0.18, ease: "power2.out" }, 6.55);
+
+    // ---- S5 fix (7.7 - 11.2): panel swaps for the Top-fix card on the same stage
+    ["#ap-panel", "#ap-card", "#ap-ring", "#ap-pills", "#ap-r4"].forEach((sel) => {
+      ft(sel, { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, 7.7);
+    });
+    ["#ap-r1", "#ap-r2", "#ap-r3"].forEach((sel) => {
+      ft(sel, { opacity: 0.32, filter: "blur(0px)" }, { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, 7.7);
+    });
+    ft("#ap-fix", blurIn, { ...blurOn, duration: 0.2, ease: "power2.out" }, 7.9);
+    ft("#ap-old", blurIn, { ...blurOn, duration: 0.2, ease: "power2.out" }, 8.1);
+    ft("#ap-strike", { scaleX: 0 }, { scaleX: 1, duration: 0.25, ease: "power2.inOut" }, 8.4);
+    ft("#ap-new .w", blurIn, { ...blurOn, duration: 0.15, stagger: 0.09, ease: "power2.out" }, 8.65);
+    ft("#ap-strip", { clipPath: "inset(0 100% 0 0 round 24px)" }, { clipPath: "inset(0 0% 0 0 round 24px)", duration: 0.55, ease: "power2.inOut" }, 9.1);
+    ft("#ap-labels", blurIn, { ...blurOn, duration: 0.25, ease: "power2.out" }, 9.4);
+    ft("#ap-markfill", { opacity: 0, scaleY: 0.6 }, { opacity: 0.92, scaleY: 1, duration: 0.3, ease: "power3.out" }, 9.75);
+    ft("#ap-marklabel", blurIn, { ...blurOn, duration: 0.2, ease: "power2.out" }, 9.9);
+    // the cursor points at the beat to change, then clicks it
+    ft("#ap-cur", { opacity: 0, x: 1050, y: 1300 }, { opacity: 1, x: 866, y: 878, duration: 0.55, ease: "power3.out" }, 9.8);
+    ft("#ap-cur", { opacity: 1 }, { opacity: 0, duration: 0.15, ease: "power2.in" }, 10.75);
+
+    // ---- hand-off (11.0 - 12.5): the card leaves, the 82 stays and carries into the payoff
+    ft("#ap-fix", { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, 11.0);
+    ft("#ap-82", blurIn, { ...blurOn, duration: 0.25, ease: "power2.out" }, 11.25);
+    ft("#ap-82of", blurIn, { ...blurOn, duration: 0.25, ease: "power2.out" }, 11.3);
+
+    window.__timelines["app"] = tl;
+  </script>
+</template>

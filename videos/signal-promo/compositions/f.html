@@ -1,0 +1,114 @@
+<template>
+  <style>
+    #root { position:absolute; inset:0; overflow:hidden; font-family: Poppins, Inter, Arial, sans-serif; color:#0b0b0a; }
+    .bg { position:absolute; inset:0; }
+    .disp { font-family: "Archivo Black", sans-serif; font-weight:400; line-height:0.96; letter-spacing:-0.01em; text-transform:uppercase; white-space:nowrap; }
+    .abs { position:absolute; }
+    .ctr { transform-origin: 50% 50%; }
+    .card { position:absolute; background:#fff; border:6px solid #0b0b0a; border-radius:44px; box-shadow:10px 12px 0 #0b0b0a; transform-origin:50% 50%; }
+    .pill { position:absolute; display:flex; align-items:center; justify-content:center; gap:12px; height:92px; padding:0 36px; border:6px solid #0b0b0a; border-radius:46px; box-shadow:6px 8px 0 #0b0b0a; font-weight:700; font-size:40px; white-space:nowrap; transform-origin:50% 50%; }
+    .block { position:absolute; display:flex; align-items:center; justify-content:center; border:6px solid #0b0b0a; border-radius:34px; box-shadow:6px 8px 0 #0b0b0a; font-family:"Archivo Black",sans-serif; transform-origin:50% 50%; }
+    .emo { position:absolute; line-height:1; transform-origin:50% 50%; filter: drop-shadow(0 8px 0 rgba(11,11,10,0.2)); }
+    .hl { display:inline-block; padding:0.02em 0.22em 0.06em; border:6px solid #0b0b0a; border-radius:0.28em; box-shadow:6px 8px 0 #0b0b0a; }
+    .ad { position:absolute; width:380px; height:676px; border-radius:52px; overflow:hidden; background:linear-gradient(165deg,#f2f0ea 0%,#e6e3db 100%); box-shadow:0 0 0 10px #fff, 0 20px 0 10px rgba(11,11,10,0.22), 0 40px 60px rgba(11,11,10,0.22); transform-origin:50% 50%; color:#0b0b0a; }
+    .ad-pain { position:absolute; left:38px; top:46px; font-size:60px; font-weight:700; letter-spacing:-0.035em; line-height:1; white-space:nowrap; }
+    .ad-bottle { position:absolute; left:0; right:0; top:150px; text-align:center; font-size:236px; line-height:1; }
+    .ad-cta { position:absolute; height:66px; border-radius:33px; font-size:30px; font-weight:700; letter-spacing:-0.01em; display:flex; align-items:center; justify-content:center; white-space:nowrap; }
+    .ad-cta.a { left:36px; top:484px; width:230px; background:#0b0b0a; color:#f2f0ea; }
+    .ad-cta.b { left:118px; top:528px; width:246px; background:#ffd60a; color:#0b0b0a; box-shadow:0 0 0 3px #0b0b0a; }
+    .ad-bar { position:absolute; left:28px; right:28px; top:628px; height:8px; border-radius:4px; background:rgba(11,11,10,0.14); overflow:hidden; }
+    .ad-bar i { position:absolute; left:0; top:0; bottom:0; width:92%; background:#0b0b0a; }
+    .cur { position:absolute; left:0; top:0; width:92px; height:92px; z-index:30; }
+
+    /* ---- v6: restrained, premium. Soft depth instead of outlines; level, smooth. ---- */
+    .disp { font-family: Inter, "Helvetica Neue", Arial, sans-serif !important; font-weight:800 !important; letter-spacing:-0.045em !important; line-height:0.94 !important; }
+    .card { border:0 !important; border-radius:44px !important; box-shadow:0 40px 90px rgba(11,11,10,0.20), 0 2px 0 rgba(255,255,255,0.5) inset !important; }
+    .pill { border:0 !important; box-shadow:0 18px 40px rgba(11,11,10,0.16) !important; }
+    .block { border:0 !important; box-shadow:none !important; background:transparent !important; color:#0b0b0a !important; font-family:Inter,"Helvetica Neue",Arial,sans-serif !important; font-weight:800 !important; letter-spacing:-0.05em; }
+    .hl { border:0 !important; box-shadow:none !important; transform:none !important; border-radius:0.22em !important; }
+    .emo { filter:none !important; }
+    .ad { box-shadow:0 50px 100px rgba(11,11,10,0.30) !important; }
+    .ad-cta.b { box-shadow:none !important; }
+    #a-money,#a-grimace,#e-trophy,#e-target,#f-s1,#f-s2,#f-s3 { display:none !important; }
+    #f-cta { border:0 !important; box-shadow:0 24px 60px rgba(11,11,10,0.30) !important; }
+    #a-go { box-shadow:0 22px 50px rgba(11,11,10,0.28) !important; }
+    #c-badge { border:0 !important; box-shadow:0 40px 90px rgba(11,11,10,0.18) !important; }
+    #c-barwrap, #c-box, #b-box { border-width:0 !important; }
+    .crow .vd { border:0 !important; background:rgba(11,11,10,0.07); }
+
+    #f-badge { left:330px; top:200px; width:420px; height:120px; border-radius:60px; }
+    #f-badge img { position:absolute; left:50px; top:36px; width:320px; height:auto; }
+    .fb { top:420px; width:140px; height:140px; font-size:98px; }
+    #f-url { left:250px; top:640px; width:580px; height:96px; border-radius:48px; font-size:38px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+    #f-cta { left:140px; top:820px; width:800px; height:150px; border-radius:75px; background:#0b0b0a; border:6px solid #0b0b0a; box-shadow:10px 12px 0 #ffffff; font-size:56px; font-weight:800; letter-spacing:-0.02em; color:#f2f0ea; display:flex; align-items:center; justify-content:center; transform-origin:50% 50%; }
+    #f-s1 { left:70px; top:560px; font-size:120px; }
+    #f-s2 { left:870px; top:230px; font-size:140px; }
+    #f-s3 { left:830px; top:1000px; font-size:130px; }
+
+  </style>
+
+  <div id="root" data-composition-id="f" data-width="1080" data-height="1920">
+    <div id="f-bg" class="bg" style="background:#ffd60a"></div>
+    <div id="f-wrap1" class="abs" data-layout-ignore style="left:0;top:0;width:1080px;height:1920px;transform:translateY(190px)">
+    <div id="f-badge" class="card"><img src="assets/brand/creos-labs-lockup-1-symbol-left-mono-black.svg" alt="Creos Labs" /></div>
+    <div id="f-b0" class="block fb" style="left:0;width:1080px;height:230px;top:380px;font-size:226px">SIGNAL</div>
+    <div id="f-b1" class="block fb" style="display:none"></div>
+    <div id="f-b2" class="block fb" style="display:none"></div>
+    <div id="f-b3" class="block fb" style="display:none"></div>
+    <div id="f-b4" class="block fb" style="display:none"></div>
+    <div id="f-b5" class="block fb" style="display:none"></div>
+    <div id="f-url" class="card disp" style="text-transform:none;font-family:Poppins,sans-serif">signal.creos-labs.com</div>
+    <div id="f-cta" class="abs">Request early access →</div>
+    <div id="f-s1" class="emo">✨</div><div id="f-s2" class="emo">🎉</div><div id="f-s3" class="emo">💛</div>
+    <svg class="cur" id="f-cur" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2l7.2 18.5 2.6-7.4 7.4-2.6L3 2z" fill="#ffffff" stroke="#0b0b0a" stroke-width="1.6" stroke-linejoin="round" /></svg>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const seen = new Set();
+    // First authored tween on a target keeps immediateRender; later ones don't, so seeking
+    // before they run leaves the earliest "from" state in place.
+    function ft(target, from, to, at) {
+      const later = seen.has(target);
+      seen.add(target);
+      return tl.fromTo(target, from, later ? { ...to, immediateRender: false } : to, at);
+    }
+    // a sticker popping in: overshoot, with a wobble that settles on its resting tilt
+    function pop(sel, at, o = {}) {
+      const to = o.to ?? 1;
+      const from = o.to !== undefined ? to * 0.92 : Math.max(o.from ?? 0.92, 0.88);
+      ft(sel, { scale: from, y: 36, opacity: 0, filter: "blur(10px)" }, { scale: to, y: 0, opacity: 1, filter: "blur(0px)", duration: 0.7, ease: "expo.out" }, at);
+    }
+    // and popping out again, spinning away
+    function out(sel, at, o = {}) {
+      const s = o.from ?? 1;
+      ft(sel, { scale: s, y: 0, opacity: 1 }, { scale: s * 0.96, y: -24, opacity: 0, duration: 0.35, ease: "power2.in" }, at);
+    }
+    // a colour field spreading from a point (the cause of the cut)
+    function wipe(sel, x, y, at, d) {
+      ft(sel, { clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(2700px at ${x}px ${y}px)`, duration: d ?? 0.55, ease: "power2.in" }, at);
+    }
+    const blurIn = { opacity: 0, filter: "blur(8px)" };
+    const blurOn = { opacity: 1, filter: "blur(0px)" };
+
+
+    const frots = [-6, 4, -3, 6, -5, 3];
+    pop("#f-badge", 0.1, { rot: -2, from: 0.5, wob: 6 });
+    for (let i = 0; i < 6; i++) pop("#f-b" + i, 0.3 + i * 0.07, { rot: frots[i], wob: 20 });
+    pop("#f-s1", 0.55, { rot: -10 });
+    pop("#f-s2", 0.7, { rot: 12 });
+    pop("#f-url", 0.9, { rot: 0, from: 0.5, wob: 4 });
+    pop("#f-cta", 1.05, { rot: 0, from: 0.5, wob: 5 });
+    pop("#f-s3", 1.2, { rot: 10 });
+    // the cursor presses the button: the last thing in the film
+    ft("#f-cur", { x: 1130, y: 1300, scale: 1, opacity: 1 }, { x: 800, y: 905, duration: 0.8, ease: "power3.out" }, 1.5);
+    ft("#f-cta", { scale: 1, backgroundColor: "#0b0b0a" }, { scale: 0.94, backgroundColor: "#2a2925", duration: 0.09, ease: "power2.in" }, 2.45);
+    ft("#f-cta", { scale: 0.94, backgroundColor: "#2a2925" }, { scale: 1, backgroundColor: "#0b0b0a", duration: 0.35, ease: "expo.out" }, 2.55);
+    ft("#f-cur", { scale: 1 }, { scale: 0.85, duration: 0.09, ease: "power2.in" }, 2.45);
+    ft("#f-cur", { scale: 0.85 }, { scale: 1, duration: 0.2, ease: "power2.out" }, 2.56);
+    ft("#f-s2", { y: 0 }, { y: -60, duration: 0.25, ease: "expo.out" }, 2.5);
+
+    window.__timelines["f"] = tl;
+  </script>
+</template>

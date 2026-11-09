@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { analyzePost } from "./deep-analysis";
+import { analyzePost, assertGroqKeyWorks } from "./deep-analysis";
 import { getApifyToken, fetchTikTokVideoUrl } from "./apify";
 
 type PostForAnalysis = {
@@ -28,6 +28,11 @@ export async function analyzeOutlierPost({
   await admin.from("outlier_posts").update({ analysis_status: "analyzing", analysis_error: null }).eq("id", post.id);
 
   try {
+    // Before anything that costs money: a TikTok post needs a paid Apify run
+    // just to get its video, and that would be wasted if transcription can't
+    // run afterwards.
+    await assertGroqKeyWorks(userGroqKey);
+
     let videoUrl = post.video_url;
 
     // TikTok's pull doesn't fetch a downloadable video for every post (that

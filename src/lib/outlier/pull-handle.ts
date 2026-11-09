@@ -166,11 +166,23 @@ export async function pullHandle(
     let autoAnalyzed: string | null = null;
     const { data: allPostRows } = await admin
       .from("outlier_posts")
-      .select("id, external_id, caption, url, video_url, duration_seconds, views, analyzed_at")
+      .select("id, external_id, caption, url, video_url, duration_seconds, views, analyzed_at, analysis_status")
       .eq("handle_id", handle.id);
     const median = medianOf((allPostRows ?? []).map((r) => r.views));
     const bestNew = (allPostRows ?? [])
-      .filter((r) => r.analyzed_at === null && handle.platform !== "YT" && median > 0 && r.views / median >= 3)
+      // A post whose analysis already failed (or is mid-run) is left for the
+      // manual "Retry analysis" button. Retrying it on every pull re-ran a paid
+      // TikTok video fetch each time, for an analysis that kept failing the
+      // same way until its cause (an expired key, say) was fixed.
+      .filter(
+        (r) =>
+          r.analyzed_at === null &&
+          r.analysis_status !== "failed" &&
+          r.analysis_status !== "analyzing" &&
+          handle.platform !== "YT" &&
+          median > 0 &&
+          r.views / median >= 3
+      )
       .sort((a, b) => b.views - a.views)[0];
 
     if (bestNew) {

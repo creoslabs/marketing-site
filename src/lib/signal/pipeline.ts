@@ -10,7 +10,7 @@ import {
   safeZoneCriterion,
 } from "./criteria";
 import { judgeVideoCriteria, judgeStaticCriteria } from "./claude";
-import type { Criterion, Platform, StaticFinding, VideoFinding } from "@/app/signal/data";
+import type { Beat, Criterion, FixPlan, MomentumPoint, Platform, StaticFinding, VideoFinding } from "@/app/signal/data";
 
 export type PlatformResult = { platform: Platform; score: number; failedChecks: number; criteria: Criterion[] };
 
@@ -28,6 +28,10 @@ export type PipelineResult = {
   platformResults: PlatformResult[];
   findings: VideoFinding[] | StaticFinding[];
   topFix: { title: string; clears: number; criteria: string[]; body: string };
+  fixPlan: FixPlan;
+  // Video only: the ad's consecutive beats and a per-frame hold estimate.
+  beats?: Beat[];
+  momentum?: MomentumPoint[];
   frames?: { t: number; buffer: Buffer }[];
 };
 
@@ -45,12 +49,12 @@ function computeScore(criteria: Criterion[]) {
 // duration/audio-onset probes — everything else is judged once and shared
 // across every platform the asset targets.
 function buildVideoPlatformResults(
-  codeComputed: Criterion[],
+  meta: { width: number; height: number },
   sharedJudgedCriteria: Criterion[],
   platforms: Platform[],
   durationSeconds: number,
   audioOnsetSeconds: number | null,
-  safeZoneMeasurement: { maxTopIntrusionPct: number; maxBottomIntrusionPct: number },
+  safeZoneMeasurement: { topClearancePct: number; bottomClearancePct: number },
   hookMeasurements: {
     avgSecondsPerCut: number;
     motionTimestampSeconds: number | null;
@@ -63,13 +67,14 @@ function buildVideoPlatformResults(
     const platformVarying = [
       durationCriterion(durationSeconds, platform),
       audioOnsetCriterion(audioOnsetSeconds, platform),
-      safeZoneCriterion(safeZoneMeasurement.maxTopIntrusionPct, safeZoneMeasurement.maxBottomIntrusionPct, platform, "video"),
+      safeZoneCriterion(safeZoneMeasurement.topClearancePct, safeZoneMeasurement.bottomClearancePct, platform, "video"),
       cutPaceCriterion(hookMeasurements.avgSecondsPerCut, platform),
       hookMomentCriterion("Hook window motion detected", 1, hookMeasurements.motionTimestampSeconds, platform, "No motion detected"),
       hookMomentCriterion("Hook window face detected", 1, hookMeasurements.faceTimestampSeconds, platform, "No face detected"),
       hookMomentCriterion("Hook window text on screen", 1, hookMeasurements.textOnScreenTimestampSeconds, platform, "No on-screen text detected"),
       hookMomentCriterion("Message clarity in hook window", 2, hookMeasurements.messageClarityTimestampSeconds, platform, "Message never becomes clear"),
     ];
+    const codeComputed = [aspectRatioCriterion(meta.width, meta.height, "video", platform), resolutionCriterion(meta.width, meta.height)];
     const criteria = [...codeComputed, ...platformVarying, ...sharedJudgedCriteria];
     const { score, failedChecks } = computeScore(criteria);
     return { platform, score, failedChecks, criteria };
@@ -79,13 +84,14 @@ function buildVideoPlatformResults(
 // Static has only one platform-varying criterion (safe zone) — everything
 // else about a still image's best practices doesn't depend on the platform.
 function buildStaticPlatformResults(
-  codeComputed: Criterion[],
+  meta: { width: number; height: number },
   sharedJudgedCriteria: Criterion[],
   platforms: Platform[],
-  safeZoneMeasurement: { maxTopIntrusionPct: number; maxBottomIntrusionPct: number }
+  safeZoneMeasurement: { topClearancePct: number; bottomClearancePct: number }
 ): PlatformResult[] {
   return platforms.map((platform) => {
-    const safeZone = safeZoneCriterion(safeZoneMeasurement.maxTopIntrusionPct, safeZoneMeasurement.maxBottomIntrusionPct, platform, "static");
+    const safeZone = safeZoneCriterion(safeZoneMeasurement.topClearancePct, safeZoneMeasurement.bottomClearancePct, platform, "static");
+    const codeComputed = [aspectRatioCriterion(meta.width, meta.height, "static", platform), resolutionCriterion(meta.width, meta.height)];
     const criteria = [...codeComputed, safeZone, ...sharedJudgedCriteria];
     const { score, failedChecks } = computeScore(criteria);
     return { platform, score, failedChecks, criteria };
@@ -95,11 +101,6 @@ function buildStaticPlatformResults(
 export async function runVideoPipeline(filePath: string, platforms: Platform[], apiKey?: string | null): Promise<PipelineResult> {
   const metadata = await probeVideo(filePath);
   const audioOnset = await detectAudioOnsetSeconds(filePath);
-
-  const codeComputed: Criterion[] = [
-    aspectRatioCriterion(metadata.width, metadata.height, "video"),
-    resolutionCriterion(metadata.width, metadata.height),
-  ];
 
   // Sample evenly across the clip, capped at 12 frames to bound cost/latency.
   // The last sample is clamped a little short of the real duration — a fast
@@ -123,7 +124,7 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
   });
 
   const platformResults = buildVideoPlatformResults(
-    codeComputed,
+    { width: metadata.width, height: metadata.height },
     judged.criteria,
     platforms,
     metadata.durationSeconds,
@@ -143,21 +144,19 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
     platformResults,
     findings: judged.findings,
     topFix: { title: judged.topFix.title, clears: judged.topFix.addressesCriteria.length, criteria: judged.topFix.addressesCriteria, body: judged.topFix.body },
+    fixPlan: judged.fixPlan,
+    beats: judged.beats,
+    momentum: judged.momentum,
     frames,
   };
 }
 
 export async function runStaticPipeline(filePath: string, platforms: Platform[], apiKey?: string | null): Promise<PipelineResult> {
   const metadata = await probeImage(filePath);
-  const codeComputed: Criterion[] = [
-    aspectRatioCriterion(metadata.width, metadata.height, "static"),
-    resolutionCriterion(metadata.width, metadata.height),
-  ];
-
   const imageDataUrl = await imageToDataUrl(filePath);
   const judged = await judgeStaticCriteria({ imageDataUrl, apiKey });
 
-  const platformResults = buildStaticPlatformResults(codeComputed, judged.criteria, platforms, judged.safeZoneMeasurement);
+  const platformResults = buildStaticPlatformResults({ width: metadata.width, height: metadata.height }, judged.criteria, platforms, judged.safeZoneMeasurement);
   const primary = platformResults[0];
 
   return {
@@ -169,5 +168,6 @@ export async function runStaticPipeline(filePath: string, platforms: Platform[],
     platformResults,
     findings: judged.findings,
     topFix: { title: judged.topFix.title, clears: judged.topFix.addressesCriteria.length, criteria: judged.topFix.addressesCriteria, body: judged.topFix.body },
+    fixPlan: judged.fixPlan,
   };
 }

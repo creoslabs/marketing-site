@@ -10,6 +10,13 @@ import { kickDelivery } from "@/lib/integrations/deliver";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
+// A handle that was pulled successfully this recently is skipped. Every pull
+// is a paid Apify scrape, and "Pull now" / "Pull all" would otherwise re-scrape
+// handles that were fetched minutes ago (or by the daily cron this morning).
+// Failed pulls don't set last_pulled_at, so retrying after an error is never
+// held up.
+const COOLDOWN_MS = 30 * 60 * 1000;
+
 export async function POST(request: Request) {
   const user = await getVerifiedUser();
   if (!user) {
@@ -32,12 +39,16 @@ export async function POST(request: Request) {
 
   const { data: handle } = await admin
     .from("outlier_handles")
-    .select("id, user_id, creator_id, platform, handle")
+    .select("id, user_id, creator_id, platform, handle, last_pulled_at")
     .eq("id", handleId)
     .single();
 
   if (!handle || handle.user_id !== user.id) {
     return NextResponse.json({ error: "Handle not found." }, { status: 404 });
+  }
+
+  if (handle.last_pulled_at && Date.now() - new Date(handle.last_pulled_at).getTime() < COOLDOWN_MS) {
+    return NextResponse.json({ skipped: true, newCount: 0, totalPulled: 0, autoAnalyzed: null });
   }
 
   const result = await pullHandle(
