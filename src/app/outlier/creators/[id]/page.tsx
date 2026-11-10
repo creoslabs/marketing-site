@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCreatorDetail } from "../../live-data";
+import { getCreatorDetail, getHandleCadences } from "../../live-data";
 import { getPlatformLabel } from "../../data";
-import { AddPlatformButton, BatchRepurposeButton, PullWithLimit, RemoveHandleButton } from "../../creator-actions";
+import { AddPlatformButton, BatchRepurposeButton, HandleCadenceSelect, PullWithLimit, RemoveHandleButton } from "../../creator-actions";
 import { formatCompact } from "../../format";
 import { NotesField } from "./notes-field";
 import { CreatorMoreMenu } from "./creator-menu";
@@ -25,7 +25,7 @@ export default async function CreatorDetailPage(props: PageProps<"/outlier/creat
   const { id } = await props.params;
   const { platform: platformParam } = await props.searchParams;
   const platformParamValue = Array.isArray(platformParam) ? platformParam[0] : platformParam;
-  const detail = await getCreatorDetail(id);
+  const [detail, cadences] = await Promise.all([getCreatorDetail(id), getHandleCadences(id)]);
   if (!detail) notFound();
 
   const { creator, posts, patterns } = detail;
@@ -70,10 +70,18 @@ export default async function CreatorDetailPage(props: PageProps<"/outlier/creat
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             {isThin && <Chip variant="fail">Thin history</Chip>}
             {creator.handles.map((h) => (
-              <Chip key={h.id} variant="outline" style={{ paddingRight: 4 }}>
-                {h.platform} @{h.handle}
-                <RemoveHandleButton handleId={h.id} handle={h.handle} />
-              </Chip>
+              <span key={h.id} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <Chip variant="outline" style={{ paddingRight: 4 }}>
+                  {h.platform} @{h.handle}
+                  <RemoveHandleButton handleId={h.id} handle={h.handle} />
+                </Chip>
+                {h.paused && (
+                  <Chip variant="fail" title="Paused after several failed pulls in a row. Pull it manually to resume.">
+                    Paused
+                  </Chip>
+                )}
+                <HandleCadenceSelect handleId={h.id} handle={h.handle} initial={cadences[h.id] ?? "auto"} />
+              </span>
             ))}
           </div>
         </div>

@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getVerifiedUserId } from "@/lib/supabase/data";
 import { outlierTag } from "@/lib/outlier/cache";
 import { relativeTime } from "@/lib/relative-time";
+import { isCadence, type Cadence } from "@/lib/outlier/handle-health";
 import type {
   Creator,
   Post,
@@ -106,7 +107,7 @@ type HandleRow = {
   creator_id: string;
   platform: Platform;
   handle: string;
-  status: "active" | "pulling" | "error";
+  status: "active" | "pulling" | "error" | "paused";
   error: string | null;
   last_pulled_at: string | null;
   avatar_url: string | null;
@@ -178,6 +179,7 @@ function buildCreator(row: CreatorRow, handles: HandleRow[], postsByHandle: Map<
         handle: h.handle,
         postCount: handlePosts.length,
         thin: handlePosts.length < THIN_HISTORY_FLOOR,
+        paused: h.status === "paused",
       };
     }),
     median,
@@ -485,6 +487,18 @@ export const getHookStylePatterns = cache(async (): Promise<HookStylePattern[]> 
       creatorCount: entry.creatorIds.size,
     }))
     .sort((a, b) => b.avgScore - a.avgScore);
+});
+
+// Each handle's pull cadence, read separately from the main handle query
+// because the column comes from migration 0023 — selecting it there would
+// break every creator page until the migration has run. Before then (or on
+// any error) every handle just reads as "auto".
+export const getHandleCadences = cache(async (creatorId: string): Promise<Record<string, Cadence>> => {
+  if (!isSupabaseConfigured()) return {};
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("outlier_handles").select("id, cadence").eq("creator_id", creatorId);
+  if (error || !data) return {};
+  return Object.fromEntries(data.map((r) => [r.id as string, isCadence(r.cadence) ? r.cadence : ("auto" as Cadence)]));
 });
 
 // One creator with all of its posts. Loads only this creator's rows rather

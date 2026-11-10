@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import { getUser, getDisplayName } from "@/lib/supabase/data";
 import {
@@ -10,12 +11,13 @@ import {
   getFavouritePosts,
   getCollections,
   getHookStylePatterns,
-  getPostsByHookTag,
 } from "./live-data";
 import { relativeTime } from "@/lib/relative-time";
 import { formatCompact, formatScore } from "./format";
 import { pullsPaused } from "./pull-errors";
-import { AddCreatorButton, PullHandlesButton, BatchRepurposeButton } from "./creator-actions";
+import { AddCreatorButton, PullHandlesButton } from "./creator-actions";
+import { PatternRepurposeButton } from "./pattern-repurpose";
+import { Skeleton } from "@/components/app/skeletons";
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { IntegrationPrompt } from "@/components/integrations/integration-prompt";
 import { AnnouncementBar, type Announcement } from "@/components/app/announcement";
@@ -72,7 +74,10 @@ function nextStepTip({
 }
 
 export default async function OutlierHomePage() {
-  const [user, creators, topOutliers, { jobs, finished }, recentRepurposes, favouritePosts, collections, hookPatterns] = await Promise.all([
+  // getPostSummary doesn't depend on any of the others, so it runs with them
+  // instead of after them. The pattern's posts (which do depend on
+  // hookPatterns) stream in separately — see PatternRepurposeButton below.
+  const [user, creators, topOutliers, { jobs, finished }, recentRepurposes, favouritePosts, collections, hookPatterns, summary] = await Promise.all([
     getUser(),
     getCreators(),
     getTopPosts(4),
@@ -81,10 +86,9 @@ export default async function OutlierHomePage() {
     getFavouritePosts(),
     getCollections(),
     getHookStylePatterns(),
+    getPostSummary(),
   ]);
   const topPattern = hookPatterns.find((p) => p.creatorCount >= 3) ?? null;
-  const summary = await getPostSummary();
-  const topPatternPosts = topPattern ? await getPostsByHookTag(topPattern.tag) : [];
   const firstName = getDisplayName(user).split(" ")[0];
   const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
 
@@ -218,7 +222,9 @@ export default async function OutlierHomePage() {
                 “{topPattern.tag}” beat the median for all {topPattern.creatorCount} creators who used it, averaging {topPattern.avgScore.toFixed(1)}×.
               </p>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-                <BatchRepurposeButton posts={topPatternPosts} variant="ink" />
+                <Suspense fallback={<Skeleton style={{ width: 150, height: 36, borderRadius: 999 }} />}>
+                  <PatternRepurposeButton tag={topPattern.tag} />
+                </Suspense>
                 <Button variant="ghost" size="sm" href="/outlier/trends" style={{ color: "#0b0b0a", borderColor: "#b9b6ae" }}>
                   See in Trends
                 </Button>

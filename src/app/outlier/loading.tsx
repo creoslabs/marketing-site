@@ -1,8 +1,5 @@
 import { AppMain } from "@/components/app/ui";
-
-function Skeleton({ style }: { style?: React.CSSProperties }) {
-  return <div className="ws-skeleton" style={{ borderRadius: 12, ...style }} />;
-}
+import { Skeleton } from "@/components/app/skeletons";
 
 // Shown instantly while a page's data loads, so navigating feels immediate
 // instead of freezing on the previous screen.

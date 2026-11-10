@@ -10,6 +10,9 @@ export type Handle = {
   handle: string;
   postCount: number;
   thin: boolean;
+  // Set after several failed pulls in a row; scheduled pulls skip it until a
+  // manual pull succeeds.
+  paused?: boolean;
 };
 
 export type Creator = {

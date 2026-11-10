@@ -8,11 +8,15 @@ import { Button, appStyles as s } from "@/components/app/ui";
 import { Modal } from "@/components/app/modal";
 
 export function FavouriteButton({ postId, initialFavourited }: { postId: string; initialFavourited: boolean }) {
-  const router = useRouter();
   const toast = useToast();
   const [saved, setSaved] = useState(initialFavourited);
   const [pending, setPending] = useState(false);
 
+  // The star flips the instant it's clicked and is put back if the save fails.
+  // Nothing else on this page shows favourite state, so there's nothing to
+  // refresh: the server clears its cached lists before it answers (see the
+  // favourite route), so the Favourites page is already current whenever it's
+  // opened next.
   async function handleClick() {
     const next = !saved;
     setSaved(next);
@@ -29,17 +33,7 @@ export function FavouriteButton({ postId, initialFavourited }: { postId: string;
       toast(data?.error ?? "Couldn't update favourite.", "error");
       return;
     }
-    if (next) {
-      toast("Added to Favourites.", "success");
-      // A plain router.push() can serve a stale, previously-cached render of
-      // /outlier/favourites (no router.refresh() targets a route you're
-      // navigating *to*) — a full navigation guarantees the freshly
-      // favourited post is actually there when the page loads.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional hard navigation to bypass a stale client router cache
-      window.location.href = "/outlier/favourites";
-    } else {
-      router.refresh();
-    }
+    toast(next ? "Added to Favourites." : "Removed from Favourites.", "success");
   }
 
   // Registered while this button is mounted (i.e. while viewing this

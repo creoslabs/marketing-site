@@ -1,5 +1,5 @@
 import { revalidateOutlier } from "@/lib/outlier/cache";
-import { NextResponse, after } from "next/server";
+import { NextResponse } from "next/server";
 import { getVerifiedUser } from "@/lib/supabase/data";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -8,8 +8,6 @@ export async function POST(request: Request, ctx: RouteContext<"/api/outlier/pos
   if (!user) {
     return NextResponse.json({ error: "Not signed in." }, { status: 401 });
   }
-  // Clear the cached Outlier lists once this request has finished writing.
-  after(() => revalidateOutlier(user.id));
 
   let admin;
   try {
@@ -36,6 +34,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/outlier/pos
   if (error) {
     return NextResponse.json({ error: `Could not update favourite: ${error.message}` }, { status: 500 });
   }
+
+  // Cleared here, after the write and before responding — not in after() — so
+  // the cached lists are already fresh by the time the client has its answer.
+  // Run afterwards, a follow-up page load could race ahead of it and show the
+  // old list, which is what once forced a full browser reload after favouriting.
+  revalidateOutlier(user.id);
 
   return NextResponse.json({ ok: true, favourited });
 }

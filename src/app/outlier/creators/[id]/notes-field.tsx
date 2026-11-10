@@ -1,16 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ws-toast";
 import { Button, Card, CardHead, appStyles as s } from "@/components/app/ui";
 
 export function NotesField({ creatorId, initialNotes }: { creatorId: string; initialNotes: string | null }) {
-  const router = useRouter();
   const toast = useToast();
   const [notes, setNotes] = useState(initialNotes ?? "");
+  // The last text that is known to be saved. Tracked here (rather than waiting
+  // for a page refresh to hand back new props) so the Save button goes away
+  // the moment the save succeeds.
+  const [saved, setSaved] = useState(initialNotes ?? "");
   const [saving, setSaving] = useState(false);
-  const dirty = notes !== (initialNotes ?? "");
+  const dirty = notes !== saved;
 
   async function save() {
     setSaving(true);
@@ -21,8 +23,8 @@ export function NotesField({ creatorId, initialNotes }: { creatorId: string; ini
     });
     setSaving(false);
     if (res.ok) {
+      setSaved(notes);
       toast("Note saved.", "success");
-      router.refresh();
     } else {
       toast("Couldn't save that note.", "error");
     }

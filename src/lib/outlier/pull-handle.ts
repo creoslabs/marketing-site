@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getApifyToken, pullTikTok, pullInstagram, pullYouTube } from "./apify";
 import { analyzeOutlierPost } from "./analyze-post";
+import { afterFailure } from "./handle-health";
+import { classifyPullFailure } from "@/app/outlier/pull-errors";
 import { shouldNotify } from "@/lib/notification-prefs";
 import { revalidateOutlier } from "@/lib/outlier/cache";
 import { emitSafe } from "@/lib/integrations/deliver";
@@ -143,6 +145,9 @@ export async function pullHandle(
       .from("outlier_handles")
       .update({ status: "active", last_pulled_at: new Date().toISOString(), error: null })
       .eq("id", handle.id);
+    // Separate from the update above on purpose: consecutive_failures comes
+    // from migration 0023, and a missing column must never fail a good pull.
+    await admin.from("outlier_handles").update({ consecutive_failures: 0 }).eq("id", handle.id);
 
     if (jobId) {
       await admin
@@ -232,15 +237,37 @@ export async function pullHandle(
     return { ok: true, newCount, totalPulled: rawPosts.length, autoAnalyzed };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Pull failed.";
-    await admin.from("outlier_handles").update({ status: "error", error: message }).eq("id", handle.id);
+
+    // A handle that keeps failing (private, renamed, deleted) is paused after a
+    // few pulls in a row instead of being re-scraped every day. Key and Apify-
+    // limit failures don't count: every handle fails those the same way, and
+    // none of them is the handle's fault. consecutive_failures comes from
+    // migration 0023 — until it has run, the read below returns nothing and
+    // handles simply never pause.
+    const { kind } = classifyPullFailure(message);
+    const { data: failureRow } = await admin.from("outlier_handles").select("consecutive_failures").eq("id", handle.id).maybeSingle();
+    const outcome = failureRow ? afterFailure((failureRow.consecutive_failures as number | null) ?? 0, kind) : { failures: 0, pause: false };
+
+    // 'paused' is only a valid status once the same migration has run; if the
+    // write is refused, fall back to a plain error so the failure is recorded.
+    if (outcome.pause) {
+      const { error: pauseError } = await admin.from("outlier_handles").update({ status: "paused", error: message }).eq("id", handle.id);
+      if (pauseError) await admin.from("outlier_handles").update({ status: "error", error: message }).eq("id", handle.id);
+    } else {
+      await admin.from("outlier_handles").update({ status: "error", error: message }).eq("id", handle.id);
+    }
+    if (failureRow) await admin.from("outlier_handles").update({ consecutive_failures: outcome.failures }).eq("id", handle.id);
+
     if (jobId) {
       await admin.from("outlier_jobs").update({ state: "failed", error: message, finished_at: new Date().toISOString() }).eq("id", jobId);
     }
     if (await shouldNotify(admin, handle.user_id, "pull_failed")) {
       await admin.from("notifications").insert({
         user_id: handle.user_id,
-        title: `Pull failed — @${handle.handle}`,
-        body: message,
+        title: outcome.pause ? `Paused @${handle.handle}` : `Pull failed — @${handle.handle}`,
+        body: outcome.pause
+          ? `${outcome.failures} failed pulls in a row, so scheduled pulls are paused for this handle. Last error: ${message} Pull it manually to resume.`
+          : message,
         href: "/outlier/progress",
       });
     }

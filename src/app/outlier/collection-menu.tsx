@@ -35,10 +35,16 @@ export function CollectionMenu({ postId, collections, trigger = "button" }: { po
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
+  // What the person has just toggled, ahead of the server: collection id →
+  // whether this post is in it. Lets the tick appear the moment it's clicked
+  // instead of after a round trip and a full page refresh.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const isIn = (c: Collection) => (c.id in toggled ? toggled[c.id] : c.postIds.includes(postId));
   const ref = useOutside(() => setOpen(false), open);
 
   async function toggle(collection: Collection) {
-    const inCollection = collection.postIds.includes(postId);
+    const inCollection = isIn(collection);
+    setToggled((prev) => ({ ...prev, [collection.id]: !inCollection }));
     setPending(collection.id);
     const res = inCollection
       ? await fetch(`/api/outlier/collections/${collection.id}/posts/${postId}`, { method: "DELETE" })
@@ -48,12 +54,16 @@ export function CollectionMenu({ postId, collections, trigger = "button" }: { po
           body: JSON.stringify({ postId }),
         });
     setPending(null);
-    if (res.ok) {
-      router.refresh();
-    } else {
+    if (!res.ok) {
+      setToggled((prev) => ({ ...prev, [collection.id]: inCollection }));
       const data = await res.json().catch(() => null);
       toast(data?.error ?? "Couldn't update that collection.", "error");
+      return;
     }
+    // On a Favourites card the page may be filtered to a collection, so the
+    // card can need to appear or disappear — that one still refreshes, in the
+    // background. On the post page the tick above is all that changes.
+    if (trigger === "icon") router.refresh();
   }
 
   return (
@@ -82,7 +92,7 @@ export function CollectionMenu({ postId, collections, trigger = "button" }: { po
             <p style={{ margin: 0, padding: "8px 12px 12px", fontSize: 13, color: "var(--ws-ink-45)" }}>No collections yet — create one from Favourites.</p>
           ) : (
             collections.map((c) => {
-              const checked = c.postIds.includes(postId);
+              const checked = isIn(c);
               return (
                 <button
                   key={c.id}

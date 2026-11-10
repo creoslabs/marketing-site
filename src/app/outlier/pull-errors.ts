@@ -14,7 +14,7 @@ export type PullFailureGroup = {
   raw: string;
 };
 
-function classify(error: string): { kind: PullFailureKind; title: string } {
+export function classifyPullFailure(error: string): { kind: PullFailureKind; title: string } {
   if (/monthly usage|usage limit|limit reached|exceed|quota|hard limit/i.test(error)) {
     return { kind: "limit", title: "Apify monthly usage limit reached" };
   }
@@ -30,7 +30,7 @@ export function groupPullFailures(jobs: Job[]): PullFailureGroup[] {
   for (const job of jobs) {
     if (job.state !== "failed") continue;
     const raw = job.error?.trim() || "Pull failed";
-    const { kind, title } = classify(raw);
+    const { kind, title } = classifyPullFailure(raw);
     // Known causes group together regardless of wording; unknown ones group by exact text.
     const key = kind === "other" ? `other:${raw}` : kind;
     const existing = groups.get(key);

@@ -9,6 +9,7 @@ import { Segmented } from "@/components/app/controls";
 import { Icon, type IconName } from "@/components/app/icons";
 import { Modal } from "@/components/app/modal";
 import { parseHandleInput } from "@/lib/outlier/parse-handle-input";
+import { CADENCES, CADENCE_LABEL, type Cadence } from "@/lib/outlier/handle-health";
 import type { Platform, Post } from "./data";
 
 const PLATFORM_LABEL: Record<Platform, string> = { TT: "TikTok", IG: "Instagram", YT: "YouTube" };
@@ -358,6 +359,7 @@ export function PullHandlesButton({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const confirm = useConfirm();
   const [pulling, setPulling] = useState(false);
 
   async function handlePull() {
@@ -365,6 +367,32 @@ export function PullHandlesButton({
       toast("Add a creator to your watchlist first.");
       return;
     }
+
+    // Pulling several handles is the expensive case: Apify bills per result,
+    // so say what it will cost (and what has already been used this month)
+    // before anything runs.
+    if (handles.length > 1) {
+      setPulling(true);
+      const usageRes = await fetch("/api/outlier/usage")
+        .then((r) => r.json())
+        .catch(() => null);
+      setPulling(false);
+      const perHandle = postLimit ?? 30;
+      const usage = usageRes?.usage as { usedUsd: number; limitUsd: number; pct: number } | null | undefined;
+      const guardPct = (usageRes?.guardPct as number | undefined) ?? 90;
+      const usageLine = usage
+        ? ` Apify usage this month: $${usage.usedUsd.toFixed(2)} of $${usage.limitUsd.toFixed(2)} (${usage.pct}%).${
+            usage.pct >= guardPct ? ` That is past the ${guardPct}% level where scheduled pulls pause.` : ""
+          }`
+        : "";
+      const ok = await confirm({
+        title: `Pull ${handles.length} handles?`,
+        description: `${handles.length} handles × ${perHandle} posts ≈ ${handles.length * perHandle} results. Apify bills per result, and handles pulled in the last 30 minutes are skipped.${usageLine}`,
+        confirmLabel: "Pull",
+      });
+      if (!ok) return;
+    }
+
     setPulling(true);
     // Up to 4 pulls in flight at once — each is a real Apify scrape, so this
     // stays bounded instead of firing dozens of concurrent requests at once
@@ -527,6 +555,45 @@ export function CreatorRowMenu({ creatorId, handle }: { creatorId: string; handl
         </div>
       )}
     </div>
+  );
+}
+
+// How often the scheduled pull re-scrapes one handle. "Auto" pulls daily while
+// the creator is posting a lot and weekly when they're quiet.
+export function HandleCadenceSelect({ handleId, handle, initial }: { handleId: string; handle: string; initial: Cadence }) {
+  const toast = useToast();
+  const [value, setValue] = useState<Cadence>(initial);
+
+  async function change(next: Cadence) {
+    const previous = value;
+    setValue(next);
+    const res = await fetch(`/api/outlier/handles/${handleId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cadence: next }),
+    });
+    if (!res.ok) {
+      setValue(previous);
+      const data = await res.json().catch(() => null);
+      toast(data?.error ?? "Couldn't change how often that's pulled.", "error");
+    }
+  }
+
+  return (
+    <select
+      value={value}
+      onChange={(e) => change(e.target.value as Cadence)}
+      aria-label={`How often to pull @${handle}`}
+      title="How often the scheduled pull re-scrapes this handle. Auto = daily while they post a lot, weekly when quiet."
+      className={s.input}
+      style={{ height: 28, padding: "0 8px", fontSize: 12, width: "auto" }}
+    >
+      {CADENCES.map((c) => (
+        <option key={c} value={c}>
+          {CADENCE_LABEL[c]}
+        </option>
+      ))}
+    </select>
   );
 }
 

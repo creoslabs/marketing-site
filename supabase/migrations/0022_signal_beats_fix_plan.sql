@@ -31,6 +31,7 @@ create index if not exists signal_beats_asset_id_idx on signal_beats(asset_id);
 
 alter table signal_beats enable row level security;
 
+drop policy if exists "select own beats" on signal_beats;
 create policy "select own beats" on signal_beats for select using (
   exists (select 1 from signal_assets a where a.id = asset_id and a.user_id = auth.uid())
 );
