@@ -86,6 +86,10 @@ export function StaticReport({
     ...(active.technical.some((r) => r.status === "fail") ? [{ text: `${active.technical.filter((r) => r.status === "fail").length} requirement not met`, tone: "fail" as const }] : []),
   ];
 
+  // The preview takes the image's own shape, so the finding markers sit on the
+  // same spot as in the original.
+  const staticRatio = asset.width && asset.height ? asset.width / asset.height : 4 / 5;
+  const staticWidth = staticRatio >= 1.2 ? 520 : staticRatio >= 0.9 ? 400 : 320;
   const zone = SAFE_ZONE_THRESHOLDS[selectedPlatform];
 
   return (
@@ -95,9 +99,9 @@ export function StaticReport({
       <VersionTrail steps={versionTrail} />
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
-        <div style={{ flex: "0 1 320px", minWidth: 0, width: 320, display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ flex: `0 1 ${staticWidth}px`, minWidth: 0, width: staticWidth, display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ position: "relative" }}>
-            <div className={s.tile} style={{ height: 400, borderRadius: 16 }} role="img" aria-label={asset.filename}>
+            <div className={s.tile} style={{ aspectRatio: String(staticRatio), borderRadius: 16 }} role="img" aria-label={asset.filename}>
               {assetUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
                 <img src={assetUrl} alt="" className={s.tileImg} />

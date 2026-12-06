@@ -118,7 +118,10 @@ export function VideoReport({
     [{ platform: asset.platforms[0], score: asset.score, criteria }, ...platformScores.map((p) => ({ platform: p.platform, score: p.score, criteria: p.criteria }))],
     "video", durationSeconds
   );
-  const PLAYER_HEIGHT = 520;
+  // The preview takes the file's own shape: a 16:9 video is drawn 16:9, a 9:16
+  // one 9:16. Landscape gets a wider column so it isn't a thumbnail.
+  const ratio = asset.width && asset.height ? asset.width / asset.height : 9 / 16;
+  const playerWidth = ratio >= 1.2 ? 520 : ratio >= 0.9 ? 380 : 300;
   const zone = SAFE_ZONE_THRESHOLDS[selectedPlatform];
   // Drawn from the same per-frame measurements the safe-zone result is
   // computed from, so the player and the result can never disagree.
@@ -143,11 +146,11 @@ export function VideoReport({
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
         {/* Player */}
-        <div style={{ flex: "0 1 300px", minWidth: 0, width: 300, display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ flex: `0 1 ${playerWidth}px`, minWidth: 0, width: playerWidth, display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ position: "relative" }}>
             <div
               className={s.tile}
-              style={{ height: PLAYER_HEIGHT, borderRadius: 16 }}
+              style={{ aspectRatio: String(ratio), borderRadius: 16 }}
               role="img"
               aria-label={currentFrame ? `Frame at ${formatTime(currentFrame.t)}` : "No frame preview"}
             >
