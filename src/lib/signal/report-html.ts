@@ -114,6 +114,23 @@ export function renderReportHtml(data: ReportData, theme: ReportTheme): string {
     )
     .join("");
 
+  // The left of the header: the Signal mark by default, or — for an agency's
+  // client report — their logo (or name) and who it was prepared for.
+  const brand = data.brand;
+  const headerBrand = brand
+    ? `<div style="display: flex; flex-direction: column; gap: 8px;">${
+        brand.logoDataUrl
+          ? `<img src="${brand.logoDataUrl}" alt="${escapeHtml(brand.agencyName)}" style="display: block; max-height: 36px; max-width: 220px; object-fit: contain;">`
+          : `<span style="font-size: 21px; font-weight: 700; color: ${theme.ink}; letter-spacing: -0.01em;">${escapeHtml(brand.agencyName)}</span>`
+      }<span style="font-size: 11px; color: ${theme.hero_secondary};">${brand.clientName ? `Prepared for ${escapeHtml(brand.clientName)}` : "Creative best-practice report"}</span></div>`
+    : `<div style="display: flex; align-items: center; gap: 8px;">
+        <div style="width: 8px; height: 8px; border-radius: 50%; background: ${theme.accent_raw}; flex-shrink: 0;"></div>
+        <div style="display: flex; flex-direction: column; gap: 2px;">
+          <span style="font-size: 21px; font-weight: 700; color: ${theme.ink}; letter-spacing: -0.01em;">${escapeHtml(productName)}</span>
+          <span style="font-size: 11px; color: ${theme.hero_secondary};">by Creos Labs</span>
+        </div>
+      </div>`;
+
   const heroGlowLayer = theme.hero_glow
     ? `<div style="position: absolute; z-index: -1; top: -160px; right: -100px; width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(circle, ${theme.accent_raw} 0%, rgba(41,151,255,0) 70%); opacity: 0.18; pointer-events: none;"></div><div style="position: absolute; z-index: -1; bottom: -180px; left: -120px; width: 380px; height: 380px; border-radius: 50%; background: radial-gradient(circle, ${theme.accent_raw} 0%, rgba(41,151,255,0) 70%); opacity: 0.08; pointer-events: none;"></div>`
     : `<div style="position: absolute; top: 0; left: 0; right: 0; height: 3px; background: ${theme.accent_raw};"></div>`;
@@ -141,13 +158,7 @@ export function renderReportHtml(data: ReportData, theme: ReportTheme): string {
   <div style="position: relative; overflow: hidden; background: ${theme.hero_bg}; ${theme.hero_border !== "none" ? `border-bottom: ${theme.hero_border};` : ""} margin: -72px -72px 0 -72px; width: calc(100% + 144px); padding: 56px 72px 48px 72px; display: flex; flex-direction: column; gap: 24px; box-sizing: border-box;">
     ${heroGlowLayer}
     <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-      <div style="display: flex; align-items: center; gap: 8px;">
-        <div style="width: 8px; height: 8px; border-radius: 50%; background: ${theme.accent_raw}; flex-shrink: 0;"></div>
-        <div style="display: flex; flex-direction: column; gap: 2px;">
-          <span style="font-size: 21px; font-weight: 700; color: ${theme.ink}; letter-spacing: -0.01em;">${escapeHtml(productName)}</span>
-          <span style="font-size: 11px; color: ${theme.hero_secondary};">by Creos Labs</span>
-        </div>
-      </div>
+      ${headerBrand}
       <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px;">
         <span style="font-size: 11px; font-weight: 700; letter-spacing: 0.16em; color: ${theme.accent_ink}; text-transform: uppercase;">Best-practice report</span>
       </div>
@@ -268,7 +279,7 @@ export function renderReportHtml(data: ReportData, theme: ReportTheme): string {
   <div style="display: flex; flex-direction: column; gap: 16px; align-items: center; padding-top: 8px;">
     <div style="width: 100%; height: 1px; background: ${theme.border};"></div>
     <span style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; border-radius: 9999px; border: 1px solid ${theme.cta_border}; font-size: 12px; font-weight: 600; color: ${theme.cta_text};">Made these changes? Re-run ${escapeHtml(productName)} to confirm the score moves.</span>
-    <span style="font-size: 12px; color: ${theme.footer_text}; letter-spacing: 0.04em;">Creos Labs · ${escapeHtml(productName)}</span>
+    <span style="font-size: 12px; color: ${theme.footer_text}; letter-spacing: 0.04em;">${brand ? `${escapeHtml(brand.agencyName)} · Scored with ${escapeHtml(productName)} by Creos Labs` : `Creos Labs · ${escapeHtml(productName)}`}</span>
   </div>
 
 </div>

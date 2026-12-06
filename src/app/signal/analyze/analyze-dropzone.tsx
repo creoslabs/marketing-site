@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { PLATFORM_GROUPS, PLATFORM_LABEL, type Platform } from "../data";
+import { PLATFORM_GROUPS, PLATFORM_LABEL, type Platform, type SignalClient } from "../data";
+import { ClientPicker } from "../client-picker";
 import { Button, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
 
@@ -162,7 +163,10 @@ function ScorecardRow({ item, rank, winner }: { item: QueueItem; rank?: number; 
 export async function analyzeOne(
   file: File,
   revisionOf?: string,
-  platforms: Platform[] = ["Meta"]
+  platforms: Platform[] = ["Meta"],
+  // Which client and campaign this belongs to. A revision inherits both from
+  // the ad it replaces when these are left out.
+  grouping: { clientId?: string | null; campaign?: string | null } = {}
 ): Promise<{ assetId: string; score: number; counts: { pass: number; partial: number; fail: number } }> {
   const format = file.type.startsWith("video/") ? "video" : "static";
 
@@ -183,7 +187,7 @@ export async function analyzeOne(
   const analyzeRes = await fetch("/api/signal/analyze", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ path: urlData.path, filename: file.name, format, revisionOf, platforms }),
+    body: JSON.stringify({ path: urlData.path, filename: file.name, format, revisionOf, platforms, clientId: grouping.clientId ?? null, campaign: grouping.campaign ?? null }),
   });
   const analyzeData = await analyzeRes.json();
   if (!analyzeRes.ok) throw new Error(analyzeData.error ?? "Analysis failed.");
@@ -191,8 +195,46 @@ export async function analyzeOne(
   return { assetId: analyzeData.assetId, score: analyzeData.score, counts: analyzeData.counts };
 }
 
-export function AnalyzeDropzone() {
+const LAST_CLIENT_KEY = "signal:last-client";
+
+export function AnalyzeDropzone({
+  workspaceReady,
+  clients: initialClients,
+  campaigns,
+  canCreateClients,
+  defaultClientId,
+}: {
+  workspaceReady: boolean;
+  clients: SignalClient[];
+  campaigns: string[];
+  canCreateClients: boolean;
+  defaultClientId: string | null;
+}) {
   const router = useRouter();
+  const [clients, setClients] = useState<SignalClient[]>(initialClients);
+  const [clientId, setClientId] = useState<string | null>(defaultClientId);
+  // The last client used, so a run of uploads for one client doesn't mean
+  // choosing them again each time. Applied after the page loads rather than in
+  // the initial state, so the server-rendered page and the browser agree.
+  useEffect(() => {
+    if (defaultClientId) return;
+    try {
+      const last = window.localStorage.getItem(LAST_CLIENT_KEY);
+      if (last && initialClients.some((c) => c.id === last)) setClientId(last);
+    } catch {
+      // Remembering the choice is a convenience, never required.
+    }
+  }, [defaultClientId, initialClients]);
+  const [campaign, setCampaign] = useState("");
+  function chooseClient(id: string | null) {
+    setClientId(id);
+    try {
+      if (id) window.localStorage.setItem(LAST_CLIENT_KEY, id);
+      else window.localStorage.removeItem(LAST_CLIENT_KEY);
+    } catch {
+      // Remembering the choice is a convenience, never required.
+    }
+  }
   const [dragOver, setDragOver] = useState(false);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [running, setRunning] = useState(false);
@@ -237,7 +279,7 @@ export function AnalyzeDropzone() {
       setQueue((prev) => prev.map((q) => (q.id === item.id ? { ...q, status: "uploading" } : q)));
       try {
         setQueue((prev) => prev.map((q) => (q.id === item.id ? { ...q, status: "analyzing" } : q)));
-        const { assetId, score, counts } = await analyzeOne(item.file, undefined, platforms);
+        const { assetId, score, counts } = await analyzeOne(item.file, undefined, platforms, { clientId, campaign });
         lastAssetId = assetId;
         setQueue((prev) => prev.map((q) => (q.id === item.id ? { ...q, status: "done", assetId, score, counts } : q)));
       } catch (err) {
@@ -271,6 +313,19 @@ export function AnalyzeDropzone() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+      {idle && workspaceReady && (
+        <ClientPicker
+          clients={clients}
+          onClientsChange={setClients}
+          clientId={clientId}
+          onClientId={chooseClient}
+          campaign={campaign}
+          onCampaign={setCampaign}
+          campaigns={campaigns}
+          canCreate={canCreateClients}
+        />
+      )}
+
       {idle && (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>Where will this run? Pick every placement — each one is scored against its own rules.</span>

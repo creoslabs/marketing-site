@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Asset, Criterion, FixPlan, Platform, PlatformScore, StaticFinding } from "../../data";
 import { PLATFORM_LABEL, placementReadiness } from "../../data";
 import type { VersionStep } from "../../live-data";
+import type { ShareState } from "@/lib/signal/shares";
 import { FixPlanCard, PlacementCard, VersionTrail } from "./report-depth";
 import { SAFE_ZONE_THRESHOLDS } from "../../data";
 import { useCountUp, useRevealed } from "./score-reveal";
@@ -29,6 +30,9 @@ export function StaticReport({
   previousVersion,
   nextVersion,
   versionTrail,
+  clientName,
+  canShare,
+  share,
   fixPlan,
 }: {
   asset: Asset;
@@ -42,6 +46,9 @@ export function StaticReport({
   previousVersion?: VersionLink;
   nextVersion?: VersionLink;
   versionTrail: VersionStep[];
+  clientName?: string | null;
+  canShare?: boolean;
+  share?: ShareState | null;
   fixPlan: FixPlan | null;
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -76,7 +83,7 @@ export function StaticReport({
 
   return (
     <AppMain>
-      <ReportHeader asset={asset} pdfData={pdfData} previousVersion={previousVersion} nextVersion={nextVersion} />
+      <ReportHeader asset={asset} pdfData={pdfData} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} />
       <VersionTrail steps={versionTrail} />
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>

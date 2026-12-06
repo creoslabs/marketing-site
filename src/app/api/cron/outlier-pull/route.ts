@@ -3,8 +3,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { kickDelivery } from "@/lib/integrations/deliver";
 import { pullHandle, type HandleToPull } from "@/lib/outlier/pull-handle";
 import { isCadence, isHandleDue, type Cadence } from "@/lib/outlier/handle-health";
-import { getApifyHealth, overSpendGuard, SPEND_GUARD_PCT, type ApifyUsage } from "@/lib/outlier/key-health";
+import { getApifyHealth, overSpendGuard, type ApifyUsage } from "@/lib/outlier/key-health";
 import { shouldNotify } from "@/lib/notification-prefs";
+import { optionalServerKey } from "@/lib/server-keys";
 
 // Runs on Vercel Cron once a day (see vercel.json). Each handle is then pulled
 // only if it is *due*: its own cadence decides how often (daily for creators
@@ -104,43 +105,27 @@ export async function GET(request: Request) {
   // One handle at a time, same as the multi-handle "Pull all" flow — this
   // is a scheduled background job, not a page a user is staring at, so
   // there's no reason to parallelize against Apify's rate limits.
-  const userKeyCache = new Map<string, { apifyKey: string | null; groqKey: string | null; anthropicKey: string | null }>();
-  // One usage lookup per distinct Apify token, not per handle.
-  const usageByToken = new Map<string, ApifyUsage | null>();
+  //
+  // Everyone's pulls run on the one shared Apify account, so the spend guard is
+  // checked once: when that account is near its monthly limit, scheduled pulls
+  // stop for everyone. Manual pulls still work — those are deliberate, and the
+  // person is told the usage when they start one.
+  const usage = (await getApifyHealth(optionalServerKey("APIFY_API_TOKEN"))).usage;
+  const overBudget = overSpendGuard(usage);
   const budgetNotified = new Set<string>();
   const results: { handleId: string; handle: string; ok: boolean; newCount?: number; error?: string; skipped?: "budget" }[] = [];
 
   for (const handle of dueHandles) {
-    let apiKeys = userKeyCache.get(handle.user_id);
-    if (!apiKeys) {
-      const { data: userData } = await admin.auth.admin.getUserById(handle.user_id);
-      const metadata = userData?.user?.user_metadata;
-      apiKeys = {
-        apifyKey: typeof metadata?.outlier_apify_api_key === "string" ? metadata.outlier_apify_api_key : null,
-        groqKey: typeof metadata?.outlier_groq_api_key === "string" ? metadata.outlier_groq_api_key : null,
-        anthropicKey: typeof metadata?.signal_anthropic_api_key === "string" ? metadata.signal_anthropic_api_key : null,
-      };
-      userKeyCache.set(handle.user_id, apiKeys);
-    }
-
-    // Spend guard: once a token's monthly Apify usage is near its limit,
-    // scheduled pulls stop for everyone using it. Manual pulls still work —
-    // those are deliberate, and the user is told the usage when they start one.
-    const token = apiKeys.apifyKey || process.env.APIFY_API_TOKEN || null;
-    if (token) {
-      if (!usageByToken.has(token)) usageByToken.set(token, (await getApifyHealth(token)).usage);
-      const usage = usageByToken.get(token) ?? null;
-      if (overSpendGuard(usage)) {
-        results.push({ handleId: handle.id, handle: handle.handle, ok: false, skipped: "budget", error: `Apify usage is at ${usage!.pct}% of the monthly limit.` });
-        if (!budgetNotified.has(handle.user_id)) {
-          budgetNotified.add(handle.user_id);
-          await notifyBudgetPause(admin, handle.user_id, usage!);
-        }
-        continue;
+    if (overBudget && usage) {
+      results.push({ handleId: handle.id, handle: handle.handle, ok: false, skipped: "budget", error: `Apify usage is at ${usage.pct}% of the monthly limit.` });
+      if (!budgetNotified.has(handle.user_id)) {
+        budgetNotified.add(handle.user_id);
+        await notifyBudgetPause(admin, handle.user_id, usage);
       }
+      continue;
     }
 
-    const result = await pullHandle(admin, handle, apiKeys, handle.last_pulled_at ? REFRESH_PULL_LIMIT : FIRST_PULL_LIMIT);
+    const result = await pullHandle(admin, handle, handle.last_pulled_at ? REFRESH_PULL_LIMIT : FIRST_PULL_LIMIT);
     results.push(
       result.ok
         ? { handleId: handle.id, handle: handle.handle, ok: true, newCount: result.newCount }
@@ -165,7 +150,7 @@ async function notifyBudgetPause(admin: ReturnType<typeof createAdminClient>, us
   await admin.from("notifications").insert({
     user_id: userId,
     title,
-    body: `Your Apify usage is $${usage.usedUsd.toFixed(2)} of $${usage.limitUsd.toFixed(2)} this month (${usage.pct}%), so scheduled pulls stop at ${SPEND_GUARD_PCT}% until it resets. You can still pull manually.`,
-    href: "/workspace/account",
+    body: `Scheduled pulls are paused: the shared Apify account is at ${usage.pct}% of its monthly limit. They resume when it resets. You can still pull manually.`,
+    href: "/outlier/progress",
   });
 }

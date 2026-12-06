@@ -33,9 +33,20 @@ export type ReportTimelineMark = { timestamp: string; position: number; status: 
 
 export type ReportFinding = { timestamp: string; tier: string; title: string; detail: string };
 
+// Who the report is from and for. When present, the header carries the
+// agency's logo (or name) and "Prepared for <client>" instead of the Signal
+// mark; the Signal credit stays in the footer.
+export type ReportBrand = {
+  agencyName: string;
+  // A data: URL, so the PDF renderer never has to fetch anything.
+  logoDataUrl: string | null;
+  clientName: string | null;
+};
+
 export type ReportData = {
   accent?: string;
   product_name?: string;
+  brand?: ReportBrand;
   file: { name: string; format_tag: string; platform: string; date: string; aspect_label: string };
   score: {
     value: number;
@@ -78,7 +89,7 @@ function formatTimestamp(totalSeconds: number): string {
 // `panel` (the safe-zone frame map) is omitted entirely rather than guessed,
 // since Signal's pipeline only reports two intrusion percentages, not the
 // per-region breakdown with labels the panel needs.
-export function buildReportData(data: PdfReportData): ReportData {
+export function buildReportData(data: PdfReportData, brand?: ReportBrand): ReportData {
   const { asset, criteria, findings, topFix, median, percentile, durationSeconds } = data;
   const isVideo = asset.format === "video";
 
@@ -128,6 +139,7 @@ export function buildReportData(data: PdfReportData): ReportData {
 
   return {
     product_name: "Signal",
+    brand,
     file: {
       name: asset.filename,
       format_tag: isVideo ? `VIDEO · ${asset.duration ?? ""} · 9:16` : "STATIC · 4:5",

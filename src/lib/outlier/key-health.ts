@@ -1,7 +1,7 @@
 // Cheap, free "is this key still good?" checks for the three services Outlier
 // and Signal depend on, plus Apify's own monthly-usage numbers. Used by the
-// Account tab (banner + usage), the pull-cost preview, and the cron's spend
-// guard. None of these calls cost anything or use any of the key's quota.
+// pull-cost preview and the cron's spend guard, on the server's own keys. None
+// of these calls cost anything or use any of the key's quota.
 
 const APIFY_BASE = "https://api.apify.com/v2";
 const TIMEOUT_MS = 5000;

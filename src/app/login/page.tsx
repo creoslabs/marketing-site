@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LoginForm } from "@/components/LoginForm";
 import { BrandLockup } from "@/components/brand";
+import { safeNext } from "@/lib/safe-next";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -25,7 +26,10 @@ export default function LoginPage() {
         <div className="mt-8">
           <LoginForm
             onSuccess={() => {
-              router.push("/workspace");
+              // Back to wherever they were headed (an invitation, say), if the
+              // link said so and it's a path on this site; otherwise the workspace.
+              const next = safeNext(new URLSearchParams(window.location.search).get("next"));
+              router.push(next ?? "/workspace");
               router.refresh();
             }}
           />

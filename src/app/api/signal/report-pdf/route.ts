@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getVerifiedUser } from "@/lib/supabase/data";
+import { requireOrg } from "@/lib/signal/org";
+import { getReportBrand } from "@/lib/signal/branding";
 import { buildReportData, type PdfReportData } from "@/lib/signal/report-data";
 import { renderReportHtml } from "@/lib/signal/report-html";
 import { LIGHT_THEME, DARK_THEME } from "@/lib/signal/report-theme";
@@ -10,10 +11,9 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
-  const user = await getVerifiedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Not signed in." }, { status: 401 });
-  }
+  // Anyone who can see a report can export it, viewers included.
+  const auth = await requireOrg("viewer");
+  if (!auth.ok) return auth.response;
 
   const body = await request.json().catch(() => null);
   const data = body?.data as PdfReportData | undefined;
@@ -25,7 +25,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    const reportData = buildReportData(data);
+    // The agency's logo and the client's name, looked up on the server for an
+    // asset in the caller's own workspace — never taken from the request.
+    const brand = await getReportBrand(data.asset.id, auth.org);
+    const reportData = buildReportData(data, brand);
     const html = renderReportHtml(reportData, theme === "dark" ? DARK_THEME : LIGHT_THEME);
     const pdf = await htmlToPdf(html);
 

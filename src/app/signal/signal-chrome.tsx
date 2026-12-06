@@ -7,6 +7,7 @@ const TABS: AppTab[] = [
   { href: "/signal", label: "Library", exact: true },
   { href: "/signal/benchmarks", label: "Benchmarks" },
   { href: "/signal/compare", label: "Compare" },
+  { href: "/signal/team", label: "Team" },
 ];
 
 export function SignalChrome({ name, email, initials }: { name: string; email: string; initials: string }) {

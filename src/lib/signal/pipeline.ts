@@ -98,7 +98,7 @@ function buildStaticPlatformResults(
   });
 }
 
-export async function runVideoPipeline(filePath: string, platforms: Platform[], apiKey?: string | null): Promise<PipelineResult> {
+export async function runVideoPipeline(filePath: string, platforms: Platform[]): Promise<PipelineResult> {
   const metadata = await probeVideo(filePath);
   const audioOnset = await detectAudioOnsetSeconds(filePath);
 
@@ -120,7 +120,6 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
     frames,
     durationSeconds: metadata.durationSeconds,
     audioOnsetSeconds: audioOnset,
-    apiKey,
   });
 
   const platformResults = buildVideoPlatformResults(
@@ -151,10 +150,10 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
   };
 }
 
-export async function runStaticPipeline(filePath: string, platforms: Platform[], apiKey?: string | null): Promise<PipelineResult> {
+export async function runStaticPipeline(filePath: string, platforms: Platform[]): Promise<PipelineResult> {
   const metadata = await probeImage(filePath);
   const imageDataUrl = await imageToDataUrl(filePath);
-  const judged = await judgeStaticCriteria({ imageDataUrl, apiKey });
+  const judged = await judgeStaticCriteria({ imageDataUrl });
 
   const platformResults = buildStaticPlatformResults({ width: metadata.width, height: metadata.height }, judged.criteria, platforms, judged.safeZoneMeasurement);
   const primary = platformResults[0];

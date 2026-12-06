@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
-import { getVerifiedUser } from "@/lib/supabase/data";
+import { requireOrg } from "@/lib/signal/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // Returns a signed Storage upload URL scoped to this user's own folder.
@@ -9,10 +9,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // since serverless function request bodies are capped well under the
 // 500MB assets Signal is meant to accept.
 export async function POST(request: Request) {
-  const user = await getVerifiedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Not signed in." }, { status: 401 });
-  }
+  // Uploading is for members and above — a viewer can look but not add.
+  const auth = await requireOrg("member");
+  if (!auth.ok) return auth.response;
+  const { user } = auth;
 
   const body = await request.json().catch(() => null);
   const filename = typeof body?.filename === "string" ? body.filename : null;

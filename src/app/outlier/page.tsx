@@ -156,7 +156,7 @@ export default async function OutlierHomePage() {
         >
           <span>
             <b style={{ color: "var(--ws-ink)", fontSize: 14 }}>Pulls are paused.</b>{" "}
-            {paused.kind === "limit" ? "Apify’s monthly usage limit was reached" : "Apify rejected your token"} — {paused.jobs.length} pull{paused.jobs.length === 1 ? "" : "s"} failed.
+            {paused.kind === "limit" ? "The monthly limit for fetching posts was reached" : "Fetching posts is failing on our side"} — {paused.jobs.length} pull{paused.jobs.length === 1 ? "" : "s"} failed.
           </span>
         </Alert>
       )}

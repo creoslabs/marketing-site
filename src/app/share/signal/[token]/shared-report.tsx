@@ -1,0 +1,181 @@
+"use client";
+
+import { useState } from "react";
+import { ToastProvider } from "@/components/ws-toast";
+import { Card, Chip, Mono, appStyles as s, cx } from "@/components/app/ui";
+import type { Asset, Beat, Criterion, FixPlan, MomentumPoint, PlatformScore, StaticFinding, VideoFinding } from "@/app/signal/data";
+import { PLATFORM_LABEL, placementReadiness } from "@/app/signal/data";
+import { useCountUp, useRevealed } from "@/app/signal/report/[id]/score-reveal";
+import { ScoreCard, TierList, TopFixCard, formatTime, type TopFix } from "@/app/signal/report/[id]/report-parts";
+import { BeatTimeline, FixPlanCard, PlacementCard } from "@/app/signal/report/[id]/report-depth";
+
+export type SharedBrand = { agencyName: string; logoUrl: string | null; clientName: string | null };
+
+// The report a client sees from a share link: the same score, checks, fix
+// plan and findings the team sees, read-only and under the agency's own name.
+// What stays out: the revision history, the library, anything that edits, and
+// how this asset compares with the rest of the agency's work.
+export function SharedReport({
+  brand,
+  asset,
+  criteria,
+  platformScores,
+  findings,
+  topFix,
+  frames,
+  assetUrl,
+  durationSeconds,
+  beats,
+  momentum,
+  fixPlan,
+}: {
+  brand: SharedBrand;
+  asset: Asset;
+  criteria: Criterion[];
+  platformScores: PlatformScore[];
+  findings: VideoFinding[] | StaticFinding[];
+  topFix: TopFix;
+  frames?: { t: number; url: string }[];
+  assetUrl: string | null;
+  durationSeconds?: number;
+  beats: Beat[];
+  momentum: MomentumPoint[];
+  fixPlan: FixPlan | null;
+}) {
+  const isVideo = asset.format === "video";
+  const duration = Math.max(1, Math.round(durationSeconds ?? 18));
+  const [t, setT] = useState(0);
+  const [platform, setPlatform] = useState(asset.platforms[0]);
+  const alt = platformScores.find((p) => p.platform === platform && p.criteria.length > 0) ?? null;
+  const displayCriteria = alt ? alt.criteria : criteria;
+  const score = alt ? alt.score : asset.score;
+
+  const displayScore = useCountUp(score);
+  const revealed = useRevealed();
+  const counts = {
+    pass: displayCriteria.filter((c) => c.verdict === "pass").length,
+    partial: displayCriteria.filter((c) => c.verdict === "partial").length,
+    fail: displayCriteria.filter((c) => c.verdict === "fail").length,
+  };
+  const placements = placementReadiness(
+    [{ platform: asset.platforms[0], score: asset.score, criteria }, ...platformScores.map((p) => ({ platform: p.platform, score: p.score, criteria: p.criteria }))],
+    asset.format,
+    durationSeconds
+  );
+
+  return (
+    <ToastProvider>
+      <div className="ws" style={{ minHeight: "100vh" }}>
+        <div style={{ maxWidth: 960, margin: "0 auto", padding: "40px 20px 80px", display: "flex", flexDirection: "column", gap: 24 }}>
+          {/* Whose report this is, and who it's for. */}
+          <header style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+            {brand.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
+              <img src={brand.logoUrl} alt={brand.agencyName} style={{ maxHeight: 40, maxWidth: 240, objectFit: "contain" }} />
+            ) : (
+              <span className={s.disp} style={{ fontSize: 24, letterSpacing: "-0.02em", textTransform: "none" }}>
+                {brand.agencyName}
+              </span>
+            )}
+            <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
+              {brand.clientName ? `Prepared for ${brand.clientName}` : "Creative best-practice report"} · {asset.postedAt}
+            </Mono>
+          </header>
+
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+            <span className={s.disp} style={{ fontSize: 28, letterSpacing: "-0.02em", textTransform: "none" }}>
+              {asset.filename}
+            </span>
+            <Chip variant="outline">{isVideo ? `Video · ${asset.duration ?? ""}` : "Static"}</Chip>
+            {asset.campaign && <Chip variant="soft">{asset.campaign}</Chip>}
+            <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>{asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")}</span>
+          </div>
+
+          <ScoreCard
+            score={displayScore}
+            scoreLabel={String(score)}
+            counts={counts}
+            caption={`Best-practice score · ${asset.format} · ${displayCriteria.length} criteria`}
+            note="Scored against the checks that matter for this format and where it will run."
+            platforms={asset.platforms}
+            selectedPlatform={platform}
+            onSelectPlatform={setPlatform}
+            revealed={revealed}
+            stale={null}
+          />
+          {isVideo && frames && frames.length > 0 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
+                Frames analysed
+              </Mono>
+              <div style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 4 }}>
+                {frames.map((frame) => {
+                  const flagged = (findings as VideoFinding[]).some((f) => f.failure && Math.abs(f.t - frame.t) <= 1);
+                  return (
+                    <figure key={frame.t} style={{ margin: 0, flex: "none", display: "flex", flexDirection: "column", gap: 6 }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL */}
+                      <img src={frame.url} alt={`Frame at ${formatTime(frame.t)}`} style={{ height: 200, width: "auto", borderRadius: 12, display: "block", outline: flagged ? "2px solid var(--ws-warn)" : "none" }} />
+                      <figcaption className={cx(s.mono, s.tabular)} style={{ fontSize: 10, color: flagged ? "var(--ws-warn)" : "var(--ws-ink-45)" }}>
+                        {formatTime(frame.t)}
+                      </figcaption>
+                    </figure>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {!isVideo && assetUrl && (
+            // eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL
+            <img src={assetUrl} alt={asset.filename} style={{ maxHeight: 520, maxWidth: "100%", width: "auto", borderRadius: 16, alignSelf: "flex-start" }} />
+          )}
+
+          {isVideo && beats.length > 0 && <BeatTimeline beats={beats} momentum={momentum} duration={duration} t={t} onSeek={setT} />}
+
+          <PlacementCard placements={placements} />
+
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
+            <div style={{ flex: "1 1 340px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+              <TopFixCard topFix={topFix} />
+              <FixPlanCard fixPlan={fixPlan} topFix={topFix} criteria={displayCriteria} format={asset.format} />
+            </div>
+            <div style={{ flex: "1 1 420px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+              <TierList title="Tier 1 · structural" criteria={displayCriteria.filter((c) => c.tier === 1)} />
+              <TierList title="Tier 2 · contextual" criteria={displayCriteria.filter((c) => c.tier === 2)} />
+            </div>
+          </div>
+
+          {findings.length > 0 && (
+            <Card style={{ gap: 4 }}>
+              <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
+                Findings
+              </Mono>
+              {isVideo
+                ? (findings as VideoFinding[]).map((f) => (
+                    <div key={f.id} style={{ display: "flex", gap: 12, padding: "12px 0", borderTop: "1px solid var(--ws-hairline)" }}>
+                      <span className={cx(s.mono, s.tabular)} style={{ flex: "none", fontSize: 10, padding: "4px 6px", borderRadius: 6, height: "fit-content", background: f.failure ? "var(--ws-warn)" : "var(--ws-surface-header)", color: f.failure ? "var(--ws-warn-ink)" : "var(--ws-ink)" }}>
+                        {formatTime(f.t)}
+                      </span>
+                      <span style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                        <span style={{ fontSize: 13, fontWeight: 700 }}>{f.criterion}</span>
+                        <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>{f.body}</span>
+                      </span>
+                    </div>
+                  ))
+                : (findings as StaticFinding[]).map((f) => (
+                    <div key={f.id} style={{ display: "flex", flexDirection: "column", gap: 3, padding: "12px 0", borderTop: "1px solid var(--ws-hairline)" }}>
+                      <span style={{ fontSize: 13, fontWeight: 700 }}>{f.criterion}</span>
+                      <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>{f.body}</span>
+                    </div>
+                  ))}
+            </Card>
+          )}
+
+          <footer style={{ paddingTop: 20, borderTop: "1px solid var(--ws-hairline)", fontSize: 13, color: "var(--ws-ink-45)" }}>
+            {brand.agencyName} · Scored with Signal by Creos Labs
+          </footer>
+        </div>
+      </div>
+    </ToastProvider>
+  );
+}

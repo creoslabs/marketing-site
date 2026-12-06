@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptionsWithName } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getCookieDomain } from "./lib/supabase/cookie-domain";
+import { safeNext } from "./lib/safe-next";
 
 // Set by this proxy (and only here) to the user id it just verified with
 // Supabase, so server code can use a *trusted* id — e.g. as a cache key —
@@ -172,7 +173,11 @@ export async function proxy(request: NextRequest) {
 
   if (originalPath === "/login" && user) {
     const url = request.nextUrl.clone();
-    url.pathname = "/workspace";
+    // Already signed in: go where the link was headed (an invitation, say) if
+    // it named a path on this site, else the workspace.
+    const next = safeNext(request.nextUrl.searchParams.get("next"));
+    url.pathname = next ? next.split("?")[0] : "/workspace";
+    url.search = next && next.includes("?") ? `?${next.split("?").slice(1).join("?")}` : "";
     return NextResponse.redirect(url);
   }
 

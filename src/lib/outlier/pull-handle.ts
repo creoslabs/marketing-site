@@ -16,7 +16,6 @@ function medianOf(nums: number[]) {
 }
 
 export type HandleToPull = { id: string; user_id: string; creator_id: string; platform: "TT" | "IG" | "YT"; handle: string };
-export type PullApiKeys = { apifyKey?: string | null; groqKey?: string | null; anthropicKey?: string | null };
 export type PullOutcome = { ok: true; newCount: number; totalPulled: number; autoAnalyzed: string | null } | { ok: false; error: string };
 
 // A creator's median is computed across ALL of their handles combined
@@ -80,7 +79,6 @@ export async function pullHandle(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- this project doesn't generate a Database type for the Supabase client.
   admin: SupabaseClient<any>,
   handle: HandleToPull,
-  apiKeys: PullApiKeys,
   // 30 meant a prolific creator's older posts could age out of the scrape
   // window and stop having their views refreshed at all, even if they were
   // still genuinely picking up steam. 50 doesn't eliminate that (nothing
@@ -100,7 +98,7 @@ export async function pullHandle(
   await admin.from("outlier_handles").update({ status: "pulling", error: null }).eq("id", handle.id);
 
   try {
-    const token = getApifyToken(apiKeys.apifyKey);
+    const token = getApifyToken();
 
     const { posts: rawPosts, avatarUrl } =
       handle.platform === "TT"
@@ -194,9 +192,6 @@ export async function pullHandle(
       const result = await analyzeOutlierPost({
         admin,
         post: { ...bestNew, platform: handle.platform },
-        userApifyKey: apiKeys.apifyKey,
-        userGroqKey: apiKeys.groqKey,
-        userAnthropicKey: apiKeys.anthropicKey,
       });
       if (result.ok) autoAnalyzed = bestNew.id;
     }

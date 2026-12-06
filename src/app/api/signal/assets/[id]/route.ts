@@ -1,42 +1,46 @@
 import { NextResponse } from "next/server";
-import { getUser } from "@/lib/supabase/data";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requireOrg } from "@/lib/signal/org";
+import { can } from "@/lib/signal/roles";
 
+// Anyone can delete what they uploaded; deleting a teammate's work takes an
+// admin. Runs with the service role (a teammate's files aren't theirs as far as
+// Storage's own rules go), so the workspace and role checks here are the guard.
 export async function DELETE(_request: Request, ctx: RouteContext<"/api/signal/assets/[id]">) {
-  const user = await getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Not signed in." }, { status: 401 });
-  }
+  const auth = await requireOrg("member");
+  if (!auth.ok) return auth.response;
+  const { user, org, role } = auth;
 
   const { id } = await ctx.params;
-  const supabase = await createClient();
+  const admin = createAdminClient();
 
-  // RLS scopes this to the caller's own assets — a foreign or missing id
-  // both come back as no row, which we report identically as 404.
-  const { data: asset } = await supabase
-    .from("signal_assets")
-    .select("format, storage_path")
-    .eq("id", id)
-    .single();
+  const { data: asset } = await admin.from("signal_assets").select("format, storage_path, user_id, org_id").eq("id", id).maybeSingle();
 
-  if (!asset) {
+  // Another workspace's asset, or none at all: both are simply "not found".
+  const inWorkspace = org ? asset?.org_id === org.id : asset?.user_id === user.id;
+  if (!asset || !inWorkspace) {
     return NextResponse.json({ error: "Asset not found." }, { status: 404 });
+  }
+
+  if (asset.user_id !== user.id && !can.deleteAnything(role)) {
+    return NextResponse.json({ error: "Only the person who uploaded this, or an admin, can delete it." }, { status: 403 });
   }
 
   // Storage objects aren't cascade-deleted with the row — clean them up
   // explicitly. Videos keep no original file after analysis (see
   // analyze/route.ts); their only visual record is the persisted keyframes.
   if (asset.format === "video") {
-    const { data: frames } = await supabase.from("signal_frames").select("storage_path").eq("asset_id", id);
+    const { data: frames } = await admin.from("signal_frames").select("storage_path").eq("asset_id", id);
     const paths = (frames ?? []).map((f) => f.storage_path);
     if (paths.length > 0) {
-      await supabase.storage.from("signal-assets").remove(paths);
+      await admin.storage.from("signal-assets").remove(paths);
     }
   } else {
-    await supabase.storage.from("signal-assets").remove([asset.storage_path]);
+    await admin.storage.from("signal-assets").remove([asset.storage_path]);
   }
 
-  const { error: deleteError } = await supabase.from("signal_assets").delete().eq("id", id);
+  // Criteria, findings, frames, beats and any share links go with the row.
+  const { error: deleteError } = await admin.from("signal_assets").delete().eq("id", id);
   if (deleteError) {
     return NextResponse.json({ error: deleteError.message }, { status: 500 });
   }

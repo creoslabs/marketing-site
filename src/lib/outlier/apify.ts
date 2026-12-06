@@ -1,13 +1,10 @@
+import { requireServerKey } from "@/lib/server-keys";
+
 const APIFY_BASE = "https://api.apify.com/v2";
 
-export function getApifyToken(overrideToken?: string | null) {
-  const token = overrideToken || process.env.APIFY_API_TOKEN;
-  if (!token) {
-    throw new Error(
-      "No Apify API token available — set one on the Account tab (Testing -> API Keys) or add APIFY_API_TOKEN to .env.local."
-    );
-  }
-  return token;
+// The scraping token is the server's own (APIFY_API_TOKEN): every account uses it.
+export function getApifyToken() {
+  return requireServerKey("APIFY_API_TOKEN");
 }
 
 export type RawPost = {

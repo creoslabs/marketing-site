@@ -1,14 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { requireServerKey } from "@/lib/server-keys";
 import type { TranscriptLine, Beat } from "@/app/outlier/data";
 
-function getAnthropicClient(overrideKey?: string | null) {
-  const apiKey = overrideKey || process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    throw new Error(
-      "No Anthropic API key available — set one on the Account tab (Testing -> API Keys) or add ANTHROPIC_API_KEY to .env.local."
-    );
-  }
-  return new Anthropic({ apiKey });
+// The key is the server's own (ANTHROPIC_API_KEY): every account uses it.
+function getAnthropicClient() {
+  return new Anthropic({ apiKey: requireServerKey("ANTHROPIC_API_KEY") });
 }
 
 export type RepurposedScript = { title: string; hook: string; beats: { name: string; script: string }[] };
@@ -24,16 +20,14 @@ export async function generateRepurpose({
   hookTags,
   caption,
   topic,
-  anthropicKey,
 }: {
   transcript: TranscriptLine[];
   beats: Beat[];
   hookTags: string[];
   caption: string;
   topic: string;
-  anthropicKey?: string | null;
 }): Promise<RepurposedScript> {
-  const client = getAnthropicClient(anthropicKey);
+  const client = getAnthropicClient();
 
   const transcriptText = transcript.map((line) => `[${line.t}] ${line.text}`).join("\n") || "(no transcript)";
   const beatsText =

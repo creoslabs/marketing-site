@@ -37,14 +37,7 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/outlier/po
     return NextResponse.json({ error: "Post not found." }, { status: 404 });
   }
 
-  const result = await analyzeOutlierPost({
-    admin,
-    post,
-    userApifyKey: typeof user.user_metadata?.outlier_apify_api_key === "string" ? user.user_metadata.outlier_apify_api_key : null,
-    userGroqKey: typeof user.user_metadata?.outlier_groq_api_key === "string" ? user.user_metadata.outlier_groq_api_key : null,
-    userAnthropicKey:
-      typeof user.user_metadata?.signal_anthropic_api_key === "string" ? user.user_metadata.signal_anthropic_api_key : null,
-  });
+  const result = await analyzeOutlierPost({ admin, post });
 
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 500 });

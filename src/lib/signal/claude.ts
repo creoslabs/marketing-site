@@ -1,17 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { requireServerKey } from "@/lib/server-keys";
 import { BEAT_NAMES, type Beat, type Criterion, type FixPlan, type MomentumPoint, type StaticFinding, type VideoFinding } from "@/app/signal/data";
 
-// A per-user key set on the Account tab (Testing -> API Keys) takes
-// priority over the server's own ANTHROPIC_API_KEY, so testing doesn't
-// require touching env vars / redeploying.
-function getClient(overrideApiKey?: string | null) {
-  const apiKey = overrideApiKey || process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    throw new Error(
-      "No Anthropic API key available — set one on the Account tab (Testing -> API Keys) or add ANTHROPIC_API_KEY to .env.local."
-    );
-  }
-  return new Anthropic({ apiKey });
+// The analysis key is the server's own (ANTHROPIC_API_KEY): every account uses it.
+function getClient() {
+  return new Anthropic({ apiKey: requireServerKey("ANTHROPIC_API_KEY") });
 }
 
 const MODEL = "claude-sonnet-5";
@@ -305,12 +298,10 @@ export async function judgeVideoCriteria({
   frames,
   durationSeconds,
   audioOnsetSeconds,
-  apiKey,
 }: {
   frames: { t: number; buffer: Buffer }[];
   durationSeconds: number;
   audioOnsetSeconds: number | null;
-  apiKey?: string | null;
 }): Promise<{
   criteria: Criterion[];
   findings: VideoFinding[];
@@ -321,7 +312,7 @@ export async function judgeVideoCriteria({
   momentum: MomentumPoint[];
   fixPlan: FixPlan;
 }> {
-  const client = getClient(apiKey);
+  const client = getClient();
 
   const frameContent: Anthropic.Messages.ContentBlockParam[] = frames.flatMap((frame) => [
     { type: "text" as const, text: `Frame at 0:${String(frame.t).padStart(2, "0")}:` },
@@ -451,12 +442,10 @@ export async function judgeVideoCriteria({
 
 export async function judgeStaticCriteria({
   imageDataUrl,
-  apiKey,
 }: {
   imageDataUrl: string;
-  apiKey?: string | null;
 }): Promise<{ criteria: Criterion[]; findings: StaticFinding[]; topFix: TopFixResult; safeZoneMeasurement: SafeZoneMeasurement; fixPlan: FixPlan }> {
-  const client = getClient(apiKey);
+  const client = getClient();
 
   const message = await client.messages.create({
     model: MODEL,

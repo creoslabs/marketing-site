@@ -9,6 +9,8 @@ import { ExportPdfButton, type PdfReportData } from "./report-pdf";
 import { ReanalyzeButton } from "./reanalyze-button";
 import { CompareButton } from "./compare-button";
 import { SendToMenu } from "@/components/integrations/send-to-menu";
+import { ShareButton } from "./share-button";
+import type { ShareState } from "@/lib/signal/shares";
 
 export type VersionLink = { id: string; filename: string; score: number } | null | undefined;
 export type TopFix = { title: string; clears: number; criteria: string[]; body: string };
@@ -26,11 +28,18 @@ export function ReportHeader({
   pdfData,
   previousVersion,
   nextVersion,
+  clientName,
+  canShare,
+  share,
 }: {
   asset: Asset;
   pdfData: PdfReportData;
   previousVersion?: VersionLink;
   nextVersion?: VersionLink;
+  clientName?: string | null;
+  // Whether this person can create share links (members and above).
+  canShare?: boolean;
+  share?: ShareState | null;
 }) {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14 }}>
@@ -42,6 +51,8 @@ export function ReportHeader({
         {asset.filename}
       </span>
       <Chip variant="outline">{asset.format === "video" ? `Video · ${asset.duration} · 9:16` : "Static"}</Chip>
+      {clientName && <Chip variant="paper">{clientName}</Chip>}
+      {asset.campaign && <Chip variant="soft">{asset.campaign}</Chip>}
       <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>
         {asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")} · {asset.postedAt}
       </span>
@@ -56,6 +67,7 @@ export function ReportHeader({
         </Link>
       )}
       <div style={{ marginLeft: "auto", display: "flex", gap: 10, flexWrap: "wrap" }}>
+        {canShare && <ShareButton assetId={asset.id} initial={share ?? null} />}
         <SendToMenu kind="signal" id={asset.id} product="signal" />
         <CompareButton assetId={asset.id} format={asset.format} />
         <ExportPdfButton data={pdfData} />

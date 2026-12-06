@@ -57,7 +57,7 @@ export function hookMomentCriterion(
   return {
     name,
     tier,
-    evidence: `0:${String(Math.round(momentSeconds)).padStart(2, "0")} — ${PLATFORM_LABEL[platform]}'s hook window is ${window}s`,
+    evidence: `0:${String(Math.round(momentSeconds)).padStart(2, "0")} — hook window on ${PLATFORM_LABEL[platform]} is ${window}s`,
     verdict: within ? (momentSeconds <= window / 2 ? "pass" : "partial") : "fail",
   };
 }

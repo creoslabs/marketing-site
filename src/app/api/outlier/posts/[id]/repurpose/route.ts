@@ -55,16 +55,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/outlier/pos
   const sourceScore = median > 0 ? post.views / median : 0;
 
   try {
-    const anthropicKey =
-      typeof user.user_metadata?.signal_anthropic_api_key === "string" ? user.user_metadata.signal_anthropic_api_key : null;
-
     const script = await generateRepurpose({
       transcript: post.transcript ?? [],
       beats: post.beats ?? [],
       hookTags: post.hook_tags ?? [],
       caption: post.caption ?? "",
       topic,
-      anthropicKey,
     });
 
     const { data: inserted, error } = await admin

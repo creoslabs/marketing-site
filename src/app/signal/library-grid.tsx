@@ -35,11 +35,17 @@ function percentileLabel(percentile: number | null, format: Format) {
 function FiltersMenu({
   platformFilter,
   onPlatformChange,
+  campaignFilter,
+  onCampaignChange,
+  campaigns,
   failingOnly,
   onFailingOnlyChange,
 }: {
   platformFilter: Platform | "all";
   onPlatformChange: (value: Platform | "all") => void;
+  campaignFilter: string;
+  onCampaignChange: (value: string) => void;
+  campaigns: string[];
   failingOnly: boolean;
   onFailingOnlyChange: (value: boolean) => void;
 }) {
@@ -53,7 +59,7 @@ function FiltersMenu({
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
-  const activeCount = (platformFilter !== "all" ? 1 : 0) + (failingOnly ? 1 : 0);
+  const activeCount = (platformFilter !== "all" ? 1 : 0) + (campaignFilter !== "all" ? 1 : 0) + (failingOnly ? 1 : 0);
 
   return (
     <div ref={ref} style={{ position: "relative" }}>
@@ -76,6 +82,18 @@ function FiltersMenu({
               {platformFilter === p && <Icon name="check" size={14} />}
             </button>
           ))}
+          {campaigns.length > 0 && (
+            <>
+              <div className={s.menuRule} />
+              <Mono className={s.menuLabel}>Campaign</Mono>
+              {(["all", ...campaigns] as const).map((c) => (
+                <button key={c} type="button" className={s.menuItem} style={campaignFilter === c ? { color: "var(--ws-accent)" } : undefined} onClick={() => onCampaignChange(c)}>
+                  {c === "all" ? "All campaigns" : c}
+                  {campaignFilter === c && <Icon name="check" size={14} />}
+                </button>
+              ))}
+            </>
+          )}
           <div className={s.menuRule} />
           <div className={s.menuItem} style={{ cursor: "default" }}>
             <span>Failing checks only</span>
@@ -87,7 +105,46 @@ function FiltersMenu({
   );
 }
 
-function AssetCard({ row, winner }: { row: Row; winner: boolean }) {
+// Downloads what's on screen as a ranked summary of the round — a spreadsheet
+// for working with, or a PDF to send. Plain links to the export endpoint, so
+// the browser handles the download.
+function ExportMenu({ assetIds }: { assetIds: string[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function onDown(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+  const ids = encodeURIComponent(assetIds.slice(0, 200).join(","));
+
+  return (
+    <div ref={ref} style={{ position: "relative" }}>
+      <button type="button" className={cx(s.btn, s.btnSm, s.btnGhost)} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <span>Export</span>
+        <Icon name="chevronDown" />
+      </button>
+      {open && (
+        <div className={s.menu} role="menu" style={{ minWidth: 220, right: 0 }}>
+          <Mono className={s.menuLabel}>
+            {assetIds.length} asset{assetIds.length === 1 ? "" : "s"}, ranked
+          </Mono>
+          <a role="menuitem" className={s.menuItem} href={`/api/signal/export?format=csv&ids=${ids}`} download onClick={() => setOpen(false)}>
+            Spreadsheet (CSV)
+          </a>
+          <a role="menuitem" className={s.menuItem} href={`/api/signal/export?format=pdf&ids=${ids}`} download onClick={() => setOpen(false)}>
+            Summary PDF
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AssetCard({ row, winner, clientName }: { row: Row; winner: boolean; clientName: string | null }) {
   const { asset, percentile } = row;
   return (
     <div className={s.assetCard}>
@@ -103,6 +160,11 @@ function AssetCard({ row, winner }: { row: Row; winner: boolean }) {
           ring={winner}
         />
         <span style={{ fontSize: 14, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{asset.filename}</span>
+        {(clientName || asset.campaign) && (
+          <span style={{ fontSize: 12, fontWeight: 600, color: "var(--ws-ink-60)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {[clientName, asset.campaign].filter(Boolean).join(" · ")}
+          </span>
+        )}
         <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>
           {asset.postedAt} · {percentileLabel(percentile, asset.format)}
         </span>
@@ -113,9 +175,22 @@ function AssetCard({ row, winner }: { row: Row; winner: boolean }) {
   );
 }
 
-export function LibraryGrid({ rows, medians }: { rows: Row[]; medians: { video: number; static: number } }) {
+export function LibraryGrid({
+  rows,
+  medians,
+  clientNames,
+  campaigns,
+  canExport,
+}: {
+  rows: Row[];
+  medians: { video: number; static: number };
+  clientNames: Record<string, string>;
+  campaigns: string[];
+  canExport: boolean;
+}) {
   const [sort, setSort] = useState<SortValue>("recent");
   const [platformFilter, setPlatformFilter] = useState<Platform | "all">("all");
+  const [campaignFilter, setCampaignFilter] = useState("all");
   const [failingOnly, setFailingOnly] = useState(false);
 
   const videoCount = rows.filter((r) => r.asset.format === "video").length;
@@ -125,6 +200,7 @@ export function LibraryGrid({ rows, medians }: { rows: Row[]; medians: { video: 
   const visible = useMemo(() => {
     let filtered = rows.filter((r) => r.asset.format === format);
     if (platformFilter !== "all") filtered = filtered.filter((r) => r.asset.platforms.includes(platformFilter));
+    if (campaignFilter !== "all") filtered = filtered.filter((r) => r.asset.campaign === campaignFilter);
     if (failingOnly) filtered = filtered.filter((r) => r.asset.failedChecks > 0);
 
     const sorted = [...filtered];
@@ -143,7 +219,7 @@ export function LibraryGrid({ rows, medians }: { rows: Row[]; medians: { video: 
         sorted.sort((a, b) => new Date(b.asset.createdAtIso).getTime() - new Date(a.asset.createdAtIso).getTime());
     }
     return sorted;
-  }, [rows, format, sort, platformFilter, failingOnly]);
+  }, [rows, format, sort, platformFilter, campaignFilter, failingOnly]);
 
   const topScore = Math.max(...rows.filter((r) => r.asset.format === format).map((r) => r.asset.score), 0);
 
@@ -166,7 +242,16 @@ export function LibraryGrid({ rows, medians }: { rows: Row[]; medians: { video: 
         </button>
         <span style={{ marginLeft: "auto", display: "flex", gap: 10, flexWrap: "wrap" }}>
           <FilterMenu label="Sort" value={sort} options={SORT_OPTIONS} onChange={setSort} align="right" />
-          <FiltersMenu platformFilter={platformFilter} onPlatformChange={setPlatformFilter} failingOnly={failingOnly} onFailingOnlyChange={setFailingOnly} />
+          <FiltersMenu
+            platformFilter={platformFilter}
+            onPlatformChange={setPlatformFilter}
+            campaignFilter={campaignFilter}
+            onCampaignChange={setCampaignFilter}
+            campaigns={campaigns}
+            failingOnly={failingOnly}
+            onFailingOnlyChange={setFailingOnly}
+          />
+          {canExport && visible.length > 0 && <ExportMenu assetIds={visible.map((r) => r.asset.id)} />}
         </span>
       </div>
 
@@ -175,7 +260,7 @@ export function LibraryGrid({ rows, medians }: { rows: Row[]; medians: { video: 
       ) : (
         <div className={s.assetGrid}>
           {visible.map((row) => (
-            <AssetCard key={row.asset.id} row={row} winner={sort !== "score-asc" && row.asset.score === topScore && topScore > 0} />
+            <AssetCard key={row.asset.id} row={row} winner={sort !== "score-asc" && row.asset.score === topScore && topScore > 0} clientName={row.asset.clientId ? (clientNames[row.asset.clientId] ?? null) : null} />
           ))}
         </div>
       )}

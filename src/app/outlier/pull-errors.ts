@@ -16,10 +16,10 @@ export type PullFailureGroup = {
 
 export function classifyPullFailure(error: string): { kind: PullFailureKind; title: string } {
   if (/monthly usage|usage limit|limit reached|exceed|quota|hard limit/i.test(error)) {
-    return { kind: "limit", title: "Apify monthly usage limit reached" };
+    return { kind: "limit", title: "Monthly usage limit reached" };
   }
   if (/token|unauthori[sz]ed|\b401\b|\b403\b|invalid.*(key|credential)/i.test(error)) {
-    return { kind: "token", title: "Apify token was rejected" };
+    return { kind: "token", title: "The connection for fetching posts was rejected" };
   }
   const firstLine = error.split("\n")[0].trim();
   return { kind: "other", title: firstLine.length > 90 ? `${firstLine.slice(0, 87)}…` : firstLine || "Pull failed" };

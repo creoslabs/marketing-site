@@ -3,7 +3,7 @@ import { getJobs, getCreators } from "../live-data";
 import { groupPullFailures, pullsPaused } from "./../pull-errors";
 import { PullHandlesButton } from "../creator-actions";
 import { DismissableGroup, DismissButton } from "./dismissable";
-import { AppMain, Avatar, Button, Card, CardHead, Chip, PageHeader, appStyles as s } from "@/components/app/ui";
+import { AppMain, Avatar, Card, CardHead, Chip, PageHeader, appStyles as s } from "@/components/app/ui";
 import { EmptyState } from "@/components/ws-empty-state";
 
 export const metadata: Metadata = {
@@ -85,22 +85,17 @@ export default async function ProgressPage() {
                       <span className={s.mono} style={{ fontSize: 10, color: "var(--ws-warn)" }}>
                         {group.jobs.length} failed pull{group.jobs.length === 1 ? "" : "s"}
                       </span>
-                      <span style={{ fontSize: 22, fontWeight: 700 }}>{isLimit ? "Apify’s monthly usage limit was reached." : group.title}</span>
+                      <span style={{ fontSize: 22, fontWeight: 700 }}>{isLimit ? "The monthly limit for fetching posts was reached." : group.title}</span>
                       <span style={{ fontSize: 15, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
                         {isLimit
-                          ? "Every pull since then has failed at the first step. Your existing posts and scores are safe. Pulls will work again when the limit resets, or straight away with a new token."
+                          ? "Every pull since then has failed at the first step. Your existing posts and scores are safe. Pulls will work again when the limit resets."
                           : isToken
-                            ? "Apify rejected the token used for these pulls. Your existing posts and scores are safe. Update the token and retry."
+                            ? "The connection used to fetch posts was rejected. That's on our side, not yours. Your existing posts and scores are safe, and retrying will work once it's fixed."
                             : "These pulls failed with the same error. Your existing posts and scores are safe."}
                       </span>
                     </div>
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-                    {(isLimit || isToken) && (
-                      <Button variant="paper" href="/workspace/account">
-                        Update Apify token
-                      </Button>
-                    )}
                     <PullHandlesButton handles={uniqueRetry} variant="ghost" icon="refresh">
                       {`Retry all ${group.jobs.length}`}
                     </PullHandlesButton>

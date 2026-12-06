@@ -1,6 +1,22 @@
 import { cache } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
-import type { Asset, Beat, Criterion, FailureStreak, FailureTheme, FixPlan, Format, MomentumPoint, Platform, PlatformScore, StaticFinding, VideoFinding } from "./data";
+import { getActiveOrg } from "@/lib/signal/org";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { SignalClient, Asset, Beat, Criterion, FailureStreak, FailureTheme, FixPlan, Format, MomentumPoint, Platform, PlatformScore, StaticFinding, VideoFinding } from "./data";
+
+// Links to stored previews are signed with the service role rather than the
+// signed-in person's own session: Storage only lets people read files in their
+// own folder, so a teammate's upload couldn't be previewed otherwise. This is
+// only ever called for paths taken from rows the workspace rules already allow
+// the person to see, so it doesn't widen what they can reach.
+function signer(userClient: Awaited<ReturnType<typeof createClient>>) {
+  try {
+    return createAdminClient().storage;
+  } catch {
+    return userClient.storage;
+  }
+}
 
 function isSupabaseConfigured() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -60,7 +76,17 @@ type LibraryRow = {
   created_at: string;
   status: string;
   storage_path: string;
+  client_id?: string | null;
+  campaign?: string | null;
 };
+
+// Which workspace and (optionally) client a query is limited to. `orgId` is
+// null before migration 0024, when there is just one library per person.
+// `clientId`: undefined = every client, null = assets with no client, a string =
+// that client only.
+async function activeOrgId(): Promise<string | null> {
+  return (await getActiveOrg())?.org.id ?? null;
+}
 
 // Signal reads from Supabase once it's configured and has at least one
 // completed analysis; otherwise it shows the fixture data so the UI is
@@ -71,11 +97,17 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
   if (!isSupabaseConfigured()) return { assets: [], isLive: false };
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("signal_assets")
-    .select("id, filename, format, platforms, score, failed_checks, duration_seconds, created_at, status, storage_path")
-    .order("created_at", { ascending: false })
-    .returns<LibraryRow[]>();
+  const orgId = await activeOrgId();
+  const LIBRARY_COLUMNS = "id, filename, format, platforms, score, failed_checks, duration_seconds, created_at, status, storage_path";
+  // client_id and campaign arrive with migration 0024; if they aren't there yet
+  // the first query errors and the original columns are used.
+  const build = (columns: string) => {
+    let q = supabase.from("signal_assets").select(columns).order("created_at", { ascending: false });
+    if (orgId) q = q.eq("org_id", orgId);
+    return q.returns<LibraryRow[]>();
+  };
+  let { data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign`);
+  if (error) ({ data, error } = await build(LIBRARY_COLUMNS));
 
   if (error || !data) return { assets: [], isLive: false };
 
@@ -90,7 +122,7 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
   // returned path strings aren't guaranteed to match the input strings
   // byte-for-byte, which silently broke path-based matching.
   const [signedStaticUrls, { data: frameRows }] = await Promise.all([
-    Promise.all(staticRows.map((row) => supabase.storage.from("signal-assets").createSignedUrl(row.storage_path, 60 * 60))),
+    Promise.all(staticRows.map((row) => signer(supabase).from("signal-assets").createSignedUrl(row.storage_path, 60 * 60))),
     videoRows.length > 0
       ? supabase
           .from("signal_frames")
@@ -123,7 +155,7 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
   // broke path-based matching. Promise.all's result order is a language
   // guarantee, so pairing by array index here is actually safe.
   const signedPreviewUrls = await Promise.all(
-    previewFrames.map((p) => supabase.storage.from("signal-assets").createSignedUrl(p.path, 60 * 60))
+    previewFrames.map((p) => signer(supabase).from("signal-assets").createSignedUrl(p.path, 60 * 60))
   );
   const previewUrlByAssetId = new Map(
     previewFrames.map((p, i) => [p.assetId, signedPreviewUrls[i]?.data?.signedUrl ?? null])
@@ -138,6 +170,8 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
     failedChecks: row.failed_checks ?? 0,
     postedAt: formatDate(row.created_at),
     createdAtIso: row.created_at,
+    clientId: row.client_id ?? null,
+    campaign: row.campaign ?? null,
     duration: row.duration_seconds ? formatDuration(row.duration_seconds) : undefined,
     criteria: [],
     assetUrl:
@@ -152,18 +186,30 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
 // getLibrary() for this (as the report page originally did) meant every
 // report view paid for a signed-URL request for the *entire* library just
 // to compute one number.
-export const getFormatScores = cache(async (): Promise<{ score: number; format: Format }[]> => {
+export const getFormatScores = cache(async (): Promise<{ score: number; format: Format; clientId: string | null }[]> => {
   if (!isSupabaseConfigured()) return [];
 
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("signal_assets")
-    .select("score, format")
-    .eq("status", "done")
-    .returns<{ score: number | null; format: Format }[]>();
+  const orgId = await activeOrgId();
+  // client_id arrives with migration 0024; without it every asset reads as
+  // "no client" and the median is simply the whole library's, as before.
+  const build = (columns: string) => {
+    let q = supabase.from("signal_assets").select(columns).eq("status", "done");
+    if (orgId) q = q.eq("org_id", orgId);
+    return q.returns<{ score: number | null; format: Format; client_id?: string | null }[]>();
+  };
+  const first = await build("score, format, client_id");
+  const data = first.error ? (await build("score, format")).data : first.data;
 
-  return (data ?? []).map((row) => ({ score: row.score ?? 0, format: row.format }));
+  return (data ?? []).map((row) => ({ score: row.score ?? 0, format: row.format, clientId: row.client_id ?? null }));
 });
+
+// The scores an asset should be measured against: other assets of the same
+// client (or, for an asset with no client, other assets with none). A score
+// only means something against that client's own work.
+export function peersOf<T extends { clientId: string | null }>(rows: T[], clientId: string | null): T[] {
+  return rows.filter((r) => r.clientId === clientId);
+}
 
 // The Workspace Overview card needs only these three counts, not the full
 // library — a lighter query than getLibrary() for the same reason as
@@ -173,12 +219,10 @@ export const getSignalSummary = cache(
     if (!isSupabaseConfigured()) return { total: 0, failing: 0, lastAnalyzedAt: null };
 
     const supabase = await createClient();
-    const { data } = await supabase
-      .from("signal_assets")
-      .select("failed_checks, created_at")
-      .eq("status", "done")
-      .order("created_at", { ascending: false })
-      .returns<{ failed_checks: number | null; created_at: string }[]>();
+    const orgId = await activeOrgId();
+    let q = supabase.from("signal_assets").select("failed_checks, created_at").eq("status", "done").order("created_at", { ascending: false });
+    if (orgId) q = q.eq("org_id", orgId);
+    const { data } = await q.returns<{ failed_checks: number | null; created_at: string }[]>();
 
     const rows = data ?? [];
     return {
@@ -194,7 +238,7 @@ type VersionLink = { id: string; filename: string; score: number };
 // One step in a creative's revision history, oldest first.
 export type VersionStep = { id: string; filename: string; score: number; postedAt: string; current: boolean };
 
-type AssetDetail = {
+export type AssetDetail = {
   asset: Asset;
   criteria: Criterion[];
   // Only present for platforms beyond the primary one (asset.platforms[0]) —
@@ -222,10 +266,16 @@ type AssetDetail = {
 // cache() dedupes this across generateMetadata and the page component,
 // which both need the same asset — without it, every report view paid for
 // this whole function's queries twice.
-export const getAssetDetail = cache(async (id: string): Promise<AssetDetail | null> => {
-  if (!isSupabaseConfigured()) return null;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- this project doesn't generate a Database type for the Supabase client.
+type DbClient = SupabaseClient<any>;
 
-  const supabase = await createClient();
+// Loads everything a report shows for one asset. Takes the Supabase client to
+// read with, so the signed-in report (the person's own session, with workspace
+// rules applied) and the public share page (the service role, after the share
+// token has been checked) run the exact same code. `history` is the revision
+// trail and neighbouring versions: useful to the team, not something to show a
+// client.
+async function loadAssetDetail(supabase: DbClient, id: string, options: { history: boolean }): Promise<AssetDetail | null> {
   const { data: assetRow } = await supabase.from("signal_assets").select("*").eq("id", id).eq("status", "done").single();
   if (!assetRow) return null;
 
@@ -241,7 +291,7 @@ export const getAssetDetail = cache(async (id: string): Promise<AssetDetail | nu
       supabase.from("signal_findings").select("*").eq("asset_id", id).order("sort_order"),
       isVideo
         ? Promise.resolve({ data: null })
-        : supabase.storage.from("signal-assets").createSignedUrl(assetRow.storage_path, 60 * 60),
+        : signer(supabase).from("signal-assets").createSignedUrl(assetRow.storage_path, 60 * 60),
       isVideo
         ? supabase.from("signal_frames").select("*").eq("asset_id", id).order("t")
         : Promise.resolve({ data: [] as { t: number; storage_path: string; momentum?: number | null }[] }),
@@ -257,7 +307,7 @@ export const getAssetDetail = cache(async (id: string): Promise<AssetDetail | nu
     // see getLibrary() above for why the batched endpoint's path-matching
     // can't be trusted.
     const signedFrameUrls = await Promise.all(
-      frameRows.map((f) => supabase.storage.from("signal-assets").createSignedUrl(f.storage_path, 60 * 60))
+      frameRows.map((f) => signer(supabase).from("signal-assets").createSignedUrl(f.storage_path, 60 * 60))
     );
     frames = frameRows
       .map((f, i) => ({ t: f.t, url: signedFrameUrls[i]?.data?.signedUrl ?? "" }))
@@ -292,6 +342,8 @@ export const getAssetDetail = cache(async (id: string): Promise<AssetDetail | nu
     failedChecks: assetRow.failed_checks ?? 0,
     postedAt: formatDate(assetRow.created_at),
     createdAtIso: assetRow.created_at,
+    clientId: assetRow.client_id ?? null,
+    campaign: assetRow.campaign ?? null,
     duration: assetRow.duration_seconds ? formatDuration(assetRow.duration_seconds) : undefined,
     criteria: [],
   };
@@ -341,10 +393,12 @@ export const getAssetDetail = cache(async (id: string): Promise<AssetDetail | nu
         })) as StaticFinding[]);
 
   const [{ data: previousRow }, { data: nextRow }] = await Promise.all([
-    assetRow.revision_of
+    options.history && assetRow.revision_of
       ? supabase.from("signal_assets").select("id, filename, score").eq("id", assetRow.revision_of).maybeSingle()
       : Promise.resolve({ data: null }),
-    supabase.from("signal_assets").select("id, filename, score").eq("revision_of", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    options.history
+      ? supabase.from("signal_assets").select("id, filename, score").eq("revision_of", id).order("created_at", { ascending: false }).limit(1).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
   const previousVersion: VersionLink | null = previousRow ? { id: previousRow.id, filename: previousRow.filename, score: previousRow.score ?? 0 } : null;
   const nextVersion: VersionLink | null = nextRow ? { id: nextRow.id, filename: nextRow.filename, score: nextRow.score ?? 0 } : null;
@@ -355,7 +409,7 @@ export const getAssetDetail = cache(async (id: string): Promise<AssetDetail | nu
   type TrailRow = { id: string; filename: string; score: number | null; created_at: string; revision_of: string | null };
   const MAX_HOPS = 8;
   const earlier: TrailRow[] = [];
-  let cursor: string | null = assetRow.revision_of;
+  let cursor: string | null = options.history ? assetRow.revision_of : null;
   for (let hop = 0; cursor && hop < MAX_HOPS; hop++) {
     const { data: row } = await supabase.from("signal_assets").select("id, filename, score, created_at, revision_of").eq("id", cursor).eq("status", "done").maybeSingle<TrailRow>();
     if (!row) break;
@@ -364,7 +418,7 @@ export const getAssetDetail = cache(async (id: string): Promise<AssetDetail | nu
   }
   const later: TrailRow[] = [];
   let forward: string = id;
-  for (let hop = 0; hop < MAX_HOPS; hop++) {
+  for (let hop = 0; hop < (options.history ? MAX_HOPS : 0); hop++) {
     const { data: row } = await supabase.from("signal_assets").select("id, filename, score, created_at, revision_of").eq("revision_of", forward).eq("status", "done").order("created_at", { ascending: false }).limit(1).maybeSingle<TrailRow>();
     if (!row) break;
     later.push(row);
@@ -392,24 +446,66 @@ export const getAssetDetail = cache(async (id: string): Promise<AssetDetail | nu
     momentum,
     fixPlan,
   };
+}
+
+export const getAssetDetail = cache(async (id: string): Promise<AssetDetail | null> => {
+  if (!isSupabaseConfigured()) return null;
+  return loadAssetDetail(await createClient(), id, { history: true });
 });
+
+// For the public share page only: read with the service role, because the
+// visitor has no session, and leave out the revision history. The caller must
+// have verified the share token before asking for an asset.
+export async function getSharedAssetDetail(id: string): Promise<AssetDetail | null> {
+  if (!isSupabaseConfigured()) return null;
+  return loadAssetDetail(createAdminClient(), id, { history: false });
+}
 
 // Only the top few most-frequent failures, and only ones that have failed
 // more than once — a single failure isn't a "recurring" theme, it's just
 // one asset's report.
 const MIN_RECURRING_FAILURES = 2;
 
-export const getFailureThemes = cache(async (): Promise<FailureTheme[]> => {
-  if (!isSupabaseConfigured()) return [];
+// Criteria rows belonging to the workspace (and client) being looked at. The
+// criteria table has no workspace of its own, so it is filtered through its
+// asset. Before migration 0024 there is no workspace to filter by.
+async function criteriaRowsFor(verdict: "pass" | "fail", clientId: string | null | undefined, assetIds?: string[]) {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("signal_criteria")
-    .select("name, tier")
-    .eq("verdict", "fail")
-    .returns<{ name: string; tier: 1 | 2 }[]>();
+  const orgId = await activeOrgId();
+  if (!orgId) {
+    let legacy = supabase.from("signal_criteria").select("name, tier").eq("verdict", verdict);
+    if (assetIds) legacy = legacy.in("asset_id", assetIds);
+    const { data } = await legacy.returns<{ name: string; tier: 1 | 2 }[]>();
+    return data ?? [];
+  }
+  let q = supabase.from("signal_criteria").select("name, tier, signal_assets!inner(org_id, client_id)").eq("verdict", verdict).eq("signal_assets.org_id", orgId);
+  if (clientId === null) q = q.is("signal_assets.client_id", null);
+  else if (typeof clientId === "string") q = q.eq("signal_assets.client_id", clientId);
+  if (assetIds) q = q.in("asset_id", assetIds);
+  const { data } = await q.returns<{ name: string; tier: 1 | 2 }[]>();
+  return data ?? [];
+}
+
+// Assets in the workspace (and client) being looked at, newest first.
+async function scopedAssets<T>(columns: string, clientId: string | null | undefined, ascending = false) {
+  const supabase = await createClient();
+  const orgId = await activeOrgId();
+  let q = supabase.from("signal_assets").select(columns).eq("status", "done").order("created_at", { ascending });
+  if (orgId) {
+    q = q.eq("org_id", orgId);
+    if (clientId === null) q = q.is("client_id", null);
+    else if (typeof clientId === "string") q = q.eq("client_id", clientId);
+  }
+  const { data } = await q.returns<T[]>();
+  return data ?? [];
+}
+
+export const getFailureThemes = cache(async (clientId?: string | null): Promise<FailureTheme[]> => {
+  if (!isSupabaseConfigured()) return [];
+  const data = await criteriaRowsFor("fail", clientId);
 
   const counts = new Map<string, FailureTheme>();
-  for (const row of data ?? []) {
+  for (const row of data) {
     const existing = counts.get(row.name);
     if (existing) existing.count += 1;
     else counts.set(row.name, { name: row.name, tier: row.tier, count: 1 });
@@ -427,31 +523,21 @@ export const getFailureThemes = cache(async (): Promise<FailureTheme[]> => {
 // "what passes most often across everything" — most criteria pass most of
 // the time regardless of asset quality, so unfiltered pass counts wouldn't
 // say much.
-export const getRecurringPasses = cache(async (): Promise<FailureTheme[]> => {
+export const getRecurringPasses = cache(async (clientId?: string | null): Promise<FailureTheme[]> => {
   if (!isSupabaseConfigured()) return [];
-  const supabase = await createClient();
 
-  const { data: assets } = await supabase
-    .from("signal_assets")
-    .select("id, score")
-    .eq("status", "done")
-    .returns<{ id: string; score: number | null }[]>();
-  const scored = (assets ?? []).filter((a): a is { id: string; score: number } => a.score !== null);
+  const assets = await scopedAssets<{ id: string; score: number | null }>("id, score", clientId);
+  const scored = assets.filter((a): a is { id: string; score: number } => a.score !== null);
   if (scored.length === 0) return [];
 
   const med = medianOf(scored.map((a) => a.score));
   const topAssetIds = scored.filter((a) => a.score >= med).map((a) => a.id);
   if (topAssetIds.length === 0) return [];
 
-  const { data } = await supabase
-    .from("signal_criteria")
-    .select("name, tier")
-    .eq("verdict", "pass")
-    .in("asset_id", topAssetIds)
-    .returns<{ name: string; tier: 1 | 2 }[]>();
+  const data = await criteriaRowsFor("pass", clientId, topAssetIds);
 
   const counts = new Map<string, FailureTheme>();
-  for (const row of data ?? []) {
+  for (const row of data) {
     const existing = counts.get(row.name);
     if (existing) existing.count += 1;
     else counts.set(row.name, { name: row.name, tier: row.tier, count: 1 });
@@ -469,17 +555,12 @@ const MIN_STREAK = 3;
 // (skipping assets of a different format, since a criterion is
 // format-specific) and stops counting the moment it hits anything other
 // than a fail — a real "in a row," not just a high total.
-export const getFailureStreaks = cache(async (): Promise<FailureStreak[]> => {
+export const getFailureStreaks = cache(async (clientId?: string | null): Promise<FailureStreak[]> => {
   if (!isSupabaseConfigured()) return [];
   const supabase = await createClient();
 
-  const { data: assets } = await supabase
-    .from("signal_assets")
-    .select("id, created_at")
-    .eq("status", "done")
-    .order("created_at", { ascending: false })
-    .returns<{ id: string; created_at: string }[]>();
-  if (!assets || assets.length === 0) return [];
+  const assets = await scopedAssets<{ id: string; created_at: string }>("id, created_at", clientId);
+  if (assets.length === 0) return [];
   const assetOrder = new Map(assets.map((a, i) => [a.id, i]));
 
   const { data: criteriaRows } = await supabase
@@ -516,4 +597,32 @@ export const getFailureStreaks = cache(async (): Promise<FailureStreak[]> => {
   }
 
   return streaks.sort((a, b) => b.streak - a.streak).slice(0, 3);
+});
+
+// The workspace's clients, each with how many finished assets it has.
+export const getClients = cache(async (): Promise<SignalClient[]> => {
+  if (!isSupabaseConfigured()) return [];
+  const orgId = await activeOrgId();
+  if (!orgId) return [];
+  const supabase = await createClient();
+  const [{ data: clients, error }, { data: assetRows }] = await Promise.all([
+    supabase.from("signal_clients").select("id, name").eq("org_id", orgId).order("name").returns<{ id: string; name: string }[]>(),
+    supabase.from("signal_assets").select("client_id").eq("org_id", orgId).eq("status", "done").not("client_id", "is", null).returns<{ client_id: string }[]>(),
+  ]);
+  if (error || !clients) return [];
+  const counts = new Map<string, number>();
+  for (const row of assetRows ?? []) counts.set(row.client_id, (counts.get(row.client_id) ?? 0) + 1);
+  return clients.map((c) => ({ id: c.id, name: c.name, assetCount: counts.get(c.id) ?? 0 }));
+});
+
+// Campaign names already used in this workspace, for suggestions when
+// uploading and for filtering the library.
+export const getCampaigns = cache(async (): Promise<string[]> => {
+  if (!isSupabaseConfigured()) return [];
+  const orgId = await activeOrgId();
+  if (!orgId) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("signal_assets").select("campaign").eq("org_id", orgId).not("campaign", "is", null).returns<{ campaign: string }[]>();
+  if (error || !data) return [];
+  return [...new Set(data.map((r) => r.campaign))].sort((a, b) => a.localeCompare(b));
 });

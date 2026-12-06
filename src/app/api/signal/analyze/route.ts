@@ -3,10 +3,10 @@ import { writeFile, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { getVerifiedUser } from "@/lib/supabase/data";
+import { requireOrg } from "@/lib/signal/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runVideoPipeline, runStaticPipeline } from "@/lib/signal/pipeline";
-import { isPlatform, type Platform, type StaticFinding, type VideoFinding } from "@/app/signal/data";
+import { cleanName, isPlatform, MAX_CAMPAIGN_NAME, type Platform, type StaticFinding, type VideoFinding } from "@/app/signal/data";
 import { shouldNotify } from "@/lib/notification-prefs";
 import { emitSafe, kickDelivery } from "@/lib/integrations/deliver";
 import { buildScorecardPayload } from "@/lib/integrations/messages";
@@ -18,10 +18,10 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 export async function POST(request: Request) {
-  const user = await getVerifiedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Not signed in." }, { status: 401 });
-  }
+  // Viewers can look but not analyse; everyone else needs a workspace role.
+  const auth = await requireOrg("member");
+  if (!auth.ok) return auth.response;
+  const { user, org } = auth;
 
   const body = await request.json().catch(() => null);
   const storagePath = typeof body?.path === "string" ? body.path : null;
@@ -32,6 +32,8 @@ export async function POST(request: Request) {
     : [];
   if (platforms.length === 0) platforms.push("Meta");
   const revisionOf = typeof body?.revisionOf === "string" ? body.revisionOf : null;
+  let clientId: string | null = typeof body?.clientId === "string" && body.clientId ? body.clientId : null;
+  let campaign: string | null = cleanName(body?.campaign, MAX_CAMPAIGN_NAME);
 
   if (!storagePath || !filename || !format) {
     return NextResponse.json({ error: "Missing path, filename, or format." }, { status: 400 });
@@ -48,10 +50,23 @@ export async function POST(request: Request) {
   }
 
   if (revisionOf) {
-    const { data: original } = await admin.from("signal_assets").select("user_id, format").eq("id", revisionOf).maybeSingle();
-    if (!original || original.user_id !== user.id || original.format !== format) {
+    const { data: original } = await admin.from("signal_assets").select("user_id, format, org_id, client_id, campaign").eq("id", revisionOf).maybeSingle();
+    // A revision is of an asset in the same workspace (or, before workspaces
+    // existed, one of the caller's own).
+    const sameWorkspace = org ? original?.org_id === org.id : original?.user_id === user.id;
+    if (!original || !sameWorkspace || original.format !== format) {
       return NextResponse.json({ error: "That original asset isn't valid to revise." }, { status: 400 });
     }
+    // A revision stays with the client and campaign of the ad it replaces,
+    // unless the caller says otherwise.
+    if (!clientId) clientId = original.client_id ?? null;
+    if (!campaign) campaign = original.campaign ?? null;
+  }
+
+  // The client has to be one of this workspace's own.
+  if (org && clientId) {
+    const { data: client } = await admin.from("signal_clients").select("id").eq("id", clientId).eq("org_id", org.id).maybeSingle();
+    if (!client) return NextResponse.json({ error: "That client isn't in this workspace." }, { status: 400 });
   }
 
   const { data: assetRow, error: insertError } = await admin
@@ -65,6 +80,9 @@ export async function POST(request: Request) {
       storage_path: storagePath,
       status: "processing",
       revision_of: revisionOf,
+      // These columns come from migration 0024, so they're only sent once a
+      // workspace exists.
+      ...(org ? { org_id: org.id, client_id: clientId, campaign } : {}),
     })
     .select("id")
     .single();
@@ -83,14 +101,10 @@ export async function POST(request: Request) {
     }
     await writeFile(tempPath, Buffer.from(await fileBlob.arrayBuffer()));
 
-    const userApiKey =
-      typeof user.user_metadata?.signal_anthropic_api_key === "string"
-        ? user.user_metadata.signal_anthropic_api_key
-        : null;
     const result =
       format === "video"
-        ? await runVideoPipeline(tempPath, platforms, userApiKey)
-        : await runStaticPipeline(tempPath, platforms, userApiKey);
+        ? await runVideoPipeline(tempPath, platforms)
+        : await runStaticPipeline(tempPath, platforms);
 
     await admin
       .from("signal_assets")

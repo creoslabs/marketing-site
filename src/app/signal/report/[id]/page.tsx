@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getAssetDetail, getFormatScores, medianOf, percentileWithin } from "../../live-data";
+import { getAssetDetail, getClients, getFormatScores, medianOf, peersOf, percentileWithin } from "../../live-data";
+import { getActiveOrg } from "@/lib/signal/org";
+import { can } from "@/lib/signal/roles";
+import { getActiveShare } from "@/lib/signal/shares";
 import { VideoReport } from "./video-report";
 import { StaticReport } from "./static-report";
 
@@ -17,11 +20,18 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
   const { id } = await props.params;
 
   // Independent of each other — run together rather than waterfalling.
-  const [live, scores] = await Promise.all([getAssetDetail(id), getFormatScores()]);
+  const [live, scores, org, clients, share] = await Promise.all([getAssetDetail(id), getFormatScores(), getActiveOrg(), getClients(), getActiveShare(id)]);
   if (!live) notFound();
 
-  const median = medianOf(scores.filter((a) => a.format === live.asset.format).map((a) => a.score));
-  const percentile = percentileWithin(live.asset.score, live.asset.format, scores);
+  // Sharing needs a workspace (so not before the database migration) and a
+  // member-or-above role. The link is only looked up for people who may use it.
+  const canShare = org ? can.share(org.role) : false;
+  const clientName = clients.find((c) => c.id === live.asset.clientId)?.name ?? null;
+
+  // Measured against the same client's other work, not the whole workspace.
+  const peers = peersOf(scores, live.asset.clientId);
+  const median = medianOf(peers.filter((a) => a.format === live.asset.format).map((a) => a.score));
+  const percentile = percentileWithin(live.asset.score, live.asset.format, peers);
 
   if (live.asset.format === "video") {
     return (
@@ -38,6 +48,9 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
         previousVersion={live.previousVersion}
         nextVersion={live.nextVersion}
         versionTrail={live.versionTrail}
+        clientName={clientName}
+        canShare={canShare}
+        share={canShare ? share : null}
         beats={live.beats}
         momentum={live.momentum}
         fixPlan={live.fixPlan}
@@ -57,6 +70,9 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
       previousVersion={live.previousVersion}
       nextVersion={live.nextVersion}
       versionTrail={live.versionTrail}
+      clientName={clientName}
+      canShare={canShare}
+      share={canShare ? share : null}
       fixPlan={live.fixPlan}
     />
   );

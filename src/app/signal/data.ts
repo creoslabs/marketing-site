@@ -128,6 +128,10 @@ export type Asset = {
   // Raw ISO timestamp of when analysis completed — for recency-based
   // insights and activity feeds (postedAt above is a display string only).
   createdAtIso: string;
+  // The client (brand) this asset was made for, and the campaign it belongs
+  // to — how an agency keeps one client's work from mixing with another's.
+  clientId: string | null;
+  campaign: string | null;
   duration?: string;
   issuePill?: string;
   criteria: Criterion[];
@@ -375,4 +379,42 @@ export function placementReadiness(
         // Fails before partials, so the thing that blocks a placement leads.
         .sort((a, b) => (a.verdict === b.verdict ? 0 : a.verdict === "fail" ? -1 : 1)),
     }));
+}
+
+// ---------------------------------------------------------------------
+// Clients and campaigns
+// ---------------------------------------------------------------------
+
+// A client (brand) inside a workspace. Every asset can belong to one, and the
+// library, benchmarks and percentiles are all measured within a client — a
+// score only means something against that client's own work.
+export type SignalClient = { id: string; name: string; assetCount: number };
+
+export const MAX_CLIENT_NAME = 60;
+export const MAX_CAMPAIGN_NAME = 80;
+
+// Collapses whitespace and trims; empty becomes null. Used for client and
+// campaign names typed into forms.
+export function cleanName(value: unknown, max: number): string | null {
+  if (typeof value !== "string") return null;
+  const cleaned = value.replace(/\s+/g, " ").trim().slice(0, max);
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+// The ?client= filter on the Library and Benchmarks pages: absent = every
+// client, "none" = assets with no client, anything else = that client's id.
+// `clientId` follows the convention the queries use: undefined = every client,
+// null = no client, a string = that client.
+export type ClientFilter = { key: string; clientId: string | null | undefined };
+
+export function parseClientFilter(param: string | string[] | undefined): ClientFilter {
+  const value = Array.isArray(param) ? param[0] : param;
+  if (!value) return { key: "all", clientId: undefined };
+  if (value === "none") return { key: "none", clientId: null };
+  return { key: value, clientId: value };
+}
+
+export function filterByClient<T extends { clientId: string | null }>(items: T[], clientId: string | null | undefined): T[] {
+  if (clientId === undefined) return items;
+  return items.filter((item) => item.clientId === clientId);
 }

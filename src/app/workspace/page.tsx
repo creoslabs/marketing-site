@@ -97,19 +97,14 @@ export default async function OverviewPage() {
         <Alert
           title="Outlier pulls are paused"
           actions={
-            <>
-              <Button variant="paper" href="/workspace/account">
-                Update token
-              </Button>
-              <Button variant="ghost" href={outlierHref("/progress")}>
-                View progress
-              </Button>
-            </>
+            <Button variant="ghost" href={outlierHref("/progress")}>
+              View progress
+            </Button>
           }
         >
           {paused.kind === "limit"
-            ? `Your Apify account hit its monthly usage limit, so the last ${paused.jobs.length} pull${paused.jobs.length === 1 ? "" : "s"} failed. Nothing new will come in until it resets or you update the token.`
-            : `Your Apify token was rejected, so the last ${paused.jobs.length} pull${paused.jobs.length === 1 ? "" : "s"} failed. Nothing new will come in until you update the token.`}
+            ? `The monthly usage limit for fetching posts was reached, so the last ${paused.jobs.length} pull${paused.jobs.length === 1 ? "" : "s"} failed. Nothing new will come in until it resets.`
+            : `Fetching posts is failing on our side, so the last ${paused.jobs.length} pull${paused.jobs.length === 1 ? "" : "s"} failed. Nothing new will come in until it's fixed. Your existing posts and scores are safe.`}
         </Alert>
       )}
 

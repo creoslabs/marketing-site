@@ -6,26 +6,23 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import ffmpegPath from "@ffmpeg-installer/ffmpeg";
 import Anthropic from "@anthropic-ai/sdk";
+import { requireServerKey } from "@/lib/server-keys";
 
 const run = promisify(execFile);
 
-function getGroqKey(overrideKey?: string | null) {
-  const key = overrideKey || process.env.GROQ_API_KEY;
-  if (!key) {
-    throw new Error(
-      "No Groq API key available — set one on the Account tab (Testing -> API Keys) or add GROQ_API_KEY to .env.local."
-    );
-  }
-  return key;
+// The transcription key is the server's own (GROQ_API_KEY): every account uses it.
+function getGroqKey() {
+  return requireServerKey("GROQ_API_KEY");
 }
 
 // Asks Groq to list its models — free, and answers in a fraction of a second —
 // so a dead key is found before any paid work (an Apify video fetch, a
 // download, an ffmpeg pass) is spent on a post that could never be
 // transcribed. Only a clear rejection fails it; a network blip lets the real
-// call proceed and report its own error.
-export async function assertGroqKeyWorks(overrideKey?: string | null) {
-  const key = getGroqKey(overrideKey);
+// call proceed and report its own error. A rejected key is the operator's
+// problem, so the person sees a plain message and the detail goes to the log.
+export async function assertGroqKeyWorks() {
+  const key = getGroqKey();
   let res: Response;
   try {
     res = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: `Bearer ${key}` } });
@@ -33,20 +30,13 @@ export async function assertGroqKeyWorks(overrideKey?: string | null) {
     return;
   }
   if (res.status === 401 || res.status === 403) {
-    throw new Error(
-      "Your Groq API key was rejected (expired or invalid), so nothing was downloaded or charged. Replace it on the Account tab (Testing → API Keys), then retry."
-    );
+    console.error("[keys] GROQ_API_KEY was rejected by Groq (expired or invalid). Replace it in the server environment and redeploy.");
+    throw new Error("Transcription isn't available right now, so nothing was downloaded or charged. That's on our side, so please try again later.");
   }
 }
 
-function getAnthropicClient(overrideKey?: string | null) {
-  const apiKey = overrideKey || process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    throw new Error(
-      "No Anthropic API key available — set one on the Account tab (Testing -> API Keys) or add ANTHROPIC_API_KEY to .env.local."
-    );
-  }
-  return new Anthropic({ apiKey });
+function getAnthropicClient() {
+  return new Anthropic({ apiKey: requireServerKey("ANTHROPIC_API_KEY") });
 }
 
 export type TranscriptLine = { t: string; text: string; isHook: boolean };
@@ -102,10 +92,9 @@ function formatTimecode(seconds: number) {
 async function analyzeStructure(
   segments: { start: number; text: string }[],
   caption: string,
-  durationSeconds: number,
-  anthropicKey?: string | null
+  durationSeconds: number
 ): Promise<{ beats: Beat[]; hookTags: string[] }> {
-  const client = getAnthropicClient(anthropicKey);
+  const client = getAnthropicClient();
   const transcriptText =
     segments.map((s) => `[${formatTimecode(s.start)}] ${s.text}`).join("\n") || "(no speech detected)";
 
@@ -170,16 +159,12 @@ export async function analyzePost({
   videoUrl,
   caption,
   durationSeconds,
-  groqKey,
-  anthropicKey,
 }: {
   videoUrl: string;
   caption: string;
   durationSeconds: number;
-  groqKey?: string | null;
-  anthropicKey?: string | null;
 }): Promise<DeepAnalysisResult> {
-  const groq = getGroqKey(groqKey);
+  const groq = getGroqKey();
   let videoPath: string | null = null;
   let audioPath: string | null = null;
 
@@ -194,7 +179,7 @@ export async function analyzePost({
       isHook: s.start <= HOOK_WINDOW_SECONDS,
     }));
 
-    const { beats, hookTags } = await analyzeStructure(segments, caption, durationSeconds, anthropicKey);
+    const { beats, hookTags } = await analyzeStructure(segments, caption, durationSeconds);
 
     return { transcript, beats, hookTags };
   } finally {

@@ -51,16 +51,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ skipped: true, newCount: 0, totalPulled: 0, autoAnalyzed: null });
   }
 
-  const result = await pullHandle(
-    admin,
-    handle,
-    {
-      apifyKey: typeof user.user_metadata?.outlier_apify_api_key === "string" ? user.user_metadata.outlier_apify_api_key : null,
-      groqKey: typeof user.user_metadata?.outlier_groq_api_key === "string" ? user.user_metadata.outlier_groq_api_key : null,
-      anthropicKey: typeof user.user_metadata?.signal_anthropic_api_key === "string" ? user.user_metadata.signal_anthropic_api_key : null,
-    },
-    postLimit
-  );
+  const result = await pullHandle(admin, handle, postLimit);
 
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 500 });

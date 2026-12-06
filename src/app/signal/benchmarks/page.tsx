@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PLATFORM_SHORT, type Asset, type FailureStreak, type FailureTheme } from "../data";
-import { getLibrary, medianOf, computeScoreTrend, getFailureThemes, getRecurringPasses, getFailureStreaks } from "../live-data";
+import { PLATFORM_SHORT, filterByClient, parseClientFilter, type Asset, type FailureStreak, type FailureTheme } from "../data";
+import { getLibrary, getClients, medianOf, computeScoreTrend, getFailureThemes, getRecurringPasses, getFailureStreaks } from "../live-data";
+import { ClientTabs } from "../client-tabs";
 import { AppMain, Button, Card, CardHead, Chip, Mono, PageHeader, appStyles as s } from "@/components/app/ui";
 
 
@@ -133,9 +134,21 @@ function ThemeList({
   );
 }
 
-export default async function BenchmarksPage() {
-  const [live, failureThemes, recurringPasses, failureStreaks] = await Promise.all([getLibrary(), getFailureThemes(), getRecurringPasses(), getFailureStreaks()]);
-  const assets = live.assets;
+export default async function BenchmarksPage(props: PageProps<"/signal/benchmarks">) {
+  const { client: clientParam } = await props.searchParams;
+  const filter = parseClientFilter(clientParam);
+  // Everything here is measured within the chosen client, so one client's
+  // scores never sit in another's median.
+  const [live, clients, failureThemes, recurringPasses, failureStreaks] = await Promise.all([
+    getLibrary(),
+    getClients(),
+    getFailureThemes(filter.clientId),
+    getRecurringPasses(filter.clientId),
+    getFailureStreaks(filter.clientId),
+  ]);
+  const everyAsset = live.assets;
+  const assets = filterByClient(everyAsset, filter.clientId);
+  const selectedClient = clients.find((c) => c.id === filter.key);
   const staticAssets = assets.filter((a) => a.format === "static");
   const videoAssets = assets.filter((a) => a.format === "video");
   const medians = {
@@ -150,11 +163,17 @@ export default async function BenchmarksPage() {
   return (
     <AppMain>
       <PageHeader
-        eyebrow="03 / Benchmarks"
+        eyebrow={`03 / Benchmarks${selectedClient ? ` · ${selectedClient.name}` : filter.key === "none" ? " · No client" : ""}`}
         line1="Two formats."
         line2="Never averaged."
-        sub="Platform medians and a recent-vs-earlier trend show up once there’s enough history to trust them."
+        sub={
+          clients.length > 0
+            ? "Measured within the chosen client — one client’s scores never sit in another’s median."
+            : "Platform medians and a recent-vs-earlier trend show up once there’s enough history to trust them."
+        }
       />
+
+      <ClientTabs clients={clients} selected={filter.key} baseHref="/signal/benchmarks" totalCount={everyAsset.length} noClientCount={everyAsset.filter((a) => a.clientId === null).length} />
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>
         <FormatColumn title="Static · sorted by score" format="static" assets={staticAssets} median={medians.static} platformMedians={platformMediansFor(staticAssets)} trend={trends.static} />
