@@ -1,3 +1,4 @@
+import { getReportSettings } from "@/lib/signal/branding";
 import type { Metadata } from "next";
 import { AppMain, Card, PageHeader } from "@/components/app/ui";
 import { getUser } from "@/lib/supabase/data";
@@ -5,7 +6,7 @@ import { getActiveOrg, getMemberships, signedLogoUrl } from "@/lib/signal/org";
 import { can } from "@/lib/signal/roles";
 import { listMembers, listPendingInvites } from "@/lib/signal/team";
 import { getClients } from "../live-data";
-import { ClientsCard, InviteCard, MembersCard, WorkspaceCard } from "./team-panels";
+import { ClientsCard, InviteCard, MembersCard, WorkspaceCard, ReportBrandingCard } from "./team-panels";
 
 export const metadata: Metadata = {
   title: "Team — Signal",
@@ -29,11 +30,12 @@ export default async function TeamPage() {
   }
 
   const { org, role } = active;
-  const [members, pending, clients, logoUrl] = await Promise.all([
+  const [members, pending, clients, logoUrl, reportSettings] = await Promise.all([
     listMembers(org.id),
     can.manageTeam(role) ? listPendingInvites(org.id) : Promise.resolve([]),
     getClients(),
     signedLogoUrl(org.logoPath),
+    getReportSettings(org.id),
   ]);
 
   return (
@@ -42,6 +44,7 @@ export default async function TeamPage() {
 
       <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 900 }}>
         <WorkspaceCard orgId={org.id} name={org.name} logoUrl={logoUrl} role={role} workspaces={(memberships ?? []).map((m) => ({ id: m.org.id, name: m.org.name }))} />
+        <ReportBrandingCard initial={reportSettings.prefs} plan={reportSettings.plan} canEdit={can.manageTeam(role)} />
         <ClientsCard clients={clients} role={role} />
         <MembersCard members={members} myId={user.id} myRole={role} />
         {can.manageTeam(role) && <InviteCard myRole={role} pending={pending} />}

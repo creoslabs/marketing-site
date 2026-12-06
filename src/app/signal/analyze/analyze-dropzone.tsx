@@ -6,6 +6,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { PLATFORM_GROUPS, PLATFORM_LABEL, type Platform, type SignalClient } from "../data";
 import { ClientPicker } from "../client-picker";
+import { OBJECTIVES, type Objective } from "../methodology";
 import { Button, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
 
@@ -166,7 +167,7 @@ export async function analyzeOne(
   platforms: Platform[] = ["Meta"],
   // Which client and campaign this belongs to. A revision inherits both from
   // the ad it replaces when these are left out.
-  grouping: { clientId?: string | null; campaign?: string | null } = {}
+  grouping: { clientId?: string | null; campaign?: string | null; objective?: Objective | null } = {}
 ): Promise<{ assetId: string; score: number; counts: { pass: number; partial: number; fail: number } }> {
   const format = file.type.startsWith("video/") ? "video" : "static";
 
@@ -187,7 +188,7 @@ export async function analyzeOne(
   const analyzeRes = await fetch("/api/signal/analyze", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ path: urlData.path, filename: file.name, format, revisionOf, platforms, clientId: grouping.clientId ?? null, campaign: grouping.campaign ?? null }),
+    body: JSON.stringify({ path: urlData.path, filename: file.name, format, revisionOf, platforms, clientId: grouping.clientId ?? null, campaign: grouping.campaign ?? null, objective: grouping.objective ?? null }),
   });
   const analyzeData = await analyzeRes.json();
   if (!analyzeRes.ok) throw new Error(analyzeData.error ?? "Analysis failed.");
@@ -242,6 +243,7 @@ export function AnalyzeDropzone({
   // headline number in the library); the rest are scored alongside it from the
   // same analysis at no extra cost.
   const [platforms, setPlatforms] = useState<Platform[]>(["Meta"]);
+  const [objective, setObjective] = useState<Objective>("general");
   function togglePlatform(p: Platform) {
     setPlatforms((prev) => (prev.includes(p) ? (prev.length > 1 ? prev.filter((x) => x !== p) : prev) : [...prev, p]));
   }
@@ -279,7 +281,7 @@ export function AnalyzeDropzone({
       setQueue((prev) => prev.map((q) => (q.id === item.id ? { ...q, status: "uploading" } : q)));
       try {
         setQueue((prev) => prev.map((q) => (q.id === item.id ? { ...q, status: "analyzing" } : q)));
-        const { assetId, score, counts } = await analyzeOne(item.file, undefined, platforms, { clientId, campaign });
+        const { assetId, score, counts } = await analyzeOne(item.file, undefined, platforms, { clientId, campaign, objective });
         lastAssetId = assetId;
         setQueue((prev) => prev.map((q) => (q.id === item.id ? { ...q, status: "done", assetId, score, counts } : q)));
       } catch (err) {
@@ -324,6 +326,22 @@ export function AnalyzeDropzone({
           campaigns={campaigns}
           canCreate={canCreateClients}
         />
+      )}
+
+      {idle && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <label htmlFor="objective" style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>
+            What is this campaign for? <span style={{ color: "var(--ws-ink-45)" }}>Optional. It changes what counts most, never the technical checks.</span>
+          </label>
+          <select id="objective" className={s.input} value={objective} onChange={(e) => setObjective(e.target.value as Objective)} style={{ maxWidth: 320 }}>
+            {OBJECTIVES.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>{OBJECTIVES.find((o) => o.id === objective)?.blurb}</span>
+        </div>
       )}
 
       {idle && (

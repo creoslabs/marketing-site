@@ -39,11 +39,9 @@ export async function htmlToPdf(html: string): Promise<Buffer> {
     // The template is self-contained (inline SVGs, system font stack, no
     // external images or fonts) — "load" is enough, no network to idle on.
     await page.setContent(html, { waitUntil: "load" });
-    const pdf = await page.pdf({
-      width: "816px",
-      printBackground: true,
-      preferCSSPageSize: true,
-    });
+    // Size, margins, background, header, footer and page numbers all come from
+    // the document's own @page rule (A4), so the page counts stay consistent.
+    const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
     return Buffer.from(pdf);
   } finally {
     await browser.close();

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PLATFORM_SHORT, filterByClient, parseClientFilter, type Asset, type FailureStreak, type FailureTheme } from "../data";
+import { MIN_PEERS_FOR_COMPARISON } from "../methodology";
 import { getLibrary, getClients, medianOf, computeScoreTrend, getFailureThemes, getRecurringPasses, getFailureStreaks } from "../live-data";
 import { ClientTabs } from "../client-tabs";
 import { AppMain, Button, Card, CardHead, Chip, Mono, PageHeader, appStyles as s } from "@/components/app/ui";
@@ -35,7 +36,7 @@ function FormatColumn({
         label={title}
         right={
           <Mono className={s.cardLabel} style={{ fontSize: 10, color: sorted.length > 0 ? "var(--ws-ink)" : undefined }}>
-            Median {sorted.length > 0 ? median : "—"}
+            Median {sorted.length >= MIN_PEERS_FOR_COMPARISON ? median : "—"}
           </Mono>
         }
       />
@@ -84,10 +85,16 @@ function FormatColumn({
 // one platform is only counted once here, under its primary.
 function platformMediansFor(assets: Asset[]) {
   const platforms = [...new Set(assets.map((a) => a.platforms[0]))];
-  return platforms.map((platform) => ({
-    platform,
-    median: medianOf(assets.filter((a) => a.platforms[0] === platform).map((a) => a.score)),
-  }));
+  // A median of one or two assets is just those assets, so a platform needs
+  // enough of them before it gets one.
+  return platforms
+    .map((platform) => ({
+      platform,
+      count: assets.filter((a) => a.platforms[0] === platform).length,
+      median: medianOf(assets.filter((a) => a.platforms[0] === platform).map((a) => a.score)),
+    }))
+    .filter((p) => p.count >= MIN_PEERS_FOR_COMPARISON)
+    .map(({ platform, median }) => ({ platform, median }));
 }
 
 function ThemeList({

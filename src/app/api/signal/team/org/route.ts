@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOrg } from "@/lib/signal/org";
 import { cleanName } from "@/app/signal/data";
+import { parsePrefs } from "@/app/signal/report-branding";
 
 const MAX_WORKSPACE_NAME = 60;
 // The logo sits in the uploader's own storage folder (the only place the
@@ -15,7 +16,7 @@ export async function PATCH(request: Request) {
   if (!auth.org) return NextResponse.json({ error: "Workspaces aren't set up yet." }, { status: 409 });
 
   const body = await request.json().catch(() => null);
-  const updates: { name?: string; logo_path?: string | null } = {};
+  const updates: { name?: string; logo_path?: string | null; report_branding?: ReturnType<typeof parsePrefs> } = {};
 
   if (body && "name" in body) {
     const name = cleanName(body.name, MAX_WORKSPACE_NAME);
@@ -31,6 +32,9 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "That logo file isn't valid." }, { status: 400 });
     }
   }
+  // Report branding preferences. Validated field by field; whether a mode can
+  // actually be used is decided by the plan when a report is made.
+  if (body && "reportBranding" in body) updates.report_branding = parsePrefs(body.reportBranding);
   if (Object.keys(updates).length === 0) return NextResponse.json({ error: "Nothing to change." }, { status: 400 });
 
   const admin = createAdminClient();

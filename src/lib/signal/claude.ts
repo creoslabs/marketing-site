@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { requireServerKey } from "@/lib/server-keys";
+import { formatClock } from "@/app/signal/format";
 import { BEAT_NAMES, type Beat, type Criterion, type FixPlan, type MomentumPoint, type StaticFinding, type VideoFinding } from "@/app/signal/data";
 
 // The analysis key is the server's own (ANTHROPIC_API_KEY): every account uses it.
@@ -56,7 +57,6 @@ const VIDEO_FINDING_CRITERIA = [
   "Hook window text on screen",
   "Hook window audio onset",
   "Message clarity in hook window",
-  "Safe-zone overlap across full runtime",
 ] as const;
 
 // Safe-zone overlap is judged separately (see safeZoneMeasurementSchema
@@ -75,7 +75,27 @@ const STATIC_TIER: Record<string, 1 | 2> = {
   "Message clarity at a glance": 2,
 };
 
-type TopFixResult = { title: string; body: string; addressesCriteria: string[] };
+// Bump when the prompt or tool schema changes in a way that alters results:
+// it invalidates cached analyses so a changed prompt is never served stale.
+export const PROMPT_VERSION = "2";
+export const AI_VERSION = `${MODEL}/p${PROMPT_VERSION}`;
+
+export type TopFixResult = {
+  title: string;
+  body: string;
+  addressesCriteria: string[];
+  // Seconds into the video the change applies to (video only).
+  timestamps?: number[];
+  // What improves if it is done, in plain words. Not a performance promise.
+  benefit?: string;
+  priority?: "high" | "medium" | "low";
+};
+
+const assessmentSchema = {
+  type: "string" as const,
+  description:
+    "Two sentences at most, plain language, for a client reading a summary: what this creative does well and the main thing holding it back. No scores, no numbers, no promises about results.",
+};
 
 const criterionSchema = (names: readonly string[]) => ({
   type: "object" as const,
@@ -108,13 +128,37 @@ const safeZoneMeasurementSchema = {
 
 type SafeZoneMeasurement = { topClearancePct: number; bottomClearancePct: number };
 
+// For video the model reports clearance for each sampled frame and the code
+// takes the worst one, so the answer is the same number every time it is
+// derived and the evidence can point at a moment.
+const safeZoneFramesSchema = {
+  type: "array" as const,
+  description: "One entry for every provided frame: how much clear space there is around the key content in that frame.",
+  items: {
+    type: "object" as const,
+    properties: {
+      t: { type: "integer", description: "Must exactly match one of the provided frame timestamps." },
+      topClearancePct: { type: "number", description: "Distance from the top edge to the nearest key content (text, logo or product) in this frame, as a percentage (0-100) of frame height." },
+      bottomClearancePct: { type: "number", description: "Same, for the bottom edge." },
+    },
+    required: ["t", "topClearancePct", "bottomClearancePct"],
+  },
+};
+
+export type SafeZoneFrame = { t: number; topClearancePct: number; bottomClearancePct: number };
+
+export function aggregateSafeZone(frames: SafeZoneFrame[], fallback?: SafeZoneMeasurement): { measurement: SafeZoneMeasurement; topT?: number; bottomT?: number } {
+  const valid = frames.filter((f) => Number.isFinite(f.topClearancePct) && Number.isFinite(f.bottomClearancePct));
+  if (valid.length === 0) return { measurement: fallback ?? { topClearancePct: 100, bottomClearancePct: 100 } };
+  const top = valid.reduce((a, b) => (b.topClearancePct < a.topClearancePct ? b : a));
+  const bottom = valid.reduce((a, b) => (b.bottomClearancePct < a.bottomClearancePct ? b : a));
+  const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
+  return { measurement: { topClearancePct: clamp(top.topClearancePct), bottomClearancePct: clamp(bottom.bottomClearancePct) }, topT: top.t, bottomT: bottom.t };
+}
+
 const hookMeasurementsSchema = {
   type: "object" as const,
   properties: {
-    avgSecondsPerCut: {
-      type: "number",
-      description: "Average seconds between cuts/scene changes across the full runtime — an editing-pace measurement, not a verdict.",
-    },
     motionTimestampSeconds: {
       type: ["number", "null"],
       description: "Timestamp (seconds) of the first clearly visible motion or action, or null if the video is static/no motion.",
@@ -132,11 +176,10 @@ const hookMeasurementsSchema = {
       description: "Timestamp at which the core message or value proposition first becomes clear to a viewer, or null if it never does.",
     },
   },
-  required: ["avgSecondsPerCut", "motionTimestampSeconds", "faceTimestampSeconds", "textOnScreenTimestampSeconds", "messageClarityTimestampSeconds"],
+  required: ["motionTimestampSeconds", "faceTimestampSeconds", "textOnScreenTimestampSeconds", "messageClarityTimestampSeconds"],
 };
 
-type HookMeasurements = {
-  avgSecondsPerCut: number;
+export type HookMeasurements = {
   motionTimestampSeconds: number | null;
   faceTimestampSeconds: number | null;
   textOnScreenTimestampSeconds: number | null;
@@ -148,24 +191,35 @@ type HookMeasurements = {
 // passed (see projectScore in app/signal/data.ts).
 const ALL_VIDEO_CRITERIA = [
   ...VIDEO_FINDING_CRITERIA,
-  "Aspect ratio",
-  "Resolution",
+  "Safe-zone overlap across full runtime",
+  "Aspect ratio fit",
+  "Resolution quality",
   "Duration",
 ] as const;
-const ALL_STATIC_CRITERIA = [...STATIC_JUDGED_CRITERIA, "Safe-zone overlap", "Aspect ratio", "Resolution"] as const;
+const ALL_STATIC_CRITERIA = [...STATIC_JUDGED_CRITERIA, "Safe-zone overlap", "Aspect ratio fit", "Resolution quality"] as const;
 
 const topFixSchema = (names: readonly string[]) => ({
   type: "object" as const,
   properties: {
-    title: { type: "string", description: "The single highest-leverage fix, as an imperative sentence." },
-    body: { type: "string", description: "1-2 sentences explaining why this fix matters." },
+    title: { type: "string", description: "The single highest-leverage change, as an imperative sentence. If several issues share one root cause, make one change that covers them rather than listing each." },
+    body: { type: "string", description: "1-2 sentences explaining why this change matters." },
     addressesCriteria: {
       type: "array",
       items: { type: "string", enum: names as unknown as string[] },
-      description: "Names of criteria this fix would flip from fail/partial to pass.",
+      description: "Names of every criterion this one change would improve.",
     },
+    timestamps: {
+      type: "array",
+      items: { type: "integer" },
+      description: "For video: the provided frame timestamps (seconds) where the change applies. Empty for a static image.",
+    },
+    benefit: {
+      type: "string",
+      description: "One sentence on what should improve if this is done (for example 'the product is clear before a viewer decides to swipe'). Describe the creative, never predict sales, ROAS or any metric.",
+    },
+    priority: { type: "string", enum: ["high", "medium", "low"], description: "high: the creative is unlikely to work without it. medium: clearly worth doing. low: polish." },
   },
-  required: ["title", "body", "addressesCriteria"],
+  required: ["title", "body", "addressesCriteria", "timestamps", "benefit", "priority"],
 });
 
 const fixPlanSchema = (kind: "video" | "static") => ({
@@ -294,6 +348,49 @@ function cleanFixPlan(plan: FixPlan | undefined): FixPlan {
   };
 }
 
+function cleanTopFix(raw: TopFixResult, frameTimes?: Set<number>): TopFixResult {
+  const priority = raw.priority === "high" || raw.priority === "medium" || raw.priority === "low" ? raw.priority : "medium";
+  const timestamps = Array.isArray(raw.timestamps)
+    ? [...new Set(raw.timestamps.filter((t) => Number.isFinite(t) && (!frameTimes || frameTimes.has(t))))].sort((a, b) => a - b).slice(0, 6)
+    : [];
+  return {
+    title: (raw.title ?? "").trim(),
+    body: (raw.body ?? "").trim(),
+    addressesCriteria: Array.isArray(raw.addressesCriteria) ? raw.addressesCriteria : [],
+    timestamps,
+    benefit: typeof raw.benefit === "string" ? raw.benefit.trim() : "",
+    priority,
+  };
+}
+
+// Everything the model contributes to a video analysis. Plain data, so it can
+// be cached against the file's content hash and reused without a second call.
+export type JudgedVideo = {
+  criteria: Criterion[];
+  findings: VideoFinding[];
+  topFix: TopFixResult;
+  assessment: string;
+  safeZoneFrames: SafeZoneFrame[];
+  hookMeasurements: HookMeasurements;
+  beats: Beat[];
+  momentum: MomentumPoint[];
+  fixPlan: FixPlan;
+};
+
+export type JudgedStatic = {
+  criteria: Criterion[];
+  findings: StaticFinding[];
+  topFix: TopFixResult;
+  assessment: string;
+  safeZoneMeasurement: SafeZoneMeasurement;
+  fixPlan: FixPlan;
+};
+
+const SAMPLING_RULES =
+  "You see a sample of frames, not continuous video. When you cite how often or how long something appears, say " +
+  "'N of M sampled frames' (for example '7 of 12 sampled frames'). Never express that as a percentage of the runtime " +
+  "or as a duration you could not have measured. Timestamps you give are those of the frames provided. ";
+
 export async function judgeVideoCriteria({
   frames,
   durationSeconds,
@@ -302,20 +399,11 @@ export async function judgeVideoCriteria({
   frames: { t: number; buffer: Buffer }[];
   durationSeconds: number;
   audioOnsetSeconds: number | null;
-}): Promise<{
-  criteria: Criterion[];
-  findings: VideoFinding[];
-  topFix: TopFixResult;
-  safeZoneMeasurement: SafeZoneMeasurement;
-  hookMeasurements: HookMeasurements;
-  beats: Beat[];
-  momentum: MomentumPoint[];
-  fixPlan: FixPlan;
-}> {
+}): Promise<JudgedVideo> {
   const client = getClient();
 
   const frameContent: Anthropic.Messages.ContentBlockParam[] = frames.flatMap((frame) => [
-    { type: "text" as const, text: `Frame at 0:${String(frame.t).padStart(2, "0")}:` },
+    { type: "text" as const, text: `Frame at ${formatClock(frame.t)}:` },
     {
       type: "image" as const,
       source: { type: "base64" as const, media_type: "image/jpeg" as const, data: frame.buffer.toString("base64") },
@@ -329,11 +417,13 @@ export async function judgeVideoCriteria({
       "You are Signal, an ad-creative analyst. Score a short-form vertical video ad against a fixed best-practice " +
       "criteria set using only what is visible in the sampled frames and the metadata provided. Be direct and " +
       "specific — every evidence string must be something you could point to, never a vague impression. " +
-      "Platform UI chrome overlays the top and bottom margins of the frame, and how tight the 'hook window' and " +
-      "cut pacing should be, all vary by platform (TikTok, Meta Reels/Stories/Feed, YouTube Shorts, Snapchat, Pinterest) — instead of judging those yourself, measure " +
-      "and report: how much clear space there is between the top and bottom frame edges and the nearest key " +
-      "content (text/logo/product), at its closest across the full runtime; the average seconds between cuts; and the timestamp each hook element (motion, a face, on-screen " +
-      "text, message clarity) first appears. The app converts these measurements into verdicts per platform. " +
+      SAMPLING_RULES +
+      "Platform UI chrome overlays the top and bottom margins of the frame, and how tight the 'hook window' " +
+      "should be, varies by platform (TikTok, Meta Reels/Stories/Feed, YouTube Shorts, Snapchat, Pinterest) — instead of judging those yourself, measure " +
+      "and report: for every frame, how much clear space there is between the top and bottom frame edges and the nearest key " +
+      "content (text/logo/product); and the timestamp each hook element (motion, a face, on-screen " +
+      "text, message clarity) first appears. The app converts these measurements into verdicts per platform and counts cuts itself. " +
+      "Do not describe safe-zone problems in the findings: that check is computed from your frame measurements. " +
       "Also break the ad into its consecutive beats (hook, problem, demonstration, proof, offer, call to action — " +
       "use only the ones actually present) and score how well each does its job; rate how strongly each sampled " +
       "moment holds a viewer; and write a concrete fix plan — specific edits with timestamps, plus alternative " +
@@ -346,8 +436,9 @@ export async function judgeVideoCriteria({
           type: "object",
           properties: {
             criteria: { type: "array", items: criterionSchema(VIDEO_JUDGED_CRITERIA), minItems: VIDEO_JUDGED_CRITERIA.length },
-            safeZoneMeasurement: safeZoneMeasurementSchema,
+            safeZoneFrames: safeZoneFramesSchema,
             hookMeasurements: hookMeasurementsSchema,
+            assessment: assessmentSchema,
             findings: {
               type: "array",
               description: "5-8 timestamped observations worth surfacing, each tied to one of the provided frame timestamps.",
@@ -367,7 +458,7 @@ export async function judgeVideoCriteria({
             topFix: topFixSchema(ALL_VIDEO_CRITERIA),
             fixPlan: fixPlanSchema("video"),
           },
-          required: ["criteria", "safeZoneMeasurement", "hookMeasurements", "findings", "beats", "momentum", "topFix", "fixPlan"],
+          required: ["criteria", "safeZoneFrames", "hookMeasurements", "assessment", "findings", "beats", "momentum", "topFix", "fixPlan"],
         },
       },
     ],
@@ -379,7 +470,7 @@ export async function judgeVideoCriteria({
           {
             type: "text",
             text: `Video duration: ${durationSeconds.toFixed(1)}s. Audio onset: ${
-              audioOnsetSeconds === null ? "no audio track" : `0:${String(Math.round(audioOnsetSeconds)).padStart(2, "0")}`
+              audioOnsetSeconds === null ? "no audio track" : formatClock(audioOnsetSeconds)
             }. Sampled frames follow, in order:`,
           },
           ...frameContent,
@@ -393,7 +484,8 @@ export async function judgeVideoCriteria({
 
   const result = toolUse.input as {
     criteria: { name: string; verdict: Criterion["verdict"]; evidence: string }[];
-    safeZoneMeasurement: SafeZoneMeasurement;
+    safeZoneFrames?: SafeZoneFrame[];
+    assessment?: string;
     hookMeasurements: HookMeasurements;
     findings: { t: number; criterion: string; failure: boolean; body: string }[];
     beats?: { name: string; startSeconds: number; endSeconds: number; score: number; summary: string }[];
@@ -428,11 +520,14 @@ export async function judgeVideoCriteria({
     .map((m) => ({ t: m.t, momentum: Math.max(0, Math.min(100, Math.round(m.momentum))) }))
     .sort((a, b) => a.t - b.t);
 
+  const safeZoneFrames = (result.safeZoneFrames ?? []).filter((f) => frameTimes.has(f.t));
+
   return {
     criteria,
     findings,
-    topFix: result.topFix,
-    safeZoneMeasurement: result.safeZoneMeasurement,
+    topFix: cleanTopFix(result.topFix, frameTimes),
+    assessment: typeof result.assessment === "string" ? result.assessment.trim() : "",
+    safeZoneFrames,
     hookMeasurements: result.hookMeasurements,
     beats,
     momentum,
@@ -444,7 +539,7 @@ export async function judgeStaticCriteria({
   imageDataUrl,
 }: {
   imageDataUrl: string;
-}): Promise<{ criteria: Criterion[]; findings: StaticFinding[]; topFix: TopFixResult; safeZoneMeasurement: SafeZoneMeasurement; fixPlan: FixPlan }> {
+}): Promise<JudgedStatic> {
   const client = getClient();
 
   const message = await client.messages.create({
@@ -453,7 +548,7 @@ export async function judgeStaticCriteria({
     system:
       "You are Signal, an ad-creative analyst. Score a static (4:5) ad image against a fixed best-practice criteria " +
       "set using only what is visible in the image. Be direct and specific — every evidence string must be something " +
-      "you could point to, never a vague impression. Platform UI chrome overlays the top and bottom margins, but " +
+      "you could point to, never a vague impression. Do not describe safe-zone problems in the findings: that check is computed from your measurement. Platform UI chrome overlays the top and bottom margins, but " +
       "exactly how much varies by platform and placement (TikTok, Meta, YouTube Shorts, Snapchat, Pinterest) — instead of judging safe-zone pass/fail yourself, " +
       "measure and report how much clear space there is between the top and bottom frame edges and the nearest " +
       "key content (text/logo/product); the app converts that measurement into a verdict per platform. Also write a concrete fix plan — " +
@@ -468,6 +563,7 @@ export async function judgeStaticCriteria({
           properties: {
             criteria: { type: "array", items: criterionSchema(STATIC_JUDGED_CRITERIA), minItems: STATIC_JUDGED_CRITERIA.length },
             safeZoneMeasurement: safeZoneMeasurementSchema,
+            assessment: assessmentSchema,
             findings: {
               type: "array",
               description: "2-4 spatial observations, each anchored to a region of the image as percentages (0-100).",
@@ -494,7 +590,7 @@ export async function judgeStaticCriteria({
             topFix: topFixSchema(ALL_STATIC_CRITERIA),
             fixPlan: fixPlanSchema("static"),
           },
-          required: ["criteria", "safeZoneMeasurement", "findings", "topFix", "fixPlan"],
+          required: ["criteria", "safeZoneMeasurement", "assessment", "findings", "topFix", "fixPlan"],
         },
       },
     ],
@@ -519,6 +615,7 @@ export async function judgeStaticCriteria({
   const result = toolUse.input as {
     criteria: { name: string; verdict: Criterion["verdict"]; evidence: string }[];
     safeZoneMeasurement: SafeZoneMeasurement;
+    assessment?: string;
     findings: {
       marker: "A" | "B" | "check";
       criterion: string;
@@ -545,5 +642,12 @@ export async function judgeStaticCriteria({
     region: f.region,
   }));
 
-  return { criteria, findings, topFix: result.topFix, safeZoneMeasurement: result.safeZoneMeasurement, fixPlan: cleanFixPlan(result.fixPlan) };
+  return {
+    criteria,
+    findings,
+    topFix: cleanTopFix({ ...result.topFix, timestamps: [] }),
+    assessment: typeof result.assessment === "string" ? result.assessment.trim() : "",
+    safeZoneMeasurement: result.safeZoneMeasurement,
+    fixPlan: cleanFixPlan(result.fixPlan),
+  };
 }

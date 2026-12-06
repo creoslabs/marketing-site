@@ -8,8 +8,10 @@ import type { ShareState } from "@/lib/signal/shares";
 import { FixPlanCard, PlacementCard, VersionTrail } from "./report-depth";
 import { SAFE_ZONE_THRESHOLDS } from "../../data";
 import { useCountUp, useRevealed } from "./score-reveal";
-import type { PdfReportData } from "./report-pdf";
-import { FindingsHeader, MedianBar, ReportHeader, ScoreCard, TierList, TopFixCard, type TopFix, type VersionLink } from "./report-parts";
+import type { PdfOptions } from "./report-pdf";
+import { FindingsHeader, MedianBar, ReportHeader, ScoreCard, TopFixCard, type TopFix, type VersionLink } from "./report-parts";
+import { ExecutiveSummary, PlatformOverview, PracticesSection, StrategicSection, TechnicalSection } from "./report-assessment";
+import type { Assessment, ExecSummary } from "../../methodology";
 import { AppMain, Mono, appStyles as s, cx } from "@/components/app/ui";
 
 const MARKER_STYLE: Record<StaticFinding["marker"], { bg: string; fg: string; label: string }> = {
@@ -34,13 +36,19 @@ export function StaticReport({
   canShare,
   share,
   fixPlan,
+  assessments,
+  exec,
+  pdf,
 }: {
+  pdf: PdfOptions;
+  assessments: Assessment[];
+  exec: ExecSummary;
   asset: Asset;
   criteria: Criterion[];
   platformScores: PlatformScore[];
   findings: StaticFinding[];
   topFix: TopFix;
-  median: number;
+  median: number | null;
   percentile: number | null;
   assetUrl?: string | null;
   previousVersion?: VersionLink;
@@ -70,20 +78,20 @@ export function StaticReport({
 
   const displayScore = useCountUp(activeScore);
   const revealed = useRevealed();
-  const tier1 = displayCriteria.filter((c) => c.tier === 1);
-  const tier2 = displayCriteria.filter((c) => c.tier === 2);
-  const counts = {
-    pass: displayCriteria.filter((c) => c.verdict === "pass").length,
-    partial: displayCriteria.filter((c) => c.verdict === "partial").length,
-    fail: displayCriteria.filter((c) => c.verdict === "fail").length,
-  };
+  const active = assessments.find((a) => a.platform === (isStalePlatform ? asset.platforms[0] : selectedPlatform)) ?? assessments[0];
+  const chips = [
+    { text: `${active.strategic.filter((r) => r.status === "strong").length} strong` },
+    { text: `${active.strategic.filter((r) => r.status === "opportunity").length} opportunity` },
+    ...(active.strategic.some((r) => r.status === "weak") ? [{ text: `${active.strategic.filter((r) => r.status === "weak").length} weak`, tone: "fail" as const }] : []),
+    ...(active.technical.some((r) => r.status === "fail") ? [{ text: `${active.technical.filter((r) => r.status === "fail").length} requirement not met`, tone: "fail" as const }] : []),
+  ];
 
   const zone = SAFE_ZONE_THRESHOLDS[selectedPlatform];
-  const pdfData: PdfReportData = { asset, criteria: displayCriteria, findings, topFix, median, percentile, thumbnailUrl: assetUrl };
 
   return (
     <AppMain>
-      <ReportHeader asset={asset} pdfData={pdfData} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} />
+      <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} />
+      <ExecutiveSummary exec={exec} />
       <VersionTrail steps={versionTrail} />
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
@@ -169,9 +177,9 @@ export function StaticReport({
           <ScoreCard
             score={displayScore}
             scoreLabel={String(activeScore)}
-            counts={counts}
-            caption={`Best-practice score · static · ${displayCriteria.length} criteria`}
-            note={percentile === null ? "First static analysed — not comparable to videos" : `${percentile}th percentile among your statics`}
+            chips={chips}
+            caption={`Readiness · static · ${active.technical.length + active.strategic.length} checks`}
+            note={percentile === null ? "Not enough other statics to compare yet" : `${percentile}th percentile among your statics`}
             platforms={asset.platforms}
             selectedPlatform={selectedPlatform}
             onSelectPlatform={setSelectedPlatform}
@@ -183,9 +191,11 @@ export function StaticReport({
             }
           />
           <MedianBar score={activeScore} median={median} format="static" />
+          <PlatformOverview assessments={assessments} format="static" />
           <PlacementCard placements={placements} />
-          <TierList title="Tier 1 · structural" criteria={tier1} />
-          <TierList title="Tier 2 · contextual" criteria={tier2} />
+          <TechnicalSection results={active.technical} platform={active.platform} />
+          <StrategicSection results={active.strategic} />
+          <PracticesSection platform={active.platform} format="static" />
           <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.4 }}>Video-only checks are absent by design — a greyed row would read like a failure.</span>
         </div>
 

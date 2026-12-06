@@ -8,8 +8,10 @@ import type { ShareState } from "@/lib/signal/shares";
 import { BeatTimeline, FixPlanCard, PlacementCard, VersionTrail } from "./report-depth";
 import { SAFE_ZONE_THRESHOLDS } from "../../data";
 import { useCountUp, useRevealed } from "./score-reveal";
-import type { PdfReportData } from "./report-pdf";
-import { FindingsHeader, MedianBar, ReportHeader, ScoreCard, TierList, TopFixCard, formatTime, type TopFix, type VersionLink } from "./report-parts";
+import type { PdfOptions } from "./report-pdf";
+import { FindingsHeader, MedianBar, ReportHeader, ScoreCard, TopFixCard, formatTime, type TopFix, type VersionLink } from "./report-parts";
+import { ExecutiveSummary, PlatformOverview, PracticesSection, StrategicSection, TechnicalSection } from "./report-assessment";
+import type { Assessment, ExecSummary } from "../../methodology";
 import { AppMain, Card, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { Icon } from "@/components/app/icons";
 
@@ -50,13 +52,22 @@ export function VideoReport({
   beats,
   momentum,
   fixPlan,
+  assessments,
+  exec,
+  safeZoneFrames,
+  pdf,
 }: {
+  pdf: PdfOptions;
+  assessments: Assessment[];
+  exec: ExecSummary;
+  // Per-frame clearance the safe-zone result was computed from.
+  safeZoneFrames: { t: number; topClearancePct: number; bottomClearancePct: number }[];
   asset: Asset;
   criteria: Criterion[];
   platformScores: PlatformScore[];
   findings: VideoFinding[];
   topFix: TopFix;
-  median: number;
+  median: number | null;
   percentile: number | null;
   frames?: { t: number; url: string }[];
   durationSeconds?: number;
@@ -109,33 +120,26 @@ export function VideoReport({
   );
   const PLAYER_HEIGHT = 520;
   const zone = SAFE_ZONE_THRESHOLDS[selectedPlatform];
-  const inViolation = findings.some((f) => f.failure && f.criterion.toLowerCase().includes("safe-zone") && Math.abs(f.t - t) <= 1);
+  // Drawn from the same per-frame measurements the safe-zone result is
+  // computed from, so the player and the result can never disagree.
+  const nearestSafeFrame = safeZoneFrames.length > 0 ? safeZoneFrames.reduce((c, f) => (Math.abs(f.t - t) < Math.abs(c.t - t) ? f : c)) : null;
+  const inViolation = !!nearestSafeFrame && Math.abs(nearestSafeFrame.t - t) <= 1 && (nearestSafeFrame.topClearancePct < zone.topPct || nearestSafeFrame.bottomClearancePct < zone.bottomPct);
 
   const displayScore = useCountUp(activeScore);
   const revealed = useRevealed();
-  const tier1 = displayCriteria.filter((c) => c.tier === 1);
-  const tier2 = displayCriteria.filter((c) => c.tier === 2);
-  const counts = {
-    pass: displayCriteria.filter((c) => c.verdict === "pass").length,
-    partial: displayCriteria.filter((c) => c.verdict === "partial").length,
-    fail: displayCriteria.filter((c) => c.verdict === "fail").length,
-  };
-
-  const pdfData: PdfReportData = {
-    asset,
-    criteria: displayCriteria,
-    findings,
-    topFix,
-    median,
-    percentile,
-    thumbnailUrl: frames && frames.length > 0 ? frames[0].url : null,
-    durationSeconds,
-  };
+  const active = assessments.find((a) => a.platform === (isStalePlatform ? asset.platforms[0] : selectedPlatform)) ?? assessments[0];
+  const chips = [
+    { text: `${active.strategic.filter((r) => r.status === "strong").length} strong` },
+    { text: `${active.strategic.filter((r) => r.status === "opportunity").length} opportunity` },
+    ...(active.strategic.some((r) => r.status === "weak") ? [{ text: `${active.strategic.filter((r) => r.status === "weak").length} weak`, tone: "fail" as const }] : []),
+    ...(active.technical.some((r) => r.status === "fail") ? [{ text: `${active.technical.filter((r) => r.status === "fail").length} requirement not met`, tone: "fail" as const }] : []),
+  ];
 
   return (
     <AppMain>
-      <ReportHeader asset={asset} pdfData={pdfData} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} />
+      <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} />
       <VersionTrail steps={versionTrail} />
+      <ExecutiveSummary exec={exec} />
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
         {/* Player */}
@@ -190,9 +194,9 @@ export function VideoReport({
           <ScoreCard
             score={displayScore}
             scoreLabel={String(activeScore)}
-            counts={counts}
-            caption={`Best-practice score · video · ${displayCriteria.length} criteria`}
-            note={percentile === null ? "First video analysed — not comparable to statics" : `${percentile}th percentile among your videos`}
+            chips={chips}
+            caption={`Readiness · video · ${active.technical.length + active.strategic.length} checks`}
+            note={percentile === null ? "Not enough other videos to compare yet" : `${percentile}th percentile among your videos`}
             platforms={asset.platforms}
             selectedPlatform={selectedPlatform}
             onSelectPlatform={setSelectedPlatform}
@@ -244,10 +248,12 @@ export function VideoReport({
 
           <BeatTimeline beats={beats} momentum={momentum} duration={duration} t={t} onSeek={seekTo} />
 
+          <PlatformOverview assessments={assessments} format="video" />
           <PlacementCard placements={placements} />
 
-          <TierList title="Tier 1 · structural" criteria={tier1} />
-          <TierList title="Tier 2 · contextual" criteria={tier2} />
+          <TechnicalSection results={active.technical} platform={active.platform} />
+          <StrategicSection results={active.strategic} />
+          <PracticesSection platform={active.platform} format="video" />
         </div>
 
         {/* Findings */}

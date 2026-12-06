@@ -4,6 +4,8 @@ import { getSharedAssetDetail } from "@/app/signal/live-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveShare } from "@/lib/signal/shares";
 import { signedLogoUrl } from "@/lib/signal/org";
+import { unbrand } from "@/app/signal/report-branding";
+import { brandForOrg } from "@/lib/signal/branding";
 import { DEFAULT_WORKSPACE_NAME } from "@/lib/signal/roles";
 import { BrandLockup } from "@/components/brand";
 import type { StaticFinding, VideoFinding } from "@/app/signal/data";
@@ -51,12 +53,21 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
     resolved.orgId ? admin.from("organisations").select("name, logo_path").eq("id", resolved.orgId).maybeSingle() : Promise.resolve({ data: null }),
     detail.asset.clientId ? admin.from("signal_clients").select("name").eq("id", detail.asset.clientId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  const agencyName = org?.name && org.name !== DEFAULT_WORKSPACE_NAME ? org.name : "Signal";
-  const logoUrl = await signedLogoUrl(org?.logo_path ?? null);
+  // The workspace's own report branding decides what the page says about who
+  // made it: white-label carries no Signal or Creos Labs text at all.
+  const branded = await brandForOrg({
+    org: resolved.orgId && org ? { id: resolved.orgId, name: org.name, logoPath: org.logo_path ?? null } : null,
+    requested: null,
+    client: { name: client?.name ?? null, logoDataUrl: null },
+  });
+  const named = org?.name && org.name !== DEFAULT_WORKSPACE_NAME ? org.name : null;
+  const agencyName = branded.mode === "signal" ? (named ?? "Signal") : branded.displayName;
+  // Signal-branded pages show the workspace's logo too, as before.
+  const logoUrl = branded.mode === "signal" || branded.logoDataUrl ? await signedLogoUrl(org?.logo_path ?? null) : null;
 
   return (
     <SharedReport
-      brand={{ agencyName, logoUrl, clientName: client?.name ?? null }}
+      brand={{ mode: branded.mode, agencyName, logoUrl, clientName: client?.name ?? null, accent: branded.accent, footer: branded.footer, contact: branded.contact }}
       asset={detail.asset}
       criteria={detail.criteria}
       platformScores={detail.platformScores}
@@ -68,6 +79,25 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
       beats={detail.beats}
       momentum={detail.momentum}
       fixPlan={detail.fixPlan}
+      assessments={
+        branded.showSignal
+          ? detail.assessments
+          : detail.assessments.map((a) => ({
+              ...a,
+              strategic: a.strategic.map((r) => ({ ...r, evidence: unbrand(r.evidence) })),
+              technical: a.technical.map((r) => ({ ...r, evidence: unbrand(r.evidence) })),
+            }))
+      }
+      exec={
+        branded.showSignal
+          ? detail.exec
+          : {
+              ...detail.exec,
+              assessment: unbrand(detail.exec.assessment),
+              strengths: detail.exec.strengths.map((x) => ({ ...x, detail: unbrand(x.detail) })),
+              priorities: detail.exec.priorities.map((x) => ({ ...x, detail: unbrand(x.detail) })),
+            }
+      }
     />
   );
 }

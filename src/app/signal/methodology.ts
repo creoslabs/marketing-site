@@ -1,0 +1,545 @@
+// Signal's scoring methodology, version 2.
+//
+// The original score mixed two different kinds of statement into one number:
+// facts ("this file is 720p") and advice ("hooks usually land inside three
+// seconds"). Version 2 keeps them apart.
+//
+//   Technical requirements  Objective, measured from the file and checked
+//                           against a platform's published spec. Pass, Fail,
+//                           Not applicable, or Unable to verify. An ad only
+//                           fails one when the requirement is objectively not
+//                           met, and only against a requirement we could
+//                           confirm on an official page (see specs.ts).
+//   Strategic best practice Judgement about how likely the creative is to do
+//                           its job. Strong, Opportunity, Weak, Not
+//                           applicable, or Unable to verify. Never a
+//                           definitive failure: a 61-second TikTok is an
+//                           opportunity to tighten, not a broken file.
+//
+// Readiness score = 75% strategic (re-weighted by campaign objective) +
+// 25% technical pass rate. The weights are below, in one place, so a score
+// can always be explained and a change to them is a version bump.
+//
+// Everything here is pure and deterministic: the same inputs give the same
+// output, which is what makes repeat analyses comparable. Pure also means it
+// runs on both the server and the client, and re-derives results for assets
+// analysed before this version existed.
+
+import {
+  ASPECT_TARGETS,
+  PLATFORM_LABEL,
+  type Criterion,
+  type Format,
+  type Platform,
+} from "./data";
+import { ASPECT_TOLERANCE, PLATFORM_SPECS, SPECS_VERIFIED_ON, type SpecSource } from "./specs";
+import { dimensionsLabel, formatClock, orientationOf, ratioLabel } from "./format";
+
+export const METHODOLOGY_VERSION = "2.0.0";
+// Assets analysed before objectives and the technical/strategic split existed.
+export const LEGACY_METHODOLOGY_VERSION = "1.0.0";
+
+// Share of the readiness score that comes from strategic best practice.
+export const STRATEGIC_WEIGHT = 0.75;
+export const TECHNICAL_WEIGHT = 0.25;
+
+// ---------------------------------------------------------------------
+// Objectives
+// ---------------------------------------------------------------------
+
+export type Objective = "general" | "awareness" | "engagement" | "traffic" | "leads" | "sales" | "retargeting";
+
+export const OBJECTIVES: { id: Objective; label: string; blurb: string }[] = [
+  { id: "general", label: "General best practices", blurb: "No specific goal. Every area counts equally." },
+  { id: "awareness", label: "Awareness", blurb: "Stop the scroll and be remembered. Hook, pacing and craft count for more." },
+  { id: "engagement", label: "Engagement", blurb: "Earn watch time, likes and shares. Hook, pacing and a native feel count for more." },
+  { id: "traffic", label: "Traffic", blurb: "Get the click. A clear message and a clear ask count for more." },
+  { id: "leads", label: "Lead generation", blurb: "Earn enough trust to hand over details. Message clarity counts for more." },
+  { id: "sales", label: "Sales and conversions", blurb: "Show the product and the offer. Product and message count for more." },
+  { id: "retargeting", label: "Retargeting", blurb: "The viewer already knows you. Product and the ask count for more; the hook matters less." },
+];
+
+export function isObjective(value: unknown): value is Objective {
+  return typeof value === "string" && OBJECTIVES.some((o) => o.id === value);
+}
+
+export function objectiveLabel(o: Objective | null | undefined): string {
+  return OBJECTIVES.find((x) => x.id === (o ?? "general"))?.label ?? "General best practices";
+}
+
+// ---------------------------------------------------------------------
+// Categories and how much each counts, per objective
+// ---------------------------------------------------------------------
+
+export type Category = "Hook" | "Message" | "Product" | "Pacing" | "Sound-off" | "Craft" | "Platform fit";
+export const CATEGORIES: Category[] = ["Hook", "Message", "Product", "Pacing", "Sound-off", "Craft", "Platform fit"];
+
+// 1 is the baseline. Technical checks are never re-weighted by objective: a
+// file either meets the platform's spec or it doesn't.
+export const OBJECTIVE_WEIGHTS: Record<Objective, Record<Category, number>> = {
+  general: { Hook: 1, Message: 1, Product: 1, Pacing: 1, "Sound-off": 1, Craft: 1, "Platform fit": 1 },
+  awareness: { Hook: 1.5, Message: 1, Product: 0.75, Pacing: 1.25, "Sound-off": 1, Craft: 1.25, "Platform fit": 1 },
+  engagement: { Hook: 1.5, Message: 0.75, Product: 0.5, Pacing: 1.5, "Sound-off": 1, Craft: 1.5, "Platform fit": 1 },
+  traffic: { Hook: 1.25, Message: 1.5, Product: 1, Pacing: 1, "Sound-off": 1, Craft: 0.75, "Platform fit": 1 },
+  leads: { Hook: 1, Message: 1.75, Product: 1, Pacing: 0.75, "Sound-off": 1, Craft: 1, "Platform fit": 1 },
+  sales: { Hook: 1.25, Message: 1.5, Product: 1.75, Pacing: 1, "Sound-off": 1, Craft: 0.75, "Platform fit": 1 },
+  retargeting: { Hook: 0.75, Message: 1.5, Product: 1.5, Pacing: 0.75, "Sound-off": 1, Craft: 0.75, "Platform fit": 1 },
+};
+
+// ---------------------------------------------------------------------
+// Result types
+// ---------------------------------------------------------------------
+
+export type TechnicalStatus = "pass" | "fail" | "na" | "unverified";
+export type StrategicStatus = "strong" | "opportunity" | "weak" | "na" | "unverified";
+
+// Where a result's number or judgement came from:
+//   measured   read from the file by code (dimensions, duration, audio, cuts)
+//   sampled    the AI looked at the sampled frames and counted or timed something
+//   ai         the AI's judgement of the creative
+//   guideline  measured against a Signal guideline that is advice, not a platform rule
+export type Provenance = "measured" | "sampled" | "ai" | "guideline";
+
+export type TechnicalResult = {
+  kind: "technical";
+  name: string;
+  status: TechnicalStatus;
+  evidence: string;
+  source: "measured";
+  // The official page the requirement came from, when there is one.
+  references: SpecSource[];
+  verifiedOn: string | null;
+};
+
+export type StrategicResult = {
+  kind: "strategic";
+  name: string;
+  status: StrategicStatus;
+  category: Category;
+  evidence: string;
+  source: Provenance;
+  tier: 1 | 2;
+  weight: number;
+};
+
+export type Assessment = {
+  platform: Platform;
+  objective: Objective;
+  methodologyVersion: string;
+  technical: TechnicalResult[];
+  strategic: StrategicResult[];
+  // 0-100. Weighted strategic score, and the technical pass rate (null when
+  // nothing could be verified), blended into the readiness score.
+  strategicScore: number;
+  technicalPassRate: number | null;
+  readiness: number;
+};
+
+// ---------------------------------------------------------------------
+// Technical requirements
+// ---------------------------------------------------------------------
+
+type Measured = { width?: number | null; height?: number | null; durationSeconds?: number | null };
+
+function techResult(name: string, status: TechnicalStatus, evidence: string, platform: Platform): TechnicalResult {
+  const spec = PLATFORM_SPECS[platform];
+  return {
+    kind: "technical",
+    name,
+    status,
+    evidence,
+    source: "measured",
+    references: status === "unverified" || status === "na" ? [] : spec.sources,
+    verifiedOn: status === "unverified" || status === "na" ? null : SPECS_VERIFIED_ON,
+  };
+}
+
+export function assessTechnical(platform: Platform, format: Format, m: Measured): TechnicalResult[] {
+  const label = PLATFORM_LABEL[platform];
+  const full = PLATFORM_SPECS[platform];
+  // A spec read from a video page says nothing about still images.
+  const covered = full.formats.includes(format);
+  const spec = covered
+    ? full
+    : { ...full, acceptedAspect: null, minResolution: null, duration: null, minResolutionStatic: undefined, note: `${label}'s official ${format === "static" ? "image" : "video"} requirements could not be confirmed.` };
+  const out: TechnicalResult[] = [];
+  const w = m.width ?? 0;
+  const h = m.height ?? 0;
+  const haveSize = w > 0 && h > 0;
+  const unverified = (what: string) =>
+    `${what} could not be checked: ${spec.note ?? `${label} has no officially confirmed requirement`}`;
+
+  // Aspect ratio
+  if (!haveSize) {
+    out.push(techResult("Aspect ratio", "unverified", "Dimensions were not recorded for this asset.", platform));
+  } else if (spec.acceptedAspect) {
+    const ratio = w / h;
+    const acc = spec.acceptedAspect;
+    const ok =
+      "ratios" in acc
+        ? acc.ratios.some((r) => Math.abs(ratio - r.ratio) / r.ratio <= ASPECT_TOLERANCE)
+        : ratio >= acc.between[0] * (1 - ASPECT_TOLERANCE) && ratio <= acc.between[1] * (1 + ASPECT_TOLERANCE);
+    const accepted = "ratios" in acc ? acc.ratios.map((r) => r.label).join(", ") : acc.label;
+    out.push(techResult("Aspect ratio", ok ? "pass" : "fail", `${dimensionsLabel(w, h)}. ${label} accepts ${accepted}.`, platform));
+  } else {
+    out.push(techResult("Aspect ratio", "unverified", `${dimensionsLabel(w, h)}. ${unverified("The accepted ratios")}`, platform));
+  }
+
+  // Minimum resolution
+  if (!haveSize) {
+    out.push(techResult("Minimum resolution", "unverified", "Dimensions were not recorded for this asset.", platform));
+  } else if (spec.minResolution) {
+    const mr = spec.minResolution;
+    const min = (format === "static" ? spec.minResolutionStatic : undefined) ?? mr.any ?? mr[orientationOf(w, h)];
+    if (min) {
+      const ok = w >= min[0] && h >= min[1];
+      out.push(techResult("Minimum resolution", ok ? "pass" : "fail", `${w}×${h}. ${label} needs at least ${min[0]}×${min[1]}.`, platform));
+    } else {
+      out.push(techResult("Minimum resolution", "unverified", `${w}×${h}. ${unverified("The minimum for this orientation")}`, platform));
+    }
+  } else {
+    out.push(techResult("Minimum resolution", "unverified", `${w}×${h}. ${unverified("The minimum resolution")}`, platform));
+  }
+
+  // Duration limits (video only)
+  if (format === "static") {
+    out.push(techResult("Video length limits", "na", "Not applicable to a static image.", platform));
+  } else if (m.durationSeconds == null || m.durationSeconds <= 0) {
+    out.push(techResult("Video length limits", "unverified", "Duration was not recorded for this asset.", platform));
+  } else if (spec.duration && (spec.duration.minSeconds != null || spec.duration.maxSeconds != null)) {
+    const d = m.durationSeconds;
+    const { minSeconds, maxSeconds } = spec.duration;
+    const tooShort = minSeconds != null && d < minSeconds;
+    const tooLong = maxSeconds != null && d > maxSeconds;
+    const range =
+      minSeconds != null && maxSeconds != null
+        ? `${formatClock(minSeconds)} to ${formatClock(maxSeconds)}`
+        : maxSeconds != null
+          ? `up to ${formatClock(maxSeconds)}`
+          : `at least ${formatClock(minSeconds ?? 0)}`;
+    out.push(techResult("Video length limits", tooShort || tooLong ? "fail" : "pass", `${formatClock(d)}. ${label} accepts ${range}.`, platform));
+  } else {
+    out.push(techResult("Video length limits", "unverified", `${formatClock(m.durationSeconds)}. ${unverified("The length limits")}`, platform));
+  }
+
+  return out;
+}
+
+// ---------------------------------------------------------------------
+// Strategic best practices
+// ---------------------------------------------------------------------
+
+type CatalogEntry = { category: Category; source: Provenance; tier: 1 | 2; capAtOpportunity?: boolean };
+
+// Every criterion Signal produces, with what it measures and where the answer
+// comes from. Names are stable identifiers: stored analyses refer to them.
+const CATALOG: Record<string, CatalogEntry> = {
+  // Judged from the sampled frames by the AI
+  "On-screen text coverage": { category: "Sound-off", source: "sampled", tier: 1 },
+  "Product first appearance": { category: "Product", source: "sampled", tier: 2 },
+  "Product visible duration": { category: "Product", source: "sampled", tier: 2 },
+  "Native feel vs polished ad": { category: "Craft", source: "ai", tier: 2 },
+  "Text legibility & hold time": { category: "Craft", source: "sampled", tier: 2 },
+  "Sound-off redundancy": { category: "Sound-off", source: "ai", tier: 2 },
+  "Message clarity in hook window": { category: "Message", source: "sampled", tier: 2 },
+  // Hook elements: timestamps read from sampled frames, so the precision is
+  // the sampling interval, not the frame.
+  "Hook window motion detected": { category: "Hook", source: "sampled", tier: 1 },
+  "Hook window face detected": { category: "Hook", source: "sampled", tier: 1 },
+  "Hook window text on screen": { category: "Hook", source: "sampled", tier: 1 },
+  // Read from the audio track by code.
+  "Hook window audio onset": { category: "Hook", source: "measured", tier: 1 },
+  // Edit pace: counted from the file by scene detection on new analyses, and
+  // estimated by the AI on older ones.
+  "Cut frequency vs platform pacing": { category: "Pacing", source: "measured", tier: 1 },
+  // Compared with Signal guidelines for each placement, not platform rules.
+  "Duration": { category: "Platform fit", source: "guideline", tier: 1, capAtOpportunity: true },
+  "Safe-zone overlap across full runtime": { category: "Platform fit", source: "guideline", tier: 1 },
+  "Safe-zone overlap": { category: "Platform fit", source: "guideline", tier: 1 },
+  "Aspect ratio fit": { category: "Platform fit", source: "guideline", tier: 1, capAtOpportunity: true },
+  "Resolution quality": { category: "Craft", source: "guideline", tier: 1, capAtOpportunity: true },
+  // Static
+  "On-screen text legibility": { category: "Craft", source: "sampled", tier: 1 },
+  "Product framing & legibility": { category: "Product", source: "ai", tier: 2 },
+  "Scroll-stopping composition": { category: "Hook", source: "ai", tier: 2 },
+  "Message clarity at a glance": { category: "Message", source: "ai", tier: 2 },
+};
+
+// Names whose stored rows are replaced by the technical section or by a
+// strategic criterion computed from the file's own measurements.
+const SUPERSEDED = new Set(["Aspect ratio", "Resolution"]);
+
+export function catalogEntry(name: string): CatalogEntry | null {
+  return CATALOG[name] ?? null;
+}
+
+function strategicStatus(verdict: Criterion["verdict"], cap?: boolean): StrategicStatus {
+  if (verdict === "pass") return "strong";
+  if (verdict === "partial") return "opportunity";
+  return cap ? "opportunity" : "weak";
+}
+
+// A guideline check of a measured fact. Never "weak": being a little off a
+// recommended ratio or resolution is something to improve, not a verdict.
+function fitFromMeasurement(platform: Platform, format: Format, m: Measured): StrategicResult[] {
+  const out: StrategicResult[] = [];
+  const w = m.width ?? 0;
+  const h = m.height ?? 0;
+  if (!(w > 0 && h > 0)) return out;
+  const ratio = w / h;
+  const accepted = ASPECT_TARGETS[platform][format];
+  const best = accepted[0];
+  const match = accepted.find((t) => Math.abs(ratio - t.ratio) < 0.03);
+  const wants = accepted.length === 1 ? best.label : `${best.label} (or ${accepted.slice(1).map((t) => t.label).join(", ")})`;
+  const cat = CATALOG["Aspect ratio fit"];
+  out.push({
+    kind: "strategic",
+    name: "Aspect ratio fit",
+    status: match ? "strong" : "opportunity",
+    category: cat.category,
+    evidence: `${dimensionsLabel(w, h)}. Signal's guidance for ${PLATFORM_LABEL[platform]} is ${wants}.`,
+    source: "guideline",
+    tier: 1,
+    weight: 1,
+  });
+  const minSide = Math.min(w, h);
+  const rq = CATALOG["Resolution quality"];
+  out.push({
+    kind: "strategic",
+    name: "Resolution quality",
+    status: minSide >= 1080 ? "strong" : "opportunity",
+    category: rq.category,
+    evidence: `${w}×${h}, shorter side ${minSide}px. Signal's guidance is 1080px or more${minSide >= 720 && minSide < 1080 ? "; 720px is usable but soft on large phones" : ""}.`,
+    source: "guideline",
+    tier: 1,
+    weight: 1,
+  });
+  return out;
+}
+
+// The measured-fact guideline checks as stored-shape criteria, so the
+// pipeline can persist them next to the AI-judged ones.
+export function fitCriteria(platform: Platform, format: Format, m: Measured): Criterion[] {
+  return fitFromMeasurement(platform, format, m).map((r) => ({
+    name: r.name,
+    tier: r.tier,
+    evidence: r.evidence,
+    verdict: r.status === "strong" ? "pass" : "partial",
+  }));
+}
+
+export function assessStrategic(
+  platform: Platform,
+  format: Format,
+  objective: Objective,
+  stored: Criterion[],
+  m: Measured
+): StrategicResult[] {
+  const weights = OBJECTIVE_WEIGHTS[objective];
+  const out: StrategicResult[] = [];
+  const seen = new Set<string>();
+  for (const c of stored) {
+    if (SUPERSEDED.has(c.name)) continue;
+    const entry = CATALOG[c.name];
+    const category: Category = entry?.category ?? "Craft";
+    out.push({
+      kind: "strategic",
+      name: c.name,
+      status: strategicStatus(c.verdict, entry?.capAtOpportunity),
+      category,
+      evidence: c.evidence,
+      source: entry?.source ?? "ai",
+      tier: c.tier,
+      weight: weights[category],
+    });
+    seen.add(c.name);
+  }
+  for (const f of fitFromMeasurement(platform, format, m)) {
+    if (seen.has(f.name)) continue;
+    out.push({ ...f, weight: weights[f.category] });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------
+// Scores
+// ---------------------------------------------------------------------
+
+const STRATEGIC_POINTS: Record<StrategicStatus, number | null> = { strong: 1, opportunity: 0.5, weak: 0, na: null, unverified: null };
+
+export function strategicScoreOf(results: StrategicResult[]): number {
+  let total = 0;
+  let weight = 0;
+  for (const r of results) {
+    const p = STRATEGIC_POINTS[r.status];
+    if (p === null) continue;
+    total += p * r.weight;
+    weight += r.weight;
+  }
+  return weight === 0 ? 0 : Math.round((total / weight) * 100);
+}
+
+export function technicalPassRateOf(results: TechnicalResult[]): number | null {
+  const evaluated = results.filter((r) => r.status === "pass" || r.status === "fail");
+  if (evaluated.length === 0) return null;
+  return Math.round((evaluated.filter((r) => r.status === "pass").length / evaluated.length) * 100);
+}
+
+export function readinessOf(strategicScore: number, technicalPassRate: number | null): number {
+  if (technicalPassRate === null) return strategicScore;
+  return Math.round(strategicScore * STRATEGIC_WEIGHT + technicalPassRate * TECHNICAL_WEIGHT);
+}
+
+export function assess(input: {
+  platform: Platform;
+  format: Format;
+  objective?: Objective | null;
+  criteria: Criterion[];
+  width?: number | null;
+  height?: number | null;
+  durationSeconds?: number | null;
+}): Assessment {
+  const objective = input.objective ?? "general";
+  const measured: Measured = { width: input.width, height: input.height, durationSeconds: input.durationSeconds };
+  const technical = assessTechnical(input.platform, input.format, measured);
+  const strategic = assessStrategic(input.platform, input.format, objective, input.criteria, measured);
+  const strategicScore = strategicScoreOf(strategic);
+  const technicalPassRate = technicalPassRateOf(technical);
+  return {
+    platform: input.platform,
+    objective,
+    methodologyVersion: METHODOLOGY_VERSION,
+    technical,
+    strategic,
+    strategicScore,
+    technicalPassRate,
+    readiness: readinessOf(strategicScore, technicalPassRate),
+  };
+}
+
+// ---------------------------------------------------------------------
+// Labels
+// ---------------------------------------------------------------------
+
+export const TECHNICAL_LABEL: Record<TechnicalStatus, string> = { pass: "Pass", fail: "Fail", na: "Not applicable", unverified: "Unable to verify" };
+export const STRATEGIC_LABEL: Record<StrategicStatus, string> = { strong: "Strong", opportunity: "Opportunity", weak: "Weak", na: "Not applicable", unverified: "Unable to verify" };
+export const PROVENANCE_LABEL: Record<Provenance, string> = {
+  measured: "Measured from the file",
+  sampled: "Read from sampled frames",
+  ai: "AI judgement",
+  guideline: "Best-practice guideline",
+};
+
+// ---------------------------------------------------------------------
+// Executive summary
+// ---------------------------------------------------------------------
+
+export type ExecSummary = {
+  readiness: number;
+  tier: "Ready to run" | "Nearly there" | "Needs work" | "Not ready";
+  // One or two sentences. Written by the model on new analyses; derived
+  // from the results otherwise.
+  assessment: string;
+  strengths: { name: string; detail: string }[];
+  priorities: { name: string; detail: string }[];
+  // The one change expected to help most.
+  highestImpact: string;
+  criticalIssues: number;
+  opportunities: number;
+  unverified: number;
+  objective: Objective;
+  methodologyVersion: string;
+};
+
+export function readinessTier(score: number): ExecSummary["tier"] {
+  return score >= 85 ? "Ready to run" : score >= 70 ? "Nearly there" : score >= 50 ? "Needs work" : "Not ready";
+}
+
+function firstSentence(text: string): string {
+  const t = text.trim();
+  const m = t.match(/^(.+?[.!?])(\s|$)/);
+  return (m ? m[1] : t).slice(0, 180);
+}
+
+export function buildExecSummary(args: {
+  assessment: Assessment;
+  // The stored headline score, when it differs from a fresh computation (an
+  // asset analysed under an earlier methodology keeps the number it was given).
+  score?: number;
+  topFixTitle?: string | null;
+  aiAssessment?: string | null;
+}): ExecSummary {
+  const { assessment: a } = args;
+  const readiness = args.score ?? a.readiness;
+
+  const strong = a.strategic.filter((r) => r.status === "strong").sort((x, y) => y.weight - x.weight || x.tier - y.tier);
+  const gaps = a.strategic
+    .filter((r) => r.status === "weak" || r.status === "opportunity")
+    // Weak before opportunity, then by how much the objective cares.
+    .sort((x, y) => (x.status === y.status ? y.weight - x.weight : x.status === "weak" ? -1 : 1));
+  const techFails = a.technical.filter((r) => r.status === "fail");
+
+  const priorities = [
+    ...techFails.map((r) => ({ name: r.name, detail: r.evidence })),
+    ...gaps.map((r) => ({ name: r.name, detail: firstSentence(r.evidence) })),
+  ].slice(0, 3);
+  const strengths = strong.slice(0, 3).map((r) => ({ name: r.name, detail: firstSentence(r.evidence) }));
+
+  const criticalIssues = techFails.length + a.strategic.filter((r) => r.status === "weak").length;
+  const opportunities = a.strategic.filter((r) => r.status === "opportunity").length;
+  const unverified =
+    a.technical.filter((r) => r.status === "unverified").length + a.strategic.filter((r) => r.status === "unverified").length;
+
+  const tier = readinessTier(readiness);
+  const fallback =
+    criticalIssues === 0 && opportunities === 0
+      ? "Every check this creative was assessed against is met."
+      : `${tier}. ${criticalIssues > 0 ? `${criticalIssues} critical issue${criticalIssues === 1 ? "" : "s"} to resolve` : "No critical issues"}${
+          opportunities > 0 ? ` and ${opportunities} opportunit${opportunities === 1 ? "y" : "ies"} to improve` : ""
+        }${priorities[0] ? `, starting with ${priorities[0].name.toLowerCase()}` : ""}.`;
+
+  return {
+    readiness,
+    tier,
+    assessment: (args.aiAssessment ?? "").trim() || fallback,
+    strengths,
+    priorities,
+    highestImpact: (args.topFixTitle ?? "").trim() || priorities[0]?.name || "No changes needed",
+    criticalIssues,
+    opportunities,
+    unverified,
+    objective: a.objective,
+    methodologyVersion: a.methodologyVersion,
+  };
+}
+
+// ---------------------------------------------------------------------
+// One authoritative answer per criterion
+// ---------------------------------------------------------------------
+
+// A narrated finding names a criterion. If the authoritative result for that
+// criterion is Strong, the finding must not be shown as a failure: the
+// dashboard, the summary and the PDF would otherwise disagree. The
+// observation is kept, but no longer flagged as a failure.
+export function reconcileFailure(criterionName: string, flaggedAsFailure: boolean, assessment: Assessment): boolean {
+  if (!flaggedAsFailure) return false;
+  const s = assessment.strategic.find((r) => r.name === criterionName);
+  if (s) return s.status === "weak" || s.status === "opportunity";
+  const t = assessment.technical.find((r) => r.name === criterionName);
+  if (t) return t.status === "fail";
+  return true;
+}
+
+// ---------------------------------------------------------------------
+// Peer comparison
+// ---------------------------------------------------------------------
+
+// A median of one number is that number. A comparison needs at least this many
+// other assets of the same format before it means anything.
+export const MIN_PEERS_FOR_COMPARISON = 3;
+
+export function hasEnoughPeers(peerCount: number): boolean {
+  return peerCount >= MIN_PEERS_FOR_COMPARISON;
+}
+
+export { ratioLabel };

@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import ffmpegPath from "@ffmpeg-installer/ffmpeg";
+import { formatClock } from "@/app/signal/format";
 import {
-  ASPECT_TARGETS,
   CUT_PACE_THRESHOLDS,
   DURATION_THRESHOLDS,
   HOOK_WINDOW_SECONDS,
@@ -19,7 +19,7 @@ const run = promisify(execFile);
 export function durationCriterion(durationSeconds: number, platform: Platform): Criterion {
   const { passSeconds, partialSeconds } = DURATION_THRESHOLDS[platform];
   const rounded = Math.round(durationSeconds);
-  const label = `0:${String(rounded).padStart(2, "0")}`;
+  const label = formatClock(durationSeconds);
   return {
     name: "Duration",
     tier: 1,
@@ -28,12 +28,12 @@ export function durationCriterion(durationSeconds: number, platform: Platform): 
   };
 }
 
-export function cutPaceCriterion(avgSecondsPerCut: number, platform: Platform): Criterion {
+export function cutPaceCriterion(avgSecondsPerCut: number, platform: Platform, cutsCounted?: number): Criterion {
   const { fastSeconds, moderateSeconds } = CUT_PACE_THRESHOLDS[platform];
   return {
     name: "Cut frequency vs platform pacing",
     tier: 1,
-    evidence: `Avg ${avgSecondsPerCut.toFixed(1)}s between cuts — ${PLATFORM_LABEL[platform]} favours ≤${fastSeconds}s`,
+    evidence: `Average shot lasts ${avgSecondsPerCut.toFixed(1)}s${cutsCounted != null ? ` (${cutsCounted} cut${cutsCounted === 1 ? "" : "s"} counted in the file)` : ""}. Signal's guideline for ${PLATFORM_LABEL[platform]} is ${fastSeconds}s or faster.`,
     verdict: avgSecondsPerCut <= fastSeconds ? "pass" : avgSecondsPerCut <= moderateSeconds ? "partial" : "fail",
   };
 }
@@ -57,7 +57,7 @@ export function hookMomentCriterion(
   return {
     name,
     tier,
-    evidence: `0:${String(Math.round(momentSeconds)).padStart(2, "0")} — hook window on ${PLATFORM_LABEL[platform]} is ${window}s`,
+    evidence: `${formatClock(momentSeconds)} — hook window on ${PLATFORM_LABEL[platform]} is ${window}s`,
     verdict: within ? (momentSeconds <= window / 2 ? "pass" : "partial") : "fail",
   };
 }
@@ -73,7 +73,10 @@ export function safeZoneCriterion(
   topClearancePct: number,
   bottomClearancePct: number,
   platform: Platform,
-  format: Format
+  format: Format,
+  // When the closest approach to an edge was, for video (from per-frame
+  // measurements). Lets the evidence point at a moment.
+  worst?: { topT?: number; bottomT?: number }
 ): Criterion {
   const { topPct, bottomPct } = SAFE_ZONE_THRESHOLDS[platform];
   const worstShortfall = Math.max(topPct - topClearancePct, bottomPct - bottomClearancePct);
@@ -81,35 +84,8 @@ export function safeZoneCriterion(
   return {
     name: SAFE_ZONE_CRITERION_NAME[format],
     tier: 1,
-    evidence: `Key content sits ${topClearancePct}% from the top, ${bottomClearancePct}% from the bottom — ${PLATFORM_LABEL[platform]} needs ${topPct}%/${bottomPct}% clear`,
+    evidence: `Closest key content is ${topClearancePct}% from the top${worst?.topT != null ? ` (at ${formatClock(worst.topT)})` : ""} and ${bottomClearancePct}% from the bottom${worst?.bottomT != null ? ` (at ${formatClock(worst.bottomT)})` : ""}, estimated from sampled frames. Signal's guideline for ${PLATFORM_LABEL[platform]} is ${topPct}% / ${bottomPct}% clear.`,
     verdict,
-  };
-}
-
-// Criteria that are exactly measurable from file metadata don't need a
-// vision model's judgment — computing them in code is both cheaper and
-// more accurate than asking Claude to eyeball an aspect ratio.
-
-export function aspectRatioCriterion(width: number, height: number, format: Format, platform: Platform): Criterion {
-  const ratio = width / height;
-  const accepted = ASPECT_TARGETS[platform][format];
-  const withinTolerance = accepted.some((t) => Math.abs(ratio - t.ratio) < 0.03);
-  const wants = accepted.length === 1 ? accepted[0].label : `${accepted[0].label} (or ${accepted.slice(1).map((t) => t.label).join(", ")})`;
-  return {
-    name: "Aspect ratio",
-    tier: 1,
-    evidence: `${width}×${height} (${ratio < 1 ? (1 / ratio).toFixed(2) : ratio.toFixed(2)}:1) — ${PLATFORM_LABEL[platform]} wants ${wants}`,
-    verdict: withinTolerance ? "pass" : "partial",
-  };
-}
-
-export function resolutionCriterion(width: number, height: number): Criterion {
-  const minDimension = Math.min(width, height);
-  return {
-    name: "Resolution",
-    tier: 1,
-    evidence: `${width}×${height}`,
-    verdict: minDimension >= 1080 ? "pass" : minDimension >= 720 ? "partial" : "fail",
   };
 }
 
@@ -135,6 +111,30 @@ export async function detectAudioOnsetSeconds(filePath: string): Promise<number 
   } catch {
     return null;
   }
+}
+
+// Counts hard cuts by scene detection, so edit pace is a measurement and not
+// the model's estimate (two runs of the same file used to give two answers).
+// Returns the cut timestamps; average seconds per shot is derived from them.
+// A threshold of 0.3 catches hard cuts and ignores camera movement.
+export const SCENE_THRESHOLD = 0.3;
+
+export async function detectCutTimes(filePath: string): Promise<number[] | null> {
+  try {
+    const { stderr } = await run(
+      ffmpegPath.path,
+      ["-i", filePath, "-an", "-vf", `scale=320:-2,select='gt(scene,${SCENE_THRESHOLD})',showinfo`, "-f", "null", "-"],
+      { maxBuffer: 32 * 1024 * 1024 }
+    );
+    const times = [...stderr.matchAll(/pts_time:([\d.]+)/g)].map((m) => parseFloat(m[1])).filter((t) => Number.isFinite(t) && t > 0.2);
+    return times;
+  } catch {
+    return null;
+  }
+}
+
+export function avgSecondsPerShot(durationSeconds: number, cutTimes: number[]): number {
+  return durationSeconds / (cutTimes.length + 1);
 }
 
 export function audioOnsetCriterion(onsetSeconds: number | null, platform: Platform): Criterion {

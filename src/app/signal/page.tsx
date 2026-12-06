@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { MIN_PEERS_FOR_COMPARISON } from "./methodology";
 import { getLibrary, getClients, medianOf, peersOf, percentileWithin, getFailureThemes } from "./live-data";
 import { filterByClient, parseClientFilter } from "./data";
 import { LibraryGrid } from "./library-grid";
@@ -140,8 +141,8 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
             </Mono>
             {[
               ["Analysed", `${analysedThisWeek} asset${analysedThisWeek === 1 ? "" : "s"}`],
-              ["Statics median", assets.some((a) => a.format === "static") ? medians.static : "—"],
-              ["Videos median", assets.some((a) => a.format === "video") ? medians.video : "—"],
+              ["Statics median", assets.filter((a) => a.format === "static").length >= MIN_PEERS_FOR_COMPARISON ? medians.static : "—"],
+              ["Videos median", assets.filter((a) => a.format === "video").length >= MIN_PEERS_FOR_COMPARISON ? medians.video : "—"],
             ].map(([k, v]) => (
               <div key={k} style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
                 <span style={{ color: "var(--ws-ink-45)" }}>{k}</span>

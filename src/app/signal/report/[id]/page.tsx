@@ -4,6 +4,9 @@ import { getAssetDetail, getClients, getFormatScores, medianOf, peersOf, percent
 import { getActiveOrg } from "@/lib/signal/org";
 import { can } from "@/lib/signal/roles";
 import { getActiveShare } from "@/lib/signal/shares";
+import { hasEnoughPeers } from "../../methodology";
+import { allowedModes, clampMode, PLAN_LABEL } from "../../report-branding";
+import { getReportSettings } from "@/lib/signal/branding";
 import { VideoReport } from "./video-report";
 import { StaticReport } from "./static-report";
 
@@ -30,8 +33,17 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
 
   // Measured against the same client's other work, not the whole workspace.
   const peers = peersOf(scores, live.asset.clientId);
-  const median = medianOf(peers.filter((a) => a.format === live.asset.format).map((a) => a.score));
+  // The list includes this asset, so its peers are the rest. With fewer than
+  // three the "median" would just be this asset's own score.
+  const sameFormat = peers.filter((a) => a.format === live.asset.format);
+  const median = hasEnoughPeers(sameFormat.length - 1) ? medianOf(sameFormat.map((a) => a.score)) : null;
   const percentile = percentileWithin(live.asset.score, live.asset.format, peers);
+
+  // Which branding treatments the export dialog offers: what the workspace's
+  // plan includes, starting from the one it last chose.
+  const settings = org ? await getReportSettings(org.org.id) : null;
+  const plan = settings?.plan ?? "team";
+  const pdf = { allowed: allowedModes(plan), defaultMode: clampMode(settings?.prefs.mode ?? "signal", plan), plan: PLAN_LABEL[plan] };
 
   if (live.asset.format === "video") {
     return (
@@ -54,6 +66,10 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
         beats={live.beats}
         momentum={live.momentum}
         fixPlan={live.fixPlan}
+        assessments={live.assessments}
+        exec={live.exec}
+        safeZoneFrames={live.safeZoneFrames}
+        pdf={pdf}
       />
     );
   }
@@ -74,6 +90,9 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
       canShare={canShare}
       share={canShare ? share : null}
       fixPlan={live.fixPlan}
+      assessments={live.assessments}
+      exec={live.exec}
+      pdf={pdf}
     />
   );
 }

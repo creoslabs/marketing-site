@@ -1,41 +1,65 @@
 import { NextResponse } from "next/server";
 import { requireOrg } from "@/lib/signal/org";
-import { getReportBrand } from "@/lib/signal/branding";
-import { buildReportData, type PdfReportData } from "@/lib/signal/report-data";
+import { resolveBrand } from "@/lib/signal/branding";
+import { buildReportModel } from "@/lib/signal/report-data";
 import { renderReportHtml } from "@/lib/signal/report-html";
-import { LIGHT_THEME, DARK_THEME } from "@/lib/signal/report-theme";
 import { htmlToPdf } from "@/lib/signal/report-pdf-render";
+import { getAssetDetail, getFormatScores, medianOf, peersOf, percentileWithin } from "@/app/signal/live-data";
+import { hasEnoughPeers } from "@/app/signal/methodology";
+import { isReportMode } from "@/app/signal/report-branding";
 
 // Headless Chromium launch + page render can run past Vercel's default 10s.
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
+const MAX_NOTES = 2000;
+
+function slugify(name: string) {
+  return name.replace(/\.[^/.]+$/, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "report";
+}
+
+// Builds the report PDF for one asset. Everything in it comes from the stored
+// analysis, read with the caller's own access, plus two things the caller
+// chooses: how it is branded (clamped to what the workspace's plan includes)
+// and an optional note from the strategist. Nothing about the scoring is taken
+// from the request, so the PDF can only say what the report says.
 export async function POST(request: Request) {
   // Anyone who can see a report can export it, viewers included.
   const auth = await requireOrg("viewer");
   if (!auth.ok) return auth.response;
 
   const body = await request.json().catch(() => null);
-  const data = body?.data as PdfReportData | undefined;
-  const theme = body?.theme === "dark" ? "dark" : "light";
-  const filename = typeof body?.filename === "string" ? body.filename : "signal-report.pdf";
-
-  if (!data?.asset || !Array.isArray(data.criteria)) {
-    return NextResponse.json({ error: "Missing report data." }, { status: 400 });
-  }
+  const assetId = typeof body?.assetId === "string" ? body.assetId : null;
+  if (!assetId) return NextResponse.json({ error: "Missing asset." }, { status: 400 });
+  const requested = isReportMode(body?.mode) ? body.mode : "signal";
+  const notes =
+    typeof body?.notes === "string"
+      ?  
+        body.notes.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ").trim().slice(0, MAX_NOTES) || null
+      : null;
 
   try {
-    // The agency's logo and the client's name, looked up on the server for an
-    // asset in the caller's own workspace — never taken from the request.
-    const brand = await getReportBrand(data.asset.id, auth.org);
-    const reportData = buildReportData(data, brand);
-    const html = renderReportHtml(reportData, theme === "dark" ? DARK_THEME : LIGHT_THEME);
-    const pdf = await htmlToPdf(html);
+    // Read with the caller's session, so workspace access rules apply.
+    const detail = await getAssetDetail(assetId);
+    if (!detail) return NextResponse.json({ error: "That report isn't available." }, { status: 404 });
 
+    const scores = await getFormatScores();
+    const same = peersOf(scores, detail.asset.clientId).filter((a) => a.format === detail.asset.format);
+    const comparison = hasEnoughPeers(same.length - 1)
+      ? { median: medianOf(same.map((a) => a.score)), percentile: percentileWithin(detail.asset.score, detail.asset.format, same), peers: same.length - 1 }
+      : null;
+
+    const brand = await resolveBrand({ assetId, org: auth.org, requested });
+    const model = await buildReportModel({ detail, brand, notes, comparison });
+    const pdf = await htmlToPdf(renderReportHtml(model));
+
+    // A white-labelled file shouldn't carry Signal's name even in its filename.
+    const filename = `${slugify(detail.asset.filename)}${brand.showSignal ? "-signal" : ""}-report.pdf`;
     return new NextResponse(new Uint8Array(pdf), {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (err) {

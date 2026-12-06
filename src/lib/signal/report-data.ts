@@ -1,164 +1,190 @@
-import { PLATFORM_LABEL, type Asset, type Criterion, type StaticFinding, type VideoFinding } from "@/app/signal/data";
+import sharp from "sharp";
+import { PLATFORM_LABEL, type Asset, type StaticFinding, type VideoFinding } from "@/app/signal/data";
+import type { AssetDetail } from "@/app/signal/live-data";
+import { formatClock, ratioLabel } from "@/app/signal/format";
+import {
+  PROVENANCE_LABEL,
+  STRATEGIC_LABEL,
+  TECHNICAL_LABEL,
+  objectiveLabel,
+  reconcileFailure,
+  type Assessment,
+  type ExecSummary,
+} from "@/app/signal/methodology";
+import type { ResolvedBrand } from "@/app/signal/report-branding";
+import { SPECS_VERIFIED_ON } from "@/app/signal/specs";
 
-// The data contract signal-report-template/README.md documents, unchanged —
-// this is what src/lib/signal/report-html.ts renders.
-export type ReportStatus = "pass" | "partial" | "fail";
+// What the PDF renders. Built on the server from the stored analysis, never
+// from anything the browser sends, so the PDF can only say what the report
+// says: the same assessments, the same summary, the same findings.
 
-export type ReportBand = {
-  top: number;
-  height: number;
-  tone: "info" | "danger" | "hatch";
-  bordered?: boolean;
-  strong?: boolean;
-  label: string;
-};
+export type ReportFrame = { t: number; dataUrl: string; flagged: boolean };
 
-export type ReportPanel = {
-  caption: string;
-  frames: { timestamp: string; bands: ReportBand[] }[];
-  legend: { tone: "info" | "danger" | "hatch"; label: string }[];
-  note: string;
-};
-
-export type ReportCriterionRow = {
-  name: string;
-  status: ReportStatus;
+export type ReportFindingItem = {
+  timestamp: string;
+  criterion: string;
   detail: string;
-  panel?: ReportPanel;
+  failure: boolean;
+  // Video: the sampled frame nearest this finding. Static: a letter marker.
+  frame?: ReportFrame;
+  marker?: string;
 };
 
-export type ReportTier = { label: string; rows: ReportCriterionRow[] };
-
-export type ReportTimelineMark = { timestamp: string; position: number; status: ReportStatus; row: 0 | 1 };
-
-export type ReportFinding = { timestamp: string; tier: string; title: string; detail: string };
-
-// Who the report is from and for. When present, the header carries the
-// agency's logo (or name) and "Prepared for <client>" instead of the Signal
-// mark; the Signal credit stays in the footer.
-export type ReportBrand = {
-  agencyName: string;
-  // A data: URL, so the PDF renderer never has to fetch anything.
-  logoDataUrl: string | null;
-  clientName: string | null;
+export type ReportPlatformSection = {
+  label: string;
+  readiness: number;
+  assessment: Assessment;
 };
 
-export type ReportData = {
-  accent?: string;
-  product_name?: string;
-  brand?: ReportBrand;
-  file: { name: string; format_tag: string; platform: string; date: string; aspect_label: string };
-  score: {
-    value: number;
-    pass_count: number;
-    partial_count: number;
-    fail_count: number;
-    median: number;
-    percentile_label: string;
+export type ReportModel = {
+  brand: ResolvedBrand;
+  file: {
+    name: string;
+    kind: "video" | "static";
+    // "Video · 1:01 · 1080×1920 · 9:16", assembled from the file's measurements.
+    summaryLine: string;
+    platforms: string;
+    date: string;
+    objective: string;
+    methodologyVersion: string;
   };
-  tier1: ReportTier;
-  tier2: ReportTier;
-  findings_timeline: ReportTimelineMark[];
-  findings: ReportFinding[];
-  top_fix: { headline: string; body: string; checklist: string[] };
+  exec: ExecSummary;
+  platforms: ReportPlatformSection[];
+  topFix: { title: string; body: string; timestamps: string[]; benefit: string; priority: string | null; criteria: string[] };
+  fixChanges: { target: string; instruction: string }[];
+  hookLines: string[];
+  ctaLines: string[];
+  frames: ReportFrame[];
+  hero: { dataUrl: string } | null;
+  findings: ReportFindingItem[];
+  staticRegions: { marker: string; top: number; left: number; width: number; height: number; failure: boolean }[];
+  notes: string | null;
+  // Only when there are enough other assets for a comparison to mean something.
+  comparison: { median: number; percentile: number | null; peers: number } | null;
+  sources: { label: string; url: string }[];
+  specsVerifiedOn: string;
 };
 
-// What the report page (video-report.tsx / static-report.tsx) already
-// assembles for the export button — the shape of Signal's own scoring
-// result, not the template's contract. buildReportData() below maps one to
-// the other; the report pages themselves don't need to know the template
-// exists.
-export type PdfReportData = {
-  asset: Asset;
-  criteria: Criterion[];
-  findings: VideoFinding[] | StaticFinding[];
-  topFix: { title: string; clears: number; criteria: string[]; body: string };
-  median: number;
-  percentile: number | null;
-  thumbnailUrl?: string | null;
-  durationSeconds?: number;
-};
-
-function formatTimestamp(totalSeconds: number): string {
-  const m = Math.floor(totalSeconds / 60);
-  const s = Math.round(totalSeconds % 60);
-  return `${m}:${String(s).padStart(2, "0")}`;
+// A thumbnail small enough that twelve of them don't bloat the PDF.
+async function thumbDataUrl(url: string, width: number): Promise<string | null> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    if (!res.ok) return null;
+    const input = Buffer.from(await res.arrayBuffer());
+    const out = await sharp(input).resize({ width, withoutEnlargement: true }).jpeg({ quality: 78 }).toBuffer();
+    return `data:image/jpeg;base64,${out.toString("base64")}`;
+  } catch {
+    return null;
+  }
 }
 
-// Never fabricate (per the template README's own design discipline): a
-// `panel` (the safe-zone frame map) is omitted entirely rather than guessed,
-// since Signal's pipeline only reports two intrusion percentages, not the
-// per-region breakdown with labels the panel needs.
-export function buildReportData(data: PdfReportData, brand?: ReportBrand): ReportData {
-  const { asset, criteria, findings, topFix, median, percentile, durationSeconds } = data;
+export function summaryLineOf(asset: Asset): string {
+  const parts: string[] = [asset.format === "video" ? "Video" : "Static"];
+  if (asset.format === "video" && asset.durationSeconds) parts.push(formatClock(asset.durationSeconds));
+  if (asset.width && asset.height) {
+    parts.push(`${asset.width}×${asset.height}`);
+    parts.push(ratioLabel(asset.width, asset.height));
+  }
+  return parts.join(" · ");
+}
+
+export async function buildReportModel(args: {
+  detail: AssetDetail;
+  brand: ResolvedBrand;
+  notes: string | null;
+  comparison: ReportModel["comparison"];
+}): Promise<ReportModel> {
+  const { detail, brand, notes, comparison } = args;
+  const { asset, assessments, exec } = detail;
   const isVideo = asset.format === "video";
+  const primary = assessments[0];
 
-  const pass = criteria.filter((c) => c.verdict === "pass").length;
-  const partial = criteria.filter((c) => c.verdict === "partial").length;
-  const fail = criteria.filter((c) => c.verdict === "fail").length;
+  // Findings must agree with the results they cite (see reconcileFailure).
+  const failureOf = (criterion: string, flagged: boolean) => reconcileFailure(criterion, flagged, primary);
 
-  const toRow = (c: Criterion): ReportCriterionRow => ({ name: c.name, status: c.verdict, detail: c.evidence });
-  const tier1 = criteria.filter((c) => c.tier === 1).map(toRow);
-  const tier2 = criteria.filter((c) => c.tier === 2).map(toRow);
-
-  const percentileLabel =
-    percentile === null
-      ? `First ${asset.format} analyzed in this set — not comparable across formats.`
-      : `${percentile}th percentile among ${isVideo ? "videos" : "statics"} in this set`;
-
-  let findingsTimeline: ReportTimelineMark[] = [];
-  let findingRows: ReportFinding[] = [];
+  let frames: ReportFrame[] = [];
+  let findings: ReportFindingItem[] = [];
+  let hero: ReportModel["hero"] = null;
+  let staticRegions: ReportModel["staticRegions"] = [];
 
   if (isVideo) {
-    const videoFindings = findings as VideoFinding[];
-    const duration = durationSeconds && durationSeconds > 0 ? durationSeconds : Math.max(1, ...videoFindings.map((f) => f.t), 1);
-    findingsTimeline = videoFindings.map((f, i) => ({
-      timestamp: formatTimestamp(f.t),
-      position: Math.min(100, Math.round((f.t / duration) * 100)),
-      // VideoFinding only tracks a boolean failure, not a three-way verdict —
-      // mapping to pass/fail (never a fabricated "partial") stays honest to
-      // what's actually captured per finding.
-      status: f.failure ? "fail" : "pass",
-      row: (i % 2) as 0 | 1,
-    }));
-    findingRows = videoFindings.map((f) => ({
-      timestamp: formatTimestamp(f.t),
-      tier: `Tier ${f.tier}`,
-      title: f.criterion,
+    const vf = detail.findings as VideoFinding[];
+    const flaggedAt = (t: number) => vf.some((f) => failureOf(f.criterion, f.failure) && Math.abs(f.t - t) <= 1);
+    const loaded = await Promise.all(
+      (detail.frames ?? []).map(async (f) => {
+        const dataUrl = await thumbDataUrl(f.url, 300);
+        return dataUrl ? { t: f.t, dataUrl, flagged: flaggedAt(f.t) } : null;
+      })
+    );
+    frames = loaded.filter((f): f is ReportFrame => f !== null);
+    const nearest = (t: number) => (frames.length === 0 ? undefined : frames.reduce((c, f) => (Math.abs(f.t - t) < Math.abs(c.t - t) ? f : c)));
+    findings = vf.map((f) => ({
+      timestamp: formatClock(f.t),
+      criterion: f.criterion,
       detail: f.body,
+      failure: failureOf(f.criterion, f.failure),
+      frame: nearest(f.t),
     }));
   } else {
-    const staticFindings = findings as StaticFinding[];
-    findingRows = staticFindings.map((f) => ({
-      timestamp: f.marker.toUpperCase(),
-      tier: `Tier ${f.tier}`,
-      title: f.criterion,
+    const sf = detail.findings as StaticFinding[];
+    if (detail.assetUrl) {
+      const dataUrl = await thumbDataUrl(detail.assetUrl, 760);
+      if (dataUrl) hero = { dataUrl };
+    }
+    findings = sf.map((f) => ({
+      timestamp: f.marker === "check" ? "✓" : f.marker,
+      criterion: f.criterion,
       detail: f.body,
+      failure: f.marker === "B",
+      marker: f.marker === "check" ? "✓" : f.marker,
+    }));
+    staticRegions = sf.map((f) => ({
+      marker: f.marker === "check" ? "✓" : f.marker,
+      top: f.region.top,
+      left: f.region.left,
+      width: f.region.width,
+      height: f.region.height,
+      failure: f.marker === "B",
     }));
   }
 
+  // Every official page a technical result was checked against.
+  const seen = new Map<string, string>();
+  for (const a of assessments) for (const t of a.technical) for (const r of t.references) seen.set(r.url, r.label);
+
   return {
-    product_name: "Signal",
     brand,
     file: {
       name: asset.filename,
-      format_tag: isVideo ? `VIDEO · ${asset.duration ?? ""} · 9:16` : "STATIC · 4:5",
-      platform: asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + "),
+      kind: asset.format,
+      summaryLine: summaryLineOf(asset),
+      platforms: asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + "),
       date: asset.postedAt,
-      aspect_label: isVideo ? "9:16" : "4:5",
+      objective: objectiveLabel(asset.objective),
+      methodologyVersion: detail.methodologyVersion,
     },
-    score: {
-      value: Math.round(asset.score),
-      pass_count: pass,
-      partial_count: partial,
-      fail_count: fail,
-      median: Math.round(median),
-      percentile_label: percentileLabel,
+    exec,
+    platforms: assessments.map((a) => ({ label: PLATFORM_LABEL[a.platform], readiness: a.readiness, assessment: a })),
+    topFix: {
+      title: detail.topFix.title,
+      body: detail.topFix.body,
+      timestamps: (detail.topFix.timestamps ?? []).map((t) => formatClock(t)),
+      benefit: detail.topFix.benefit ?? "",
+      priority: detail.topFix.priority ?? null,
+      criteria: detail.topFix.criteria,
     },
-    tier1: { label: "Tier 1 · Structural", rows: tier1 },
-    tier2: { label: "Tier 2 · Contextual", rows: tier2 },
-    findings_timeline: findingsTimeline,
-    findings: findingRows,
-    top_fix: { headline: topFix.title, body: topFix.body, checklist: topFix.criteria },
+    fixChanges: detail.fixPlan?.changes ?? [],
+    hookLines: detail.fixPlan?.hookLines ?? [],
+    ctaLines: detail.fixPlan?.ctaLines ?? [],
+    frames,
+    hero,
+    findings,
+    staticRegions,
+    notes,
+    comparison,
+    sources: [...seen].map(([url, label]) => ({ url, label })),
+    specsVerifiedOn: SPECS_VERIFIED_ON,
   };
 }
+
+export { PROVENANCE_LABEL, STRATEGIC_LABEL, TECHNICAL_LABEL };

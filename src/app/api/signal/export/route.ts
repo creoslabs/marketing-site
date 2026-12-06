@@ -4,10 +4,10 @@ import { csvResponse } from "@/lib/integrations/csv";
 import { requireOrg } from "@/lib/signal/org";
 import { can } from "@/lib/signal/roles";
 import { PLATFORM_LABEL, type Platform } from "@/app/signal/data";
-import { logoDataUrl } from "@/lib/signal/branding";
+import { brandForOrg, logoDataUrl } from "@/lib/signal/branding";
+import { isReportMode } from "@/app/signal/report-branding";
 import { rankRound, roundCsv, roundHtml, type UnrankedRow } from "@/lib/signal/round-export";
 import { htmlToPdf } from "@/lib/signal/report-pdf-render";
-import { DEFAULT_WORKSPACE_NAME } from "@/lib/signal/roles";
 
 // Headless Chromium launch + page render can run past Vercel's default 10s.
 export const runtime = "nodejs";
@@ -60,12 +60,15 @@ export async function GET(request: Request) {
 
   const assetIds = inWorkspace.map((a) => a.id);
   const [{ data: criteriaRows }, { data: clientRows }] = await Promise.all([
-    admin.from("signal_criteria").select("asset_id, verdict").in("asset_id", assetIds).returns<{ asset_id: string; verdict: "pass" | "partial" | "fail" }[]>(),
+    admin.from("signal_criteria").select("asset_id, name, verdict").in("asset_id", assetIds).returns<{ asset_id: string; name: string; verdict: "pass" | "partial" | "fail" }[]>(),
     auth.org ? admin.from("signal_clients").select("id, name").eq("org_id", auth.org.id).returns<{ id: string; name: string }[]>() : Promise.resolve({ data: [] as { id: string; name: string }[] }),
   ]);
   const clientName = new Map((clientRows ?? []).map((c) => [c.id, c.name]));
   const counts = new Map<string, { pass: number; partial: number; fail: number }>();
   for (const row of criteriaRows ?? []) {
+    // Older analyses stored these two as scored criteria. They are technical
+    // facts now, reported separately, so they don't count towards the summary.
+    if (row.name === "Aspect ratio" || row.name === "Resolution") continue;
     const c = counts.get(row.asset_id) ?? { pass: 0, partial: 0, fail: 0 };
     c[row.verdict] += 1;
     counts.set(row.asset_id, c);
@@ -97,16 +100,25 @@ export async function GET(request: Request) {
   const clients = [...new Set(rows.map((r) => r.clientName).filter((n): n is string => Boolean(n)))];
   const campaigns = [...new Set(rows.map((r) => r.campaign).filter((n): n is string => Boolean(n)))];
   const title = [clients.length === 1 ? clients[0] : null, campaigns.length === 1 ? campaigns[0] : null].filter(Boolean).join(" — ") || "Creative round";
-  const unnamed = !auth.org || auth.org.name === DEFAULT_WORKSPACE_NAME;
-  const brand =
-    auth.org && (!unnamed || auth.org.logoPath || clients.length === 1)
-      ? { agencyName: unnamed ? "Signal" : auth.org.name, logoDataUrl: await logoDataUrl(auth.org.logoPath), clientName: clients.length === 1 ? clients[0] : null }
-      : undefined;
+  // Branded as the workspace has chosen (or as asked), within what its plan
+  // includes. The client is shown only when the round covers just one.
+  const requestedMode = searchParams.get("mode");
+  const soleClientId = clients.length === 1 ? inWorkspace.find((a) => a.client_id && clientName.get(a.client_id) === clients[0])?.client_id ?? null : null;
+  let clientLogo: string | null = null;
+  if (soleClientId && auth.org) {
+    const { data: logoRow } = await admin.from("signal_clients").select("logo_path").eq("id", soleClientId).eq("org_id", auth.org.id).maybeSingle();
+    clientLogo = await logoDataUrl(logoRow?.logo_path ?? null);
+  }
+  const brand = await brandForOrg({
+    org: auth.org,
+    requested: isReportMode(requestedMode) ? requestedMode : null,
+    client: { name: clients.length === 1 ? clients[0] : null, logoDataUrl: clientLogo },
+  });
 
   try {
     const pdf = await htmlToPdf(roundHtml({ rows, brand, title, generatedOn: new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) }));
     return new NextResponse(new Uint8Array(pdf), {
-      headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="signal-round-${today}.pdf"`, "Cache-Control": "no-store" },
+      headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${brand.showSignal ? "signal-" : ""}round-${today}.pdf"`, "Cache-Control": "no-store" },
     });
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : "Couldn't generate the PDF." }, { status: 500 });

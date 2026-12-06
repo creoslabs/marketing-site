@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveOrg } from "@/lib/signal/org";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { formatClock } from "./format";
+import { assess, buildExecSummary, hasEnoughPeers, isObjective, LEGACY_METHODOLOGY_VERSION, type Assessment, type ExecSummary, type Objective } from "./methodology";
 import type { SignalClient, Asset, Beat, Criterion, FailureStreak, FailureTheme, FixPlan, Format, MomentumPoint, Platform, PlatformScore, StaticFinding, VideoFinding } from "./data";
 
 // Links to stored previews are signed with the service role rather than the
@@ -24,7 +26,7 @@ function isSupabaseConfigured() {
 }
 
 function formatDuration(seconds: number) {
-  return `0:${String(Math.round(seconds)).padStart(2, "0")}`;
+  return formatClock(seconds);
 }
 
 function formatDate(iso: string) {
@@ -47,7 +49,9 @@ export function percentileWithin(
   assets: { score: number; format: Format }[]
 ): number | null {
   const scores = assets.filter((a) => a.format === format).map((a) => a.score);
-  if (scores.length <= 1) return null;
+  // `assets` includes the one being measured, so its peers are the rest. A
+  // percentile against one or two others says nothing.
+  if (!hasEnoughPeers(scores.length - 1)) return null;
   const below = scores.filter((s) => s < score).length;
   return Math.round((below / scores.length) * 100);
 }
@@ -245,7 +249,16 @@ export type AssetDetail = {
   // the primary's score/criteria are already on `asset`/`criteria` above.
   platformScores: PlatformScore[];
   findings: VideoFinding[] | StaticFinding[];
-  topFix: { title: string; clears: number; criteria: string[]; body: string };
+  topFix: { title: string; clears: number; criteria: string[]; body: string; timestamps?: number[]; benefit?: string; priority?: "high" | "medium" | "low" | null };
+  // How each placement did, the primary first. Technical requirements and
+  // strategic best practice are kept apart; see methodology.ts.
+  assessments: Assessment[];
+  exec: ExecSummary;
+  // The scoring method this asset's score came from. "1.0.0" for assets
+  // analysed before objectives and the technical/strategic split existed.
+  methodologyVersion: string;
+  // Per-frame safe-zone clearance (video, new analyses). Empty for older assets.
+  safeZoneFrames: { t: number; topClearancePct: number; bottomClearancePct: number }[];
   assetUrl: string | null;
   frames?: { t: number; url: string }[];
   durationSeconds: number | undefined;
@@ -345,13 +358,23 @@ async function loadAssetDetail(supabase: DbClient, id: string, options: { histor
     clientId: assetRow.client_id ?? null,
     campaign: assetRow.campaign ?? null,
     duration: assetRow.duration_seconds ? formatDuration(assetRow.duration_seconds) : undefined,
+    width: assetRow.width ?? null,
+    height: assetRow.height ?? null,
+    durationSeconds: assetRow.duration_seconds ?? null,
+    objective: isObjective(assetRow.objective) ? assetRow.objective : null,
+    methodologyVersion: assetRow.methodology_version ?? LEGACY_METHODOLOGY_VERSION,
     criteria: [],
   };
 
   // Only the additional (non-primary) platforms are surfaced here — the
   // primary's own row duplicates asset.score/failedChecks/criteria above.
-  const platformScores: PlatformScore[] = (platformScoreRows ?? [])
-    .filter((r) => r.platform !== asset.platforms[0])
+  // Only the placements the person chose for this asset, in the order they
+  // chose them. A stale row for any other placement never reaches a report,
+  // the PDF or the share page.
+  const platformScores: PlatformScore[] = asset.platforms
+    .slice(1)
+    .map((platform) => (platformScoreRows ?? []).find((r) => r.platform === platform))
+    .filter((r): r is NonNullable<typeof r> => Boolean(r))
     .map((r) => ({
       platform: r.platform,
       score: r.score,
@@ -371,7 +394,28 @@ async function loadAssetDetail(supabase: DbClient, id: string, options: { histor
     clears: assetRow.top_fix_clears ?? 0,
     criteria: assetRow.top_fix_criteria ?? [],
     body: assetRow.top_fix_body ?? "",
+    timestamps: Array.isArray(assetRow.top_fix_timestamps) ? (assetRow.top_fix_timestamps as number[]) : [],
+    benefit: assetRow.top_fix_benefit ?? "",
+    priority: (assetRow.top_fix_priority as "high" | "medium" | "low" | null) ?? null,
   };
+
+  // Technical and strategic results for every placement, derived from the
+  // stored criteria and the measured file. Re-derived on every read, so assets
+  // analysed under earlier rules get the same separation as new ones.
+  const objective: Objective = asset.objective ?? "general";
+  const measured = { width: asset.width, height: asset.height, durationSeconds: asset.durationSeconds };
+  const assessments: Assessment[] = [
+    assess({ platform: asset.platforms[0], format: asset.format, objective, criteria, ...measured }),
+    ...platformScores
+      .filter((p) => p.criteria.length > 0)
+      .map((p) => assess({ platform: p.platform, format: asset.format, objective, criteria: p.criteria, ...measured })),
+  ];
+  const exec = buildExecSummary({
+    assessment: assessments[0],
+    score: asset.score,
+    topFixTitle: topFix.title,
+    aiAssessment: assetRow.assessment,
+  });
 
   const findings =
     assetRow.format === "video"
@@ -436,6 +480,10 @@ async function loadAssetDetail(supabase: DbClient, id: string, options: { histor
     platformScores,
     findings,
     topFix,
+    assessments,
+    exec,
+    methodologyVersion: asset.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION,
+    safeZoneFrames: Array.isArray(assetRow.analysis_meta?.safeZoneFrames) ? assetRow.analysis_meta.safeZoneFrames : [],
     assetUrl: signedUrlData?.signedUrl ?? null,
     frames,
     durationSeconds: assetRow.duration_seconds ?? undefined,

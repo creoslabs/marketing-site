@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { PLATFORM_LABEL, type Asset, type Criterion, type Platform } from "../../data";
+import { dimensionsLabel, formatClock, ratioLabel } from "../../format";
 import { Button, Card, Chip, Mono, Status, appStyles as s, cx, statusEmoji, type StatusKind } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
 import { Icon } from "@/components/app/icons";
-import { ExportPdfButton, type PdfReportData } from "./report-pdf";
+import { ExportPdfButton, type PdfOptions } from "./report-pdf";
 import { ReanalyzeButton } from "./reanalyze-button";
 import { CompareButton } from "./compare-button";
 import { SendToMenu } from "@/components/integrations/send-to-menu";
@@ -13,19 +14,37 @@ import { ShareButton } from "./share-button";
 import type { ShareState } from "@/lib/signal/shares";
 
 export type VersionLink = { id: string; filename: string; score: number } | null | undefined;
-export type TopFix = { title: string; clears: number; criteria: string[]; body: string };
+export type TopFix = {
+  title: string;
+  clears: number;
+  criteria: string[];
+  body: string;
+  // Where in the video the change applies, what should improve, how much it matters.
+  timestamps?: number[];
+  benefit?: string;
+  priority?: "high" | "medium" | "low" | null;
+};
 
 export function formatTime(totalSeconds: number) {
-  const m = Math.floor(totalSeconds / 60);
-  const sec = Math.floor(totalSeconds % 60);
-  return `${m}:${String(sec).padStart(2, "0")}`;
+  // Floors rather than rounds: this labels a position in the timeline.
+  return formatClock(Math.floor(totalSeconds));
 }
+
+// The format chip in the report header. Dimensions and ratio come from the
+// file itself (a 1080×1920 video is 9:16, whatever the placement prefers).
+export function formatChip(asset: Asset): string {
+  const ratio = asset.width && asset.height ? ratioLabel(asset.width, asset.height) : null;
+  if (asset.format === "video") return ["Video", asset.duration, ratio].filter(Boolean).join(" · ");
+  return ["Static", ratio].filter(Boolean).join(" · ");
+}
+
+export { dimensionsLabel };
 
 // Top row of every report: back link, filename, format chip, platforms and
 // date, revision links, and the three page-level actions.
 export function ReportHeader({
   asset,
-  pdfData,
+  pdf,
   previousVersion,
   nextVersion,
   clientName,
@@ -33,7 +52,7 @@ export function ReportHeader({
   share,
 }: {
   asset: Asset;
-  pdfData: PdfReportData;
+  pdf: PdfOptions;
   previousVersion?: VersionLink;
   nextVersion?: VersionLink;
   clientName?: string | null;
@@ -50,7 +69,7 @@ export function ReportHeader({
       <span className={s.disp} style={{ fontSize: 26, letterSpacing: "-0.02em", textTransform: "none" }}>
         {asset.filename}
       </span>
-      <Chip variant="outline">{asset.format === "video" ? `Video · ${asset.duration} · 9:16` : "Static"}</Chip>
+      <Chip variant="outline">{formatChip(asset)}</Chip>
       {clientName && <Chip variant="paper">{clientName}</Chip>}
       {asset.campaign && <Chip variant="soft">{asset.campaign}</Chip>}
       <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>
@@ -70,7 +89,7 @@ export function ReportHeader({
         {canShare && <ShareButton assetId={asset.id} initial={share ?? null} />}
         <SendToMenu kind="signal" id={asset.id} product="signal" />
         <CompareButton assetId={asset.id} format={asset.format} />
-        <ExportPdfButton data={pdfData} />
+        <ExportPdfButton assetId={asset.id} filename={asset.filename} options={pdf} />
         <ReanalyzeButton assetId={asset.id} platforms={asset.platforms} />
       </div>
     </div>
@@ -81,7 +100,7 @@ export function ReportHeader({
 // computeScore() produces, drawn as a shape rather than spelled-out maths.
 export function ScoreCard({
   score,
-  counts,
+  chips,
   caption,
   note,
   platforms,
@@ -92,7 +111,8 @@ export function ScoreCard({
   scoreLabel,
 }: {
   score: number;
-  counts: { pass: number; partial: number; fail: number };
+  // Small status chips under the score, e.g. "9 strong", "2 weak".
+  chips: { text: string; tone?: "fail" | "soft" }[];
   caption: string;
   note: string;
   platforms: Platform[];
@@ -139,12 +159,9 @@ export function ScoreCard({
           </Mono>
           <span style={{ fontSize: 16, fontWeight: 700 }}>{note}</span>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-            {(["pass", "partial", "fail"] as const).map((k) => (
-              <Chip key={k} variant={k === "fail" ? "fail" : "soft"}>
-                <span className={s.emo} aria-hidden="true">
-                  {statusEmoji(k)}
-                </span>
-                {counts[k]} {k}
+            {chips.map((c) => (
+              <Chip key={c.text} variant={c.tone === "fail" ? "fail" : "soft"}>
+                {c.text}
               </Chip>
             ))}
           </div>
@@ -163,7 +180,9 @@ export function ScoreCard({
   );
 }
 
-export function MedianBar({ score, median, format }: { score: number; median: number; format: string }) {
+// Only drawn when there are enough other assets for a median to mean something.
+export function MedianBar({ score, median, format }: { score: number; median: number | null; format: string }) {
+  if (median === null) return null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <div style={{ position: "relative", height: 8, borderRadius: 4, background: "var(--ws-surface-header)", overflow: "hidden" }}>
@@ -222,10 +241,21 @@ export function TopFixCard({ topFix }: { topFix: TopFix }) {
   return (
     <Card paper ring>
       <Mono className={s.cardLabel} style={{ fontSize: 10, color: "#55534d" }}>
-        Top fix · clears {topFix.clears} check{topFix.clears === 1 ? "" : "s"}
+        Top fix · improves {topFix.clears} check{topFix.clears === 1 ? "" : "s"}
+        {topFix.priority ? ` · ${topFix.priority} priority` : ""}
       </Mono>
       <span style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.3 }}>{topFix.title}</span>
       <span style={{ fontSize: 14, color: "#46443f", lineHeight: 1.5 }}>{topFix.body}</span>
+      {topFix.timestamps && topFix.timestamps.length > 0 && (
+        <span style={{ fontSize: 13, color: "#46443f" }}>
+          <b>Where:</b> {topFix.timestamps.map((t) => formatClock(t)).join(", ")}
+        </span>
+      )}
+      {topFix.benefit && (
+        <span style={{ fontSize: 13, color: "#46443f", lineHeight: 1.45 }}>
+          <b>Why it helps:</b> {topFix.benefit}
+        </span>
+      )}
       {topFix.criteria.length > 0 && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
           {topFix.criteria.map((c) => (

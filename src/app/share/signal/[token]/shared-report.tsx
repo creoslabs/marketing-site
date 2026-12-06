@@ -6,10 +6,23 @@ import { Card, Chip, Mono, appStyles as s, cx } from "@/components/app/ui";
 import type { Asset, Beat, Criterion, FixPlan, MomentumPoint, PlatformScore, StaticFinding, VideoFinding } from "@/app/signal/data";
 import { PLATFORM_LABEL, placementReadiness } from "@/app/signal/data";
 import { useCountUp, useRevealed } from "@/app/signal/report/[id]/score-reveal";
-import { ScoreCard, TierList, TopFixCard, formatTime, type TopFix } from "@/app/signal/report/[id]/report-parts";
+import { ScoreCard, TopFixCard, formatChip, formatTime, type TopFix } from "@/app/signal/report/[id]/report-parts";
+import { ExecutiveSummary, PlatformOverview, StrategicSection, TechnicalSection } from "@/app/signal/report/[id]/report-assessment";
+import type { Assessment, ExecSummary } from "@/app/signal/methodology";
+import { SIGNAL_ACCENT, type ReportMode } from "@/app/signal/report-branding";
 import { BeatTimeline, FixPlanCard, PlacementCard } from "@/app/signal/report/[id]/report-depth";
 
-export type SharedBrand = { agencyName: string; logoUrl: string | null; clientName: string | null };
+// How the page is branded: the same modes as the PDF. In white-label mode no
+// Signal or Creos Labs text appears anywhere on the page.
+export type SharedBrand = {
+  mode: ReportMode;
+  agencyName: string;
+  logoUrl: string | null;
+  clientName: string | null;
+  accent: string;
+  footer: string;
+  contact: string | null;
+};
 
 // The report a client sees from a share link: the same score, checks, fix
 // plan and findings the team sees, read-only and under the agency's own name.
@@ -28,7 +41,11 @@ export function SharedReport({
   beats,
   momentum,
   fixPlan,
+  assessments,
+  exec,
 }: {
+  assessments: Assessment[];
+  exec: ExecSummary;
   brand: SharedBrand;
   asset: Asset;
   criteria: Criterion[];
@@ -52,11 +69,13 @@ export function SharedReport({
 
   const displayScore = useCountUp(score);
   const revealed = useRevealed();
-  const counts = {
-    pass: displayCriteria.filter((c) => c.verdict === "pass").length,
-    partial: displayCriteria.filter((c) => c.verdict === "partial").length,
-    fail: displayCriteria.filter((c) => c.verdict === "fail").length,
-  };
+  const active = assessments.find((a) => a.platform === (alt ? platform : asset.platforms[0])) ?? assessments[0];
+  const chips = [
+    { text: `${active.strategic.filter((r) => r.status === "strong").length} strong` },
+    { text: `${active.strategic.filter((r) => r.status === "opportunity").length} opportunity` },
+    ...(active.strategic.some((r) => r.status === "weak") ? [{ text: `${active.strategic.filter((r) => r.status === "weak").length} weak`, tone: "fail" as const }] : []),
+    ...(active.technical.some((r) => r.status === "fail") ? [{ text: `${active.technical.filter((r) => r.status === "fail").length} requirement not met`, tone: "fail" as const }] : []),
+  ];
   const placements = placementReadiness(
     [{ platform: asset.platforms[0], score: asset.score, criteria }, ...platformScores.map((p) => ({ platform: p.platform, score: p.score, criteria: p.criteria }))],
     asset.format,
@@ -65,7 +84,7 @@ export function SharedReport({
 
   return (
     <ToastProvider>
-      <div className="ws" style={{ minHeight: "100vh" }}>
+      <div className="ws" style={{ minHeight: "100vh", ["--ws-accent" as string]: brand.accent !== SIGNAL_ACCENT ? brand.accent : undefined }}>
         <div style={{ maxWidth: 960, margin: "0 auto", padding: "40px 20px 80px", display: "flex", flexDirection: "column", gap: 24 }}>
           {/* Whose report this is, and who it's for. */}
           <header style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
@@ -86,17 +105,18 @@ export function SharedReport({
             <span className={s.disp} style={{ fontSize: 28, letterSpacing: "-0.02em", textTransform: "none" }}>
               {asset.filename}
             </span>
-            <Chip variant="outline">{isVideo ? `Video · ${asset.duration ?? ""}` : "Static"}</Chip>
+            <Chip variant="outline">{formatChip(asset)}</Chip>
             {asset.campaign && <Chip variant="soft">{asset.campaign}</Chip>}
             <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>{asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")}</span>
           </div>
 
+          <ExecutiveSummary exec={exec} />
           <ScoreCard
             score={displayScore}
             scoreLabel={String(score)}
-            counts={counts}
-            caption={`Best-practice score · ${asset.format} · ${displayCriteria.length} criteria`}
-            note="Scored against the checks that matter for this format and where it will run."
+            chips={chips}
+            caption={`Readiness · ${asset.format} · ${active.technical.length + active.strategic.length} checks`}
+            note="Assessed against the requirements and best practice for this format and where it will run."
             platforms={asset.platforms}
             selectedPlatform={platform}
             onSelectPlatform={setPlatform}
@@ -132,6 +152,7 @@ export function SharedReport({
 
           {isVideo && beats.length > 0 && <BeatTimeline beats={beats} momentum={momentum} duration={duration} t={t} onSeek={setT} />}
 
+          <PlatformOverview assessments={assessments} format={asset.format} />
           <PlacementCard placements={placements} />
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
@@ -140,8 +161,8 @@ export function SharedReport({
               <FixPlanCard fixPlan={fixPlan} topFix={topFix} criteria={displayCriteria} format={asset.format} />
             </div>
             <div style={{ flex: "1 1 420px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
-              <TierList title="Tier 1 · structural" criteria={displayCriteria.filter((c) => c.tier === 1)} />
-              <TierList title="Tier 2 · contextual" criteria={displayCriteria.filter((c) => c.tier === 2)} />
+              <TechnicalSection results={active.technical} platform={active.platform} />
+              <StrategicSection results={active.strategic} />
             </div>
           </div>
 
@@ -172,7 +193,7 @@ export function SharedReport({
           )}
 
           <footer style={{ paddingTop: 20, borderTop: "1px solid var(--ws-hairline)", fontSize: 13, color: "var(--ws-ink-45)" }}>
-            {brand.agencyName} · Scored with Signal by Creos Labs
+            {[brand.agencyName, brand.footer, brand.contact].filter(Boolean).join(" · ")}
           </footer>
         </div>
       </div>

@@ -14,9 +14,9 @@ export type Tier = 1 | 2;
 // "Meta" is kept as the stored value for Meta Reels — it's what every
 // existing analysis in the database already says — and is only *labelled*
 // "Meta Reels" in the UI (see PLATFORM_LABEL), so no data needs migrating.
-export type Platform = "TikTok" | "Meta" | "Meta Stories" | "Meta Feed" | "YouTube Shorts" | "Snapchat" | "Pinterest";
+export type Platform = "TikTok" | "Meta" | "Meta Stories" | "Meta Feed" | "YouTube Shorts" | "YouTube Demand Gen" | "YouTube In-Stream" | "Snapchat" | "Pinterest";
 
-export const PLATFORMS: Platform[] = ["TikTok", "Meta", "Meta Stories", "Meta Feed", "YouTube Shorts", "Snapchat", "Pinterest"];
+export const PLATFORMS: Platform[] = ["TikTok", "Meta", "Meta Stories", "Meta Feed", "YouTube Shorts", "YouTube Demand Gen", "YouTube In-Stream", "Snapchat", "Pinterest"];
 
 export const PLATFORM_LABEL: Record<Platform, string> = {
   TikTok: "TikTok",
@@ -24,6 +24,8 @@ export const PLATFORM_LABEL: Record<Platform, string> = {
   "Meta Stories": "Meta Stories",
   "Meta Feed": "Meta Feed",
   "YouTube Shorts": "YouTube Shorts",
+  "YouTube Demand Gen": "YouTube Demand Gen",
+  "YouTube In-Stream": "YouTube In-Stream",
   Snapchat: "Snapchat",
   Pinterest: "Pinterest",
 };
@@ -34,6 +36,8 @@ export const PLATFORM_SHORT: Record<Platform, string> = {
   "Meta Stories": "STORY",
   "Meta Feed": "FEED",
   "YouTube Shorts": "SHORTS",
+  "YouTube Demand Gen": "DEMAND GEN",
+  "YouTube In-Stream": "IN-STREAM",
   Snapchat: "SNAP",
   Pinterest: "PIN",
 };
@@ -42,7 +46,7 @@ export const PLATFORM_SHORT: Record<Platform, string> = {
 export const PLATFORM_GROUPS: { name: string; targets: Platform[] }[] = [
   { name: "TikTok", targets: ["TikTok"] },
   { name: "Meta", targets: ["Meta", "Meta Stories", "Meta Feed"] },
-  { name: "YouTube", targets: ["YouTube Shorts"] },
+  { name: "YouTube", targets: ["YouTube Shorts", "YouTube Demand Gen", "YouTube In-Stream"] },
   { name: "Snapchat", targets: ["Snapchat"] },
   { name: "Pinterest", targets: ["Pinterest"] },
 ];
@@ -72,6 +76,8 @@ export const SAFE_ZONE_THRESHOLDS: Record<Platform, { topPct: number; bottomPct:
   "Meta Stories": { topPct: 14, bottomPct: 20 },
   "Meta Feed": { topPct: 5, bottomPct: 5 },
   "YouTube Shorts": { topPct: 9, bottomPct: 22 },
+  "YouTube Demand Gen": { topPct: 8, bottomPct: 20 },
+  "YouTube In-Stream": { topPct: 5, bottomPct: 12 },
   Snapchat: { topPct: 8, bottomPct: 16 },
   Pinterest: { topPct: 6, bottomPct: 12 },
 };
@@ -114,6 +120,10 @@ export type FailureTheme = { name: string; tier: Tier; count: number };
 // apart from "failed your last 5 in a row."
 export type FailureStreak = { name: string; tier: Tier; streak: number };
 
+// What the video is for. Changes how strategic checks are weighted (see
+// methodology.ts) and nothing about the technical ones.
+export type { Objective } from "./methodology";
+
 export type Asset = {
   id: string;
   filename: string;
@@ -133,6 +143,13 @@ export type Asset = {
   clientId: string | null;
   campaign: string | null;
   duration?: string;
+  // Measured by the pipeline; null for assets analysed before they were kept.
+  width?: number | null;
+  height?: number | null;
+  durationSeconds?: number | null;
+  objective?: import("./methodology").Objective | null;
+  // The scoring methodology this asset's score came from.
+  methodologyVersion?: string;
   issuePill?: string;
   criteria: Criterion[];
   assetUrl?: string | null;
@@ -169,6 +186,9 @@ export const HOOK_WINDOW_SECONDS: Record<Platform, number> = {
   "Meta Stories": 2,
   "Meta Feed": 3,
   "YouTube Shorts": 3,
+  "YouTube Demand Gen": 3,
+  // Skippable in-stream ads can be skipped after 5 seconds.
+  "YouTube In-Stream": 5,
   Snapchat: 2,
   Pinterest: 3,
 };
@@ -183,6 +203,9 @@ export const DURATION_THRESHOLDS: Record<Platform, { passSeconds: number; partia
   "Meta Stories": { passSeconds: 15, partialSeconds: 60 },
   "Meta Feed": { passSeconds: 30, partialSeconds: 60 },
   "YouTube Shorts": { passSeconds: 30, partialSeconds: 60 },
+  // Google recommends 10 to 60 seconds for Demand Gen video.
+  "YouTube Demand Gen": { passSeconds: 60, partialSeconds: 120 },
+  "YouTube In-Stream": { passSeconds: 15, partialSeconds: 60 },
   Snapchat: { passSeconds: 10, partialSeconds: 30 },
   Pinterest: { passSeconds: 15, partialSeconds: 30 },
 };
@@ -196,6 +219,8 @@ export const CUT_PACE_THRESHOLDS: Record<Platform, { fastSeconds: number; modera
   "Meta Stories": { fastSeconds: 3, moderateSeconds: 6 },
   "Meta Feed": { fastSeconds: 4, moderateSeconds: 8 },
   "YouTube Shorts": { fastSeconds: 3, moderateSeconds: 6 },
+  "YouTube Demand Gen": { fastSeconds: 3, moderateSeconds: 6 },
+  "YouTube In-Stream": { fastSeconds: 4, moderateSeconds: 8 },
   Snapchat: { fastSeconds: 2, moderateSeconds: 4 },
   Pinterest: { fastSeconds: 4, moderateSeconds: 8 },
 };
@@ -206,6 +231,7 @@ export const CUT_PACE_THRESHOLDS: Record<Platform, { fastSeconds: number; modera
 const R_9_16 = { ratio: 9 / 16, label: "9:16" };
 const R_4_5 = { ratio: 4 / 5, label: "4:5" };
 const R_1_1 = { ratio: 1, label: "1:1" };
+const R_16_9 = { ratio: 16 / 9, label: "16:9" };
 const R_2_3 = { ratio: 2 / 3, label: "2:3" };
 export const ASPECT_TARGETS: Record<Platform, Record<Format, { ratio: number; label: string }[]>> = {
   TikTok: { video: [R_9_16], static: [R_4_5] },
@@ -213,6 +239,10 @@ export const ASPECT_TARGETS: Record<Platform, Record<Format, { ratio: number; la
   "Meta Stories": { video: [R_9_16], static: [R_9_16] },
   "Meta Feed": { video: [R_4_5, R_1_1], static: [R_4_5, R_1_1] },
   "YouTube Shorts": { video: [R_9_16], static: [R_9_16] },
+  // Demand Gen runs in vertical, square and horizontal; vertical is preferred
+  // for mobile-first placements.
+  "YouTube Demand Gen": { video: [R_9_16, R_4_5, R_1_1, R_16_9], static: [R_9_16, R_4_5, R_1_1, R_16_9] },
+  "YouTube In-Stream": { video: [R_16_9, R_1_1, R_9_16], static: [R_16_9] },
   Snapchat: { video: [R_9_16], static: [R_9_16] },
   Pinterest: { video: [R_2_3, R_4_5, R_1_1, R_9_16], static: [R_2_3, R_4_5, R_1_1] },
 };
@@ -290,6 +320,7 @@ export function projectScore(
 // a reason one placement needs a different edit from another.
 const PLACEMENT_CRITERIA = new Set([
   "Aspect ratio",
+  "Aspect ratio fit",
   "Duration",
   "Cut frequency vs platform pacing",
   "Hook window audio onset",
@@ -300,6 +331,11 @@ const PLACEMENT_CRITERIA = new Set([
   "Safe-zone overlap across full runtime",
   "Safe-zone overlap",
 ]);
+
+// True for criteria whose result depends on which placement the ad runs on.
+export function isPlacementCriterion(name: string): boolean {
+  return PLACEMENT_CRITERIA.has(name);
+}
 
 export type PlacementIssue = {
   criterion: string;
@@ -322,7 +358,8 @@ function actionFor(criterion: string, verdict: "partial" | "fail", platform: Pla
   const window = HOOK_WINDOW_SECONDS[platform];
   const hookWhen = verdict === "partial" ? `earlier — aim for the first ${window / 2}s` : `inside the first ${window}s`;
   switch (criterion) {
-    case "Aspect ratio": {
+    case "Aspect ratio":
+    case "Aspect ratio fit": {
       const accepted = ASPECT_TARGETS[platform][format];
       const wanted = accepted.length === 1 ? accepted[0].label : `${accepted[0].label} (or ${accepted.slice(1).map((t) => t.label).join(", ")})`;
       return `Re-export at ${wanted} for ${label}.`;

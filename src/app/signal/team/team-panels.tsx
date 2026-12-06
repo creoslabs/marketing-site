@@ -10,6 +10,7 @@ import { Button, Card, CardHead, Chip, Mono, appStyles as s } from "@/components
 import { cleanName, MAX_CLIENT_NAME, type SignalClient } from "../data";
 import { ROLES, ROLE_BLURB, ROLE_LABEL, can, canChangeRole, canRemoveMember, invitableRoles, type Role } from "@/lib/signal/roles";
 import type { Member, PendingInvite } from "@/lib/signal/team";
+import { REPORT_MODES, PLAN_LABEL, MAX_CONTACT, MAX_FOOTER, SIGNAL_ACCENT, allowedModes, type OrgPlan, type ReportPrefs } from "../report-branding";
 
 const MAX_LOGO_BYTES = 1_000_000;
 const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
@@ -498,6 +499,77 @@ export function ClientsCard({ clients: initial, role }: { clients: SignalClient[
             Add client
           </Button>
         </span>
+      )}
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Reports: how exported PDFs and shared pages are branded
+// ---------------------------------------------------------------------
+export function ReportBrandingCard({ initial, plan, canEdit }: { initial: ReportPrefs; plan: OrgPlan; canEdit: boolean }) {
+  const toast = useToast();
+  const router = useRouter();
+  const [prefs, setPrefs] = useState<ReportPrefs>(initial);
+  const [busy, setBusy] = useState(false);
+  const allowed = allowedModes(plan);
+
+  async function save() {
+    setBusy(true);
+    const { ok, data } = await call("/api/signal/team/org", "PATCH", { reportBranding: prefs });
+    setBusy(false);
+    if (!ok) return toast(errorText(data, "Couldn't save the report settings."), "error");
+    toast("Report settings saved.", "success");
+    router.refresh();
+  }
+
+  const set = (patch: Partial<ReportPrefs>) => setPrefs((p) => ({ ...p, ...patch }));
+  return (
+    <Card style={{ padding: 24, gap: 16 }}>
+      <CardHead label="Reports" right={<Chip variant="outline">{PLAN_LABEL[plan]} plan</Chip>} />
+      <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
+        How exported PDFs and shared report pages are branded. Your logo and name come from the workspace above.
+      </span>
+      <div role="radiogroup" aria-label="Report branding" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {REPORT_MODES.map((m) => {
+          const ok = allowed.includes(m.id);
+          return (
+            <label key={m.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", opacity: ok ? 1 : 0.5, cursor: ok && canEdit ? "pointer" : "default" }}>
+              <input type="radio" name="mode" checked={prefs.mode === m.id} disabled={!ok || !canEdit} onChange={() => set({ mode: m.id })} />
+              <span style={{ display: "flex", flexDirection: "column" }}>
+                <b style={{ fontSize: 14 }}>
+                  {m.label}
+                  {!ok && <span style={{ fontWeight: 400, color: "var(--ws-ink-45)" }}> · not included in your plan</span>}
+                </b>
+                <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>{m.blurb}</span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {prefs.mode !== "signal" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13 }}>
+            Accent colour
+            <input type="color" value={prefs.accent ?? SIGNAL_ACCENT} disabled={!canEdit} onChange={(e) => set({ accent: e.target.value })} aria-label="Accent colour" />
+            {prefs.accent && (
+              <Button variant="linkDanger" onClick={() => set({ accent: null })} disabled={!canEdit}>
+                Reset
+              </Button>
+            )}
+          </label>
+          {prefs.mode === "white_label" && (
+            <input className={s.input} placeholder="Footer line, e.g. Northwind · Confidential" maxLength={MAX_FOOTER} value={prefs.footer ?? ""} disabled={!canEdit} onChange={(e) => set({ footer: e.target.value || null })} aria-label="Footer line" />
+          )}
+          <input className={s.input} placeholder="Contact line (optional), e.g. hello@agency.com" maxLength={MAX_CONTACT} value={prefs.contact ?? ""} disabled={!canEdit} onChange={(e) => set({ contact: e.target.value || null })} aria-label="Contact line" />
+        </div>
+      )}
+      {canEdit && (
+        <div>
+          <Button variant="primary" onClick={save} disabled={busy}>
+            {busy ? "Saving…" : "Save report settings"}
+          </Button>
+        </div>
       )}
     </Card>
   );

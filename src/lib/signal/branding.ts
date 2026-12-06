@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { ReportBrand } from "./report-data";
+import { clampMode, isOrgPlan, parsePrefs, POWERED_BY_FOOTER, SIGNAL_ACCENT, SIGNAL_FOOTER, isHexColour, type OrgPlan, type ReportMode, type ReportPrefs, type ResolvedBrand } from "@/app/signal/report-branding";
 import { DEFAULT_WORKSPACE_NAME } from "./roles";
 import type { OrgSummary } from "./org";
 
@@ -24,29 +24,77 @@ export async function logoDataUrl(logoPath: string | null): Promise<string | nul
   }
 }
 
-// What goes in a report's header for this asset: the agency's logo and name,
-// and the client it was prepared for. Only for an asset that sits in the
-// caller's own workspace (anything else gets the plain Signal header), and only
-// when there is something to show — a workspace nobody has branded or named
-// yet, with no client, just gets the ordinary report.
-export async function getReportBrand(assetId: string | undefined, org: OrgSummary | null): Promise<ReportBrand | undefined> {
-  if (!org || !assetId) return undefined;
+// The workspace's plan and saved report preferences. Read separately from the
+// workspace itself so a database that hasn't had migration 0025 yet just gets
+// the defaults (Team plan, Signal branding) instead of an error.
+export async function getReportSettings(orgId: string): Promise<{ plan: OrgPlan; prefs: ReportPrefs }> {
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin.from("organisations").select("plan, report_branding").eq("id", orgId).maybeSingle();
+    if (error || !data) return { plan: "team", prefs: parsePrefs(null) };
+    return { plan: isOrgPlan(data.plan) ? data.plan : "team", prefs: parsePrefs(data.report_branding) };
+  } catch {
+    return { plan: "team", prefs: parsePrefs(null) };
+  }
+}
+
+const SIGNAL_ONLY: ResolvedBrand = {
+  mode: "signal",
+  displayName: "Signal",
+  logoDataUrl: null,
+  clientName: null,
+  clientLogoDataUrl: null,
+  accent: SIGNAL_ACCENT,
+  footer: SIGNAL_FOOTER,
+  contact: null,
+  showSignal: true,
+  poweredBy: false,
+};
+
+// The plan clamps the requested mode; the agency's logo, colour and footer come
+// from the workspace's saved preferences. In white-label mode nothing here
+// mentions Signal or Creos Labs: with no footer set, the footer is the agency's
+// own name.
+export async function brandForOrg(args: {
+  org: OrgSummary | null;
+  requested: ReportMode | null;
+  client: { name: string | null; logoDataUrl: string | null };
+}): Promise<ResolvedBrand> {
+  const { org, client } = args;
+  const base = { ...SIGNAL_ONLY, clientName: client.name, clientLogoDataUrl: client.logoDataUrl };
+  if (!org) return base;
+  const { plan, prefs } = await getReportSettings(org.id);
+  // No explicit request: use whatever the workspace saved.
+  const mode = clampMode(args.requested ?? prefs.mode, plan);
+  if (mode === "signal") return base;
+
+  const unnamed = org.name === DEFAULT_WORKSPACE_NAME;
+  const accent = isHexColour(prefs.accent) ? prefs.accent : SIGNAL_ACCENT;
+  const logo = await logoDataUrl(org.logoPath);
+  if (mode === "co_branded") {
+    return { ...base, mode, displayName: unnamed ? "Signal" : org.name, logoDataUrl: logo, accent, footer: POWERED_BY_FOOTER, contact: prefs.contact, showSignal: true, poweredBy: true };
+  }
+  return { ...base, mode, displayName: unnamed ? "" : org.name, logoDataUrl: logo, accent, footer: prefs.footer ?? (unnamed ? "" : org.name), contact: prefs.contact, showSignal: false, poweredBy: false };
+}
+
+// A single asset's report brand. Only for an asset in the caller's own
+// workspace: anything else gets plain Signal branding, never another
+// workspace's logo or client.
+export async function resolveBrand(args: { assetId: string; org: OrgSummary | null; requested: ReportMode }): Promise<ResolvedBrand> {
+  const { assetId, org, requested } = args;
+  if (!org) return SIGNAL_ONLY;
   try {
     const admin = createAdminClient();
     const { data: asset } = await admin.from("signal_assets").select("org_id, client_id").eq("id", assetId).maybeSingle();
-    if (!asset || asset.org_id !== org.id) return undefined;
+    if (!asset || asset.org_id !== org.id) return SIGNAL_ONLY;
 
-    let clientName: string | null = null;
+    let client = { name: null as string | null, logoDataUrl: null as string | null };
     if (asset.client_id) {
-      const { data: client } = await admin.from("signal_clients").select("name").eq("id", asset.client_id).eq("org_id", org.id).maybeSingle();
-      clientName = client?.name ?? null;
+      const { data: row } = await admin.from("signal_clients").select("name, logo_path").eq("id", asset.client_id).eq("org_id", org.id).maybeSingle();
+      client = { name: row?.name ?? null, logoDataUrl: await logoDataUrl(row?.logo_path ?? null) };
     }
-
-    const unnamed = org.name === DEFAULT_WORKSPACE_NAME;
-    if (unnamed && !org.logoPath && !clientName) return undefined;
-
-    return { agencyName: unnamed ? "Signal" : org.name, logoDataUrl: await logoDataUrl(org.logoPath), clientName };
+    return await brandForOrg({ org, requested, client });
   } catch {
-    return undefined;
+    return SIGNAL_ONLY;
   }
 }

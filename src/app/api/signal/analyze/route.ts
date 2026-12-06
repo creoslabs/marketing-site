@@ -5,7 +5,9 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { requireOrg } from "@/lib/signal/org";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { runVideoPipeline, runStaticPipeline } from "@/lib/signal/pipeline";
+import { runVideoPipeline, runStaticPipeline, type JudgementCache } from "@/lib/signal/pipeline";
+import { AI_VERSION } from "@/lib/signal/claude";
+import { isObjective, type Objective } from "@/app/signal/methodology";
 import { cleanName, isPlatform, MAX_CAMPAIGN_NAME, type Platform, type StaticFinding, type VideoFinding } from "@/app/signal/data";
 import { shouldNotify } from "@/lib/notification-prefs";
 import { emitSafe, kickDelivery } from "@/lib/integrations/deliver";
@@ -32,6 +34,7 @@ export async function POST(request: Request) {
     : [];
   if (platforms.length === 0) platforms.push("Meta");
   const revisionOf = typeof body?.revisionOf === "string" ? body.revisionOf : null;
+  let objective: Objective | null = isObjective(body?.objective) ? body.objective : null;
   let clientId: string | null = typeof body?.clientId === "string" && body.clientId ? body.clientId : null;
   let campaign: string | null = cleanName(body?.campaign, MAX_CAMPAIGN_NAME);
 
@@ -50,7 +53,7 @@ export async function POST(request: Request) {
   }
 
   if (revisionOf) {
-    const { data: original } = await admin.from("signal_assets").select("user_id, format, org_id, client_id, campaign").eq("id", revisionOf).maybeSingle();
+    const { data: original } = await admin.from("signal_assets").select("user_id, format, org_id, client_id, campaign, objective").eq("id", revisionOf).maybeSingle();
     // A revision is of an asset in the same workspace (or, before workspaces
     // existed, one of the caller's own).
     const sameWorkspace = org ? original?.org_id === org.id : original?.user_id === user.id;
@@ -61,6 +64,9 @@ export async function POST(request: Request) {
     // unless the caller says otherwise.
     if (!clientId) clientId = original.client_id ?? null;
     if (!campaign) campaign = original.campaign ?? null;
+    // And the objective, so a revision is scored the same way and the two
+    // versions can be compared like for like.
+    if (!objective && isObjective(original.objective)) objective = original.objective;
   }
 
   // The client has to be one of this workspace's own.
@@ -101,10 +107,32 @@ export async function POST(request: Request) {
     }
     await writeFile(tempPath, Buffer.from(await fileBlob.arrayBuffer()));
 
+    // The model's answer for this exact file is kept per workspace, so
+    // analysing it again costs nothing and returns the same result. Never
+    // fatal: if the table isn't there yet, every analysis is simply fresh.
+    const scopeId = org?.id ?? user.id;
+    const cache: JudgementCache = {
+      get: async (hash) => {
+        const { data } = await admin
+          .from("signal_analysis_cache")
+          .select("payload")
+          .eq("scope_id", scopeId)
+          .eq("content_hash", hash)
+          .eq("ai_version", AI_VERSION)
+          .maybeSingle();
+        return (data?.payload as never) ?? null;
+      },
+      set: async (hash, judged) => {
+        await admin
+          .from("signal_analysis_cache")
+          .upsert({ scope_id: scopeId, content_hash: hash, ai_version: AI_VERSION, payload: judged }, { onConflict: "scope_id,content_hash,ai_version" });
+      },
+    };
+    const pipelineOptions = { objective: objective ?? "general", cache };
     const result =
       format === "video"
-        ? await runVideoPipeline(tempPath, platforms)
-        : await runStaticPipeline(tempPath, platforms);
+        ? await runVideoPipeline(tempPath, platforms, pipelineOptions)
+        : await runStaticPipeline(tempPath, platforms, pipelineOptions);
 
     await admin
       .from("signal_assets")
@@ -131,6 +159,22 @@ export async function POST(request: Request) {
       if (error) console.warn(`[signal] could not save ${label}: ${error.message}`);
     };
     await softWrite("fix plan", () => admin.from("signal_assets").update({ fix_plan: result.fixPlan }).eq("id", assetId));
+    // Migration 0025: objective, summary text, richer top fix, provenance.
+    await softWrite("methodology v2 fields", () =>
+      admin
+        .from("signal_assets")
+        .update({
+          objective: objective ?? "general",
+          content_hash: result.contentHash,
+          analysis_meta: result.meta,
+          methodology_version: result.meta.methodologyVersion,
+          assessment: result.assessment || null,
+          top_fix_timestamps: result.topFix.timestamps,
+          top_fix_benefit: result.topFix.benefit || null,
+          top_fix_priority: result.topFix.priority,
+        })
+        .eq("id", assetId)
+    );
     if (format === "video" && result.beats && result.beats.length > 0) {
       await softWrite("beats", () =>
         admin.from("signal_beats").insert(
@@ -268,6 +312,8 @@ export async function POST(request: Request) {
     // want to show a result summary immediately — the batch scorecard in
     // analyze-dropzone.tsx, specifically — instead of a second fetch per
     // asset once the queue finishes.
+    // Counts use the same words as the report: Strong, Opportunity, Weak. The
+    // stored verdicts are pass / partial / fail underneath.
     const pass = result.criteria.filter((c) => c.verdict === "pass").length;
     const partial = result.criteria.filter((c) => c.verdict === "partial").length;
     const fail = result.criteria.filter((c) => c.verdict === "fail").length;
