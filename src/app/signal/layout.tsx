@@ -34,7 +34,9 @@ export default async function SignalLayout({ children }: { children: React.React
   const scopeData: ScopeData | null = org
     ? {
         orgId: org.org.id,
-        workspaces: (memberships ?? []).map((m) => ({ id: m.org.id, name: m.org.name })),
+        orgName: org.org.name,
+        role: org.role,
+        accounts: (memberships ?? []).map((m) => ({ id: m.org.id, name: m.org.name, role: m.role })),
         clients,
         scope: scope.key,
         totalCount: counts.total,

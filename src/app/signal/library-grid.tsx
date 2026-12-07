@@ -76,9 +76,6 @@ function CardMenu({ asset, title }: { asset: Asset; title: string }) {
           <Link role="menuitem" className={s.menuItem} href={`/signal/report/${asset.id}`}>
             Open report
           </Link>
-          <Link role="menuitem" className={s.menuItem} href={`/signal/compare?ids=${asset.id}`}>
-            Compare…
-          </Link>
           <div className={s.menuRule} />
           <button
             type="button"
@@ -99,7 +96,7 @@ function CardMenu({ asset, title }: { asset: Asset; title: string }) {
   );
 }
 
-function AssetCard({ row, view, selected, onToggle, clientName }: { row: LibraryRow; view: View; selected: boolean; onToggle: () => void; clientName: string | null }) {
+function AssetCard({ row, view, clientName }: { row: LibraryRow; view: View; clientName: string | null }) {
   const { asset } = row;
   const title = readableTitle(asset.filename);
   const score = Math.round(asset.score);
@@ -117,14 +114,11 @@ function AssetCard({ row, view, selected, onToggle, clientName }: { row: Library
         padding: 12,
         borderRadius: "var(--ws-radius)",
         background: "var(--ws-surface)",
-        border: `1px solid ${selected ? "var(--ws-accent)" : "var(--ws-hairline)"}`,
+        border: "1px solid var(--ws-hairline)",
         position: "relative",
         minWidth: 0,
       }}
     >
-      <label style={{ position: "absolute", top: 18, left: 18, zIndex: 2, display: "flex", background: "var(--ws-ground)", borderRadius: "var(--ws-radius-sm)", padding: 3 }}>
-        <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Select ${title} to compare`} />
-      </label>
       <Link href={`/signal/report/${asset.id}`} style={{ color: "inherit", display: "block", width: list ? 110 : "100%", flex: "none" }} aria-label={`Open report for ${title}`}>
         <Thumb asset={asset} height={list ? 72 : 200} />
       </Link>
@@ -221,7 +215,6 @@ export function LibraryGrid({
   const [dates, setDates] = useState<DateFilter>("all");
   const [sort, setSort] = useState<SortValue>("recent");
   const [view, setView] = useState<View>("grid");
-  const [picked, setPicked] = useState<string[]>([]);
 
   const videoCount = rows.filter((r) => r.asset.format === "video").length;
   const staticCount = rows.length - videoCount;
@@ -258,9 +251,6 @@ export function LibraryGrid({
     return out;
   }, [rows, query, format, platform, campaign, readiness, dates, sort]);
 
-  const pickedRows = picked.map((id) => rows.find((r) => r.asset.id === id)).filter((r): r is LibraryRow => Boolean(r));
-  const sameFormat = pickedRows.length === 2 && pickedRows[0].asset.format === pickedRows[1].asset.format;
-  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 2 ? [p[1], id] : [...p, id]));
   const clear = () => {
     setQuery("");
     setFormat("all");
@@ -321,27 +311,6 @@ export function LibraryGrid({
         </span>
       </div>
 
-      {picked.length > 0 && (
-        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 14px", borderRadius: "var(--ws-radius)", background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)" }}>
-          <span style={{ fontSize: 14 }}>
-            {picked.length} selected.{" "}
-            {picked.length < 2 ? "Pick one more to compare." : sameFormat ? "" : "Compare needs two creatives of the same format."}
-          </span>
-          {sameFormat ? (
-            <Button variant="primary" href={`/signal/compare?ids=${picked.join(",")}`}>
-              Compare selected
-            </Button>
-          ) : (
-            <Button variant="primary" disabled>
-              Compare selected
-            </Button>
-          )}
-          <Button variant="ghost" onClick={() => setPicked([])}>
-            Clear
-          </Button>
-        </div>
-      )}
-
       <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }} aria-live="polite">
         {filtering ? `${visible.length} of ${rows.length} creative${rows.length === 1 ? "" : "s"}` : `${rows.length} creative${rows.length === 1 ? "" : "s"}`}
       </span>
@@ -368,13 +337,13 @@ export function LibraryGrid({
       ) : view === "grid" ? (
         <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))" }}>
           {visible.map((row) => (
-            <AssetCard key={row.asset.id} row={row} view="grid" selected={picked.includes(row.asset.id)} onToggle={() => toggle(row.asset.id)} clientName={row.asset.clientId ? (clientNames[row.asset.clientId] ?? null) : null} />
+            <AssetCard key={row.asset.id} row={row} view="grid" clientName={row.asset.clientId ? (clientNames[row.asset.clientId] ?? null) : null} />
           ))}
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {visible.map((row) => (
-            <AssetCard key={row.asset.id} row={row} view="list" selected={picked.includes(row.asset.id)} onToggle={() => toggle(row.asset.id)} clientName={row.asset.clientId ? (clientNames[row.asset.clientId] ?? null) : null} />
+            <AssetCard key={row.asset.id} row={row} view="list" clientName={row.asset.clientId ? (clientNames[row.asset.clientId] ?? null) : null} />
           ))}
         </div>
       )}

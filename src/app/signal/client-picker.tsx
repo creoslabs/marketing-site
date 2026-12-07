@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { useToast } from "@/components/ws-toast";
-import { Button, Mono, appStyles as s } from "@/components/app/ui";
+import { Button, appStyles as s } from "@/components/app/ui";
 import { cleanName, MAX_CAMPAIGN_NAME, MAX_CLIENT_NAME, type SignalClient } from "./data";
 
 const NEW_CLIENT = "__new__";
@@ -49,11 +49,11 @@ export function ClientPicker({
     const data = await res.json().catch(() => null);
     setSaving(false);
     if (!res.ok || !data?.client) {
-      toast(data?.error ?? "Couldn't add that client.", "error");
+      toast(data?.error ?? "Couldn't add that workspace.", "error");
       return;
     }
     const created = data.client as SignalClient;
-    // The same name (ignoring case) just selects the existing client.
+    // The same name (ignoring case) just selects the existing workspace.
     if (!clients.some((c) => c.id === created.id)) onClientsChange([...clients, created].sort((a, b) => a.name.localeCompare(b.name)));
     onClientId(created.id);
     setAdding(false);
@@ -63,9 +63,7 @@ export function ClientPicker({
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-end" }}>
       <label style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 220, flex: "1 1 220px" }}>
-        <Mono className={s.cardLabel} style={{ fontSize: 9 }}>
-          Client
-        </Mono>
+        <span style={{ fontSize: 14, fontWeight: 600 }}>Workspace</span>
         {adding ? (
           <span style={{ display: "flex", gap: 8 }}>
             <input
@@ -73,7 +71,7 @@ export function ClientPicker({
               className={s.input}
               value={newName}
               maxLength={MAX_CLIENT_NAME}
-              placeholder="Client name"
+              placeholder="Workspace name"
               onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
@@ -83,7 +81,7 @@ export function ClientPicker({
                 if (e.key === "Escape") setAdding(false);
               }}
               style={{ flex: 1, minWidth: 0 }}
-              aria-label="New client name"
+              aria-label="New workspace name"
             />
             <Button variant="primary" size="sm" onClick={addClient} disabled={saving || !cleanName(newName, MAX_CLIENT_NAME)}>
               {saving ? "Adding…" : "Add"}
@@ -102,21 +100,21 @@ export function ClientPicker({
               else onClientId(e.target.value || null);
             }}
           >
-            <option value="">No client</option>
+            <option value="">Unassigned</option>
             {clients.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-            {canCreate && <option value={NEW_CLIENT}>＋ New client…</option>}
+            {canCreate && <option value={NEW_CLIENT}>＋ New workspace…</option>}
           </select>
         )}
       </label>
 
       <label style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 220, flex: "1 1 220px" }}>
-        <Mono className={s.cardLabel} style={{ fontSize: 9 }}>
-          Campaign (optional)
-        </Mono>
+        <span style={{ fontSize: 14, fontWeight: 600 }}>
+          Campaign <span style={{ fontWeight: 400, color: "var(--ws-ink-45)" }}>(optional)</span>
+        </span>
         <input
           className={s.input}
           value={campaign}

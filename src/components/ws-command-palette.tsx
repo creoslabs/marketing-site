@@ -19,9 +19,7 @@ const DESTINATIONS: Destination[] = [
   { label: "Creators", target: "outlier", path: "/creators", group: "Outlier" },
   { label: "Progress", target: "outlier", path: "/progress", group: "Outlier" },
   { label: "Library", target: "signal", path: "/", group: "Signal" },
-  { label: "Analyze", target: "signal", path: "/analyze", group: "Signal" },
-  { label: "Benchmarks", target: "signal", path: "/benchmarks", group: "Signal" },
-  { label: "Compare", target: "signal", path: "/compare", group: "Signal" },
+  { label: "Analyse", target: "signal", path: "/analyze", group: "Signal" },
 ];
 
 type Item = { key: string; label: string; sublabel: string; run: () => void };

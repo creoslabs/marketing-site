@@ -53,10 +53,10 @@ export function WorkspaceCard({
     setBusy(true);
     const { ok, data } = await call("/api/signal/team/org", "PATCH", { name: cleaned });
     setBusy(false);
-    if (!ok) return toast(errorText(data, "Couldn't rename the workspace."), "error");
+    if (!ok) return toast(errorText(data, "Couldn't rename the account."), "error");
     setSavedName(cleaned);
     setName(cleaned);
-    toast("Workspace renamed.", "success");
+    toast("Account renamed.", "success");
     router.refresh();
   }
 
@@ -98,14 +98,14 @@ export function WorkspaceCard({
 
   async function switchTo(id: string) {
     const { ok, data } = await call("/api/signal/team/switch", "POST", { orgId: id });
-    if (!ok) return toast(errorText(data, "Couldn't switch workspace."), "error");
+    if (!ok) return toast(errorText(data, "Couldn't switch account."), "error");
     router.push("/signal");
     router.refresh();
   }
 
   return (
     <Card style={{ gap: 18 }}>
-      <CardHead label="Workspace" right={<Chip variant="soft">{ROLE_LABEL[role]}</Chip>} />
+      <CardHead label="Agency account" right={<Chip variant="soft">{ROLE_LABEL[role]}</Chip>} />
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-end" }}>
         <label style={{ display: "flex", flexDirection: "column", gap: 6, flex: "1 1 260px" }}>
@@ -130,7 +130,7 @@ export function WorkspaceCard({
             <span style={{ width: 120, height: 44, borderRadius: "var(--ws-radius-sm)", background: "var(--ws-surface-header)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
               {logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a signed Storage URL or local preview, not a static asset next/image can optimize
-                <img src={logoUrl} alt="Workspace logo" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
+                <img src={logoUrl} alt="Account logo" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
               ) : (
                 <span style={{ fontSize: 11, color: "var(--ws-ink-45)" }}>No logo</span>
               )}
@@ -155,9 +155,9 @@ export function WorkspaceCard({
       {workspaces.length > 1 && (
         <label style={{ display: "flex", flexDirection: "column", gap: 6, maxWidth: 320 }}>
           <Mono className={s.cardLabel} style={{ fontSize: 9 }}>
-            You’re in {workspaces.length} workspaces
+            You’re in {workspaces.length} agency accounts
           </Mono>
-          <select className={s.input} value={orgId} onChange={(e) => switchTo(e.target.value)} aria-label="Switch workspace">
+          <select className={s.input} value={orgId} onChange={(e) => switchTo(e.target.value)} aria-label="Switch agency account">
             {workspaces.map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name}
@@ -192,10 +192,10 @@ export function MembersCard({ members, myId, myRole }: { members: Member[]; myId
   async function remove(member: Member) {
     const self = member.userId === myId;
     const ok = await confirm({
-      title: self ? "Leave this workspace?" : `Remove ${member.name}?`,
+      title: self ? "Leave this account?" : `Remove ${member.name}?`,
       description: self
-        ? "You’ll lose access to its creative and reports. Your uploads stay with the workspace."
-        : "They’ll lose access straight away. Their uploads stay with the workspace.",
+        ? "You’ll lose access to its creative and reports. Your uploads stay with the account."
+        : "They’ll lose access straight away. Their uploads stay with the account.",
       confirmLabel: self ? "Leave" : "Remove",
       danger: true,
     });
@@ -388,7 +388,7 @@ export function ClientsCard({ clients: initial, role }: { clients: SignalClient[
     setBusy(true);
     const { ok, data } = await call("/api/signal/clients", "POST", { name });
     setBusy(false);
-    if (!ok || !data?.client) return toast(errorText(data, "Couldn't add that client."), "error");
+    if (!ok || !data?.client) return toast(errorText(data, "Couldn't add that workspace."), "error");
     const client = data.client as SignalClient;
     setClients((prev) => (prev.some((c) => c.id === client.id) ? prev : [...prev, client].sort((a, b) => a.name.localeCompare(b.name))));
     setNewName("");
@@ -401,7 +401,7 @@ export function ClientsCard({ clients: initial, role }: { clients: SignalClient[
     setBusy(true);
     const { ok, data } = await call(`/api/signal/clients/${id}`, "PATCH", { name });
     setBusy(false);
-    if (!ok) return toast(errorText(data, "Couldn't rename that client."), "error");
+    if (!ok) return toast(errorText(data, "Couldn't rename that workspace."), "error");
     setClients((prev) => prev.map((c) => (c.id === id ? { ...c, name } : c)).sort((a, b) => a.name.localeCompare(b.name)));
     setEditing(null);
     router.refresh();
@@ -410,24 +410,25 @@ export function ClientsCard({ clients: initial, role }: { clients: SignalClient[
   async function remove(client: SignalClient) {
     const ok = await confirm({
       title: `Delete ${client.name}?`,
-      description: client.assetCount > 0 ? `Its ${client.assetCount} asset${client.assetCount === 1 ? "" : "s"} stay in your library and simply become “No client”.` : "No assets are attached to it.",
-      confirmLabel: "Delete client",
+      description: client.assetCount > 0 ? `Its ${client.assetCount} asset${client.assetCount === 1 ? "" : "s"} stay in your library and simply become “Unassigned”.` : "No assets are attached to it.",
+      confirmLabel: "Delete workspace",
       danger: true,
     });
     if (!ok) return;
     const result = await call(`/api/signal/clients/${client.id}`, "DELETE");
-    if (!result.ok) return toast(errorText(result.data, "Couldn't delete that client."), "error");
+    if (!result.ok) return toast(errorText(result.data, "Couldn't delete that workspace."), "error");
     setClients((prev) => prev.filter((c) => c.id !== client.id));
     router.refresh();
   }
 
   return (
     <Card style={{ gap: 6 }}>
-      <CardHead label={`Clients · ${clients.length}`} />
+      <span id="workspaces" style={{ scrollMarginTop: 120 }} />
+      <CardHead label={`Workspaces · ${clients.length}`} />
       <span style={{ fontSize: 13, color: "var(--ws-ink-45)", lineHeight: 1.45, paddingBottom: 6 }}>
-        Every asset can belong to a client. The library, benchmarks and percentiles are measured within a client, so one brand’s scores never sit in another’s median.
+        Each client has its own workspace. Its creative, reports and history are kept together, and the library shows one workspace at a time.
       </span>
-      {clients.length === 0 && <span style={{ fontSize: 14, color: "var(--ws-ink-60)", padding: "6px 0" }}>No clients yet. Add one below, or when you upload.</span>}
+      {clients.length === 0 && <span style={{ fontSize: 14, color: "var(--ws-ink-60)", padding: "6px 0" }}>No workspaces yet. Add one below, or when you upload.</span>}
       {clients.map((c) => (
         <div key={c.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, padding: "11px 0", borderTop: "1px solid var(--ws-hairline)" }}>
           {editing === c.id ? (
@@ -487,12 +488,12 @@ export function ClientsCard({ clients: initial, role }: { clients: SignalClient[
             className={s.input}
             value={newName}
             maxLength={MAX_CLIENT_NAME}
-            placeholder="New client name"
+            placeholder="New workspace name (usually a client)"
             onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") add();
             }}
-            aria-label="New client name"
+            aria-label="New workspace name"
             style={{ flex: 1, minWidth: 0 }}
           />
           <Button variant="primary" onClick={add} disabled={busy || !cleanName(newName, MAX_CLIENT_NAME)}>

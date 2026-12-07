@@ -10,7 +10,6 @@ import { Segmented } from "@/components/app/controls";
 import { Icon } from "@/components/app/icons";
 import { ExportPdfButton, type PdfOptions } from "./report-pdf";
 import { ReanalyzeButton } from "./reanalyze-button";
-import { CompareButton } from "./compare-button";
 import { SendToMenu } from "@/components/integrations/send-to-menu";
 import { ShareButton } from "./share-button";
 import type { ShareState } from "@/lib/signal/shares";
@@ -115,7 +114,6 @@ export function ReportHeader({
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <ReanalyzeButton assetId={asset.id} platforms={asset.platforms} />
           <ExportPdfButton assetId={asset.id} filename={asset.filename} options={pdf} />
-          <CompareButton assetId={asset.id} format={asset.format} />
           {canShare && <ShareButton assetId={asset.id} initial={share ?? null} />}
           <SendToMenu kind="signal" id={asset.id} product="signal" />
         </div>

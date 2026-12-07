@@ -60,7 +60,7 @@ export function InviteCustomerCard() {
     <Card style={{ padding: 24, gap: 16 }}>
       <CardHead label="Invite a customer" />
       <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
-        They create their own account and a new workspace on the plan you choose. They are never added to yours. The link works once, for that address only.
+        They create their own login and a new agency account on the plan you choose. They are never added to yours. The link works once, for that address only.
       </span>
       <form onSubmit={submit} style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "flex-end" }}>
         <label style={{ ...field, flex: "2 1 240px" }}>
@@ -68,7 +68,7 @@ export function InviteCustomerCard() {
           <input className={s.input} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="jane@theiragency.com" />
         </label>
         <label style={{ ...field, flex: "1 1 160px" }}>
-          Workspace name (optional)
+          Account name (optional)
           <input className={s.input} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Northwind" />
         </label>
         <label style={field}>
@@ -221,9 +221,9 @@ function WorkspaceLine({ w }: { w: WorkspaceRow }) {
 export function WorkspacesCard({ workspaces }: { workspaces: WorkspaceRow[] }) {
   return (
     <Card style={{ padding: 24, gap: 6 }}>
-      <CardHead label={`Workspaces · ${workspaces.length}`} />
+      <CardHead label={`Accounts · ${workspaces.length}`} />
       <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
-        Leave the limit empty to use the plan’s default (Trial 10, Team 100, Agency 500 a month).
+        Each account is one agency, covering all its client workspaces. Leave the limit empty to use the plan’s default (Trial 10, Team 100, Agency 500 a month).
       </Mono>
       {workspaces.map((w) => (
         <WorkspaceLine key={`${w.id}:${w.plan}:${w.limitOverride}`} w={w} />

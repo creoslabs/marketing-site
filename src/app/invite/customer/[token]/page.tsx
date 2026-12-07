@@ -25,9 +25,9 @@ export default async function CustomerInvitePage(props: PageProps<"/invite/custo
         </Link>
         {invite ? (
           <>
-            <h1 style={{ margin: "12px 0 0", fontSize: 26, letterSpacing: "-0.02em" }}>Create your Signal workspace</h1>
+            <h1 style={{ margin: "12px 0 0", fontSize: 26, letterSpacing: "-0.02em" }}>Create your Signal account</h1>
             <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: "var(--ws-ink-60)" }}>
-              You’ve been invited to Signal on the <b>{PLAN_LABEL[invite.plan]}</b> plan. This creates a workspace of your own: your team, clients and reports stay private to it.
+              You’ve been invited to Signal on the <b>{PLAN_LABEL[invite.plan]}</b> plan. This creates your own agency account. You’ll add a workspace for each client, and your team, clients and reports stay private to you.
             </p>
             <InviteSignup kind="customer" token={token} email={invite.email} defaultWorkspaceName={invite.workspaceName ?? ""} />
           </>

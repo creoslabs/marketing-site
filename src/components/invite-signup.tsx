@@ -72,8 +72,8 @@ export function InviteSignup({
       </label>
       {kind === "customer" && (
         <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "var(--ws-ink-60)" }}>
-          Workspace name
-          <input className={s.input} value={workspace} maxLength={60} onChange={(e) => setWorkspace(e.target.value)} placeholder="Your agency or brand" />
+          Agency name
+          <input className={s.input} value={workspace} maxLength={60} onChange={(e) => setWorkspace(e.target.value)} placeholder="Your agency or company" />
         </label>
       )}
       <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "var(--ws-ink-60)" }}>
@@ -97,7 +97,7 @@ export function InviteSignup({
       )}
       <div>
         <Button variant="primary" type="submit" disabled={busy}>
-          {busy ? "Creating…" : kind === "customer" ? "Create my workspace" : `Create account and join ${orgName ?? "workspace"}`}
+          {busy ? "Creating…" : kind === "customer" ? "Create my account" : `Create account and join ${orgName ?? "workspace"}`}
         </Button>
       </div>
     </form>

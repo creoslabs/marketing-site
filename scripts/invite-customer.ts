@@ -1,12 +1,12 @@
 // Invites a new customer to Signal. They get a link; opening it lets them create
-// their account and a workspace of their own (never added to yours).
+// their account and an agency account of their own (never added to yours).
 //
 //   npx tsx scripts/invite-customer.ts jane@agency.com
 //   npx tsx scripts/invite-customer.ts jane@agency.com --plan agency --name "Northwind" --days 14
 //   npx tsx scripts/invite-customer.ts jane@agency.com --site https://www.creos-labs.com --send
 //
 // --plan   trial (default) | team | agency
-// --name   suggested workspace name (they can change it)
+// --name   suggested account name (they can change it)
 // --days   how long the link works (default 14)
 // --site   the address the link should point at (default NEXT_PUBLIC_SITE_URL)
 // --send   also email the link (needs RESEND_API_KEY and EMAIL_FROM)
@@ -56,8 +56,8 @@ async function main() {
     try {
       await sendResend(email, {
         subject: "You're invited to Signal",
-        text: `You've been invited to Signal by Creos Labs.\n\nCreate your account and workspace: ${link}\n\nThe link works for ${days} days. If you weren't expecting this, ignore it.`,
-        html: `<p>You've been invited to Signal by Creos Labs.</p><p><a href="${link}">Create your account and workspace</a></p><p style="color:#77746d;font-size:12px">The link works for ${days} days. If you weren't expecting this, ignore it.</p>`,
+        text: `You've been invited to Signal by Creos Labs.\n\nCreate your account: ${link}\n\nThe link works for ${days} days. If you weren't expecting this, ignore it.`,
+        html: `<p>You've been invited to Signal by Creos Labs.</p><p><a href="${link}">Create your account</a></p><p style="color:#77746d;font-size:12px">The link works for ${days} days. If you weren't expecting this, ignore it.</p>`,
       });
       console.log("Email sent.");
     } catch (e) {

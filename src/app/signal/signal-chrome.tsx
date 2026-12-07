@@ -2,18 +2,19 @@
 
 import { AppHeader, type AppTab } from "@/components/app/AppHeader";
 import { ScopeSwitcher } from "./scope-switcher";
+import type { Role } from "@/lib/signal/roles";
 
 const TABS: AppTab[] = [
   { href: "/signal/analyze", label: "Analyse" },
   { href: "/signal", label: "Library", exact: true },
-  { href: "/signal/benchmarks", label: "Benchmarks" },
-  { href: "/signal/compare", label: "Compare" },
   { href: "/signal/team", label: "Settings" },
 ];
 
 export type ScopeData = {
   orgId: string | null;
-  workspaces: { id: string; name: string }[];
+  orgName: string;
+  role: Role;
+  accounts: { id: string; name: string; role: Role }[];
   clients: { id: string; name: string; assetCount: number }[];
   scope: string;
   totalCount: number;

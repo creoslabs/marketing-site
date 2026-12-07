@@ -20,7 +20,7 @@ export default async function AnalyzePage(props: PageProps<"/signal/analyze">) {
   const scope = await getClientScope(clientParam);
   // A client chosen in the header, or in the address, is where uploads go by default.
   const requestedClient = scope.clientId ?? null;
-  const scopeName = clients.find((c) => c.id === scope.clientId)?.name ?? (scope.key === "none" ? "No client" : null);
+  const scopeName = clients.find((c) => c.id === scope.clientId)?.name ?? (scope.key === "none" ? "Unassigned" : null);
   // Read failures (say, before the latest migration) just hide the meter.
   const allowance = org ? await getAllowance(createAdminClient(), org.org.id).catch(() => null) : null;
 
@@ -33,14 +33,10 @@ export default async function AnalyzePage(props: PageProps<"/signal/analyze">) {
     <AppMain>
       <div style={{ maxWidth: 1180, width: "100%", margin: "0 auto", display: "flex", flexDirection: "column", gap: 22 }}>
         <PageHeader
+          actions={allowance ? <div style={{ width: 260 }}><UsageMeter allowance={allowance} compact /></div> : undefined}
           line1="Analyse creative"
           sub={[org?.org.name, scopeName, "The format is detected from the file, and each placement is assessed against its own requirements."].filter(Boolean).join(" · ")}
         />
-        {allowance && (
-          <div style={{ maxWidth: 420 }}>
-            <UsageMeter allowance={allowance} compact />
-          </div>
-        )}
         {canUpload && allowance?.state !== "exhausted" ? (
           <AnalyzeDropzone
             workspaceReady={Boolean(org)}
@@ -53,7 +49,7 @@ export default async function AnalyzePage(props: PageProps<"/signal/analyze">) {
           />
         ) : canUpload ? (
           <Card style={{ padding: 24, gap: 8 }}>
-            <span style={{ fontSize: 16, fontWeight: 700 }}>This workspace has used its analyses for the month</span>
+            <span style={{ fontSize: 16, fontWeight: 700 }}>This account has used its analyses for the month</span>
             <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
               Your existing reports are still available. The allowance resets at the start of next month, or <a href="mailto:hello@creos-labs.com?subject=Signal%20usage%20limit" style={{ fontWeight: 600 }}>contact us</a> to raise it.
             </span>

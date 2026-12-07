@@ -1,4 +1,4 @@
-import { Chip, Mono, appStyles as s } from "./ui";
+import { Chip } from "./ui";
 import type { Allowance } from "@/lib/signal/usage";
 
 // How much of this month's analysis allowance a workspace has used. Used on the
@@ -9,9 +9,7 @@ export function UsageMeter({ allowance, compact }: { allowance: Allowance; compa
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-        <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
-          Analyses this month
-        </Mono>
+        <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>Analyses this month</span>
         <span style={{ fontSize: compact ? 13 : 15, fontWeight: 700 }}>
           {allowance.used} of {allowance.limit}
         </span>

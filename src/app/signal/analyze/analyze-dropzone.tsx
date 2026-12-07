@@ -427,118 +427,154 @@ export function AnalyzeDropzone({
     void addFiles(e.dataTransfer.files);
   }
 
-  const labelled = (label: string, hint: string | null, control: React.ReactNode) => (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <span style={{ fontSize: 14, fontWeight: 600 }}>{label}</span>
-      {control}
-      {hint && <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.4 }}>{hint}</span>}
-    </div>
+  const section = (title: string, hint: string | null, children: React.ReactNode) => (
+    <section style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title}</h2>
+        {hint && <p style={{ margin: 0, fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>{hint}</p>}
+      </div>
+      {children}
+    </section>
   );
 
+  const placementChip = (p: Platform, text: string) => {
+    const on = platforms.includes(p);
+    const isPrimary = platforms[0] === p;
+    return (
+      <button
+        key={p}
+        type="button"
+        role="checkbox"
+        aria-checked={on}
+        disabled={running}
+        onClick={() => togglePlatform(p)}
+        title={isPrimary && platforms.length > 1 ? "Primary: its score is the headline number" : PLATFORM_LABEL[p]}
+        style={{
+          padding: "6px 12px",
+          borderRadius: 999,
+          border: `1px solid ${on ? "var(--ws-accent)" : "var(--ws-hairline-strong)"}`,
+          background: on ? "var(--ws-accent)" : "transparent",
+          color: on ? "var(--ws-accent-ink)" : "var(--ws-ink)",
+          font: "inherit",
+          fontSize: 13,
+          fontWeight: 600,
+          cursor: running ? "default" : "pointer",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 5,
+        }}
+      >
+        {on && <Icon name="check" size={12} />}
+        {text}
+        {isPrimary && platforms.length > 1 ? <span style={{ fontWeight: 500, opacity: 0.75 }}> · primary</span> : null}
+      </button>
+    );
+  };
+  // Platforms with several placements get their own block; the single-surface
+  // ones share one, so every row lines up the same way.
+  const multiGroups = PLATFORM_GROUPS.filter((g) => g.targets.length > 1);
+  const singleTargets = PLATFORM_GROUPS.filter((g) => g.targets.length === 1).map((g) => ({ p: g.targets[0], text: g.name }));
+
+  const summaryText =
+    toRun.length === 0
+      ? staged.length === 0
+        ? "Add creative to begin."
+        : "Nothing left to analyse."
+      : `${toRun.length} creative${toRun.length === 1 ? "" : "s"} · ${platforms.length} placement${platforms.length === 1 ? "" : "s"}`;
+  const canRun = !(toRun.length === 0 || running || overAllowance || staged.some((i) => !i.problem && !i.meta));
+  const empty = staged.length === 0;
+
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
-      {/* Left: the creative */}
-      <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragOver(true);
-          }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={handleDrop}
-          style={{
-            border: `1.5px dashed ${dragOver ? "var(--ws-accent)" : "var(--ws-hairline-strong)"}`,
-            borderRadius: "var(--ws-radius)",
-            padding: staged.length === 0 ? "56px 28px" : "22px 28px",
-            display: "flex",
-            flexDirection: staged.length === 0 ? "column" : "row",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: staged.length === 0 ? 12 : 16,
-            textAlign: "center",
-            background: dragOver ? "var(--ws-surface-header)" : "var(--ws-surface)",
-            transition: "background-color 0.15s ease, border-color 0.15s ease",
-          }}
-        >
-          <input ref={inputRef} type="file" multiple accept="video/*,image/*" style={{ display: "none" }} onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
-          <span style={{ width: 44, height: 44, borderRadius: "var(--ws-radius-sm)", background: "var(--ws-surface-header)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--ws-ink-60)" }}>
-            <Icon name="upload" size={20} />
-          </span>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: staged.length === 0 ? "center" : "flex-start" }}>
-            <span style={{ fontSize: staged.length === 0 ? 18 : 15, fontWeight: 700 }}>{staged.length === 0 ? "Drop creative here" : "Add more creative"}</span>
-            <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>Videos and images, one or many · up to 500 MB each</span>
+    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "stretch" }}>
+        {/* Left: the creative */}
+        <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={handleDrop}
+            onClick={(e) => {
+              if (running || (e.target as HTMLElement).closest("button")) return;
+              inputRef.current?.click();
+            }}
+            style={{
+              border: `1.5px dashed ${dragOver ? "var(--ws-accent)" : "var(--ws-hairline-strong)"}`,
+              borderRadius: "var(--ws-radius)",
+              // Empty, it fills the column: a big, obvious place to drop.
+              flex: empty ? 1 : "none",
+              minHeight: empty ? 380 : undefined,
+              padding: empty ? "40px 28px" : "20px 24px",
+              display: "flex",
+              flexDirection: empty ? "column" : "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: empty ? 14 : 16,
+              textAlign: empty ? "center" : "left",
+              background: dragOver ? "var(--ws-surface-header)" : "var(--ws-surface)",
+              cursor: running ? "default" : "pointer",
+              transition: "background-color 0.15s ease, border-color 0.15s ease",
+            }}
+          >
+            <input ref={inputRef} type="file" multiple accept="video/*,image/*" style={{ display: "none" }} onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
+            <span style={{ width: empty ? 64 : 44, height: empty ? 64 : 44, flex: "none", borderRadius: "50%", background: "var(--ws-surface-header)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--ws-accent)" }}>
+              <Icon name="upload" size={empty ? 26 : 20} />
+            </span>
+            <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: empty ? "center" : "flex-start", flex: empty ? "none" : 1 }}>
+              <span style={{ fontSize: empty ? 20 : 15, fontWeight: 700 }}>{empty ? "Drop your creative here" : "Add more creative"}</span>
+              <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>{empty ? "or choose files from your computer" : "Drop more files, or choose them"}</span>
+              {empty && <span style={{ fontSize: 13, color: "var(--ws-ink-45)", marginTop: 6 }}>Videos and images · several at once · up to 500 MB each</span>}
+            </div>
+            <Button variant={empty ? "primary" : "ghost"} onClick={() => inputRef.current?.click()} disabled={running}>
+              Choose files
+            </Button>
           </div>
-          <Button variant={staged.length === 0 ? "primary" : "ghost"} onClick={() => inputRef.current?.click()} disabled={running}>
-            Choose files
-          </Button>
+
+          {staged.length > 0 && (
+            <Card style={{ padding: "8px 20px 12px", gap: 0 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0" }}>
+                <span style={{ fontSize: 14, fontWeight: 600 }}>
+                  {staged.length} file{staged.length === 1 ? "" : "s"}
+                  {staged.some((i) => i.problem) ? <span style={{ fontWeight: 400, color: "var(--ws-ink-60)" }}> · {staged.filter((i) => i.problem).length} can’t be analysed</span> : null}
+                </span>
+                {running && (
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--ws-ink-60)" }}>
+                    <Spinner /> {doneCount + failedCount} of {ready.length} processed
+                  </span>
+                )}
+              </div>
+              {rows.map(({ item, run }) => (
+                <QueueRow key={item.id} item={item} run={run} locked={running || run.stage === "done"} onRemove={() => remove(item.id)} onRetry={() => void runItems([item])} />
+              ))}
+            </Card>
+          )}
+
+          <Scorecard rows={rows} sort={scorecardSort} onSortChange={setScorecardSort} />
+
+          {finished && (
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <Button variant="ghost" onClick={() => { for (const i of staged) URL.revokeObjectURL(i.url); setStaged([]); setRuns({}); }}>
+                Analyse more
+              </Button>
+              <Button variant="primary" href="/signal">
+                Go to library
+              </Button>
+            </div>
+          )}
         </div>
 
-        {staged.length > 0 && (
-          <Card style={{ padding: "8px 20px 12px", gap: 0 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0" }}>
-              <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
-                {staged.length} file{staged.length === 1 ? "" : "s"}
-                {staged.some((i) => i.problem) ? ` · ${staged.filter((i) => i.problem).length} can’t be analysed` : ""}
-              </Mono>
-              {running && (
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--ws-ink-60)" }}>
-                  <Spinner /> {doneCount + failedCount} of {ready.length} processed
-                </span>
-              )}
-            </div>
-            {rows.map(({ item, run }) => (
-              <QueueRow key={item.id} item={item} run={run} locked={running || run.stage === "done"} onRemove={() => remove(item.id)} onRetry={() => void runItems([item])} />
-            ))}
-          </Card>
-        )}
-
-        <Scorecard rows={rows} sort={scorecardSort} onSortChange={setScorecardSort} />
-
-        {finished && (
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <Button variant="ghost" onClick={() => { for (const i of staged) URL.revokeObjectURL(i.url); setStaged([]); setRuns({}); }}>
-              Analyse more
-            </Button>
-            <Button variant="primary" href="/signal">
-              Go to library
-            </Button>
-          </div>
-        )}
-      </div>
-
-      {/* Right: how to analyse it */}
-      <div style={{ flex: "1 1 360px", maxWidth: 520, minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
-        <Card style={{ padding: 22, gap: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline", flexWrap: "wrap" }}>
-            <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>
-              {toRun.length === 0 ? "Nothing to analyse yet" : `${toRun.length} creative${toRun.length === 1 ? "" : "s"} · ${platforms.length} placement${platforms.length === 1 ? "" : "s"}`}
-            </span>
-            {toRun.length > 0 && (
-              <Tag>
-                Uses {toRun.length} analysis credit{toRun.length === 1 ? "" : "s"}
-              </Tag>
+        {/* Right: how to analyse it */}
+        <Card style={{ flex: "1 1 380px", maxWidth: 540, minWidth: 0, padding: 24, gap: 0 }}>
+          {workspaceReady &&
+            section(
+              "Workspace and campaign",
+              null,
+              <ClientPicker clients={clients} onClientsChange={setClients} clientId={clientId} onClientId={chooseClient} campaign={campaign} onCampaign={setCampaign} campaigns={campaigns} canCreate={canCreateClients} disabled={running} />
             )}
-          </div>
-          <Button variant="primary" icon="upload" disabled={toRun.length === 0 || running || overAllowance || staged.some((i) => !i.problem && !i.meta)} onClick={() => void runItems(toRun)}>
-            {running ? "Analysing…" : failedCount > 0 && toRun.length === failedCount ? "Retry failed" : "Analyse creative"}
-          </Button>
-          {overAllowance && remaining !== null && (
-            <span style={{ fontSize: 13, color: "var(--ws-error)", lineHeight: 1.4 }}>
-              This would use {toRun.length} credits but only {remaining} {remaining === 1 ? "is" : "are"} left this month. Remove some files, or contact us to raise the limit.
-            </span>
-          )}
-          <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
-            One credit per creative, however many placements. Re-analysing a file you&rsquo;ve already analysed is free, and failed analyses aren&rsquo;t counted.
-          </span>
-        </Card>
-        <Card style={{ padding: 22, gap: 20 }}>
-          <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
-            Analysis settings
-          </Mono>
-          {workspaceReady && (
-            <ClientPicker clients={clients} onClientsChange={setClients} clientId={clientId} onClientId={chooseClient} campaign={campaign} onCampaign={setCampaign} campaigns={campaigns} canCreate={canCreateClients} disabled={running} />
-          )}
-          {labelled(
+          {workspaceReady && <hr style={{ border: 0, borderTop: "1px solid var(--ws-hairline)", margin: "22px 0" }} />}
+          {section(
             "Campaign objective",
             OBJECTIVES.find((o) => o.id === objective)?.blurb ?? null,
             <select className={s.input} value={objective} onChange={(e) => setObjective(e.target.value as Objective)} aria-label="Campaign objective" disabled={running}>
@@ -549,57 +585,76 @@ export function AnalyzeDropzone({
               ))}
             </select>
           )}
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <span style={{ fontSize: 14, fontWeight: 600 }}>Placements</span>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label="Placement presets">
-              {PRESETS.map((p) => {
-                const on = p.platforms.length === platforms.length && p.platforms.every((x) => platforms.includes(x));
-                return (
-                  <button key={p.id} type="button" aria-pressed={on} disabled={running} onClick={() => setPlatforms(p.platforms)} className={cx(s.mono, s.chip, s.chipButton, on ? s.chipPaper : s.chipOutline)} style={{ textTransform: "none", letterSpacing: 0 }}>
-                    {p.label}
-                  </button>
-                );
-              })}
-            </div>
-            <div role="group" aria-label="Placements" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {PLATFORM_GROUPS.map((group) => (
-                <div key={group.name} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                  <span style={{ width: 76, fontSize: 13, color: "var(--ws-ink-60)" }}>{group.targets.length > 1 ? group.name : ""}</span>
-                  {group.targets.map((p) => {
-                    const on = platforms.includes(p);
-                    const isPrimary = platforms[0] === p;
-                    return (
-                      <button
-                        key={p}
-                        type="button"
-                        role="checkbox"
-                        aria-checked={on}
-                        disabled={running}
-                        onClick={() => togglePlatform(p)}
-                        title={isPrimary && platforms.length > 1 ? "Primary: its score is the headline number" : PLATFORM_LABEL[p]}
-                        style={{ padding: "7px 13px", borderRadius: 999, border: `1px solid ${on ? "var(--ws-accent)" : "var(--ws-hairline-strong)"}`, background: on ? "var(--ws-accent)" : "var(--ws-surface)", color: on ? "var(--ws-accent-ink)" : "var(--ws-ink)", font: "inherit", fontSize: 13, fontWeight: 600, cursor: running ? "default" : "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}
-                      >
-                        {on && <Icon name="check" size={13} />}
-                        {CHIP_LABEL[p] ?? (group.targets.length === 1 ? group.name : PLATFORM_LABEL[p].replace(/^YouTube /, ""))}
-                        {isPrimary && platforms.length > 1 ? " · primary" : ""}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-            <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.4 }}>Each placement is assessed against its own requirements and guidance, from the same analysis.</span>
-            {shapeNotes.length > 0 && (
-              <div role="note" style={{ display: "flex", gap: 10, padding: "10px 12px", borderRadius: "var(--ws-radius-sm)", background: "var(--ws-amber-tint)", color: "var(--ws-ink)", fontSize: 13, lineHeight: 1.45 }}>
-                <Icon name="alert" size={16} style={{ color: "var(--ws-amber)", marginTop: 2 }} />
-                <span>
-                  {shapeNotes.join(" ")} They&rsquo;ll still be analysed, and the report will say how that affects the result.
-                </span>
+          <hr style={{ border: 0, borderTop: "1px solid var(--ws-hairline)", margin: "22px 0" }} />
+          {section(
+            "Where it will run",
+            "Each placement is assessed against its own requirements and guidance, from the same analysis.",
+            <>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label="Placement presets">
+                {PRESETS.map((p) => {
+                  const on = p.platforms.length === platforms.length && p.platforms.every((x) => platforms.includes(x));
+                  return (
+                    <button key={p.id} type="button" aria-pressed={on} disabled={running} onClick={() => setPlatforms(p.platforms)} className={cx(s.mono, s.chip, s.chipButton, on ? s.chipPaper : s.chipOutline)} style={{ textTransform: "none", letterSpacing: 0, fontSize: 12 }}>
+                      {p.label}
+                    </button>
+                  );
+                })}
               </div>
+              <div role="group" aria-label="Placements" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "16px 20px", marginTop: 4 }}>
+                {multiGroups.map((g) => (
+                  <div key={g.name} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ws-ink-60)" }}>{g.name}</span>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{g.targets.map((p) => placementChip(p, CHIP_LABEL[p] ?? PLATFORM_LABEL[p].replace(/^YouTube /, "")))}</div>
+                  </div>
+                ))}
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ws-ink-60)" }}>Other platforms</span>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{singleTargets.map((t) => placementChip(t.p, t.text))}</div>
+                </div>
+              </div>
+              {shapeNotes.length > 0 && (
+                <div role="note" style={{ display: "flex", gap: 10, padding: "10px 12px", borderRadius: "var(--ws-radius-sm)", background: "var(--ws-amber-tint)", color: "var(--ws-ink)", fontSize: 13, lineHeight: 1.45 }}>
+                  <Icon name="alert" size={16} style={{ color: "var(--ws-amber)", marginTop: 2 }} />
+                  <span>
+                    {shapeNotes.join(" ")} They&rsquo;ll still be analysed, and the report will say how that affects the result.
+                  </span>
+                </div>
+              )}
+            </>
+          )}
+        </Card>
+      </div>
+
+      {/* The action stays in reach while the settings scroll. */}
+      <div style={{ position: "sticky", bottom: 16, zIndex: 5 }}>
+        <Card style={{ padding: "14px 20px", gap: 6, boxShadow: "0 8px 30px rgba(0,0,0,0.45)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 15, fontWeight: 600, color: toRun.length === 0 ? "var(--ws-ink-60)" : "var(--ws-ink)" }}>{summaryText}</span>
+              {toRun.length > 0 && (
+                <Tag>
+                  Uses {toRun.length} analysis credit{toRun.length === 1 ? "" : "s"}
+                </Tag>
+              )}
+            </div>
+            {canRun ? (
+              <Button variant="primary" icon="upload" onClick={() => void runItems(toRun)}>
+                {failedCount > 0 && toRun.length === failedCount ? "Retry failed" : "Analyse creative"}
+              </Button>
+            ) : (
+              <Button variant="ghost" icon="upload" disabled>
+                {running ? "Analysing…" : "Analyse creative"}
+              </Button>
             )}
           </div>
+          {overAllowance && remaining !== null ? (
+            <span style={{ fontSize: 13, color: "var(--ws-error)", lineHeight: 1.4 }}>
+              This would use {toRun.length} credits but only {remaining} {remaining === 1 ? "is" : "are"} left this month. Remove some files, or contact us to raise the limit.
+            </span>
+          ) : (
+            <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>One credit per creative, however many placements. Re-analysing a file you&rsquo;ve already analysed is free, and failed analyses aren&rsquo;t counted.</span>
+          )}
         </Card>
-
       </div>
     </div>
   );

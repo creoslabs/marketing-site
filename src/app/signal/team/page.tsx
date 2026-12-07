@@ -20,7 +20,7 @@ export default async function TeamPage() {
   if (!active || !user) {
     return (
       <AppMain>
-        <PageHeader eyebrow="05 / Team" line1="Team and clients." sub="Invite colleagues, organise work by client, and share reports." />
+        <PageHeader eyebrow="05 / Team" line1="Settings" sub="Your agency account, its client workspaces and its team." />
         <Card style={{ maxWidth: 560, padding: 24, gap: 8 }}>
           <span style={{ fontSize: 16, fontWeight: 700 }}>Teams aren’t switched on yet</span>
           <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>Run the latest database migration (0024) and this page will fill in.</span>
@@ -40,7 +40,7 @@ export default async function TeamPage() {
 
   return (
     <AppMain>
-      <PageHeader eyebrow="05 / Team" line1={org.name} line2="Team and clients." sub="Everyone here sees the same library. Work is grouped by client, and reports can be shared by link or as a branded PDF." />
+      <PageHeader eyebrow="05 / Team" line1="Settings" line2={org.name} sub="The agency account: its team, its client workspaces and how reports are branded." />
 
       <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 900 }}>
         <WorkspaceCard orgId={org.id} name={org.name} logoUrl={logoUrl} role={role} workspaces={(memberships ?? []).map((m) => ({ id: m.org.id, name: m.org.name }))} />

@@ -71,7 +71,7 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
   });
 
   const selectedClient = clients.find((c) => c.id === filter.key);
-  const scopeLabel = selectedClient ? selectedClient.name : filter.key === "none" ? "No client" : clients.length > 0 ? "All clients" : null;
+  const scopeLabel = selectedClient ? selectedClient.name : filter.key === "none" ? "Unassigned" : clients.length > 0 ? "All workspaces" : null;
   const analyseHref = filter.clientId ? `/signal/analyze?client=${encodeURIComponent(filter.clientId)}` : "/signal/analyze";
 
   if (allAssets.length === 0) {
@@ -116,9 +116,6 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
         sub={[orgName, scopeLabel, `${inScope.length} creative${inScope.length === 1 ? "" : "s"} analysed`].filter(Boolean).join(" · ")}
         actions={
           <>
-            <Button variant="ghost" href="/signal/compare">
-              Compare
-            </Button>
             {canUpload && (
               <Button variant="primary" icon="upload" href={analyseHref}>
                 Analyse creative
@@ -155,9 +152,6 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
           </span>
           <Link href={`/signal?issue=${encodeURIComponent(topTheme.name)}`} style={{ fontSize: 14, fontWeight: 600 }}>
             View these creatives
-          </Link>
-          <Link href="/signal/benchmarks" style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>
-            All recurring issues
           </Link>
         </div>
       ) : null}

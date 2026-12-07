@@ -52,8 +52,8 @@ export async function sendCustomerInviteEmail(to: string, link: string, days: nu
   try {
     await sendResend(to, {
       subject: "You're invited to Signal",
-      text: `You've been invited to Signal by Creos Labs.\n\nCreate your account and workspace: ${link}\n\nThe link works for ${days} days. If you weren't expecting this, ignore it.`,
-      html: `<p>You've been invited to Signal by Creos Labs.</p><p><a href="${link}">Create your account and workspace</a></p><p style="color:#77746d;font-size:12px">The link works for ${days} days. If you weren't expecting this, ignore it.</p>`,
+      text: `You've been invited to Signal by Creos Labs.\n\nCreate your account: ${link}\n\nThe link works for ${days} days. If you weren't expecting this, ignore it.`,
+      html: `<p>You've been invited to Signal by Creos Labs.</p><p><a href="${link}">Create your account</a></p><p style="color:#77746d;font-size:12px">The link works for ${days} days. If you weren't expecting this, ignore it.</p>`,
     });
     return true;
   } catch {
