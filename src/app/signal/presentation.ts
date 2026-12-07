@@ -3,7 +3,7 @@
 // storage. Internal criterion names stay as they are in the database; this maps
 // them to the words a strategist would use.
 
-import type { FixPlan, Format } from "./data";
+import type { FixPlan, Format, Platform } from "./data";
 import {
   CATEGORIES,
   estimateReadiness,
@@ -14,6 +14,7 @@ import {
 } from "./methodology";
 import { formatClock, ratioLabel } from "./format";
 import { displayName } from "./labels";
+import { PROVENANCE_LABEL, type Provenance } from "./methodology";
 
 // ---------------------------------------------------------------------
 // Terminology
@@ -139,6 +140,13 @@ export function isRecStatus(v: unknown): v is RecStatus {
   return REC_STATUSES.some((s) => s.id === v);
 }
 
+// Where a finding's evidence comes from. The first four are how the app obtained
+// it; "requirement" is a published platform rule, checked against an official source.
+export type EvidenceSource = Provenance | "requirement";
+export const EVIDENCE_LABEL: Record<EvidenceSource, string> = { ...PROVENANCE_LABEL, requirement: "Published platform requirement" };
+
+type RecommendationBase = Omit<Recommendation, "evidence" | "placements">;
+
 export type Recommendation = {
   // Stable across re-renders so a status can be stored against it.
   id: string;
@@ -155,6 +163,12 @@ export type Recommendation = {
   criteria: string[];
   // Internal names, for estimating the effect.
   criteriaRaw: string[];
+  // Where the supporting evidence comes from, in the report's own vocabulary:
+  // a measurement of the file, sampled frames, an AI judgement or best practice.
+  evidence: EvidenceSource[];
+  // The placements this task matters for (those whose assessment flags the same
+  // criteria). Empty when there is a single placement.
+  placements: Platform[];
 };
 
 const WORDS = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 3));
@@ -171,12 +185,18 @@ function timestampsIn(text: string): number[] {
   return [...new Set([...text.matchAll(/\b(\d{1,2}):([0-5]\d)\b/g)].map((m) => Number(m[1]) * 60 + Number(m[2])))].slice(0, 4);
 }
 
-// First clause of an instruction as a title, in sentence case.
+// First clause of an instruction as a title, in sentence case. A long clause is
+// shortened at a natural break (a comma or "and"), never cut mid-phrase and never
+// ended with an ellipsis: a title that trails off is worse than a longer one.
 function actionTitle(instruction: string): string {
-  const first = instruction.split(/(?<=[.;])\s|\s[–—-]\s/)[0].replace(/[.;]+$/, "").trim();
+  let first = instruction.split(/(?<=[.;])\s|\s[–—-]\s/)[0].replace(/[.;]+$/, "").trim();
   const words = first.split(/\s+/);
-  const cut = words.length > 11 ? `${words.slice(0, 11).join(" ")}…` : first;
-  return cut.charAt(0).toUpperCase() + cut.slice(1);
+  if (words.length > 14) {
+    const upto = words.slice(0, 18).join(" ");
+    const breaks = [upto.lastIndexOf(","), upto.lastIndexOf(" and ")].filter((i) => i > 20);
+    if (breaks.length) first = upto.slice(0, Math.max(...breaks)).replace(/[,\s]+$/, "");
+  }
+  return first.charAt(0).toUpperCase() + first.slice(1);
 }
 
 // What a piece of advice can actually change. A recommendation only claims a
@@ -184,7 +204,9 @@ function actionTitle(instruction: string): string {
 // not fix missing opening audio, and moving an end card does not fix how long
 // the product is visible. Keyed by the internal criterion names.
 const FIXES: Record<string, RegExp> = {
-  "Hook window audio onset": /\b(audio|voice\s?over|voiceover|music|narrat\w*|sound effect|sfx|soundtrack|silen\w+)\b/i,
+  // Opening audio is about sound starting. "Works when silent" is a captions
+  // point, so silence is only counted when the advice is about the start of the sound.
+  "Hook window audio onset": /\b(voice\s?over|voiceover|music|narrat\w*|sound effects?|sfx|soundtrack|audio (?:in|from|at|within|starts?|begins?)|start(?:s|ing)? the (?:audio|sound)|bring in (?:audio|sound))\b/i,
   "Hook window motion detected": /\b(motion|movement|action|dynamic|animat\w*|open(?:ing)? (?:on|with)|first (?:frame|second))\b/i,
   "Hook window face detected": /\b(face|person|people|presenter|talent|human|spokes\w+|speaker|someone)\b/i,
   "Hook window text on screen": /\b(text|caption\w*|subtitle\w*|headline|title|super\w*|on-screen|statement|lower[- ]third)\b/i,
@@ -192,11 +214,15 @@ const FIXES: Record<string, RegExp> = {
   "On-screen text coverage": /\b(caption\w*|subtitle\w*|text|on-screen|super\w*)\b/i,
   "Sound-off redundancy": /\b(caption\w*|subtitle\w*|text|on-screen|sound[- ]off|muted|silent)\b/i,
   "Text legibility & hold time": /\b(legib\w*|contrast|font|size|readab\w*|hold|longer on screen|read)\b/i,
-  "Product first appearance": /\b(product|brand|logo|pack\s?shot|show\w*|earlier|introduc\w*|surface)\b/i,
+  // Introducing the product sooner. An end card or a closing logo is the opposite
+  // end of the ad and says nothing about when the product first appears.
+  "Product first appearance": /\b(introduc\w*|earlier|sooner|first (?:\d+|few|couple of) seconds?|open(?:ing)? (?:with|on) the product|show (?:the )?product (?:first|early|from the start)|bring (?:the )?product (?:in|forward))\b/i,
   "Product visible duration": /\b(product|brand|logo|pack\s?shot|keep .* (?:in view|on screen|visible)|longer|throughout)\b/i,
   // Pace means how often the picture changes, not just that something is removed.
-  "Cut frequency vs platform pacing": /\b(pace|pacing|tighten\w*|faster|cut (?:more|every|faster|rate)|shorter shots?|shot length|quick(?:er)? cuts?|more cuts)\b/i,
-  "Duration": /\b(length|duration|shorter version|trim\w*|\d+\s?s(?:ec\w*)? (?:version|cut)|\d+[- ]second (?:version|cut))\b/i,
+  "Cut frequency vs platform pacing": /\b(pace|pacing|cut (?:more|every|faster|rate)|shorter shots?|shot length|quick(?:er)? cuts?|more cuts|edit (?:faster|tighter)|tighten (?:the )?(?:edit|cuts?|pacing))\b/i,
+  // Only advice about the total running time. Trimming a section is not the same
+  // as shortening the creative, so "trim" alone doesn't count.
+  "Duration": /\b(overall length|total length|running time|duration|shorter (?:version|cut)|\d+\s?s(?:ec\w*)? (?:version|cut)|\d+[- ]second (?:version|cut))\b/i,
   "Safe-zone overlap across full runtime": /\b(safe|margin|crop\w*|reposition|layout|ui|interface|overlay|keep .* (?:clear|inside))\b/i,
   "Safe-zone overlap": /\b(safe|margin|crop\w*|reposition|layout|ui|interface|overlay|keep .* (?:clear|inside))\b/i,
   "Native feel vs polished ad": /\b(native|ugc|authentic|polish\w*|organic|handheld|creator)\b/i,
@@ -220,7 +246,7 @@ const GROUPS: { id: string; title: string; edit: string; criteria: string[] }[] 
   { id: "legibility", title: "Improve text legibility", edit: "Increase text size and contrast, and hold each line on screen long enough to read.", criteria: ["Text legibility & hold time", "On-screen text legibility"] },
   { id: "product", title: "Show the product earlier and for longer", edit: "Introduce the product sooner and keep it in view for more of the runtime.", criteria: ["Product first appearance", "Product visible duration", "Product framing & legibility"] },
   { id: "pace", title: "Tighten the edit", edit: "Cut more often so the picture changes at the pace this placement rewards.", criteria: ["Cut frequency vs platform pacing"] },
-  { id: "length", title: "Cut a version that fits the length guidance", edit: "Trim a shorter version aimed at this placement's recommended length.", criteria: ["Duration"] },
+  { id: "length", title: "Consider a shorter cut for this placement", edit: "If this creative will run on a placement that favours shorter ads, a cut closer to its recommended length may suit it better. The full version can stay where length isn't a constraint.", criteria: ["Duration"] },
   { id: "safezone", title: "Keep key elements inside the safe zones", edit: "Move text, logos and product away from the screen edges the placement's interface covers.", criteria: ["Safe-zone overlap across full runtime", "Safe-zone overlap"] },
   { id: "style", title: "Make the style feel native", edit: "Move towards a more native, less polished look that suits the platform.", criteria: ["Native feel vs polished ad"] },
 ];
@@ -238,9 +264,12 @@ export function buildRecommendations(args: {
   format: Format;
   frameTimes?: number[];
   durationSeconds?: number | null;
+  // Every placement's assessment, the primary first, so a task can say which
+  // placements it matters for. Optional: with one placement there is nothing to say.
+  assessments?: Assessment[];
 }): Recommendation[] {
   const { assessment: a, topFix, fixPlan, frameTimes = [], durationSeconds } = args;
-  const out: Recommendation[] = [];
+  const out: RecommendationBase[] = [];
   const nearestFrame = (t: number | undefined) => (t === undefined || frameTimes.length === 0 ? null : frameTimes.reduce((c, f) => (Math.abs(f - t) < Math.abs(c - t) ? f : c)));
   const gaps = a.strategic.filter((r) => r.status === "weak" || r.status === "opportunity").sort((x, y) => (x.status === y.status ? y.weight - x.weight : x.status === "weak" ? -1 : 1));
   const gapByName = new Map(gaps.map((g) => [g.name, g]));
@@ -339,8 +368,96 @@ export function buildRecommendations(args: {
     out.push({ id: `other-${g.name}`, kind: "category", title: `Improve ${displayName(g.name).toLowerCase()}`, priority: g.status === "weak" ? "medium" : "low", timestamps: [], frameT: null, issue: g.evidence, edit: "", benefit: "", criteria: [displayName(g.name)], criteriaRaw: [g.name] });
   }
 
+  const merged = consolidate(out);
   const rank = { high: 0, medium: 1, low: 2 } as const;
-  return out.sort((x, y) => (x.kind === "top" ? -1 : y.kind === "top" ? 1 : rank[x.priority] - rank[y.priority]));
+  return merged
+    .map((r) => ({ ...r, evidence: evidenceFor(r, a), placements: placementsFor(r, args.assessments ?? [a]) }))
+    .sort((x, y) => (x.kind === "top" ? -1 : y.kind === "top" ? 1 : rank[x.priority] - rank[y.priority]));
+}
+
+// Which standard group of work each criterion belongs to. Two tasks about criteria
+// in the same group are one piece of editing, however the model happened to phrase
+// them ("add captions", "make it work with the sound off", "put text in the opening").
+const GROUP_OF = new Map<string, string>(GROUPS.flatMap((g) => g.criteria.map((c) => [c, g.id] as const)));
+
+// Folds tasks that ask for the same change into one, so the revision brief is a
+// short list of distinct edits and not several rewordings of one. The top fix
+// leads: anything in its group merges into it rather than appearing again beneath it.
+// The groups a piece of advice is about, from its own words as well as the criteria it
+// was linked to. A fix-plan edit often links to no criterion (the top fix already
+// claimed it), but "add captions" is still the same edit as the top fix's captions.
+//
+// These patterns are deliberately stricter than the relevance rules above. Those ask
+// "could this advice fix that criterion?", and a bare word like "text" is enough; this
+// asks "is this the same piece of editing?", where moving an end card's text out of the
+// bottom margin must not be folded into adding captions. The opening group is left out:
+// its wording ("clear", "open", "message") is too common to say two edits are one.
+const GROUP_TEXT: Record<string, RegExp> = {
+  audio: /\b(voice\s?over|voiceover|music|narrat\w*|sound effects?|sfx|soundtrack|start(?:s|ing)? the (?:audio|sound)|bring in (?:audio|sound))\b/i,
+  captions: /\b(caption\w*|subtitle\w*|burned[- ]in|sound[- ]off|muted|on[- ]?screen|text on screen)\b/i,
+  legibility: /\b(legib\w*|contrast|font|readab\w*|hold (?:each|every|the) (?:line|text)|longer on screen)\b/i,
+  product: /\b(introduce the product|show (?:the )?product|bring (?:the )?product|product (?:earlier|sooner|first)|keep (?:the )?product)\b/i,
+  pace: /\b(pace|pacing|cut (?:more|every|faster)|cutting|shorter shots?|shot length|quick(?:er)? cuts?|more cuts|edit (?:faster|tighter)|tighten (?:the )?(?:edit|cuts?|pacing))\b/i,
+  length: /\b(overall length|total length|running time|shorter (?:version|cut)|\d+\s?s(?:ec\w*)? (?:version|cut)|\d+[- ]second (?:version|cut))\b/i,
+  safezone: /\b(safe[- ]?zones?|margin|crop\w*|reposition|interface|keep .* (?:clear|inside))\b/i,
+  style: /\b(native|ugc|authentic|handheld|less polished)\b/i,
+};
+
+function groupsFromText(text: string): string[] {
+  return Object.entries(GROUP_TEXT)
+    .filter(([, re]) => re.test(text))
+    .map(([id]) => id);
+}
+
+function consolidate(tasks: RecommendationBase[]): RecommendationBase[] {
+  const groupsOf = (t: RecommendationBase) =>
+    new Set([...t.criteriaRaw.map((c) => GROUP_OF.get(c)), ...(t.kind === "technical" ? [] : groupsFromText(`${t.title} ${t.edit}`))].filter((g): g is string => !!g));
+  const out: RecommendationBase[] = [];
+  const keys: Set<string>[] = [];
+  for (const t of tasks) {
+    // A confirmed technical failure is always its own task.
+    if (t.kind === "technical") { out.push(t); keys.push(new Set()); continue; }
+    const g = groupsOf(t);
+    const hit = out.findIndex((o, i) => o.kind !== "technical" && (overlap(`${o.title} ${o.edit}`, `${t.title} ${t.edit}`) >= 0.6 || [...g].some((x) => keys[i].has(x))));
+    if (hit < 0) { out.push(t); keys.push(g); continue; }
+    const base = out[hit];
+    const rank = { high: 0, medium: 1, low: 2 } as const;
+    // Add this task's edit as a further step, unless it only repeats what's there.
+    const extra = t.edit && overlap(base.edit, t.edit) < 0.6 ? t.edit : "";
+    out[hit] = {
+      ...base,
+      edit: [base.edit, extra].filter(Boolean).join(" "),
+      issue: base.issue || t.issue,
+      benefit: base.benefit || t.benefit,
+      priority: rank[t.priority] < rank[base.priority] ? t.priority : base.priority,
+      timestamps: [...new Set([...base.timestamps, ...t.timestamps])].sort((x, y) => x - y).slice(0, 4),
+      frameT: base.frameT ?? t.frameT,
+      criteria: [...new Set([...base.criteria, ...t.criteria])],
+      criteriaRaw: [...new Set([...base.criteriaRaw, ...t.criteriaRaw])],
+    };
+    g.forEach((x) => keys[hit].add(x));
+  }
+  return out;
+}
+
+// The kinds of evidence behind a task, read from the criteria it addresses.
+function evidenceFor(r: RecommendationBase, a: Assessment): EvidenceSource[] {
+  const out = new Set<EvidenceSource>();
+  for (const name of r.criteriaRaw) {
+    const s = a.strategic.find((x) => x.name === name);
+    if (s) out.add(s.source);
+    else if (a.technical.some((x) => x.name === name)) out.add("requirement");
+  }
+  // A suggestion that isn't tied to a measured criterion is the model's own advice.
+  return out.size ? [...out] : ["ai"];
+}
+
+// The placements a task matters for: those whose own assessment flags the same criteria.
+function placementsFor(r: RecommendationBase, assessments: Assessment[]): Platform[] {
+  if (assessments.length < 2) return [];
+  return assessments
+    .filter((x) => r.criteriaRaw.some((name) => x.strategic.some((s) => s.name === name && (s.status === "weak" || s.status === "opportunity")) || x.technical.some((t) => t.name === name && t.status === "fail")))
+    .map((x) => x.platform);
 }
 
 // Estimated readiness if every open recommendation were done. Labelled as an
@@ -377,4 +494,68 @@ export function timestampLabel(ts: number[]): string {
 // is about getting someone to act. With no objective chosen, none is assumed.
 export function showCtaSuggestions(objective: string | null | undefined): boolean {
   return objective === "traffic" || objective === "leads" || objective === "sales" || objective === "retargeting";
+}
+
+// ---------------------------------------------------------------------
+// Counts: one definition, used everywhere
+// ---------------------------------------------------------------------
+
+// The numbers a report quotes, defined once so the overview, the recommendations,
+// the assessment, the shared page and the PDF can never disagree. They measure
+// different things on purpose, and each has one name:
+//
+//   findings            strategic criteria rated Weak or Opportunity: the things the
+//                       assessment says could be better (weak + opportunity)
+//   weak, opportunity   the two parts of that
+//   tasks               distinct recommended editing tasks in the revision brief.
+//                       Several findings can be fixed by one edit, so this is
+//                       usually fewer than the findings
+//   highPriority        tasks that are high priority and still open
+//   technicalFailed     requirements confirmed against an official source and not met
+//   unverified          checks that could not be confirmed (technical or strategic)
+//   resolved            tasks the team has marked resolved (not verified by a revision)
+//
+// Counted for the primary placement, the same assessment the revision brief is
+// built from.
+export type ReportCounts = {
+  findings: number;
+  weak: number;
+  opportunity: number;
+  tasks: number;
+  openTasks: number;
+  highPriority: number;
+  resolved: number;
+  technicalFailed: number;
+  unverified: number;
+};
+
+export function reportCounts(a: Assessment, recs: Recommendation[], status: Record<string, string> = {}): ReportCounts {
+  const weak = a.strategic.filter((r) => r.status === "weak").length;
+  const opportunity = a.strategic.filter((r) => r.status === "opportunity").length;
+  const isOpen = (r: Recommendation) => (status[r.id] ?? "outstanding") === "outstanding" || status[r.id] === "in_progress";
+  const open = recs.filter(isOpen);
+  return {
+    findings: weak + opportunity,
+    weak,
+    opportunity,
+    tasks: recs.length,
+    openTasks: open.length,
+    highPriority: open.filter((r) => r.priority === "high").length,
+    resolved: recs.filter((r) => status[r.id] === "resolved").length,
+    technicalFailed: a.technical.filter((r) => r.status === "fail").length,
+    unverified: a.technical.filter((r) => r.status === "unverified").length + a.strategic.filter((r) => r.status === "unverified").length,
+  };
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+// The same chips on every surface that shows them.
+export function countChips(c: ReportCounts): { text: string; tone?: "fail" }[] {
+  return [
+    { text: plural(c.findings, "assessment finding", "assessment findings") },
+    { text: plural(c.tasks, "editing task", "editing tasks") },
+    ...(c.highPriority > 0 ? [{ text: `${c.highPriority} high priority` }] : []),
+    { text: plural(c.technicalFailed, "confirmed technical issue", "confirmed technical issues"), tone: c.technicalFailed > 0 ? ("fail" as const) : undefined },
+    ...(c.unverified > 0 ? [{ text: `${c.unverified} unable to verify` }] : []),
+  ];
 }

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { getUser } from "@/lib/supabase/data";
+import { track } from "@/lib/analytics";
 import { notFound } from "next/navigation";
 import { getAssetDetail, getClients, getFormatScores, medianOf, peersOf, percentileWithin } from "../../live-data";
 import { getActiveOrg } from "@/lib/signal/org";
@@ -25,6 +27,8 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
   // Independent of each other — run together rather than waterfalling.
   const [live, scores, org, clients, share] = await Promise.all([getAssetDetail(id), getFormatScores(), getActiveOrg(), getClients(), getActiveShare(id)]);
   if (!live) notFound();
+  const viewer = await getUser();
+  if (viewer) track({ event: "report_viewed", userId: viewer.id, orgId: org?.org.id ?? null, email: viewer.email ?? null, properties: { format: live.asset.format, surface: "report" }, dedupe: [viewer.id, id, new Date().toISOString().slice(0, 10)] });
 
   // Sharing needs a workspace (so not before the database migration) and a
   // member-or-above role. The link is only looked up for people who may use it.

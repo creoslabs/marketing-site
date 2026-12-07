@@ -12,7 +12,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { probeVideo, probeImage } from "../src/lib/signal/media";
-import { detectAudioOnsetSeconds, detectCutTimes, avgSecondsPerShot, durationCriterion, audioOnsetCriterion, cutPaceCriterion } from "../src/lib/signal/criteria";
+import { detectAudioEvidence, detectCutTimes, avgSecondsPerShot, durationCriterion, audioOnsetCriterion, cutPaceCriterion } from "../src/lib/signal/criteria";
 import { runVideoPipeline, runStaticPipeline } from "../src/lib/signal/pipeline";
 import { assess, fitCriteria, isObjective, STRATEGIC_LABEL, TECHNICAL_LABEL, type Objective } from "../src/app/signal/methodology";
 import { PLATFORM_LABEL, type Criterion, type Platform } from "../src/app/signal/data";
@@ -44,15 +44,17 @@ async function main() {
   const meta: { width: number; height: number; durationSeconds?: number } = isImage ? await probeImage(file) : await probeVideo(file);
   const duration = meta.durationSeconds;
   console.log(dimensionsLabel(meta.width, meta.height) + (duration ? ` · ${formatClock(duration)}` : ""));
-  const onset: number | null = isImage ? null : await detectAudioOnsetSeconds(file);
+  const audio = isImage ? null : await detectAudioEvidence(file);
   const cuts: number[] | null = isImage ? null : await detectCutTimes(file);
   for (const platform of YOUTUBE) {
     const criteria: Criterion[] = [...fitCriteria(platform, format, { width: meta.width, height: meta.height })];
     if (!isImage && duration) {
-      criteria.push(durationCriterion(duration, platform), audioOnsetCriterion(onset, platform));
+      criteria.push(durationCriterion(duration, platform));
+      const onsetCriterion = audio ? audioOnsetCriterion(audio, platform) : null;
+      if (onsetCriterion) criteria.push(onsetCriterion);
       if (cuts) criteria.push(cutPaceCriterion(avgSecondsPerShot(duration, cuts), platform, cuts.length));
     }
-    print(platform, assess({ platform, format, objective, criteria, width: meta.width, height: meta.height, durationSeconds: duration }));
+    print(platform, assess({ platform, format, objective, criteria, width: meta.width, height: meta.height, durationSeconds: duration, audio: audio?.status ?? null }));
   }
   console.log("\nAI-judged criteria were skipped (run with --ai for the full analysis).");
 }

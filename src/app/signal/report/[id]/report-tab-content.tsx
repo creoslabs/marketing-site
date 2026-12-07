@@ -19,7 +19,7 @@ import {
   type Category,
   type Objective,
 } from "../../methodology";
-import {
+import { EVIDENCE_LABEL,
   REC_STATUSES,
   categoryLabel,
   categoryScores,
@@ -204,6 +204,29 @@ function RecommendationCard({
               ))}
             </div>
           )}
+          {rec.placements.length > 0 && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+              <span style={{ ...muted, fontSize: 12 }}>Matters for</span>
+              {rec.placements.map((p) => (
+                <Chip key={p} variant="soft">
+                  {PLATFORM_LABEL[p]}
+                </Chip>
+              ))}
+            </div>
+          )}
+          {rec.evidence.length > 0 && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+              <span style={{ ...muted, fontSize: 12 }}>Evidence</span>
+              {rec.evidence.map((e) => (
+                <span key={e} style={{ ...muted, fontSize: 12 }}>
+                  {EVIDENCE_LABEL[e]}
+                </span>
+              ))}
+            </div>
+          )}
+          {status === "resolved" && (
+            <span style={{ ...muted, fontSize: 12 }}>Marked resolved by your team. It is verified only when a revision is analysed and the check now passes.</span>
+          )}
         </div>
         <div style={{ flex: "none" }}>
           <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -300,7 +323,7 @@ export function RecommendationsTab({
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={{ fontSize: 18, fontWeight: 700 }}>Revision brief</span>
             <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>
-              {recs.length} task{recs.length === 1 ? "" : "s"} for the creative team
+              {recs.length} editing task{recs.length === 1 ? "" : "s"} for the creative team
               {priorities.length > 0 ? ` · ${priorities.map((x) => `${x.n} ${x.p}`).join(", ")} priority` : ""}
             </span>
           </div>
@@ -518,10 +541,23 @@ export function FindingsList({
       ) : shown.length === 0 ? (
         <span style={muted}>Nothing matches this filter.</span>
       ) : (
-        shown.map((f) => {
-          const active = f.t !== null && activeT !== undefined && Math.abs(f.t - activeT) <= 1;
+        shown.map((f, idx) => {
+          // Findings at the same moment are one group, and only the group nearest
+          // the current time is marked, so scrubbing never highlights several
+          // unrelated cards as if each were separately selected.
+          const times = [...new Set(shown.filter((x) => x.t !== null).map((x) => x.t as number))];
+          const nearest = activeT === undefined || times.length === 0 ? null : times.reduce((c, x) => (Math.abs(x - activeT) < Math.abs(c - activeT) ? x : c));
+          const active = f.t !== null && nearest !== null && f.t === nearest && Math.abs(f.t - (activeT as number)) <= 1;
           const clickable = f.t !== null && !!onSeek;
+          const sameMoment = shown.filter((x) => x.t === f.t).length;
+          const startsGroup = f.t !== null && (idx === 0 || shown[idx - 1].t !== f.t);
           return (
+            <div key={f.id} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              {startsGroup && sameMoment > 1 && (
+                <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
+                  {formatClock(Math.floor(f.t as number))} · {sameMoment} findings
+                </Mono>
+              )}
             <button
               key={f.id}
               type="button"
@@ -554,6 +590,7 @@ export function FindingsList({
                 <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.4 }}>{f.body}</span>
               </span>
             </button>
+            </div>
           );
         })
       )}
@@ -613,7 +650,18 @@ export function MethodologyTab({
               {Math.round(TECHNICAL_WEIGHT * 100)}% technical requirements met. It rates the creative against these criteria. It is not a prediction of advertising performance.
             </>
           )}
+          {/* The weighting, drawn: how much of the score each side carries. */}
+          <div role="img" aria-label={`Readiness is ${Math.round(STRATEGIC_WEIGHT * 100)} percent strategic and ${Math.round(TECHNICAL_WEIGHT * 100)} percent technical`} style={{ display: "flex", height: 28, borderRadius: 999, overflow: "hidden", fontSize: 12, fontWeight: 600 }}>
+            <span style={{ flex: STRATEGIC_WEIGHT, background: "var(--ws-accent)", color: "#000", display: "flex", alignItems: "center", paddingLeft: 12 }}>Strategic {Math.round(STRATEGIC_WEIGHT * 100)}%</span>
+            <span style={{ flex: TECHNICAL_WEIGHT, background: "var(--ws-surface-header)", display: "flex", alignItems: "center", paddingLeft: 10, whiteSpace: "nowrap" }}>Technical {Math.round(TECHNICAL_WEIGHT * 100)}%</span>
+          </div>
           {p("Technical requirements are objective and can pass or fail. Strategic results are judgement: Strong, Opportunity or Weak. A weak area is something to improve, not a blocker.")}
+          <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6, fontSize: 14, lineHeight: 1.5, color: "var(--ws-ink-60)" }}>
+            <li><b style={{ color: "var(--ws-ink)" }}>Unable to verify</b> and <b style={{ color: "var(--ws-ink)" }}>not applicable</b> checks are left out of the score on both sides. They are never counted as passed or failed. When no technical check can be confirmed, readiness is the strategic score alone.</li>
+            <li><b style={{ color: "var(--ws-ink)" }}>Missing evidence</b> is reported as such. If something could not be measured from the file, the check says so instead of guessing.</li>
+            <li><b style={{ color: "var(--ws-ink)" }}>Placements differ.</b> Each placement is assessed against its own requirements and guidance from the same analysis, so scores can differ between placements. The primary placement&rsquo;s result is the headline score.</li>
+            <li><b style={{ color: "var(--ws-ink)" }}>Earlier analyses keep their score.</b> Each analysis records the method it was scored with, shown above, and is never recalculated when the method changes.</li>
+          </ul>
         </>
       )}
       {card(

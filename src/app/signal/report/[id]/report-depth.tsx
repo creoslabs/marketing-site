@@ -120,17 +120,17 @@ export function BeatTimeline({
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
             <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
-              Estimated hold
+              Creative momentum
             </Mono>
             <Mono className={s.cardLabel} style={{ fontSize: 9 }}>
-              Signal’s read of the frames — not measured retention
+              An AI reading of the frames. Not measured viewer retention.
             </Mono>
           </div>
           <svg
             viewBox="0 0 100 40"
             preserveAspectRatio="none"
             role="img"
-            aria-label="Estimated viewer hold across the ad"
+            aria-label="Creative momentum across the ad: an AI reading of the sampled frames, not measured viewer retention"
             style={{ width: "100%", height: 64, display: "block", cursor: "pointer", borderRadius: "var(--ws-radius-sm)", background: "var(--ws-surface-header)" }}
             onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();

@@ -140,7 +140,7 @@ export type Assessment = {
 // Technical requirements
 // ---------------------------------------------------------------------
 
-type Measured = { width?: number | null; height?: number | null; durationSeconds?: number | null };
+type Measured = { width?: number | null; height?: number | null; durationSeconds?: number | null; audio?: "detected" | "silent" | "no_track" | "unavailable" | null };
 
 function techResult(name: string, status: TechnicalStatus, evidence: string, platform: Platform): TechnicalResult {
   const spec = PLATFORM_SPECS[platform];
@@ -343,12 +343,19 @@ export function assessStrategic(
     if (SUPERSEDED.has(c.name)) continue;
     const entry = CATALOG[c.name];
     const category: Category = entry?.category ?? "Craft";
+    // Analyses made before Signal recorded how the audio was measured used an
+    // earlier method that could misread a pause in the middle of the file as the
+    // start of the sound. That error could only make the onset look later than it
+    // was, so a result that passed is still sound; one that did not is flagged.
+    // The stored result is kept (scores are never rewritten), but it says so, and
+    // how to re-measure it.
+    const legacyAudio = c.name === "Hook window audio onset" && format === "video" && (m.audio === undefined || m.audio === null) && c.verdict !== "pass";
     out.push({
       kind: "strategic",
       name: c.name,
       status: strategicStatus(c.verdict, entry?.capAtOpportunity),
       category,
-      evidence: c.evidence,
+      evidence: legacyAudio ? `${c.evidence.replace(/[.\s]+$/, "")}. Measured with an earlier method that could read a pause mid-file as the start of the sound. Re-analyse the file to confirm.` : c.evidence,
       source: entry?.source ?? "ai",
       tier: c.tier,
       weight: weights[category],
@@ -358,6 +365,21 @@ export function assessStrategic(
   for (const f of fitFromMeasurement(platform, format, m)) {
     if (seen.has(f.name)) continue;
     out.push({ ...f, weight: weights[f.category] });
+  }
+  // The sound could not be measured: say so, rather than leave the check out or
+  // fail it. Unverified results carry no weight in the score.
+  if (format === "video" && m.audio === "unavailable" && !seen.has("Hook window audio onset")) {
+    const cat = CATALOG["Hook window audio onset"];
+    out.push({
+      kind: "strategic",
+      name: "Hook window audio onset",
+      status: "unverified",
+      category: cat.category,
+      evidence: "The audio could not be measured for this file, so nothing is claimed about when the sound begins. Re-analyse the file to try again.",
+      source: cat.source,
+      tier: cat.tier,
+      weight: weights[cat.category],
+    });
   }
   return out;
 }
@@ -399,9 +421,11 @@ export function assess(input: {
   width?: number | null;
   height?: number | null;
   durationSeconds?: number | null;
+  // How the sound was measured, when the analysis recorded it.
+  audio?: "detected" | "silent" | "no_track" | "unavailable" | null;
 }): Assessment {
   const objective = input.objective ?? "general";
-  const measured: Measured = { width: input.width, height: input.height, durationSeconds: input.durationSeconds };
+  const measured: Measured = { width: input.width, height: input.height, durationSeconds: input.durationSeconds, audio: input.audio };
   const technical = assessTechnical(input.platform, input.format, measured);
   const strategic = assessStrategic(input.platform, input.format, objective, input.criteria, measured);
   const strategicScore = strategicScoreOf(strategic);
@@ -498,7 +522,7 @@ export function buildExecSummary(args: {
     criticalIssues === 0 && opportunities === 0
       ? "Every check this creative was assessed against is met."
       : `${tier}. ${criticalIssues > 0 ? `${criticalIssues} confirmed technical issue${criticalIssues === 1 ? "" : "s"} to resolve` : "No confirmed technical issues"}${
-          gaps.length > 0 ? `, and ${gaps.length} area${gaps.length === 1 ? "" : "s"} to improve` : ""
+          gaps.length > 0 ? `, and ${gaps.length} assessment finding${gaps.length === 1 ? "" : "s"} to address` : ""
         }${priorities[0] ? `, starting with ${priorities[0].name.toLowerCase()}` : ""}.`;
 
   return {

@@ -12,9 +12,8 @@ import { PLAN_ANALYSIS_LIMIT, PLAN_WORKSPACE_LIMIT } from "./plans";
 // analysis, so raising an account's entitlements unlocks them on the work it has
 // already done, with no re-analysis.
 
-// The yes/no capabilities. The last three are reserved for future Agency Pro
-// work: they exist so the entitlement model can carry them, and no plan grants
-// them yet.
+// The yes/no capabilities. `customCriteria` is reserved for future Agency Pro work:
+// it exists so the entitlement model can carry it, and no plan grants it yet.
 export const FEATURE_KEYS = [
   "beatByBeat",
   "detailedBriefs",
@@ -32,7 +31,7 @@ export const FEATURE_KEYS = [
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
 // Reserved: not built yet, and never advertised as included.
-export const FUTURE_FEATURES: FeatureKey[] = ["portfolioIntelligence", "customCriteria"];
+export const FUTURE_FEATURES: FeatureKey[] = ["customCriteria"];
 
 export const FEATURE_LABEL: Record<FeatureKey, string> = {
   beatByBeat: "Beat-by-beat video analysis",
@@ -45,7 +44,7 @@ export const FEATURE_LABEL: Record<FeatureKey, string> = {
   customBranding: "Custom report branding",
   additionalWorkspaces: "Additional workspaces on request",
   creativeComparison: "Creative comparisons",
-  portfolioIntelligence: "Portfolio-wide creative intelligence",
+  portfolioIntelligence: "Portfolio overview across all clients",
   customCriteria: "Custom assessment criteria",
 };
 
@@ -90,13 +89,13 @@ export const PLAN_ENTITLEMENTS: Record<OrgPlan, Entitlements> = {
   trial: { ...limits("trial"), ...BASE },
   brand: { ...limits("brand"), ...BASE },
   agency: { ...limits("agency"), ...ADVANCED },
-  agency_pro: { ...limits("agency_pro"), ...ADVANCED, additionalWorkspaces: true },
-  enterprise: { ...limits("enterprise"), ...ADVANCED, additionalWorkspaces: true },
+  agency_pro: { ...limits("agency_pro"), ...ADVANCED, additionalWorkspaces: true, portfolioIntelligence: true },
+  enterprise: { ...limits("enterprise"), ...ADVANCED, additionalWorkspaces: true, portfolioIntelligence: true },
 };
 
 // No account (the database predates workspaces): behave as one person with
 // everything, as before.
-export const FULL_ACCESS: Entitlements = { workspaces: null, monthlyAnalyses: null, ...ADVANCED, additionalWorkspaces: true };
+export const FULL_ACCESS: Entitlements = { workspaces: null, monthlyAnalyses: null, ...ADVANCED, additionalWorkspaces: true, portfolioIntelligence: true };
 
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 1_000_000;
 const KEYS = new Set<string>(["workspaces", "monthlyAnalyses", ...FEATURE_KEYS]);
@@ -155,9 +154,9 @@ export const OVERRIDE_PRESETS: { id: string; label: string; overrides: Entitleme
   {
     id: "unlimited-at-cost",
     label: "Unlimited, at cost",
-    overrides: { workspaces: null, monthlyAnalyses: null, ...ADVANCED, additionalWorkspaces: true },
+    overrides: { workspaces: null, monthlyAnalyses: null, ...ADVANCED, additionalWorkspaces: true, portfolioIntelligence: true },
   },
-  { id: "founding-partner", label: "Founding partner (all current features)", overrides: { ...ADVANCED, additionalWorkspaces: true } },
+  { id: "founding-partner", label: "Founding partner (all current features)", overrides: { ...ADVANCED, additionalWorkspaces: true, portfolioIntelligence: true } },
   { id: "clear", label: "Clear overrides (plan defaults)", overrides: {} },
 ];
 

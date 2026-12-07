@@ -1519,3 +1519,9 @@ textarea.input {
     gap: 14px;
   }
 }
+
+/* The timeline slider: a visible focus ring, since it is the one keyboard stop for the strip. */
+.scrubber:focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 2px;
+}

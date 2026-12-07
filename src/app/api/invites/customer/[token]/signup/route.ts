@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { track } from "@/lib/analytics";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cleanName } from "@/app/signal/data";
 import { validatePassword } from "@/lib/auth-rules";
@@ -55,6 +56,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/invites/cus
     return NextResponse.json({ error: "Couldn't set up the workspace. Try again in a moment." }, { status: 500 });
   }
   await saveProfile(admin, created.userId, { fullName: details.fullName, acceptedTerms: true });
+  track({ event: "account_created", userId: created.userId, orgId: org.id, properties: { plan: invite.plan, role: "owner" }, dedupe: [created.userId] });
   await admin.from("customer_invites").update({ accepted_by: created.userId }).eq("id", invite.id);
   return NextResponse.json({ ok: true, email: invite.email });
 }

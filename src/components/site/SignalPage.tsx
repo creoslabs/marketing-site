@@ -138,6 +138,10 @@ export async function SignalPage() {
       a: "Every other asset you’ve analysed in that format — so an 82 tells you where this ad sits in your own work, not an abstract average.",
     },
     {
+      q: "Does Signal connect to my advertising accounts?",
+      a: "No. Signal assesses the creative files you upload. It doesn’t connect to your advertising accounts or publish anything.",
+    },
+    {
       q: "Can I review a whole campaign at once?",
       a: "Yes. Upload a round of creative together and every score lands side by side.",
     },

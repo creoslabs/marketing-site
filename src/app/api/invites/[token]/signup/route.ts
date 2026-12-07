@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { track } from "@/lib/analytics";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isInviteToken } from "@/lib/signal/team";
 import { isRole } from "@/lib/signal/roles";
@@ -29,5 +30,6 @@ export async function POST(request: Request, ctx: RouteContext<"/api/invites/[to
   const created = await createConfirmedUser(admin, invite.email, pw.password, details.fullName);
   if (!created.ok) return NextResponse.json({ error: created.error }, { status: created.status });
   await saveProfile(admin, created.userId, { fullName: details.fullName, acceptedTerms: true });
+  track({ event: "account_created", userId: created.userId, properties: { role: "invited" }, dedupe: [created.userId] });
   return NextResponse.json({ ok: true, email: invite.email });
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { PLATFORM_LABEL, isPlacementCriterion, type Format } from "../../data";
+import { countChips, type ReportCounts } from "../../presentation";
 import {
   CATEGORIES,
   PROVENANCE_LABEL,
@@ -28,7 +29,7 @@ const muted = { fontSize: 13, color: "var(--ws-ink-45)", lineHeight: 1.45 } as c
 // The first thing on every report: where the creative stands and what to do
 // about it, in a form a client can read in half a minute. The detail below it
 // is unchanged.
-export function ExecutiveSummary({ exec, objectiveName, compact }: { exec: ExecSummary; objectiveName?: string; compact?: boolean }) {
+export function ExecutiveSummary({ exec, objectiveName, compact, counts }: { exec: ExecSummary; objectiveName?: string; compact?: boolean; counts?: ReportCounts }) {
   const legacy = exec.methodologyVersion !== METHODOLOGY_VERSION;
   return (
     <Card style={{ padding: 24, gap: 18 }}>
@@ -74,16 +75,24 @@ export function ExecutiveSummary({ exec, objectiveName, compact }: { exec: ExecS
 
       {!compact && (
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        <Chip variant={exec.criticalIssues > 0 ? "fail" : "soft"}>
-          {exec.criticalIssues} confirmed technical issue{exec.criticalIssues === 1 ? "" : "s"}
-        </Chip>
-        <Chip variant="outline">
-          {exec.opportunities} opportunit{exec.opportunities === 1 ? "y" : "ies"}
-        </Chip>
-        {exec.unverified > 0 && (
-          <Chip variant="outline" title="Checks that could not be confirmed against an official source">
-            {exec.unverified} unable to verify
-          </Chip>
+        {counts ? (
+          // The same counts, in the same words, as the report's overview.
+          countChips(counts).map((c) => (
+            <Chip key={c.text} variant={c.tone === "fail" ? "fail" : "outline"}>
+              {c.text}
+            </Chip>
+          ))
+        ) : (
+          <>
+            <Chip variant={exec.criticalIssues > 0 ? "fail" : "soft"}>
+              {exec.criticalIssues} confirmed technical issue{exec.criticalIssues === 1 ? "" : "s"}
+            </Chip>
+            {exec.unverified > 0 && (
+              <Chip variant="outline" title="Checks that could not be confirmed against an official source">
+                {exec.unverified} unable to verify
+              </Chip>
+            )}
+          </>
         )}
       </div>
       )}

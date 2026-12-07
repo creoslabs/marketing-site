@@ -13,6 +13,7 @@ import { cleanName, isPlatform, MAX_CAMPAIGN_NAME, type Platform, type StaticFin
 import { shouldNotify } from "@/lib/notification-prefs";
 import { emitSafe, kickDelivery } from "@/lib/integrations/deliver";
 import { buildScorecardPayload } from "@/lib/integrations/messages";
+import { track } from "@/lib/analytics";
 
 // Video analysis (ffmpeg + a Claude vision call per frame batch) can run
 // well past Vercel's default 10s function timeout — this needs at least a
@@ -112,6 +113,9 @@ export async function POST(request: Request) {
   }
 
   const assetId = assetRow.id as string;
+  const startedAt = Date.now();
+  const analytics = { userId: user.id, orgId: org?.id ?? null, email: user.email ?? null };
+  track({ ...analytics, event: "analysis_started", properties: { format, placements: platforms.length, is_revision: Boolean(revisionOf) }, dedupe: [assetId] });
   const tempPath = path.join(tmpdir(), `signal-${randomUUID()}${path.extname(filename)}`);
 
   try {
@@ -326,6 +330,22 @@ export async function POST(request: Request) {
     // want to show a result summary immediately — the batch scorecard in
     // analyze-dropzone.tsx, specifically — instead of a second fetch per
     // asset once the queue finishes.
+    track({
+      ...analytics,
+      event: "analysis_completed",
+      properties: {
+        format,
+        placements: platforms.length,
+        is_revision: Boolean(revisionOf),
+        cached: result.meta.cached,
+        duration_ms: Date.now() - startedAt,
+        score: result.score,
+        tokens_input: result.meta.tokens?.input ?? 0,
+        tokens_output: result.meta.tokens?.output ?? 0,
+      },
+      dedupe: [assetId],
+    });
+    if (revisionOf) track({ ...analytics, event: "revision_uploaded", properties: { format }, dedupe: [assetId] });
     // Counts use the same words as the report: Strong, Opportunity, Weak. The
     // stored verdicts are pass / partial / fail underneath.
     const pass = result.criteria.filter((c) => c.verdict === "pass").length;
@@ -340,6 +360,9 @@ export async function POST(request: Request) {
   } catch (err) {
     const message = err instanceof Error ? err.message : "Analysis failed.";
     await admin.from("signal_assets").update({ status: "failed", error: message }).eq("id", assetId);
+    // Only a coarse class of failure leaves the server, never the message (it can name a file).
+    const errorClass = /download/i.test(message) ? "download" : /keyframe|persist/i.test(message) ? "persist" : /timeout|timed out/i.test(message) ? "timeout" : "analysis";
+    track({ ...analytics, event: "analysis_failed", properties: { format, error_class: errorClass, duration_ms: Date.now() - startedAt }, dedupe: [assetId] });
     if (await shouldNotify(admin, user.id, "analysis_failed")) {
       await admin.from("notifications").insert({
         user_id: user.id,

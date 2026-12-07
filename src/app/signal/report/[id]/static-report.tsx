@@ -14,7 +14,7 @@ import { UpgradeCard } from "../../upgrade-card";
 import { ReportHeader, ScoreCard, TopFixCard, type TopFix, type VersionLink } from "./report-parts";
 import { ExecutiveSummary, PlatformOverview, StrategicSection, TechnicalSection } from "./report-assessment";
 import { CategoryOverview, FindingsList, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, type FindingRow, type TabId } from "./report-tab-content";
-import { buildRecommendations, technicalSummary } from "../../presentation";
+import { buildRecommendations, countChips, reportCounts } from "../../presentation";
 import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
 import { AppMain, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
@@ -108,17 +108,13 @@ export function StaticReport({
   const revealed = useRevealed();
   const active = assessments.find((a) => a.platform === (isStalePlatform ? asset.platforms[0] : selectedPlatform)) ?? assessments[0];
   const recs = useMemo(() => {
-    const all = buildRecommendations({ assessment: assessments[0], topFix, fixPlan, format: "static" });
+    const all = buildRecommendations({ assessment: assessments[0], assessments, topFix, fixPlan, format: "static" });
     // Brand sees the highest-impact recommendation, in full; the detailed brief is Agency.
     return access.detailedBriefs ? all : all.slice(0, 1);
   }, [assessments, topFix, fixPlan, access.detailedBriefs]);
   const openRecs = recs.filter((r) => (recStatus[r.id] ?? "outstanding") === "outstanding" || recStatus[r.id] === "in_progress").length;
-  const tech = technicalSummary(active);
-  const chips = [
-    { text: `${recs.length} priority change${recs.length === 1 ? "" : "s"}` },
-    { text: `${tech.failed} confirmed technical issue${tech.failed === 1 ? "" : "s"}`, tone: tech.failed > 0 ? ("fail" as const) : undefined },
-    ...(tech.unverified > 0 ? [{ text: `${tech.unverified} unable to verify` }] : []),
-  ];
+  // One set of counts, from the primary placement's assessment and the revision brief.
+  const chips = countChips(reportCounts(assessments[0], recs, recStatus));
 
   // The preview takes the image's own shape, so the finding markers sit on the
   // same spot as in the original.

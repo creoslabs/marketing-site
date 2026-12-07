@@ -6,7 +6,7 @@ import {
   audioOnsetCriterion,
   cutPaceCriterion,
   hookMomentCriterion,
-  detectAudioOnsetSeconds,
+  detectAudioEvidence,
   detectCutTimes,
   avgSecondsPerShot,
   safeZoneCriterion,
@@ -33,6 +33,10 @@ export type AnalysisMeta = {
   sampledFrames?: number;
   // How edit pace was obtained: counted from the file, or unavailable.
   safeZoneFrames?: { t: number; topClearancePct: number; bottomClearancePct: number }[];
+  // What was measured about the sound, so the result can be explained later.
+  // Model tokens this run used. Zero when the judgement was reused from the cache.
+  tokens?: { input: number; output: number };
+  audio?: { status: "detected" | "silent" | "no_track" | "unavailable"; onsetSeconds?: number };
   cutDetection?: "scene" | "unavailable";
   cutsCounted?: number;
   objective: Objective;
@@ -111,7 +115,7 @@ function shapeTopFix(t: TopFixResult): PipelineResult["topFix"] {
 export async function runVideoPipeline(filePath: string, platforms: Platform[], options: PipelineOptions = {}): Promise<PipelineResult> {
   const objective = options.objective ?? "general";
   const metadata = await probeVideo(filePath);
-  const [audioOnset, cutTimes, contentHash] = await Promise.all([detectAudioOnsetSeconds(filePath), detectCutTimes(filePath), hashFile(filePath)]);
+  const [audio, cutTimes, contentHash] = await Promise.all([detectAudioEvidence(filePath), detectCutTimes(filePath), hashFile(filePath)]);
 
   // Sample evenly across the clip, capped at 12 frames to bound cost/latency.
   // The last sample is clamped a little short of the real duration — a fast
@@ -127,12 +131,12 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
   const judged: JudgedVideo =
     cached && Array.isArray(cached.criteria) && "safeZoneFrames" in cached
       ? cached
-      : await judgeVideoCriteria({ frames, durationSeconds: metadata.durationSeconds, audioOnsetSeconds: audioOnset });
+      : await judgeVideoCriteria({ frames, durationSeconds: metadata.durationSeconds, audio });
   const fromCache = judged === cached;
   if (!fromCache) await options.cache?.set(contentHash, judged).catch(() => {});
 
   const safeZone = aggregateSafeZone(judged.safeZoneFrames);
-  const measured = { width: metadata.width, height: metadata.height, durationSeconds: metadata.durationSeconds };
+  const measured = { width: metadata.width, height: metadata.height, durationSeconds: metadata.durationSeconds, audio: audio.status };
 
   // Edit pace is counted from the file. If scene detection could not run, the
   // criterion is left out rather than filled with a guess.
@@ -141,7 +145,7 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
   const platformResults = platforms.map((platform) => {
     const platformVarying: Criterion[] = [
       durationCriterion(metadata.durationSeconds, platform),
-      audioOnsetCriterion(audioOnset, platform),
+      ...(audioOnsetCriterion(audio, platform) ? [audioOnsetCriterion(audio, platform) as Criterion] : []),
       safeZoneCriterion(safeZone.measurement.topClearancePct, safeZone.measurement.bottomClearancePct, platform, "video", { topT: safeZone.topT, bottomT: safeZone.bottomT }),
       ...(avgShot !== null && cutTimes ? [cutPaceCriterion(avgShot, platform, cutTimes.length)] : []),
       hookMomentCriterion("Hook window motion detected", 1, judged.hookMeasurements.motionTimestampSeconds, platform, "No motion detected"),
@@ -182,8 +186,10 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
       methodologyVersion: METHODOLOGY_VERSION,
       aiVersion: AI_VERSION,
       cached: fromCache,
+      tokens: fromCache ? { input: 0, output: 0 } : judged.tokens,
       sampledFrames: frames.length,
       safeZoneFrames: judged.safeZoneFrames,
+      audio: audio.status === "detected" ? { status: "detected", onsetSeconds: audio.onsetSeconds } : { status: audio.status },
       cutDetection: cutTimes ? "scene" : "unavailable",
       cutsCounted: cutTimes?.length,
       objective,
@@ -223,6 +229,6 @@ export async function runStaticPipeline(filePath: string, platforms: Platform[],
     assessment: judged.assessment,
     fixPlan: judged.fixPlan,
     contentHash,
-    meta: { methodologyVersion: METHODOLOGY_VERSION, aiVersion: AI_VERSION, cached: fromCache, objective },
+    meta: { methodologyVersion: METHODOLOGY_VERSION, aiVersion: AI_VERSION, cached: fromCache, tokens: fromCache ? { input: 0, output: 0 } : judged.tokens, objective },
   };
 }

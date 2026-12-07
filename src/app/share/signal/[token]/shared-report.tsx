@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { buildRecommendations, countChips, reportCounts } from "@/app/signal/presentation";
 import type { AccessFlags } from "@/lib/signal/entitlements";
 import { ToastProvider } from "@/components/ws-toast";
 import { Card, Chip, Mono, appStyles as s, cx } from "@/components/app/ui";
@@ -73,12 +74,12 @@ export function SharedReport({
   const displayScore = useCountUp(score);
   const revealed = useRevealed();
   const active = assessments.find((a) => a.platform === (alt ? platform : asset.platforms[0])) ?? assessments[0];
-  const chips = [
-    { text: `${active.strategic.filter((r) => r.status === "strong").length} strong` },
-    { text: `${active.strategic.filter((r) => r.status === "opportunity").length} opportunity` },
-    ...(active.strategic.some((r) => r.status === "weak") ? [{ text: `${active.strategic.filter((r) => r.status === "weak").length} weak`, tone: "fail" as const }] : []),
-    ...(active.technical.some((r) => r.status === "fail") ? [{ text: `${active.technical.filter((r) => r.status === "fail").length} requirement not met`, tone: "fail" as const }] : []),
-  ];
+  // The same revision brief and counts as the signed-in report. The brief is
+  // trimmed to what the owning account's plan includes, exactly as it is there.
+  const allRecs = buildRecommendations({ assessment: assessments[0], assessments, topFix, fixPlan, format: asset.format, frameTimes: (frames ?? []).map((f) => f.t), durationSeconds });
+  const sharedRecs = access.detailedBriefs ? allRecs : allRecs.slice(0, 1);
+  const counts = reportCounts(assessments[0], sharedRecs);
+  const chips = countChips(counts);
   const placements = placementReadiness(
     [{ platform: asset.platforms[0], score: asset.score, criteria }, ...platformScores.map((p) => ({ platform: p.platform, score: p.score, criteria: p.criteria }))],
     asset.format,
@@ -113,7 +114,7 @@ export function SharedReport({
             <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>{asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")}</span>
           </div>
 
-          <ExecutiveSummary exec={exec} />
+          <ExecutiveSummary exec={exec} counts={counts} />
           <ScoreCard
             score={displayScore}
             scoreLabel={String(score)}

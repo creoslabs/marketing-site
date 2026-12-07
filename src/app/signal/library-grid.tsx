@@ -5,6 +5,8 @@ import Link from "next/link";
 import { PLATFORMS, PLATFORM_LABEL, type Asset, type Format, type Platform } from "./data";
 import { readinessTier } from "./methodology";
 import { assetShapeLabel, readableTitle, readinessTone } from "./presentation";
+import { groupByCreative } from "./grouping";
+import { objectiveLabel } from "./methodology";
 import { useDeleteAsset } from "./delete-asset-button";
 import { Button, Tag, appStyles as s, cx } from "@/components/app/ui";
 import { Icon, type IconName } from "@/components/app/icons";
@@ -119,7 +121,37 @@ function Readiness({ score, compact }: { score: number; compact?: boolean }) {
   );
 }
 
-function GridCard({ row, workspace }: { row: LibraryRow; workspace: string | null }) {
+// The other analyses of the same file (another placement or objective, a re-run):
+// each is its own report and score, shown together under the creative.
+function OtherAnalyses({ others }: { others: LibraryRow[] }) {
+  const [open, setOpen] = useState(false);
+  if (others.length === 0) return null;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} style={{ all: "unset", cursor: "pointer", fontSize: 12, fontWeight: 600, color: "var(--ws-ink-60)", display: "inline-flex", gap: 6, alignItems: "center" }}>
+        <Icon name="chevronDown" size={12} style={{ transform: open ? "rotate(180deg)" : "none" }} />
+        {others.length} other analys{others.length === 1 ? "is" : "es"} of this file
+      </button>
+      {open && (
+        <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }}>
+          {others.map(({ asset: o }) => (
+            <li key={o.id} style={{ fontSize: 12, lineHeight: 1.4 }}>
+              <Link href={`/signal/report/${o.id}`} style={{ color: "inherit", display: "flex", justifyContent: "space-between", gap: 10 }}>
+                <span style={{ color: "var(--ws-ink-60)" }}>
+                  {PLATFORM_LABEL[o.platforms[0]]}
+                  {o.platforms.length > 1 ? ` +${o.platforms.length - 1}` : ""} · {objectiveLabel(o.objective)} · {o.postedAt}
+                </span>
+                <b>{Math.round(o.score)}</b>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function GridCard({ row, others, workspace }: { row: LibraryRow; others: LibraryRow[]; workspace: string | null }) {
   const { asset } = row;
   const title = readableTitle(asset.filename);
   const score = Math.round(asset.score);
@@ -166,13 +198,14 @@ function GridCard({ row, workspace }: { row: LibraryRow; workspace: string | nul
             </Tag>
           )}
         </div>
+        <OtherAnalyses others={others} />
       </div>
     </div>
   );
 }
 
 // The list view: one row per creative, scannable down the page.
-function ListTable({ rows, workspaceOf }: { rows: LibraryRow[]; workspaceOf: (a: Asset) => string | null }) {
+function ListTable({ groups, workspaceOf }: { groups: { row: LibraryRow; others: LibraryRow[] }[]; workspaceOf: (a: Asset) => string | null }) {
   const th: React.CSSProperties = { textAlign: "left", padding: "10px 12px", fontSize: 12, fontWeight: 600, color: "var(--ws-ink-45)", whiteSpace: "nowrap" };
   const td: React.CSSProperties = { padding: "10px 12px", fontSize: 14, verticalAlign: "middle", borderTop: "1px solid var(--ws-hairline)" };
   return (
@@ -201,7 +234,7 @@ function ListTable({ rows, workspaceOf }: { rows: LibraryRow[]; workspaceOf: (a:
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
+          {groups.map(({ row, others }) => {
             const { asset } = row;
             const title = readableTitle(asset.filename);
             const score = Math.round(asset.score);
@@ -222,6 +255,11 @@ function ListTable({ rows, workspaceOf }: { rows: LibraryRow[]; workspaceOf: (a:
                       </span>
                     </span>
                   </Link>
+                  {others.length > 0 && (
+                    <div style={{ paddingLeft: 88, paddingTop: 6 }}>
+                      <OtherAnalyses others={others} />
+                    </div>
+                  )}
                 </td>
                 <td style={{ ...td, color: "var(--ws-ink-60)" }}>{workspaceOf(asset) ?? "—"}</td>
                 <td style={{ ...td, color: "var(--ws-ink-60)", whiteSpace: "nowrap" }}>
@@ -354,6 +392,9 @@ export function LibraryGrid({
     return out;
   }, [rows, query, format, platform, campaign, readiness, dates, sort]);
 
+  // Analyses of the same file shown together, by content hash.
+  const grouped = useMemo(() => groupByCreative(visible), [visible]);
+
   const clear = () => {
     setQuery("");
     setFormat("all");
@@ -471,12 +512,12 @@ export function LibraryGrid({
         />
       ) : view === "grid" ? (
         <div style={{ display: "grid", gap: "26px 20px", gridTemplateColumns: "repeat(auto-fill, minmax(270px, 1fr))" }}>
-          {visible.map((row) => (
-            <GridCard key={row.asset.id} row={row} workspace={showWorkspace ? workspaceOf(row.asset) : null} />
+          {grouped.map(({ row, others }) => (
+            <GridCard key={row.asset.id} row={row} others={others} workspace={showWorkspace ? workspaceOf(row.asset) : null} />
           ))}
         </div>
       ) : (
-        <ListTable rows={visible} workspaceOf={workspaceOf} />
+        <ListTable groups={grouped} workspaceOf={workspaceOf} />
       )}
     </section>
   );

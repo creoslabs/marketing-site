@@ -16,6 +16,8 @@ import { SPECS_VERIFIED_ON } from "@/app/signal/specs";
 import {
   buildRecommendations,
   categoryScores,
+  reportCounts,
+  type ReportCounts,
   estimateAfter,
   placementMatrix,
   readableTitle,
@@ -59,6 +61,8 @@ export type ReportModel = {
   title: string;
   cover: { dataUrl: string; ratio: number } | null;
   recs: ReportRec[];
+  // The same counts, in the same words, as the on-screen report.
+  counts: ReportCounts;
   resolvedCount: number;
   estimate: { from: number; to: number } | null;
   bars: { label: string; score: number; note: string }[];
@@ -182,7 +186,7 @@ export async function buildReportModel(args: {
   // report; the count says how many were done.
   const status = detail.recStatus;
   // Brand's report carries the highest-impact recommendation; the detailed brief is Agency.
-  const builtRecs = buildRecommendations({ assessment: primary, topFix: detail.topFix, fixPlan: detail.fixPlan, format: asset.format, frameTimes: frames.map((f) => f.t), durationSeconds: asset.durationSeconds });
+  const builtRecs = buildRecommendations({ assessment: primary, assessments, topFix: detail.topFix, fixPlan: detail.fixPlan, format: asset.format, frameTimes: frames.map((f) => f.t), durationSeconds: asset.durationSeconds });
   const allRecs = detail.access.detailedBriefs ? builtRecs : builtRecs.slice(0, 1);
   const isOpen = (r: Recommendation) => (status[r.id] ?? "outstanding") === "outstanding" || status[r.id] === "in_progress";
   const openRecs = allRecs.filter(isOpen);
@@ -223,6 +227,7 @@ export async function buildReportModel(args: {
     title: readableTitle(asset.filename),
     cover,
     recs,
+    counts: reportCounts(primary, allRecs, status),
     resolvedCount: allRecs.length - openRecs.length,
     estimate: est ? { from: exec.readiness, to: est.estimate } : null,
     bars,

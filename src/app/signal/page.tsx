@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { MIN_PEERS_FOR_COMPARISON } from "./methodology";
+import { LEGACY_METHODOLOGY_VERSION, METHODOLOGY_VERSION, MIN_PEERS_FOR_COMPARISON } from "./methodology";
 import { getLibrary, getClients, getCriterionCoverage, getFailureThemes, medianOf } from "./live-data";
 import { filterByClient, type Asset } from "./data";
 import { LibraryGrid, type LibraryRow } from "./library-grid";
@@ -88,9 +88,17 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
 
   // Medians only for comparable assets (same format) and only with enough of
   // them for a median to mean something.
+  // A median means something only across like-for-like analyses: the same format
+  // and the same scoring method. Placements and objectives still vary within a
+  // library, so the figure is labelled with its sample and described as such.
+  const cohort = (format: "video" | "static") => inScope.filter((a) => a.format === format && (a.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION) === METHODOLOGY_VERSION);
   const medianFor = (format: "video" | "static") => {
-    const scores = inScope.filter((a) => a.format === format).map((a) => a.score);
+    const scores = cohort(format).map((a) => a.score);
     return scores.length >= MIN_PEERS_FOR_COMPARISON ? String(medianOf(scores)) : "—";
+  };
+  const medianLabel = (format: "video" | "static") => {
+    const n = cohort(format).length;
+    return `Median ${format} readiness ${medianFor(format)} (${n} current-method analyses; placements vary)`;
   };
   const needsRevision = inScope.filter((a) => Math.round(a.score) < 70).length;
   const campaigns = [...new Set(assets.map((a) => a.campaign).filter((c): c is string => Boolean(c)))].sort((a, b) => a.localeCompare(b));
@@ -102,10 +110,10 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
         line1="Creative library"
         sub={[
           scopeLabel,
-          `${inScope.length} creative${inScope.length === 1 ? "" : "s"}`,
+          creativeSummary(inScope),
           needsRevision > 0 ? `${needsRevision} need${needsRevision === 1 ? "s" : ""} revision` : "None need revision",
-          medianFor("video") !== "—" ? `Median video readiness ${medianFor("video")}` : null,
-          medianFor("static") !== "—" ? `Median static readiness ${medianFor("static")}` : null,
+          medianFor("video") !== "—" ? medianLabel("video") : null,
+          medianFor("static") !== "—" ? medianLabel("static") : null,
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -149,4 +157,12 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
       <LibraryGrid rows={rows} clientNames={clientNames} campaigns={campaigns} canExport={canExport} canUpload={canUpload} />
     </AppMain>
   );
+}
+
+// "12 creatives" counts files; when some have been analysed more than once the
+// number of analyses is given too, so the two are never confused.
+function creativeSummary(assets: Asset[]): string {
+  const creatives = new Set(assets.map((a) => a.contentHash || a.id)).size;
+  const base = `${creatives} creative${creatives === 1 ? "" : "s"}`;
+  return assets.length === creatives ? base : `${base} (${assets.length} analyses)`;
 }

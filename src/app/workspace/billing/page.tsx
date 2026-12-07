@@ -6,6 +6,7 @@ import { getActiveOrg } from "@/lib/signal/org";
 import { getAllowance } from "@/lib/signal/usage";
 import { PLAN_ANALYSIS_LIMIT, PLAN_WORKSPACE_LIMIT } from "@/lib/signal/plans";
 import { allowedReportModes, PLAN_ENTITLEMENTS } from "@/lib/signal/entitlements";
+import { getOrgEntitlements } from "@/lib/signal/entitlements-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { UsageMeter } from "@/components/app/usage-meter";
 import { ORG_PLANS, PLAN_LABEL, REPORT_MODES } from "@/app/signal/report-branding";
@@ -28,7 +29,10 @@ export default async function BillingPage() {
   const email = user?.email ?? "";
   const billedTo = getDisplayName(user);
   const active = await getActiveOrg();
-  const allowance = active ? await getAllowance(createAdminClient(), active.org.id).catch(() => null) : null;
+  const [allowance, accountEntitlements] = await Promise.all([
+    active ? getAllowance(createAdminClient(), active.org.id).catch(() => null) : Promise.resolve(null),
+    active ? getOrgEntitlements(active.org.id).catch(() => null) : Promise.resolve(null),
+  ]);
 
   return (
     <AppMain>
@@ -53,8 +57,16 @@ export default async function BillingPage() {
                       {PLAN_LABEL[allowance.plan]}
                     </span>
                   </div>
-                  <Chip variant="white">{allowance.unlimited ? "Unlimited analyses" : `${allowance.limit} analyses a month`}</Chip>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    {accountEntitlements?.overridden && <Chip variant="ink">Custom arrangement</Chip>}
+                    <Chip variant="white">{allowance.unlimited ? "Unlimited analyses" : `${allowance.limit.toLocaleString("en-AU")} analyses a month`}</Chip>
+                  </div>
                 </div>
+                {accountEntitlements?.overridden && (
+                  <p style={{ margin: 0, fontSize: 14, color: "#46443f", lineHeight: 1.5 }}>
+                    This account has a custom arrangement that differs from the {PLAN_LABEL[allowance.plan]} plan&rsquo;s standard inclusions, so some features and limits below won&rsquo;t match the plan list.
+                  </p>
+                )}
                 <p style={{ margin: 0, fontSize: 15, color: "#46443f" }}>
                   Your plan is set by Creos Labs. Self-serve payment isn’t switched on yet, and nothing is charged. <a href="mailto:hello@creos-labs.com?subject=Signal%20plan" style={{ fontWeight: 600 }}>Talk to us</a> to change plan or raise a limit.
                 </p>

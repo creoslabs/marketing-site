@@ -14,9 +14,9 @@ import { UpgradeCard } from "../../upgrade-card";
 import { ReportHeader, ScoreCard, TopFixCard, formatTime, type TopFix, type VersionLink } from "./report-parts";
 import { ExecutiveSummary, PlatformOverview, StrategicSection, TechnicalSection } from "./report-assessment";
 import { CategoryOverview, FindingsList, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, type FindingRow, type TabId } from "./report-tab-content";
-import { buildRecommendations, technicalSummary } from "../../presentation";
+import { buildRecommendations, countChips, reportCounts } from "../../presentation";
 import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
-import { AppMain, Card, Mono, appStyles as s, cx } from "@/components/app/ui";
+import { Button, AppMain, Card, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { Icon } from "@/components/app/icons";
 import { Segmented } from "@/components/app/controls";
 
@@ -158,7 +158,7 @@ export function VideoReport({
 
   const recs = useMemo(
     () => {
-      const all = buildRecommendations({ assessment: assessments[0], topFix, fixPlan, format: "video", frameTimes: (frames ?? []).map((f) => f.t), durationSeconds });
+      const all = buildRecommendations({ assessment: assessments[0], assessments, topFix, fixPlan, format: "video", frameTimes: (frames ?? []).map((f) => f.t), durationSeconds });
       // Brand sees the highest-impact recommendation, in full; the detailed brief is Agency.
       return access.detailedBriefs ? all : all.slice(0, 1);
     },
@@ -168,12 +168,8 @@ export function VideoReport({
 
   const displayScore = useCountUp(activeScore);
   const revealed = useRevealed();
-  const tech = technicalSummary(active);
-  const chips = [
-    { text: `${recs.length} priority change${recs.length === 1 ? "" : "s"}` },
-    { text: `${tech.failed} confirmed technical issue${tech.failed === 1 ? "" : "s"}`, tone: tech.failed > 0 ? ("fail" as const) : undefined },
-    ...(tech.unverified > 0 ? [{ text: `${tech.unverified} unable to verify` }] : []),
-  ];
+  // One set of counts, from the primary placement's assessment and the revision brief.
+  const chips = countChips(reportCounts(assessments[0], recs, recStatus));
 
   const playerWidth = (() => {
     // The preview takes the file's own shape: a 16:9 video is drawn 16:9.
@@ -216,20 +212,79 @@ export function VideoReport({
         </button>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <div style={{ display: "flex", gap: 3 }}>
+        {/* One keyboard-operable slider for the whole strip. The marks are decoration:
+            they were once a button each, which made a 60-second video 61 tab stops. */}
+        <div
+          role="slider"
+          tabIndex={0}
+          aria-label="Video timeline"
+          aria-orientation="horizontal"
+          aria-valuemin={0}
+          aria-valuemax={duration}
+          aria-valuenow={t}
+          aria-valuetext={`${formatTime(t)} of ${formatTime(duration)}. ${moment(t)}`}
+          onKeyDown={(e) => {
+            const flagged = rows.filter((f) => f.failure).map((f) => Math.round(f.t)).sort((x, y) => x - y);
+            const step = e.shiftKey ? 5 : 1;
+            let next: number | null = null;
+            if (e.key === "ArrowRight" || e.key === "ArrowUp") next = t + step;
+            else if (e.key === "ArrowLeft" || e.key === "ArrowDown") next = t - step;
+            else if (e.key === "Home") next = 0;
+            else if (e.key === "End") next = duration;
+            else if (e.key === "PageDown" || e.key === "]") next = flagged.find((x) => x > t) ?? null;
+            else if (e.key === "PageUp" || e.key === "[") next = [...flagged].reverse().find((x) => x < t) ?? null;
+            if (next === null) return;
+            e.preventDefault();
+            setT(Math.max(0, Math.min(duration, next)));
+          }}
+          onPointerDown={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const at = (clientX: number) => Math.max(0, Math.min(duration, Math.round(((clientX - rect.left) / rect.width) * duration)));
+            setT(at(e.clientX));
+            const move = (ev: PointerEvent) => setT(at(ev.clientX));
+            const up = () => {
+              window.removeEventListener("pointermove", move);
+              window.removeEventListener("pointerup", up);
+            };
+            window.addEventListener("pointermove", move);
+            window.addEventListener("pointerup", up);
+          }}
+          style={{ position: "relative", display: "flex", gap: 3, touchAction: "none", cursor: "pointer", borderRadius: 6, padding: 2 }}
+          className={s.scrubber}
+        >
           {Array.from({ length: duration + 1 }, (_, i) => i).map((second) => {
             const state = tickState(second, rows);
             return (
-              <button
+              <span
                 key={second}
-                type="button"
-                aria-label={`Jump to ${formatTime(second)}`}
-                aria-current={second === t ? "true" : undefined}
-                onClick={() => setT(second)}
-                style={{ flex: 1, height: 26, border: "none", borderRadius: 4, background: TICK_COLOR[state], opacity: state === "neutral" ? 1 : 0.85, cursor: "pointer", boxShadow: second === t ? "0 0 0 2px var(--ws-accent)" : "none", padding: 0 }}
+                aria-hidden="true"
+                style={{ flex: 1, height: 26, borderRadius: 4, background: TICK_COLOR[state], opacity: state === "neutral" ? 1 : 0.85, boxShadow: second === t ? "0 0 0 2px var(--ws-accent)" : "none" }}
               />
             );
           })}
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              const prev = [...rows].filter((f) => f.failure && Math.round(f.t) < t).sort((x, y) => y.t - x.t)[0];
+              if (prev) setT(Math.round(prev.t));
+            }}
+          >
+            Previous flagged
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              const next = [...rows].filter((f) => f.failure && Math.round(f.t) > t).sort((x, y) => x.t - y.t)[0];
+              if (next) setT(Math.round(next.t));
+            }}
+          >
+            Next flagged
+          </Button>
+          <span style={{ fontSize: 11, color: "var(--ws-ink-45)" }}>Arrow keys step by a second, Shift by five, Page Up and Page Down jump between flagged moments.</span>
         </div>
         <div style={{ display: "flex", gap: 12, fontSize: 11, color: "var(--ws-ink-45)", flexWrap: "wrap" }}>
           <span><span style={{ color: "var(--ws-grey)" }}>■</span> Strength</span>
@@ -237,6 +292,9 @@ export function VideoReport({
           <span><span style={{ color: "var(--ws-warn)" }}>■</span> To improve</span>
         </div>
       </div>
+      <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
+        You are stepping through {frames?.length ?? 0} stored sample frames, not playing the original video, which isn&rsquo;t kept after analysis.
+      </span>
       <Card style={{ padding: "12px 14px", gap: 4, borderRadius: "var(--ws-radius)" }}>
         <Mono style={{ fontSize: 10, color: "var(--ws-accent)" }}>At {formatTime(t)}</Mono>
         <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
@@ -245,6 +303,14 @@ export function VideoReport({
       </Card>
     </div>
   );
+
+  // What is flagged at a given second, for the timeline's spoken value.
+  function moment(second: number): string {
+    const near = rows.filter((f) => Math.abs(f.t - second) <= 1);
+    if (near.length === 0) return "Nothing flagged here.";
+    const bad = near.filter((f) => f.failure).length;
+    return bad > 0 ? `${bad} thing${bad === 1 ? "" : "s"} to improve here.` : `${near.length} strength${near.length === 1 ? "" : "s"} here.`;
+  }
 
   const platformPicker =
     asset.platforms.length > 1 ? (

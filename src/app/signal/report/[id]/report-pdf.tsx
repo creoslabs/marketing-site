@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { explainRequestError, fetchWithTimeout, readJson, serverMessage } from "@/lib/request";
 import { useToast } from "@/components/ws-toast";
 import { Button, Mono, appStyles as s } from "@/components/app/ui";
 import { Modal } from "@/components/app/modal";
@@ -37,14 +38,14 @@ export function ExportPdfButton({ assetId, filename, options }: { assetId: strin
   async function handleExport() {
     setBusy(true);
     try {
-      const res = await fetch("/api/signal/report-pdf", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ assetId, mode, notes: notes.trim() || null, reportType, theme, includeEvidence }),
-      });
+      const res = await fetchWithTimeout(
+        "/api/signal/report-pdf",
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ assetId, mode, notes: notes.trim() || null, reportType, theme, includeEvidence }) },
+        90_000
+      );
       if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        throw new Error(body?.error ?? "Could not generate the PDF.");
+        const body = await readJson<{ error?: string }>(res);
+        throw new Error(serverMessage(body, res, "Couldn't generate the PDF. Try again, or export the client report, which is quicker."));
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -57,7 +58,7 @@ export function ExportPdfButton({ assetId, filename, options }: { assetId: strin
       URL.revokeObjectURL(url);
       setOpen(false);
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Couldn't generate the PDF.", "error");
+      toast(explainRequestError(err, "generate the PDF"), "error");
     } finally {
       setBusy(false);
     }

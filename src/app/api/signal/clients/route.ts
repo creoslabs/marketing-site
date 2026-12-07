@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { track } from "@/lib/analytics";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getWorkspaceAllowance } from "@/lib/signal/usage";
 import { requireOrg } from "@/lib/signal/org";
@@ -34,5 +35,6 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+  track({ event: "workspace_created", userId: ctx.user.id, orgId: ctx.org.id, email: ctx.user.email ?? null, properties: { workspaces: room.used + 1 }, dedupe: [data.id] });
   return NextResponse.json({ client: { id: data.id, name: data.name, assetCount: 0 } });
 }

@@ -103,10 +103,18 @@ export type WorkspaceAllowance = { plan: OrgPlan; used: number; limit: number | 
 export async function getWorkspaceAllowance(admin: Db, orgId: string): Promise<WorkspaceAllowance> {
   const [{ plan, entitlements }, { count, error }] = await Promise.all([
     loadOrgEntitlements(admin, orgId),
-    admin.from("signal_clients").select("id", { count: "exact", head: true }).eq("org_id", orgId),
+    activeWorkspaceCount(admin, orgId),
   ]);
   const used = count ?? 0;
   if (error) return { plan, used, limit: null, canAdd: true };
   const limit = entitlements.workspaces;
   return { plan, used, limit, canAdd: limit === null || used < limit };
+}
+
+// Active workspaces only: an archived one no longer counts against the plan. Before
+// migration 0031 there is no archive column, so every workspace is counted.
+async function activeWorkspaceCount(admin: Db, orgId: string) {
+  const active = await admin.from("signal_clients").select("id", { count: "exact", head: true }).eq("org_id", orgId).is("archived_at", null);
+  if (!active.error) return active;
+  return admin.from("signal_clients").select("id", { count: "exact", head: true }).eq("org_id", orgId);
 }

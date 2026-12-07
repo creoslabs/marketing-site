@@ -5,6 +5,8 @@ import { SignalChrome, type ScopeData } from "./signal-chrome";
 import { getActiveOrg, getMemberships } from "@/lib/signal/org";
 import { getClients } from "./live-data";
 import { getClientScope } from "@/lib/signal/scope";
+import { can } from "@/lib/signal/roles";
+import { getOrgEntitlements } from "@/lib/signal/entitlements-server";
 import { WsUIProvider } from "@/components/ws-ui-provider";
 
 function deriveInitials(name: string) {
@@ -42,10 +44,13 @@ export default async function SignalLayout({ children }: { children: React.React
       }
     : null;
 
+  // The portfolio overview is for owners and admins of an account that includes it.
+  const showOverview = org && can.manageTeam(org.role) ? (await getOrgEntitlements(org.org.id)).entitlements.portfolioIntelligence : false;
+
   return (
     <div className="ws">
       <WsUIProvider>
-        <SignalChrome name={name} email={email} initials={initials} scope={scopeData} showOutlier={outlierVisible(email)} />
+        <SignalChrome name={name} email={email} initials={initials} scope={scopeData} showOutlier={outlierVisible(email)} showOverview={showOverview} />
         {children}
       </WsUIProvider>
     </div>

@@ -371,11 +371,12 @@ export function InviteCard({ myRole, pending: initialPending }: { myRole: Role; 
 // Clients
 // ---------------------------------------------------------------------
 
-export function ClientsCard({ clients: initial, role, limit }: { clients: SignalClient[]; role: Role; limit: number | null }) {
+export function ClientsCard({ clients: initial, archived: initialArchived, role, limit }: { clients: SignalClient[]; archived: SignalClient[]; role: Role; limit: number | null }) {
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
   const [clients, setClients] = useState(initial);
+  const [archived, setArchived] = useState(initialArchived);
   const [newName, setNewName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
@@ -406,6 +407,31 @@ export function ClientsCard({ clients: initial, role, limit }: { clients: Signal
     if (!ok) return toast(errorText(data, "Couldn't rename that workspace."), "error");
     setClients((prev) => prev.map((c) => (c.id === id ? { ...c, name } : c)).sort((a, b) => a.name.localeCompare(b.name)));
     setEditing(null);
+    router.refresh();
+  }
+
+  // Archiving is the everyday way to retire a client: nothing is deleted, the
+  // workspace leaves the switcher and the plan's count, and it can be restored.
+  async function archive(client: SignalClient) {
+    const ok = await confirm({
+      title: `Archive ${client.name}?`,
+      description: `It leaves your workspace list and stops counting towards your plan. Its ${client.assetCount} creative${client.assetCount === 1 ? "" : "s"}, reports and history are kept, and you can restore it at any time.`,
+      confirmLabel: "Archive workspace",
+    });
+    if (!ok) return;
+    const result = await call(`/api/signal/clients/${client.id}`, "PATCH", { archived: true });
+    if (!result.ok) return toast(errorText(result.data, "Couldn't archive that workspace."), "error");
+    setClients((prev) => prev.filter((c) => c.id !== client.id));
+    setArchived((prev) => [...prev, client].sort((a, b) => a.name.localeCompare(b.name)));
+    router.refresh();
+  }
+
+  async function restore(client: SignalClient) {
+    const result = await call(`/api/signal/clients/${client.id}`, "PATCH", { archived: false });
+    if (!result.ok) return toast(errorText(result.data, "Couldn't restore that workspace."), "error");
+    setArchived((prev) => prev.filter((c) => c.id !== client.id));
+    setClients((prev) => [...prev, client].sort((a, b) => a.name.localeCompare(b.name)));
+    toast(`${client.name} is back in your workspaces.`, "success");
     router.refresh();
   }
 
@@ -479,7 +505,12 @@ export function ClientsCard({ clients: initial, role, limit }: { clients: Signal
                   Rename
                 </Button>
               )}
-              {can.deleteAnything(role) && (
+              {canManage && (
+                <Button variant="link" size="sm" onClick={() => archive(c)}>
+                  Archive
+                </Button>
+              )}
+              {can.deleteAnything(role) && c.assetCount === 0 && (
                 <Button variant="linkDanger" size="sm" onClick={() => remove(c)}>
                   Delete
                 </Button>
@@ -515,6 +546,24 @@ export function ClientsCard({ clients: initial, role, limit }: { clients: Signal
             Add client
           </Button>
         </span>
+      )}
+      {archived.length > 0 && (
+        <details style={{ paddingTop: 10, borderTop: "1px solid var(--ws-hairline)" }}>
+          <summary style={{ cursor: "pointer", fontSize: 13, color: "var(--ws-ink-60)" }}>Archived · {archived.length}</summary>
+          {archived.map((c) => (
+            <div key={c.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, padding: "10px 0" }}>
+              <span style={{ flex: "1 1 200px", fontSize: 14, color: "var(--ws-ink-60)" }}>{c.name}</span>
+              <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>
+                {c.assetCount} asset{c.assetCount === 1 ? "" : "s"} kept
+              </span>
+              {canManage && (
+                <Button variant="link" size="sm" onClick={() => restore(c)}>
+                  Restore
+                </Button>
+              )}
+            </div>
+          ))}
+        </details>
       )}
     </Card>
   );

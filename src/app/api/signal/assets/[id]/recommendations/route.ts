@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { track } from "@/lib/analytics";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOrg } from "@/lib/signal/org";
 import { isRecStatus } from "@/app/signal/presentation";
@@ -34,5 +35,6 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/signal/ass
 
   const { error: updateError } = await admin.from("signal_assets").update({ recommendation_status: next }).eq("id", id);
   if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 });
+  if (body.status === "resolved") track({ event: "recommendation_resolved", userId: auth.user.id, orgId: auth.org?.id ?? null, email: auth.user.email ?? null, properties: { surface: "report" }, dedupe: [id, recId, auth.user.id] });
   return NextResponse.json({ ok: true, status: next });
 }

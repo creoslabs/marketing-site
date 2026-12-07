@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
+import { getWorkspaceAllowance } from "@/lib/signal/usage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOrg } from "@/lib/signal/org";
 import { can } from "@/lib/signal/roles";
 import { cleanName, MAX_CLIENT_NAME } from "@/app/signal/data";
 
-// Renames a client.
+// Renames a client, or archives or restores it. Archiving keeps everything in the
+// workspace and takes it out of the switcher and off the plan's count.
 export async function PATCH(request: Request, ctx: RouteContext<"/api/signal/clients/[id]">) {
   const auth = await requireOrg("member");
   if (!auth.ok) return auth.response;
@@ -13,6 +15,29 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/signal/cli
 
   const { id } = await ctx.params;
   const body = await request.json().catch(() => null);
+
+  if (typeof body?.archived === "boolean") {
+    const db = createAdminClient();
+    if (body.archived === false) {
+      // Restoring brings it back against the plan's workspace limit.
+      const room = await getWorkspaceAllowance(db, auth.org.id);
+      if (!room.canAdd) return NextResponse.json({ error: `Your plan includes ${room.limit} brand workspace${room.limit === 1 ? "" : "s"}, and all of them are in use. Archive another first.`, limit: true }, { status: 403 });
+    }
+    const { data: updated, error: archiveError } = await db
+      .from("signal_clients")
+      .update({ archived_at: body.archived ? new Date().toISOString() : null })
+      .eq("id", id)
+      .eq("org_id", auth.org.id)
+      .select("id")
+      .maybeSingle();
+    if (archiveError) {
+      const missing = /archived_at/i.test(archiveError.message);
+      return NextResponse.json({ error: missing ? "Archiving needs the latest database migration (0031)." : archiveError.message }, { status: missing ? 409 : 500 });
+    }
+    if (!updated) return NextResponse.json({ error: "Client not found." }, { status: 404 });
+    return NextResponse.json({ ok: true, archived: body.archived });
+  }
+
   const name = cleanName(body?.name, MAX_CLIENT_NAME);
   if (!name) return NextResponse.json({ error: "Give the client a name." }, { status: 400 });
 

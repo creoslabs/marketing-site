@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { track } from "@/lib/analytics";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getDisplayName } from "@/lib/supabase/data";
 import { requireOrg } from "@/lib/signal/org";
@@ -47,5 +48,6 @@ export async function POST(request: Request) {
 
   const link = inviteLink(token);
   const emailSent = await sendInviteEmail({ to: email, link, orgName: auth.org.name, inviterName: getDisplayName(auth.user), role });
+  track({ event: "team_member_invited", userId: auth.user.id, orgId: auth.org.id, email: auth.user.email ?? null, properties: { role }, dedupe: [id] });
   return NextResponse.json({ invite: { id, email, role, expiresAt, link }, emailSent });
 }

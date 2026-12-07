@@ -1,4 +1,5 @@
 import { CATEGORIES, PROVENANCE_LABEL, OBJECTIVE_WEIGHTS, type Objective, type StrategicStatus } from "@/app/signal/methodology";
+import { countChips } from "@/app/signal/presentation";
 import { categoryLabel, displayName, STRAT_WORD, timestampLabel } from "@/app/signal/presentation";
 import { PRACTICES_READ_ON, practicesFor } from "@/app/signal/practices";
 import { unbrand } from "@/app/signal/report-branding";
@@ -105,7 +106,7 @@ function cover(m: ReportModel): string {
     <div class="top-main">
       <div class="score-row">${ring(e.readiness)}<div><div class="tier">${esc(e.tier)}</div><div class="muted small">Creative readiness · out of 100</div></div></div>
       <p class="assessment">${esc(e.assessment)}</p>
-      <div class="counts">${pill(`${m.recs.length} priority change${m.recs.length === 1 ? "" : "s"}`, "warn")}${pill(`${e.criticalIssues} confirmed technical issue${e.criticalIssues === 1 ? "" : "s"}`, e.criticalIssues > 0 ? "bad" : "good")}${e.unverified > 0 ? pill(`${e.unverified} unable to verify`, "neutral") : ""}</div>
+      <div class="counts">${countChips(m.counts).map((c) => pill(c.text, c.tone === "fail" ? "bad" : c.text.includes("editing task") ? "warn" : "neutral")).join("")}</div>
     </div>
   </section>
   <section class="cols avoid"><div><div class="label">What&rsquo;s working</div>${list(e.strengths, "Nothing stands out yet.")}</div><div><div class="label">Priority improvements</div>${list(e.priorities, "No improvements needed.")}</div></section>
@@ -138,7 +139,7 @@ function revisionPlan(m: ReportModel): string {
   const cta = m.showCta && m.ctaLines.length > 0 ? `<div class="label keep">Calls to action to test</div><p>${quote(m.ctaLines)}</p>` : "";
   return `<section>
   <h2>Creative revision plan</h2>
-  <p class="muted small avoid">${m.recs.length} change${m.recs.length === 1 ? "" : "s"}, most important first.${m.resolvedCount > 0 ? ` ${m.resolvedCount} already resolved or dismissed.` : ""}${m.estimate ? ` Estimated readiness ${esc(m.estimate.from)} → about ${esc(m.estimate.to)} if all are completed (an estimate, not a revised score or a prediction of results).` : ""}</p>
+  <p class="muted small avoid">${m.recs.length} editing task${m.recs.length === 1 ? "" : "s"}, most important first.${m.resolvedCount > 0 ? ` ${m.resolvedCount} already resolved or dismissed.` : ""}${m.estimate ? ` Estimated readiness ${esc(m.estimate.from)} → about ${esc(m.estimate.to)} if all are completed (an estimate, not a revised score or a prediction of results).` : ""}</p>
   ${m.recs.map((r, i) => recBlock(r, i)).join("")}
   ${hook}${cta}
 </section>`;

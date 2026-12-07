@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { explainRequestError, fetchWithTimeout, readJson, serverMessage } from "@/lib/request";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -226,26 +227,48 @@ export async function analyzeOne(
   const format = file.type.startsWith("video/") ? "video" : "static";
   onStage?.("uploading");
 
-  const urlRes = await fetch("/api/signal/upload-url", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ filename: file.name }),
-  });
-  const urlData = await urlRes.json();
-  if (!urlRes.ok) throw new Error(urlData.error ?? "Could not start the upload.");
+  try {
+    return await analyzeSteps(file, format, revisionOf, platforms, grouping, onStage);
+  } catch (err) {
+    // Whatever went wrong, say it in words and say what to do next.
+    throw new Error(explainRequestError(err, "analyse this file"));
+  }
+}
+
+async function analyzeSteps(
+  file: File,
+  format: "video" | "static",
+  revisionOf: string | undefined,
+  platforms: Platform[],
+  grouping: { clientId?: string | null; campaign?: string | null; objective?: Objective | null },
+  onStage?: (stage: "uploading" | "analysing") => void
+): Promise<{ assetId: string; score: number; counts: { pass: number; partial: number; fail: number } }> {
+  const urlRes = await fetchWithTimeout(
+    "/api/signal/upload-url",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filename: file.name }) },
+    30_000
+  );
+  const urlData = await readJson<{ error?: string; path: string; token: string }>(urlRes);
+  if (!urlRes.ok || !urlData) throw new Error(serverMessage(urlData, urlRes, "Couldn't start the upload."));
 
   const supabase = createClient();
   const { error: uploadError } = await supabase.storage.from("signal-assets").uploadToSignedUrl(urlData.path, urlData.token, file);
   if (uploadError) throw uploadError;
 
   onStage?.("analysing");
-  const analyzeRes = await fetch("/api/signal/analyze", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ path: urlData.path, filename: file.name, format, revisionOf, platforms, clientId: grouping.clientId ?? null, campaign: grouping.campaign ?? null, objective: grouping.objective ?? null }),
-  });
-  const analyzeData = await analyzeRes.json();
-  if (!analyzeRes.ok) throw new Error(analyzeData.error ?? "Analysis failed.");
+  // An analysis can legitimately take a couple of minutes. It still gets a ceiling,
+  // so a stalled request ends with a clear message instead of an endless spinner.
+  const analyzeRes = await fetchWithTimeout(
+    "/api/signal/analyze",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: urlData.path, filename: file.name, format, revisionOf, platforms, clientId: grouping.clientId ?? null, campaign: grouping.campaign ?? null, objective: grouping.objective ?? null }),
+    },
+    330_000
+  );
+  const analyzeData = await readJson<{ error?: string; assetId: string; score: number; counts: { pass: number; partial: number; fail: number } }>(analyzeRes);
+  if (!analyzeRes.ok || !analyzeData) throw new Error(serverMessage(analyzeData, analyzeRes, "The analysis didn't complete. Your file was uploaded safely; try again."));
 
   return { assetId: analyzeData.assetId, score: analyzeData.score, counts: analyzeData.counts };
 }
@@ -503,10 +526,11 @@ export function AnalyzeDropzone({
             style={{
               border: `1.5px dashed ${dragOver ? "var(--ws-accent)" : "var(--ws-hairline-strong)"}`,
               borderRadius: "var(--ws-radius)",
-              // Empty, it fills the column: a big, obvious place to drop.
-              flex: empty ? 1 : "none",
-              minHeight: empty ? 380 : undefined,
-              padding: empty ? "40px 28px" : "20px 24px",
+              // Empty, it is a clear place to drop without stretching to match the
+              // (much taller) settings column beside it.
+              flex: "none",
+              minHeight: empty ? 260 : undefined,
+              padding: empty ? "32px 28px" : "20px 24px",
               display: "flex",
               flexDirection: empty ? "column" : "row",
               alignItems: "center",
@@ -612,6 +636,28 @@ export function AnalyzeDropzone({
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{singleTargets.map((t) => placementChip(t.p, t.text))}</div>
                 </div>
               </div>
+ {platforms.length > 1 && (
+                // The first placement in the list is the primary one. Presets pick an arbitrary
+                // order, so the person chooses it here rather than inheriting whichever is first.
+                <label style={{ display: "flex", flexDirection: "column", gap: 6, maxWidth: 360, marginTop: 4 }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ws-ink-60)" }}>Primary placement</span>
+                  <select
+                    className={s.input}
+                    value={platforms[0]}
+                    disabled={running}
+                    onChange={(e) => setPlatforms((prev) => [e.target.value as Platform, ...prev.filter((x) => x !== e.target.value)])}
+                  >
+                    {platforms.map((p) => (
+                      <option key={p} value={p}>
+                        {PLATFORM_LABEL[p]}
+                      </option>
+                    ))}
+                  </select>
+                  <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
+                    The primary placement&rsquo;s result is the headline readiness score on the report and in the library. Every selected placement is still assessed.
+                  </span>
+                </label>
+              )}
               {shapeNotes.length > 0 && (
                 <div role="note" style={{ display: "flex", gap: 10, padding: "10px 12px", borderRadius: "var(--ws-radius-sm)", background: "var(--ws-amber-tint)", color: "var(--ws-ink)", fontSize: 13, lineHeight: 1.45 }}>
                   <Icon name="alert" size={16} style={{ color: "var(--ws-amber)", marginTop: 2 }} />

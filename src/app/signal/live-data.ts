@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveOrg } from "@/lib/signal/org";
 import { FULL_ACCESS, gateAssetDetail, type AccessFlags } from "@/lib/signal/entitlements";
-import { getOrgEntitlements } from "@/lib/signal/entitlements-server";
+import { getOrgEntitlements, type OrgEntitlements } from "@/lib/signal/entitlements-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatClock } from "./format";
 import { assess, buildExecSummary, hasEnoughPeers, isObjective, LEGACY_METHODOLOGY_VERSION, type Assessment, type ExecSummary, type Objective } from "./methodology";
@@ -89,6 +89,7 @@ type LibraryRow = {
   objective?: string | null;
   methodology_version?: string | null;
   revision_of?: string | null;
+  content_hash?: string | null;
 };
 
 // Which workspace and (optionally) client a query is limited to. `orgId` is
@@ -119,7 +120,8 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
   };
   // Newer columns arrive with later migrations; each query falls back to the
   // ones before it, so an older database still loads.
-  let { data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version`);
+  let { data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash`);
+  if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version`));
   if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of`));
   if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign`));
   if (error) ({ data, error } = await build(LIBRARY_COLUMNS));
@@ -194,6 +196,7 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
     objective: isObjective(row.objective) ? row.objective : null,
     methodologyVersion: row.methodology_version ?? LEGACY_METHODOLOGY_VERSION,
     revisionOf: row.revision_of ?? null,
+    contentHash: row.content_hash ?? null,
     criteria: [],
     assetUrl:
       row.format === "video" ? previewUrlByAssetId.get(row.id) ?? null : urlByStaticPath.get(row.storage_path) ?? null,
@@ -311,21 +314,25 @@ type DbClient = SupabaseClient<any>;
 // trail and neighbouring versions: useful to the team, not something to show a
 // client.
 async function loadAssetDetail(supabase: DbClient, id: string, options: { history: boolean }): Promise<AssetDetail | null> {
-  const detail = await loadRawAssetDetail(supabase, id, options);
+  // The account's entitlements are read as soon as the asset is known, in parallel
+  // with the report's other queries, so gating adds no round trip of its own.
+  let entitlements: Promise<OrgEntitlements> | null = null;
+  const detail = await loadRawAssetDetail(supabase, id, options, (orgId) => {
+    if (orgId) entitlements = getOrgEntitlements(orgId);
+  });
   if (!detail) return null;
   // Every route to a report comes through here: the signed-in page, the PDF and
   // the public share link. Gating once, at the source, means none of them can
   // hand out more than the owning account's plan includes.
-  const { data: owner } = await supabase.from("signal_assets").select("org_id").eq("id", id).maybeSingle();
-  const orgId = (owner?.org_id as string | null | undefined) ?? null;
-  if (!orgId) return gateAssetDetail(detail, FULL_ACCESS);
-  const { plan, entitlements } = await getOrgEntitlements(orgId);
-  return gateAssetDetail(detail, entitlements, plan);
+  if (!entitlements) return gateAssetDetail(detail, FULL_ACCESS);
+  const resolved = await (entitlements as Promise<OrgEntitlements>);
+  return gateAssetDetail(detail, resolved.entitlements, resolved.plan);
 }
 
-async function loadRawAssetDetail(supabase: DbClient, id: string, options: { history: boolean }): Promise<Omit<AssetDetail, "access"> | null> {
+async function loadRawAssetDetail(supabase: DbClient, id: string, options: { history: boolean }, onOwner?: (orgId: string | null) => void): Promise<Omit<AssetDetail, "access"> | null> {
   const { data: assetRow } = await supabase.from("signal_assets").select("*").eq("id", id).eq("status", "done").single();
   if (!assetRow) return null;
+  onOwner?.((assetRow.org_id as string | null | undefined) ?? null);
 
   const isVideo = assetRow.format === "video";
 
@@ -438,7 +445,14 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
   // stored criteria and the measured file. Re-derived on every read, so assets
   // analysed under earlier rules get the same separation as new ones.
   const objective: Objective = asset.objective ?? "general";
-  const measured = { width: asset.width, height: asset.height, durationSeconds: asset.durationSeconds };
+  // How the sound was measured, when the analysis recorded it (newer analyses do).
+  const audioStatus = assetRow.analysis_meta?.audio?.status;
+  const measured = {
+    width: asset.width,
+    height: asset.height,
+    durationSeconds: asset.durationSeconds,
+    audio: audioStatus === "detected" || audioStatus === "silent" || audioStatus === "no_track" || audioStatus === "unavailable" ? (audioStatus as "detected" | "silent" | "no_track" | "unavailable") : null,
+  };
   const assessments: Assessment[] = [
     assess({ platform: asset.platforms[0], format: asset.format, objective, criteria, ...measured }),
     ...platformScores
@@ -711,8 +725,15 @@ export const getClients = cache(async (): Promise<SignalClient[]> => {
   const orgId = await activeOrgId();
   if (!orgId) return [];
   const supabase = await createClient();
+  // Archived workspaces are hidden here. Before migration 0031 there is no archive
+  // column, so the plain read is used and every workspace is active.
+  const listClients = async () => {
+    const active = await supabase.from("signal_clients").select("id, name").eq("org_id", orgId).is("archived_at", null).order("name").returns<{ id: string; name: string }[]>();
+    if (!active.error) return active;
+    return supabase.from("signal_clients").select("id, name").eq("org_id", orgId).order("name").returns<{ id: string; name: string }[]>();
+  };
   const [{ data: clients, error }, { data: assetRows }] = await Promise.all([
-    supabase.from("signal_clients").select("id, name").eq("org_id", orgId).order("name").returns<{ id: string; name: string }[]>(),
+    listClients(),
     supabase.from("signal_assets").select("client_id").eq("org_id", orgId).eq("status", "done").not("client_id", "is", null).returns<{ client_id: string }[]>(),
   ]);
   if (error || !clients) return [];
@@ -745,4 +766,19 @@ export const getCampaigns = cache(async (): Promise<string[]> => {
   const { data, error } = await supabase.from("signal_assets").select("campaign").eq("org_id", orgId).not("campaign", "is", null).returns<{ campaign: string }[]>();
   if (error || !data) return [];
   return [...new Set(data.map((r) => r.campaign))].sort((a, b) => a.localeCompare(b));
+});
+
+// Workspaces that have been archived: out of the switcher and off the plan's count, but
+// with everything in them kept so they can be restored.
+export const getArchivedClients = cache(async (): Promise<SignalClient[]> => {
+  if (!isSupabaseConfigured()) return [];
+  const orgId = await activeOrgId();
+  if (!orgId) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("signal_clients").select("id, name").eq("org_id", orgId).not("archived_at", "is", null).order("name").returns<{ id: string; name: string }[]>();
+  if (error || !data) return [];
+  const { data: assetRows } = await supabase.from("signal_assets").select("client_id").eq("org_id", orgId).eq("status", "done").in("client_id", data.map((c) => c.id)).returns<{ client_id: string }[]>();
+  const counts = new Map<string, number>();
+  for (const row of assetRows ?? []) counts.set(row.client_id, (counts.get(row.client_id) ?? 0) + 1);
+  return data.map((c) => ({ id: c.id, name: c.name, assetCount: counts.get(c.id) ?? 0 }));
 });

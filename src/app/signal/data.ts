@@ -152,6 +152,8 @@ export type Asset = {
   methodologyVersion?: string;
   // The asset this one revises, when it is a revision.
   revisionOf?: string | null;
+  // The file's content hash, shared by every analysis of the same file.
+  contentHash?: string | null;
   issuePill?: string;
   criteria: Criterion[];
   assetUrl?: string | null;

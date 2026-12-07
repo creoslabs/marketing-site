@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { describeAudioEvidence, type AudioEvidence } from "./criteria";
 import { requireServerKey } from "@/lib/server-keys";
 import { formatClock } from "@/app/signal/format";
 import { BEAT_NAMES, type Beat, type Criterion, type FixPlan, type MomentumPoint, type StaticFinding, type VideoFinding } from "@/app/signal/data";
@@ -77,7 +78,7 @@ const STATIC_TIER: Record<string, 1 | 2> = {
 
 // Bump when the prompt or tool schema changes in a way that alters results:
 // it invalidates cached analyses so a changed prompt is never served stale.
-export const PROMPT_VERSION = "2";
+export const PROMPT_VERSION = "3";
 export const AI_VERSION = `${MODEL}/p${PROMPT_VERSION}`;
 
 export type TopFixResult = {
@@ -365,6 +366,13 @@ function cleanTopFix(raw: TopFixResult, frameTimes?: Set<number>): TopFixResult 
 
 // Everything the model contributes to a video analysis. Plain data, so it can
 // be cached against the file's content hash and reused without a second call.
+export type ModelTokens = { input: number; output: number };
+
+const tokensOf = (message: { usage?: { input_tokens?: number; output_tokens?: number } }): ModelTokens => ({
+  input: message.usage?.input_tokens ?? 0,
+  output: message.usage?.output_tokens ?? 0,
+});
+
 export type JudgedVideo = {
   criteria: Criterion[];
   findings: VideoFinding[];
@@ -375,6 +383,8 @@ export type JudgedVideo = {
   beats: Beat[];
   momentum: MomentumPoint[];
   fixPlan: FixPlan;
+  // What the model call used. Recorded with the analysis so cost is a measurement.
+  tokens?: ModelTokens;
 };
 
 export type JudgedStatic = {
@@ -384,7 +394,18 @@ export type JudgedStatic = {
   assessment: string;
   safeZoneMeasurement: SafeZoneMeasurement;
   fixPlan: FixPlan;
+  tokens?: ModelTokens;
 };
+
+// What the model may and may not assume. The campaign's purpose is not given to
+// it, so it must not decide one; advice that depends on intent is conditional.
+const GROUNDING_RULES =
+  "You are not told this ad's campaign objective, audience, brand requirements or product claims, so do not assume them. " +
+  "Never invent a product claim, a customer quote, an offer, a brand requirement or a campaign goal. A testimonial, " +
+  "tutorial or brand film is not a recruitment, lead-generation or sales ad unless the creative itself says so. " +
+  "When advice depends on what the ad is for, say so with conditional wording, for example 'If this creative is " +
+  "intended to generate enquiries, consider a clearer call to action'. Give each recommendation one specific edit that " +
+  "addresses the weakness you cite, and do not list separate recommendations that ask for the same change. ";
 
 const SAMPLING_RULES =
   "You see a sample of frames, not continuous video. When you cite how often or how long something appears, say " +
@@ -394,11 +415,11 @@ const SAMPLING_RULES =
 export async function judgeVideoCriteria({
   frames,
   durationSeconds,
-  audioOnsetSeconds,
+  audio,
 }: {
   frames: { t: number; buffer: Buffer }[];
   durationSeconds: number;
-  audioOnsetSeconds: number | null;
+  audio: AudioEvidence;
 }): Promise<JudgedVideo> {
   const client = getClient();
 
@@ -418,6 +439,7 @@ export async function judgeVideoCriteria({
       "criteria set using only what is visible in the sampled frames and the metadata provided. Be direct and " +
       "specific — every evidence string must be something you could point to, never a vague impression. " +
       SAMPLING_RULES +
+      GROUNDING_RULES +
       "Platform UI chrome overlays the top and bottom margins of the frame, and how tight the 'hook window' " +
       "should be, varies by platform (TikTok, Meta Reels/Stories/Feed, YouTube Shorts, Snapchat, Pinterest) — instead of judging those yourself, measure " +
       "and report: for every frame, how much clear space there is between the top and bottom frame edges and the nearest key " +
@@ -469,9 +491,7 @@ export async function judgeVideoCriteria({
         content: [
           {
             type: "text",
-            text: `Video duration: ${durationSeconds.toFixed(1)}s. Audio onset: ${
-              audioOnsetSeconds === null ? "no audio track" : formatClock(audioOnsetSeconds)
-            }. Sampled frames follow, in order:`,
+            text: `Video duration: ${durationSeconds.toFixed(1)}s. Audio (measured from the file): ${describeAudioEvidence(audio)}. Sampled frames follow, in order:`,
           },
           ...frameContent,
         ],
@@ -532,6 +552,7 @@ export async function judgeVideoCriteria({
     beats,
     momentum,
     fixPlan: cleanFixPlan(result.fixPlan),
+    tokens: tokensOf(message),
   };
 }
 
@@ -548,7 +569,9 @@ export async function judgeStaticCriteria({
     system:
       "You are Signal, an ad-creative analyst. Score a static (4:5) ad image against a fixed best-practice criteria " +
       "set using only what is visible in the image. Be direct and specific — every evidence string must be something " +
-      "you could point to, never a vague impression. Do not describe safe-zone problems in the findings: that check is computed from your measurement. Platform UI chrome overlays the top and bottom margins, but " +
+      "you could point to, never a vague impression. " +
+      GROUNDING_RULES +
+      "Do not describe safe-zone problems in the findings: that check is computed from your measurement. Platform UI chrome overlays the top and bottom margins, but " +
       "exactly how much varies by platform and placement (TikTok, Meta, YouTube Shorts, Snapchat, Pinterest) — instead of judging safe-zone pass/fail yourself, " +
       "measure and report how much clear space there is between the top and bottom frame edges and the nearest " +
       "key content (text/logo/product); the app converts that measurement into a verdict per platform. Also write a concrete fix plan — " +
@@ -649,5 +672,6 @@ export async function judgeStaticCriteria({
     assessment: typeof result.assessment === "string" ? result.assessment.trim() : "",
     safeZoneMeasurement: result.safeZoneMeasurement,
     fixPlan: cleanFixPlan(result.fixPlan),
+    tokens: tokensOf(message),
   };
 }

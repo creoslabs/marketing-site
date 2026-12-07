@@ -100,6 +100,7 @@ export const SIGNAL_PLANS: PlanCard[] = [
       { text: "Everything in Agency" },
       { text: "Expanded multi-client capacity" },
       { text: "Higher pooled analysis allowance" },
+      { text: "Portfolio overview across all your clients" },
       { text: "Independent creative intelligence for every brand" },
       { text: "White-label reporting across all workspaces" },
       { text: "Additional workspaces on request" },
@@ -190,6 +191,7 @@ export const COMPARE: CompareGroup[] = [
   {
     title: "Client workspace management",
     rows: [
+      gated("Portfolio overview across all clients", "portfolioIntelligence"),
       { label: "Dedicated brand workspaces", cells: [String(PLAN_WORKSPACE_LIMIT.brand), String(PLAN_WORKSPACE_LIMIT.agency), String(PLAN_WORKSPACE_LIMIT.agency_pro)] },
       { label: "Multi-client management", cells: [PLAN_WORKSPACE_LIMIT.brand === 1 ? false : true, true, true] },
       { label: "Additional workspaces", cells: [false, false, "On request"] },
