@@ -408,9 +408,13 @@ export function ClientsCard({ clients: initial, role }: { clients: SignalClient[
   }
 
   async function remove(client: SignalClient) {
+    if (client.assetCount > 0) {
+      toast(`${client.name} still has ${client.assetCount} creative${client.assetCount === 1 ? "" : "s"} in it. Delete ${client.assetCount === 1 ? "that" : "those"} first.`, "error");
+      return;
+    }
     const ok = await confirm({
       title: `Delete ${client.name}?`,
-      description: client.assetCount > 0 ? `Its ${client.assetCount} asset${client.assetCount === 1 ? "" : "s"} stay in your library and simply become “Unassigned”.` : "No assets are attached to it.",
+      description: "It has no creative in it.",
       confirmLabel: "Delete workspace",
       danger: true,
     });

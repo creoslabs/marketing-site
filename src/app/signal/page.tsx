@@ -11,6 +11,8 @@ import { Icon } from "@/components/app/icons";
 import { getActiveOrg } from "@/lib/signal/org";
 import { getClientScope } from "@/lib/signal/scope";
 import { can } from "@/lib/signal/roles";
+import { checklistItems, getOnboarding, redirectToWelcomeIfNew } from "@/lib/signal/onboarding";
+import { SetupChecklist } from "./setup-checklist";
 
 export const metadata: Metadata = {
   title: "Creative library — Signal",
@@ -24,6 +26,7 @@ const NOT_A_WEAKNESS = new Set(["Aspect ratio", "Resolution"]);
 export default async function LibraryPage(props: PageProps<"/signal">) {
   const { client: clientParam, issue: issueParam } = await props.searchParams;
   const filter = await getClientScope(clientParam);
+  await redirectToWelcomeIfNew();
   const issue = typeof issueParam === "string" && issueParam.length < 80 ? issueParam : null;
 
   // Independent reads, fetched together.
@@ -54,13 +57,17 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
   });
 
   const selectedClient = clients.find((c) => c.id === filter.key);
-  const scopeLabel = selectedClient ? selectedClient.name : filter.key === "none" ? "Unassigned" : clients.length > 0 ? "All workspaces" : null;
+  const scopeLabel = selectedClient ? selectedClient.name : null;
+  const onboarding = await getOnboarding();
+  const items = onboarding ? checklistItems(onboarding) : [];
+  const showChecklist = Boolean(org && onboarding && can.manageTeam(org.role) && onboarding.onboarded && !onboarding.dismissed && items.some((i) => !i.done));
   const analyseHref = filter.clientId ? `/signal/analyze?client=${encodeURIComponent(filter.clientId)}` : "/signal/analyze";
 
   if (allAssets.length === 0) {
     return (
       <AppMain>
         <PageHeader line1="Creative library" sub="Everything you analyse is kept here, with its history." />
+        {showChecklist && <div style={{ maxWidth: 640 }}><SetupChecklist items={items} /></div>}
         <Card style={{ maxWidth: 520, padding: 32, gap: 14, alignItems: "flex-start" }}>
           <span style={{ width: 44, height: 44, borderRadius: "var(--ws-radius-sm)", background: "var(--ws-surface-header)", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <Icon name="upload" size={20} />
@@ -112,6 +119,8 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
           </>
         }
       />
+
+      {showChecklist && <SetupChecklist items={items} />}
 
       {issue && affected ? (
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "12px 16px", borderRadius: "var(--ws-radius)", border: "1px solid var(--ws-amber)", background: "var(--ws-amber-tint)" }}>

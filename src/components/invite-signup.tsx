@@ -25,6 +25,8 @@ export function InviteSignup({
   defaultWorkspaceName?: string;
 }) {
   const router = useRouter();
+  const [fullName, setFullName] = useState("");
+  const [accepted, setAccepted] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [workspace, setWorkspace] = useState(defaultWorkspaceName ?? "");
@@ -34,13 +36,15 @@ export function InviteSignup({
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!fullName.trim()) return setError("Enter your name.");
+    if (!accepted) return setError("Please accept the terms and privacy policy to continue.");
     if (password !== confirm) return setError("The passwords don't match.");
     setBusy(true);
     const url = kind === "customer" ? `/api/invites/customer/${token}/signup` : `/api/invites/${token}/signup`;
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password, workspaceName: kind === "customer" ? workspace : undefined }),
+      body: JSON.stringify({ fullName, acceptedTerms: accepted, password, workspaceName: kind === "customer" ? workspace : undefined }),
     });
     const data = await res.json().catch(() => null);
     if (!res.ok) {
@@ -70,6 +74,10 @@ export function InviteSignup({
         Email
         <input className={s.input} value={email} readOnly aria-readonly="true" />
       </label>
+      <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "var(--ws-ink-60)" }}>
+        Your name
+        <input className={s.input} value={fullName} maxLength={80} autoComplete="name" onChange={(e) => setFullName(e.target.value)} placeholder="First and last name" />
+      </label>
       {kind === "customer" && (
         <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "var(--ws-ink-60)" }}>
           Agency name
@@ -84,6 +92,14 @@ export function InviteSignup({
       <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "var(--ws-ink-60)" }}>
         Confirm password
         <input className={s.input} type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+      </label>
+      <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, lineHeight: 1.45, color: "var(--ws-ink-60)" }}>
+        <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} style={{ marginTop: 3 }} />
+        <span>
+          I agree to the{" "}
+          <Link href="/terms" target="_blank" style={{ fontWeight: 600 }}>Terms</Link> and{" "}
+          <Link href="/privacy" target="_blank" style={{ fontWeight: 600 }}>Privacy Policy</Link>, including that the creative I upload is processed by AI providers to produce its analysis.
+        </span>
       </label>
       {error && (
         <span role="alert" style={{ fontSize: 14, color: "var(--ws-warn)", lineHeight: 1.4 }}>

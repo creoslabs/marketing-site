@@ -100,7 +100,7 @@ export function ClientPicker({
               else onClientId(e.target.value || null);
             }}
           >
-            <option value="">Unassigned</option>
+            {clients.length === 0 && <option value="">Choose a workspace</option>}
             {clients.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}

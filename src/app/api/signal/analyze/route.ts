@@ -70,6 +70,13 @@ export async function POST(request: Request) {
     if (!objective && isObjective(original.objective)) objective = original.objective;
   }
 
+  // Everything lives in a client workspace: once an account has any, an
+  // analysis has to say which one.
+  if (org && !clientId) {
+    const { count } = await admin.from("signal_clients").select("id", { count: "exact", head: true }).eq("org_id", org.id);
+    if ((count ?? 0) > 0) return NextResponse.json({ error: "Choose a workspace for this creative." }, { status: 400 });
+  }
+
   // The client has to be one of this workspace's own.
   if (org && clientId) {
     const { data: client } = await admin.from("signal_clients").select("id").eq("id", clientId).eq("org_id", org.id).maybeSingle();

@@ -19,8 +19,6 @@ export type ScopeData = {
   accounts: { id: string; name: string; role: Role }[];
   clients: { id: string; name: string; assetCount: number }[];
   scope: string;
-  totalCount: number;
-  noClientCount: number;
 };
 
 export function SignalChrome({ name, email, initials, scope }: { name: string; email: string; initials: string; scope: ScopeData | null }) {

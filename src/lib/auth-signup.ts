@@ -15,8 +15,8 @@ import { sendResend } from "@/lib/integrations/adapters/email";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- this project doesn't generate a Database type for the Supabase client.
 type Db = SupabaseClient<any>;
 
-export async function createConfirmedUser(admin: Db, email: string, password: string): Promise<{ ok: true; userId: string } | { ok: false; status: number; error: string }> {
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+export async function createConfirmedUser(admin: Db, email: string, password: string, fullName?: string): Promise<{ ok: true; userId: string } | { ok: false; status: number; error: string }> {
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, ...(fullName ? { user_metadata: { full_name: fullName } } : {}) });
   if (error || !data.user) {
     // An existing account is something the invited person should know: they
     // can sign in instead (the link is theirs, so this reveals nothing to anyone else).

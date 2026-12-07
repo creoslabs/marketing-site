@@ -35,6 +35,8 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/signal/c
 
   const { id } = await ctx.params;
   const admin = createAdminClient();
+  const { count: assets } = await admin.from("signal_assets").select("id", { count: "exact", head: true }).eq("client_id", id).eq("org_id", auth.org.id);
+  if ((assets ?? 0) > 0) return NextResponse.json({ error: "This workspace still has creative in it. Delete that first." }, { status: 409 });
   const { data, error } = await admin.from("signal_clients").delete().eq("id", id).eq("org_id", auth.org.id).select("id").maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data) return NextResponse.json({ error: "Client not found." }, { status: 404 });

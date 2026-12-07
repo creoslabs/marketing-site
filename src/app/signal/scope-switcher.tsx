@@ -148,8 +148,6 @@ export function ScopeSwitcher({
   accounts,
   clients,
   scope,
-  totalCount,
-  noClientCount,
 }: {
   orgId: string | null;
   orgName: string;
@@ -157,8 +155,6 @@ export function ScopeSwitcher({
   accounts: Account[];
   clients: { id: string; name: string; assetCount: number }[];
   scope: string;
-  totalCount: number;
-  noClientCount: number;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -196,9 +192,7 @@ export function ScopeSwitcher({
   }
 
   const options = [
-    { key: "all", label: "All workspaces", count: totalCount },
     ...clients.map((c) => ({ key: c.id, label: c.name, count: c.assetCount })),
-    ...(noClientCount > 0 ? [{ key: "none", label: "Unassigned", count: noClientCount }] : []),
   ];
   const current = options.find((o) => o.key === scope) ?? options[0];
 

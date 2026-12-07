@@ -1,9 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="8" fill="#15171C" />
-  <svg x="4" y="4" width="24" height="24" viewBox="0 0 120 120" fill="none">
-    <path d="M 37,76.7 A 30,30 0 0 1 83,76.7" stroke="#A78BFA" stroke-width="10" stroke-linecap="round"/>
-    <path d="M 24.8,66.4 A 46,46 0 0 1 95.2,66.4" stroke="#A78BFA" stroke-width="8" stroke-linecap="round" opacity="0.65"/>
-    <path d="M 12.5,56.1 A 62,62 0 0 1 107.5,56.1" stroke="#A78BFA" stroke-width="6" stroke-linecap="round" opacity="0.4"/>
-    <circle cx="60" cy="96" r="10" fill="#A78BFA"/>
-  </svg>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6.0 -6.0 112 112"><rect x="-6.0" y="-6.0" width="112.0" height="112.0" fill="#000000"/><defs><clipPath id="mt"><rect x="-10" y="-10" width="120" height="60"></rect></clipPath><clipPath id="mb"><rect x="-10" y="50" width="120" height="60"></rect></clipPath></defs><g transform="translate(0 -4)"><g clip-path="url(#mt)"><g fill="none" stroke-width="7" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="8" style="stroke: #ECEBE7"><polyline points="41.00,4.00 41.00,34.41 14.66,19.21"></polyline><polyline points="5.66,34.79 32.00,50.00 5.66,65.21"></polyline><polyline points="14.66,80.79 41.00,65.59 41.00,96.00"></polyline><polyline points="59.00,96.00 59.00,65.59 85.34,80.79"></polyline><polyline points="94.34,65.21 68.00,50.00 94.34,34.79"></polyline><polyline points="85.34,19.21 59.00,34.41 59.00,4.00"></polyline></g></g></g><g transform="translate(0 4)"><g clip-path="url(#mb)"><g fill="none" stroke-width="7" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="8" style="stroke: #F5C400"><polyline points="41.00,4.00 41.00,34.41 14.66,19.21"></polyline><polyline points="5.66,34.79 32.00,50.00 5.66,65.21"></polyline><polyline points="14.66,80.79 41.00,65.59 41.00,96.00"></polyline><polyline points="59.00,96.00 59.00,65.59 85.34,80.79"></polyline><polyline points="94.34,65.21 68.00,50.00 94.34,34.79"></polyline><polyline points="85.34,19.21 59.00,34.41 59.00,4.00"></polyline></g></g></g></svg>

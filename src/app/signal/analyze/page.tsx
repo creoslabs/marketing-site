@@ -7,6 +7,7 @@ import { getCampaigns, getClients } from "../live-data";
 import { getAllowance } from "@/lib/signal/usage";
 import { getClientScope } from "@/lib/signal/scope";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { redirectToWelcomeIfNew } from "@/lib/signal/onboarding";
 import { UsageMeter } from "@/components/app/usage-meter";
 
 export const metadata: Metadata = {
@@ -15,12 +16,13 @@ export const metadata: Metadata = {
 };
 
 export default async function AnalyzePage(props: PageProps<"/signal/analyze">) {
+  await redirectToWelcomeIfNew();
   const { client: clientParam } = await props.searchParams;
   const [org, clients, campaigns] = await Promise.all([getActiveOrg(), getClients(), getCampaigns()]);
   const scope = await getClientScope(clientParam);
   // A client chosen in the header, or in the address, is where uploads go by default.
   const requestedClient = scope.clientId ?? null;
-  const scopeName = clients.find((c) => c.id === scope.clientId)?.name ?? (scope.key === "none" ? "Unassigned" : null);
+  const scopeName = clients.find((c) => c.id === scope.clientId)?.name ?? null;
   // Read failures (say, before the latest migration) just hide the meter.
   const allowance = org ? await getAllowance(createAdminClient(), org.org.id).catch(() => null) : null;
 

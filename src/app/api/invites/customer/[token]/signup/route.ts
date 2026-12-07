@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { cleanName } from "@/app/signal/data";
 import { validatePassword } from "@/lib/auth-rules";
 import { createConfirmedUser, customerWorkspaceName, getCustomerInvite } from "@/lib/auth-signup";
+import { parseSignupDetails, saveProfile } from "@/lib/signal/profile";
 
 const MAX_WORKSPACE_NAME = 60;
 
@@ -18,6 +19,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/invites/cus
   const body = await request.json().catch(() => null);
   const pw = validatePassword(body?.password);
   if (!pw.ok) return NextResponse.json({ error: pw.error }, { status: 400 });
+  const details = parseSignupDetails(body);
+  if (!details.ok) return NextResponse.json({ error: details.error }, { status: 400 });
   const chosen = cleanName(body?.workspaceName, MAX_WORKSPACE_NAME);
 
   const admin = createAdminClient();
@@ -28,7 +31,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/invites/cus
 
   const release = () => admin.from("customer_invites").update({ accepted_at: null }).eq("id", invite.id);
 
-  const created = await createConfirmedUser(admin, invite.email, pw.password);
+  const created = await createConfirmedUser(admin, invite.email, pw.password, details.fullName);
   if (!created.ok) {
     await release();
     return NextResponse.json({ error: created.error }, { status: created.status });
@@ -51,6 +54,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/invites/cus
     await release();
     return NextResponse.json({ error: "Couldn't set up the workspace. Try again in a moment." }, { status: 500 });
   }
+  await saveProfile(admin, created.userId, { fullName: details.fullName, acceptedTerms: true });
   await admin.from("customer_invites").update({ accepted_by: created.userId }).eq("id", invite.id);
   return NextResponse.json({ ok: true, email: invite.email });
 }
