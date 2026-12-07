@@ -36,7 +36,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
   const clientName = clients.find((c) => c.id === live.asset.clientId)?.name ?? null;
 
   // Measured against the same client's other work, not the whole workspace.
-  const peers = peersOf(scores, live.asset.clientId);
+  const peers = peersOf(scores, live.asset.clientId, live.asset.methodologyVersion);
   // The list includes this asset, so its peers are the rest. With fewer than
   // three the "median" would just be this asset's own score.
   const sameFormat = peers.filter((a) => a.format === live.asset.format);

@@ -26,6 +26,7 @@
 // analysed before this version existed.
 
 import { unverifiedAudioText, type AudioStatus } from "@/lib/signal/audio-evidence";
+import { applicabilityOf, type CreativeContext } from "@/lib/signal/applicability";
 import {
   ASPECT_TARGETS,
   PLATFORM_LABEL,
@@ -37,7 +38,19 @@ import { ASPECT_TOLERANCE, PLATFORM_SPECS, SPECS_VERIFIED_ON, type SpecSource } 
 import { dimensionsLabel, formatClock, orientationOf, ratioLabel } from "./format";
 import { displayName } from "./labels";
 
-export const METHODOLOGY_VERSION = "2.0.0";
+export const METHODOLOGY_VERSION = "2.1.0";
+// The version before criterion applicability, weighting groups and evidence-aware hook checks. Analyses made under it
+// (and under 1.0.0) keep being read under its rules: nothing stored is reinterpreted.
+export const PREVIOUS_METHODOLOGY_VERSION = "2.0.0";
+
+// True when `version` is `min` or later. A missing version means the current one.
+export function versionAtLeast(version: string | null | undefined, min: string): boolean {
+  const parse = (v: string) => v.split(".").map((n) => parseInt(n, 10) || 0);
+  const a = parse(version ?? METHODOLOGY_VERSION);
+  const b = parse(min);
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  return true;
+}
 // Assets analysed before objectives and the technical/strategic split existed.
 export const LEGACY_METHODOLOGY_VERSION = "1.0.0";
 
@@ -122,6 +135,8 @@ export type StrategicResult = {
   source: Provenance;
   tier: 1 | 2;
   weight: number;
+  // The weighting group it shares a bounded weight with, from 2.1.0.
+  group?: WeightGroup;
 };
 
 export type Assessment = {
@@ -135,13 +150,65 @@ export type Assessment = {
   strategicScore: number;
   technicalPassRate: number | null;
   readiness: number;
+  // How much of the picture the score rests on. The score says how the assessed checks went; this says how
+  // many were assessed. Never folded into the score itself.
+  evidence: EvidenceCompleteness;
 };
+
+// The score is only meaningful when enough was actually assessed. Below this many assessed strategic checks, the
+// number is shown with a plain statement that it rests on too little evidence, not as a precise result.
+export const MIN_ASSESSED_STRATEGIC = 4;
+
+export type EvidenceCompleteness = {
+  assessed: number;
+  unverified: number;
+  notApplicable: number;
+  // Assessed share of the checks that apply (assessed + unable to verify). Null when none apply.
+  completeness: number | null;
+  insufficient: boolean;
+  // From 2.1.0: the score is shown as provisional when it rests on too little. `reasons` says why, in words.
+  provisional: boolean;
+  reasons: string[];
+};
+
+// A score is provisional when fewer than this share of the standard checks were assessed, or when this share or fewer of
+// the standard checks apply at all (so a few remaining checks cannot make a creative look better than it is).
+export const MIN_COVERAGE = 0.6;
+export const MIN_APPLICABLE_SHARE = 0.7;
+
+// The checks a standard analysis of each format contains, by name.
+const STANDARD_CHECKS: Record<Format, string[]> = {
+  video: [
+    "On-screen text coverage", "Product first appearance", "Product visible duration", "Native feel vs polished ad", "Text legibility & hold time", "Sound-off redundancy",
+    "Message clarity in hook window", "Hook window motion detected", "Hook window face detected", "Hook window text on screen", "Hook window audio onset",
+    "Cut frequency vs platform pacing", "Duration", "Safe-zone overlap across full runtime", "Aspect ratio fit", "Resolution quality",
+  ],
+  static: ["On-screen text legibility", "Product framing & legibility", "Scroll-stopping composition", "Message clarity at a glance", "Safe-zone overlap", "Aspect ratio fit", "Resolution quality"],
+};
+
+export function evidenceOf(strategic: StrategicResult[], format: Format = "video", modern = false): EvidenceCompleteness {
+  const assessed = strategic.filter((r) => STRATEGIC_POINTS[r.status] !== null).length;
+  const unverified = strategic.filter((r) => r.status === "unverified").length;
+  const notApplicable = strategic.filter((r) => r.status === "na").length;
+  const applicable = assessed + unverified;
+  const insufficient = assessed < MIN_ASSESSED_STRATEGIC;
+  const reasons: string[] = [];
+  if (modern) {
+    const standard = STANDARD_CHECKS[format].length;
+    if (insufficient) reasons.push(`only ${assessed} of ${standard} standard checks could be assessed`);
+    else if (assessed / (standard - notApplicable) < MIN_COVERAGE) reasons.push(`only ${assessed} of the ${standard - notApplicable} checks that apply could be assessed (${unverified} could not be verified)`);
+    if ((standard - notApplicable) / standard < MIN_APPLICABLE_SHARE) reasons.push(`${notApplicable} of ${standard} standard checks do not apply to this creative, so the score rests on few`);
+  } else if (insufficient) reasons.push(`only ${assessed} strategic check${assessed === 1 ? " was" : "s were"} assessed`);
+  return { assessed, unverified, notApplicable, completeness: applicable === 0 ? null : Math.round((assessed / applicable) * 100) / 100, insufficient, provisional: reasons.length > 0, reasons };
+}
 
 // ---------------------------------------------------------------------
 // Technical requirements
 // ---------------------------------------------------------------------
 
-type Measured = { width?: number | null; height?: number | null; durationSeconds?: number | null; audio?: AudioStatus | null; audioReason?: string | null; audioPeakDb?: number | null };
+// `unverified`: checks the analysis could not settle from its evidence (for example an opening element seen in sampled frames that straddle the hook window's edge). Each is shown as unable to verify and carries no weight.
+export type UnverifiedCheck = { name: string; evidence: string };
+type Measured = { width?: number | null; height?: number | null; durationSeconds?: number | null; audio?: AudioStatus | null; audioReason?: string | null; audioPeakDb?: number | null; unverified?: UnverifiedCheck[] | null };
 
 function techResult(name: string, status: TechnicalStatus, evidence: string, platform: Platform): TechnicalResult {
   const spec = PLATFORM_SPECS[platform];
@@ -231,24 +298,42 @@ export function assessTechnical(platform: Platform, format: Format, m: Measured)
 // Strategic best practices
 // ---------------------------------------------------------------------
 
-type CatalogEntry = { category: Category; source: Provenance; tier: 1 | 2; capAtOpportunity?: boolean };
+// `group`: criteria that largely measure the same visible thing share a bounded weight (see WEIGHT_GROUPS).
+// `capSince`: from that methodology version the criterion can only reach Opportunity, never Weak.
+// `legacySource`: how analyses made before 2.1.0 obtained it.
+type CatalogEntry = { category: Category; source: Provenance; tier: 1 | 2; capAtOpportunity?: boolean; capSince?: string; group?: WeightGroup; legacySource?: Provenance };
 
 // Every criterion Signal produces, with what it measures and where the answer
 // comes from. Names are stable identifiers: stored analyses refer to them.
+// Criteria that measure closely related things share one bounded weight so a single creative decision (no captions) is not
+// penalised several times over. Each stays a separate diagnostic finding with its own status. The shared weight follows
+// from how much independent information n related checks carry when each pair is correlated by `ρ`:
+//   effective checks = n / (1 + (n - 1) ρ), so each member's weight is multiplied by 1 / (1 + (n - 1) ρ),
+// where n is the number of members actually assessed. ρ = 0.6 is a stated assumption (the members largely track one
+// property: is the content readable without sound), set between the plausible 0.4 and 0.8 and shown with its
+// sensitivity in docs/signal-methodology.md. It should be re-estimated from human-rated data.
+export type WeightGroup = "communication";
+export const GROUP_CORRELATION = 0.6;
+export function groupScale(assessedMembers: number, rho: number = GROUP_CORRELATION): number {
+  return assessedMembers <= 1 ? 1 : 1 / (1 + (assessedMembers - 1) * rho);
+}
+
 const CATALOG: Record<string, CatalogEntry> = {
   // Judged from the sampled frames by the AI
-  "On-screen text coverage": { category: "Sound-off", source: "sampled", tier: 1 },
+  "On-screen text coverage": { category: "Sound-off", source: "sampled", tier: 1, group: "communication" },
   "Product first appearance": { category: "Product", source: "sampled", tier: 2 },
   "Product visible duration": { category: "Product", source: "sampled", tier: 2 },
   "Native feel vs polished ad": { category: "Craft", source: "ai", tier: 2 },
-  "Text legibility & hold time": { category: "Craft", source: "sampled", tier: 2 },
-  "Sound-off redundancy": { category: "Sound-off", source: "ai", tier: 2 },
+  "Text legibility & hold time": { category: "Craft", source: "sampled", tier: 2, group: "communication" },
+  "Sound-off redundancy": { category: "Sound-off", source: "ai", tier: 2, group: "communication" },
   "Message clarity in hook window": { category: "Message", source: "sampled", tier: 2 },
   // Hook elements: timestamps read from sampled frames, so the precision is
   // the sampling interval, not the frame.
-  "Hook window motion detected": { category: "Hook", source: "sampled", tier: 1 },
-  "Hook window face detected": { category: "Hook", source: "sampled", tier: 1 },
-  "Hook window text on screen": { category: "Hook", source: "sampled", tier: 1 },
+  // From 2.1.0 movement is measured between consecutive frames, and none of the three can be Weak: a face, movement or text
+  // in the first seconds is a good habit, not a requirement, and its absence is a prompt to look, not a verdict.
+  "Hook window motion detected": { category: "Hook", source: "measured", legacySource: "sampled", tier: 1, capSince: "2.1.0" },
+  "Hook window face detected": { category: "Hook", source: "sampled", tier: 1, capSince: "2.1.0" },
+  "Hook window text on screen": { category: "Hook", source: "sampled", tier: 1, capSince: "2.1.0", group: "communication" },
   // Read from the audio track by code.
   "Hook window audio onset": { category: "Hook", source: "measured", tier: 1 },
   // Edit pace: counted from the file by scene detection on new analyses, and
@@ -335,9 +420,12 @@ export function assessStrategic(
   format: Format,
   objective: Objective,
   stored: Criterion[],
-  m: Measured
+  m: Measured,
+  rules: { version?: string | null; context?: CreativeContext | null } = {}
 ): StrategicResult[] {
   const weights = OBJECTIVE_WEIGHTS[objective];
+  const modern = versionAtLeast(rules.version, "2.1.0");
+  const context = modern ? rules.context ?? null : null;
   const out: StrategicResult[] = [];
   const seen = new Set<string>();
   for (const c of stored) {
@@ -375,15 +463,26 @@ export function assessStrategic(
       }
     }
     const legacyAudio = noRecord && c.verdict !== "pass";
+    // Does this criterion apply to what the creative is? If not, it is set aside with the reason, and if it applies in an
+    // equivalent form (a service in place of a product) it is kept and read as that.
+    const fit = applicabilityOf(c.name, context);
+    if (!fit.applicable) {
+      out.push({ kind: "strategic", name: c.name, status: "na", category, evidence: fit.rationale, source: entry?.source ?? "ai", tier: c.tier, weight: weights[category] });
+      seen.add(c.name);
+      continue;
+    }
+    const capped = entry?.capAtOpportunity || (entry?.capSince ? versionAtLeast(rules.version, entry.capSince) : false);
+    const baseEvidence = legacyAudio ? `${c.evidence.replace(/[.\s]+$/, "")}. Measured with an earlier method that could read a pause mid-file as the start of the sound. Re-analyse the file to confirm.` : c.evidence;
     out.push({
       kind: "strategic",
       name: c.name,
-      status: strategicStatus(c.verdict, entry?.capAtOpportunity),
+      status: strategicStatus(c.verdict, capped),
       category,
-      evidence: legacyAudio ? `${c.evidence.replace(/[.\s]+$/, "")}. Measured with an earlier method that could read a pause mid-file as the start of the sound. Re-analyse the file to confirm.` : c.evidence,
-      source: entry?.source ?? "ai",
+      evidence: fit.assessedAs ? `Read as ${fit.assessedAs}. ${baseEvidence}` : baseEvidence,
+      source: modern ? (entry?.source ?? "ai") : (entry?.legacySource ?? entry?.source ?? "ai"),
       tier: c.tier,
       weight: weights[category],
+      ...(modern && entry?.group ? { group: entry.group } : {}),
     });
     seen.add(c.name);
   }
@@ -408,6 +507,20 @@ export function assessStrategic(
       tier: cat.tier,
       weight: weights[cat.category],
     });
+  }
+  for (const u of m.unverified ?? []) {
+    if (seen.has(u.name)) continue;
+    const cat = CATALOG[u.name];
+    const category: Category = cat?.category ?? "Hook";
+    out.push({ kind: "strategic", name: u.name, status: "unverified", category, evidence: u.evidence, source: cat?.source ?? "sampled", tier: cat?.tier ?? 1, weight: weights[category] });
+    seen.add(u.name);
+  }
+  if (modern) {
+    for (const g of ["communication"] as WeightGroup[]) {
+      const assessed = out.filter((r) => r.group === g && STRATEGIC_POINTS[r.status] !== null);
+      const scale = groupScale(assessed.length);
+      for (const r of assessed) r.weight = Math.round(r.weight * scale * 1000) / 1000;
+    }
   }
   return out;
 }
@@ -453,22 +566,29 @@ export function assess(input: {
   audio?: AudioStatus | null;
   audioReason?: string | null;
   audioPeakDb?: number | null;
+  unverified?: UnverifiedCheck[] | null;
+  // The scoring method the analysis was made under. Missing means the current one; earlier versions keep their rules.
+  methodologyVersion?: string | null;
+  // What the creative was read as, when the analysis recorded it (2.1.0 onward).
+  context?: CreativeContext | null;
 }): Assessment {
   const objective = input.objective ?? "general";
-  const measured: Measured = { width: input.width, height: input.height, durationSeconds: input.durationSeconds, audio: input.audio, audioReason: input.audioReason, audioPeakDb: input.audioPeakDb };
+  const measured: Measured = { width: input.width, height: input.height, durationSeconds: input.durationSeconds, audio: input.audio, audioReason: input.audioReason, audioPeakDb: input.audioPeakDb, unverified: input.unverified };
   const technical = assessTechnical(input.platform, input.format, measured);
-  const strategic = assessStrategic(input.platform, input.format, objective, input.criteria, measured);
+  const version = input.methodologyVersion ?? METHODOLOGY_VERSION;
+  const strategic = assessStrategic(input.platform, input.format, objective, input.criteria, measured, { version, context: input.context ?? null });
   const strategicScore = strategicScoreOf(strategic);
   const technicalPassRate = technicalPassRateOf(technical);
   return {
     platform: input.platform,
     objective,
-    methodologyVersion: METHODOLOGY_VERSION,
+    methodologyVersion: version,
     technical,
     strategic,
     strategicScore,
     technicalPassRate,
     readiness: readinessOf(strategicScore, technicalPassRate),
+    evidence: evidenceOf(strategic, input.format, versionAtLeast(version, "2.1.0")),
   };
 }
 
@@ -504,6 +624,9 @@ export type ExecSummary = {
   unverified: number;
   objective: Objective;
   methodologyVersion: string;
+  // True when too little was assessed for the score to be relied on (see EvidenceCompleteness).
+  provisional: boolean;
+  evidenceNote: string | null;
 };
 
 export function readinessTier(score: number): ExecSummary["tier"] {
@@ -559,6 +682,10 @@ export function buildExecSummary(args: {
     readiness,
     tier,
     assessment: (args.aiAssessment ?? "").trim() || fallback,
+    provisional: a.evidence.provisional,
+    evidenceNote: a.evidence.provisional
+      ? `${a.evidence.reasons.map((r, i) => (i === 0 ? r.charAt(0).toUpperCase() + r.slice(1) : r)).join("; ")}. The score is provisional and rests on too little evidence to be relied on.`
+      : null,
     strengths,
     priorities,
     highestImpact: (args.topFixTitle ?? "").trim() || priorities[0]?.name || "No changes needed",

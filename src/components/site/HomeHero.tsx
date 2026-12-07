@@ -1,6 +1,6 @@
 import styles from "./site.module.css";
 import { HeroIntegrations } from "./IntegrationsBand";
-import { Asterisk, ENQUIRE_HREF, Emoji, Accent, cx } from "./ui";
+import { Asterisk, Emoji, Accent, cx } from "./ui";
 
 type OrbitChip = { x: number; y: number; emoji: string; label: string; dark: boolean };
 
@@ -56,15 +56,12 @@ export function HomeHero() {
           <Accent>engineered.</Accent>
         </h1>
         <p className={styles.ledeHome}>
-          Social media marketing tools and custom builds for teams, agencies and creators. Made by a marketer, for people who actually run
+          Social media marketing tools for teams, agencies and creators. Made by a marketer, for people who actually run
           campaigns.
         </p>
         <div className={styles.ctaRow}>
           <a href="#products" className={cx(styles.btn, styles.btnPaper)}>
             Explore products
-          </a>
-          <a href={ENQUIRE_HREF} className={cx(styles.btn, styles.btnOutline)}>
-            Enquire about a custom build →
           </a>
         </div>
         <HeroIntegrations />

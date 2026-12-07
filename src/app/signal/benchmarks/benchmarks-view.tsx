@@ -3,7 +3,7 @@ import { PLATFORM_SHORT, filterByClient, type Asset, type FailureStreak, type Fa
 import { MIN_PEERS_FOR_COMPARISON } from "../methodology";
 import { displayName } from "../presentation";
 import { getClientScope } from "@/lib/signal/scope";
-import { getLibrary, getClients, medianOf, computeScoreTrend, getFailureThemes, getRecurringPasses, getFailureStreaks } from "../live-data";
+import { getLibrary, getClients, comparableByMethod, medianOf, computeScoreTrend, getFailureThemes, getRecurringPasses, getFailureStreaks } from "../live-data";
 import { AppMain, Button, Card, CardHead, Chip, Mono, PageHeader, appStyles as s } from "@/components/app/ui";
 
 
@@ -149,7 +149,8 @@ export async function BenchmarksView(props: PageProps<"/signal/benchmarks">) {
     getFailureStreaks(filter.clientId),
   ]);
   const everyAsset = live.assets;
-  const assets = filterByClient(everyAsset, filter.clientId);
+  // Scores from different scoring methods are never blended: this view summarises the newest method with enough analyses.
+  const assets = comparableByMethod(filterByClient(everyAsset, filter.clientId));
   const selectedClient = clients.find((c) => c.id === filter.key);
   const staticAssets = assets.filter((a) => a.format === "static");
   const videoAssets = assets.filter((a) => a.format === "video");

@@ -27,7 +27,6 @@ const PRODUCT_NAV: Record<Product, Array<{ href: string; label: string }>> = {
 
 const HOME_NAV = [
   { href: "#products", label: "Products" },
-  { href: "#services", label: "Services" },
   { href: "#how", label: "How it works" },
 ];
 
@@ -58,7 +57,7 @@ export function SiteHeader({ product, isLoggedIn = false, fromRoot = false }: { 
   const label = product === "outlier" ? "Outlier" : "Signal";
   // Pages other than the homepage (legal, etc.) point the section links back at "/".
   const nav = product ? PRODUCT_NAV[product] : fromRoot ? HOME_NAV.map((n) => ({ ...n, href: `/${n.href}` })) : HOME_NAV;
-  const cta = product ? { href: "#access", label: "Request early access" } : { href: ENQUIRE_HREF, label: "Start a project" };
+  const cta = product ? { href: "#access", label: "Request early access" } : { href: ENQUIRE_HREF, label: "Contact" };
 
   return (
     <>

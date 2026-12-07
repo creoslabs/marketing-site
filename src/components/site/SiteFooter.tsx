@@ -13,7 +13,6 @@ const YEAR = 2026;
 // leave the current subdomain and so need cross-origin resolution.
 export function SiteFooter({ variant, product, isLoggedIn = false }: { variant: "home" | "product"; product?: "outlier" | "signal"; isLoggedIn?: boolean }) {
   const rootHref = useProductHref("root", "/");
-  const servicesHref = useProductHref("root", "/#services");
   const aboutHref = useProductHref("root", "/about");
   const insightsHref = useProductHref("root", "/insights");
   const privacyHref = useProductHref("root", "/privacy");
@@ -38,7 +37,6 @@ export function SiteFooter({ variant, product, isLoggedIn = false }: { variant: 
             </div>
             <nav className={styles.footNav} aria-label="Footer">
               <a href="#products">Products</a>
-              <a href="#services">Services</a>
               <a href={ENQUIRE_HREF}>Contact</a>
               {accountLink}
             </nav>
@@ -72,7 +70,6 @@ export function SiteFooter({ variant, product, isLoggedIn = false }: { variant: 
               <span className={styles.mono}>Products</span>
               <a href={outlierHref}>Outlier</a>
               <a href={signalHref}>Signal</a>
-              <Link href={servicesHref}>Custom</Link>
               {accountLink}
             </div>
             <div className={styles.footCol}>

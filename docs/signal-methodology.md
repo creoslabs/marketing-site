@@ -46,3 +46,7 @@ Changing any weight or threshold is a version bump. Assets analysed earlier keep
 ## Platform requirements
 
 Verified against official pages on 2026-12-07 (links in `specs.ts` and in each report): TikTok In-Feed video, Facebook Feed (video and image), Snapchat, YouTube Shorts (video). **Not verified, so reported as Unable to verify:** Meta Reels, Meta Stories, Pinterest, and any static image against TikTok or YouTube. Snapchat's 720×1280 is not enforced because the page does not say whether it is a minimum. Re-check before relying on any value.
+
+## Version 2.1.0
+
+Analyses made from 2026-12-08 onward are scored under 2.1.0: creative applicability, a bounded weight for overlapping text checks, evidence-aware hook checks with measured movement, a new cut detector (counts treated as a minimum), and provisional scores. Earlier analyses keep the rules above unchanged. The full rules, rationale, validation and limits are in [signal-methodology-2.1.md](signal-methodology-2.1.md).

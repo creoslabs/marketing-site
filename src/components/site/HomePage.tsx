@@ -4,21 +4,7 @@ import { SiteFooter } from "./SiteFooter";
 import { HomeHero } from "./HomeHero";
 import { TryLink } from "./TryLink";
 import { IntegrationsBand } from "./IntegrationsBand";
-import { Accent, Asterisk, Avatar, AvatarStack, ENQUIRE_HREF, Emoji, Eyebrow, Mono, cx } from "./ui";
-
-// Prices for the three scoped builds. Left empty on purpose: the design handoff
-// has a `From [PRICE]` placeholder here and the real numbers haven't been
-// supplied. While a price is null the card says "Enquire for pricing" instead of
-// showing a made-up number or the raw placeholder.
-const SERVICE_PRICES: { reporting: string | null; tracking: string | null; agents: string | null } = {
-  reporting: null,
-  tracking: null,
-  agents: null,
-};
-
-function Price({ value }: { value: string | null }) {
-  return <Mono className={styles.servicePrice}>{value ? `From ${value}` : "Scoped with you"}</Mono>;
-}
+import { Accent, Asterisk, Avatar, AvatarStack, Emoji, Eyebrow, Mono, cx } from "./ui";
 
 const PILLS_SIGNAL = ["Video + static", "Meta · TikTok · YouTube", "Pre-publish"];
 const PILLS_OUTLIER = ["Creator watchlists", "Auto-transcribed", "No account connection"];
@@ -63,7 +49,7 @@ export function HomePage() {
                 </div>
                 <div className={styles.howBody}>
                   <h3 className={styles.disp}>Our system.</h3>
-                  <p>A product off the shelf, or software we build around how you already work.</p>
+                  <p>Tools built by marketers, ready to use the day you sign up.</p>
                 </div>
               </div>
               <div className={styles.howCard}>
@@ -217,85 +203,6 @@ export function HomePage() {
 
         <IntegrationsBand />
 
-        <section id="services" className={cx(styles.services, styles.secLight)}>
-          <div className={styles.wrap}>
-            <div className={styles.servicesHead}>
-              <Eyebrow tone="light">03. Services</Eyebrow>
-              <h2 className={cx(styles.disp, styles.h2Services)}>
-                Need something built
-                <br className={styles.deskOnly} /> for you?
-              </h2>
-              <p>Pick a scoped build from the menu, or tell us the problem and we’ll design the tool around it.</p>
-            </div>
-            <div className={styles.serviceGrid}>
-              <div className={styles.service}>
-                <div className={styles.serviceThumb} aria-hidden="true">
-                  <Mono className={styles.csvChip}>CSV</Mono>
-                  <span className={styles.plus} style={{ color: "var(--label-l)" }}>
-                    →
-                  </span>
-                  <div className={styles.miniBars}>
-                    {[30, 50, 40, 100, 60].map((h, i) => (
-                      <div key={i} className={i === 3 ? styles.miniBarHot : undefined} style={{ height: `${h}%` }} />
-                    ))}
-                  </div>
-                </div>
-                <h3 className={styles.disp}>Reporting pipeline</h3>
-                <p>Platform exports in, a clean weekly read-out of what worked out.</p>
-                <Price value={SERVICE_PRICES.reporting} />
-              </div>
-
-              <div className={styles.service}>
-                <div className={cx(styles.serviceThumb)} style={{ justifyContent: "space-between" }} aria-hidden="true">
-                  <div className={styles.trio}>
-                    <Avatar>👩🏻</Avatar>
-                    <Avatar>🧔🏾</Avatar>
-                    <Avatar>👩🏼‍🦰</Avatar>
-                  </div>
-                  <Mono className={styles.medianPill}>6.2× median</Mono>
-                </div>
-                <h3 className={styles.disp}>Creator tracking</h3>
-                <p>Follow the creators that matter to you and surface the content that breaks out.</p>
-                <Price value={SERVICE_PRICES.tracking} />
-              </div>
-
-              <div className={styles.service}>
-                <div className={styles.serviceThumb} style={{ alignItems: "flex-start" }} aria-hidden="true">
-                  <div className={styles.agentTile}>
-                    <Asterisk size={18} />
-                  </div>
-                  <div className={styles.agentBody}>
-                    <span>
-                      Trend agent <span>· 9:02am</span>
-                    </span>
-                    <span>3 threads worth a look today</span>
-                    <div className={styles.reacts}>
-                      <Emoji>👀 2</Emoji>
-                      <Emoji>🔥 1</Emoji>
-                    </div>
-                  </div>
-                </div>
-                <h3 className={styles.disp}>Marketing agents</h3>
-                <p>Automations that watch news, trends and communities and post the useful bits to Slack.</p>
-                <Price value={SERVICE_PRICES.agents} />
-              </div>
-
-              <a id="enquire" href={ENQUIRE_HREF} className={cx(styles.service, styles.serviceCustom)}>
-                <div className={styles.serviceThumb} aria-hidden="true">
-                  <Emoji style={{ fontSize: 26 }}>🧑🏽‍💻</Emoji>
-                  <span className={styles.plus}>+</span>
-                  <Asterisk size={34} />
-                  <span className={styles.plus}>=</span>
-                  <Mono className={styles.toolPill}>Your tool</Mono>
-                </div>
-                <span className={cx(styles.disp, styles.customTitle)}>Custom build</span>
-                <p>Something that doesn’t exist yet. Scoped with you, built to fit.</p>
-                <span className={styles.customCta}>Enquire →</span>
-              </a>
-            </div>
-          </div>
-        </section>
-
         <section className={cx(styles.wrap, styles.closeHome)}>
           <div className={styles.closeAvatars} aria-hidden="true">
             <Avatar>👩🏻</Avatar>
@@ -305,10 +212,10 @@ export function HomePage() {
             <Avatar>👨🏻‍🦱</Avatar>
           </div>
           <h2 className={cx(styles.disp, styles.h2Close)}>
-            Got a marketing problem software should solve<Accent>?</Accent>
+            Ready to see what’s working<Accent>?</Accent>
           </h2>
-          <a href={ENQUIRE_HREF} className={styles.closeBtn}>
-            Start a project
+          <a href="#products" className={styles.closeBtn}>
+            Explore products
           </a>
         </section>
       </main>

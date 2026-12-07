@@ -6,7 +6,7 @@ const GA_MEASUREMENT_ID = "G-LGPZFW0S3G";
 
 const TITLE = "Creos Labs — Marketing technology, built by marketers";
 const DESCRIPTION =
-  "Outlier tracks competitive content, Signal analyses ad creative before you spend — live now, plus custom marketing technology built to order.";
+  "Outlier tracks competitive content, Signal analyses ad creative before you spend. Both live now.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.creos-labs.com"),

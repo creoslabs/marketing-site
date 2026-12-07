@@ -1504,26 +1504,6 @@
   margin-top: auto;
 }
 
-.serviceCustom {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.serviceCustom p {
-  color: var(--muted-d);
-}
-
-.serviceCustom .serviceThumb {
-  background: transparent;
-  border: 1px dashed var(--line2);
-  justify-content: center;
-  gap: 10px;
-}
-
-.site .secLight .serviceCustom:hover {
-  color: var(--paper);
-}
-
 .csvChip {
   font-size: 10px;
   background: var(--white);
@@ -1629,25 +1609,6 @@
   color: var(--grey);
 }
 
-.toolPill {
-  white-space: nowrap;
-  font-size: 10px;
-  color: var(--ink);
-  background: var(--accent);
-  padding: 7px 10px;
-  border-radius: 999px;
-}
-
-.customTitle {
-  font-size: 22px;
-  color: var(--accent);
-}
-
-.customCta {
-  margin-top: auto;
-  font-weight: 600;
-}
-
 @media (max-width: 640px) {
   .services .wrap {
     padding-block: 64px;
@@ -1677,9 +1638,6 @@
     padding: 12px;
   }
   .service h3,
-  .customTitle {
-    font-size: 20px;
-  }
   .service p {
     font-size: 15px;
   }

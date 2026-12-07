@@ -3,13 +3,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveOrg } from "@/lib/signal/org";
 import type { AudioStatus } from "@/lib/signal/audio-evidence";
+import { sanitiseContext } from "@/lib/signal/applicability";
 import { validateRecommendations, validateReportConsistency, type IntegrityReport } from "@/lib/signal/integrity";
 import { buildRecommendations, reportCounts, topFixView, type Recommendation } from "./presentation";
 import { FULL_ACCESS, gateAssetDetail, type AccessFlags } from "@/lib/signal/entitlements";
 import { getOrgEntitlements, type OrgEntitlements } from "@/lib/signal/entitlements-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatClock } from "./format";
-import { assess, buildExecSummary, hasEnoughPeers, isObjective, LEGACY_METHODOLOGY_VERSION, type Assessment, type ExecSummary, type Objective } from "./methodology";
+import { assess, buildExecSummary, hasEnoughPeers, isObjective, LEGACY_METHODOLOGY_VERSION, MIN_PEERS_FOR_COMPARISON, versionAtLeast, type Assessment, type ExecSummary, type Objective, type UnverifiedCheck } from "./methodology";
 import type { SignalClient, Asset, Beat, Criterion, FailureStreak, FailureTheme, FixPlan, Format, MomentumPoint, Platform, PlatformScore, StaticFinding, VideoFinding } from "./data";
 
 // Links to stored previews are signed with the service role rather than the
@@ -213,7 +214,7 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
 // getLibrary() for this (as the report page originally did) meant every
 // report view paid for a signed-URL request for the *entire* library just
 // to compute one number.
-export const getFormatScores = cache(async (): Promise<{ score: number; format: Format; clientId: string | null }[]> => {
+export const getFormatScores = cache(async (): Promise<{ score: number; format: Format; clientId: string | null; methodologyVersion: string }[]> => {
   if (!isSupabaseConfigured()) return [];
 
   const supabase = await createClient();
@@ -223,19 +224,34 @@ export const getFormatScores = cache(async (): Promise<{ score: number; format: 
   const build = (columns: string) => {
     let q = supabase.from("signal_assets").select(columns).eq("status", "done");
     if (orgId) q = q.eq("org_id", orgId);
-    return q.returns<{ score: number | null; format: Format; client_id?: string | null }[]>();
+    return q.returns<{ score: number | null; format: Format; client_id?: string | null; methodology_version?: string | null }[]>();
   };
-  const first = await build("score, format, client_id");
-  const data = first.error ? (await build("score, format")).data : first.data;
+  const first = await build("score, format, client_id, methodology_version");
+  const second = first.error ? await build("score, format, client_id") : null;
+  const data = first.error ? (second!.error ? (await build("score, format")).data : second!.data) : first.data;
 
-  return (data ?? []).map((row) => ({ score: row.score ?? 0, format: row.format, clientId: row.client_id ?? null }));
+  return (data ?? []).map((row) => ({ score: row.score ?? 0, format: row.format, clientId: row.client_id ?? null, methodologyVersion: row.methodology_version ?? LEGACY_METHODOLOGY_VERSION }));
 });
 
 // The scores an asset should be measured against: other assets of the same
 // client (or, for an asset with no client, other assets with none). A score
 // only means something against that client's own work.
-export function peersOf<T extends { clientId: string | null }>(rows: T[], clientId: string | null): T[] {
-  return rows.filter((r) => r.clientId === clientId);
+// Scores made under different scoring methods are not comparable, so when the asset's own method is given only analyses
+// made under the same method count as peers.
+export function peersOf<T extends { clientId: string | null; methodologyVersion?: string | null }>(rows: T[], clientId: string | null, method?: string | null): T[] {
+  return rows.filter((r) => r.clientId === clientId && (method === undefined || (r.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION) === (method ?? LEGACY_METHODOLOGY_VERSION)));
+}
+
+// For views that summarise a whole library: the analyses made under the newest scoring method that has enough of them to
+// compare (earlier methods' scores are not mixed in). With none that qualify, the newest method's analyses, which then
+// report too little to compare rather than a blend.
+export function comparableByMethod<T extends { methodologyVersion?: string | null }>(assets: T[]): T[] {
+  const version = (a: T) => a.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION;
+  const count = new Map<string, number>();
+  for (const a of assets) count.set(version(a), (count.get(version(a)) ?? 0) + 1);
+  const order = [...count.keys()].sort((x, y) => (versionAtLeast(x, y) ? (versionAtLeast(y, x) ? 0 : -1) : 1));
+  const pick = order.find((v) => (count.get(v) ?? 0) >= MIN_PEERS_FOR_COMPARISON) ?? order[0];
+  return pick === undefined ? [] : assets.filter((a) => version(a) === pick);
 }
 
 // The Workspace Overview card needs only these three counts, not the full
@@ -495,11 +511,19 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
     audioReason: typeof audioMeta?.reason === "string" ? audioMeta.reason : null,
     audioPeakDb: typeof audioMeta?.peakDb === "number" ? audioMeta.peakDb : null,
   };
+  // Opening elements the sampled frames could not place either side of a platform's hook window.
+  const hookUnverifiedFor = (platform: string): UnverifiedCheck[] => {
+    const raw = (assetRow.analysis_meta?.unverifiedChecks ?? assetRow.analysis_meta?.hookUnverified)?.[platform];
+    return Array.isArray(raw) ? raw.filter((u: unknown): u is UnverifiedCheck => !!u && typeof (u as UnverifiedCheck).name === "string" && typeof (u as UnverifiedCheck).evidence === "string") : [];
+  };
+  // The scoring method the analysis was made under decides how it is read: earlier analyses keep their rules, and only an
+  // analysis that recorded what the creative was has applicability applied.
+  const rules = { methodologyVersion: asset.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION, context: sanitiseContext(assetRow.analysis_meta?.creativeContext) };
   const assessments: Assessment[] = [
-    assess({ platform: asset.platforms[0], format: asset.format, objective, criteria, ...measured }),
+    assess({ platform: asset.platforms[0], format: asset.format, objective, criteria, ...measured, ...rules, unverified: hookUnverifiedFor(asset.platforms[0]) }),
     ...platformScores
       .filter((p) => p.criteria.length > 0)
-      .map((p) => assess({ platform: p.platform, format: asset.format, objective, criteria: p.criteria, ...measured })),
+      .map((p) => assess({ platform: p.platform, format: asset.format, objective, criteria: p.criteria, ...measured, ...rules, unverified: hookUnverifiedFor(p.platform) })),
   ];
   // The version saved with the analysis is authoritative everywhere. The
   // assessments are grouped and labelled with today's wording, but they never

@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     }
 
     const scores = await getFormatScores();
-    const same = peersOf(scores, detail.asset.clientId).filter((a) => a.format === detail.asset.format);
+    const same = peersOf(scores, detail.asset.clientId, detail.asset.methodologyVersion).filter((a) => a.format === detail.asset.format);
     // Benchmarking against peers is part of the advanced benchmarking entitlement.
     const comparison = detail.access.advancedBenchmarking && hasEnoughPeers(same.length - 1)
       ? { median: medianOf(same.map((a) => a.score)), percentile: percentileWithin(detail.asset.score, detail.asset.format, same), peers: same.length - 1 }

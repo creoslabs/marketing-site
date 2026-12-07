@@ -12,7 +12,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { probeVideo, probeImage } from "../src/lib/signal/media";
-import { detectAudioEvidence, detectCutTimes, avgSecondsPerShot, durationCriterion, audioOnsetCriterion, cutPaceCriterion } from "../src/lib/signal/criteria";
+import { detectAudioEvidence, cutPaceCheck, durationCriterion, audioOnsetCriterion } from "../src/lib/signal/criteria";
+import { analyseShots, CUT_DETECTOR_VALIDATED } from "../src/lib/signal/shots";
 import { runVideoPipeline, runStaticPipeline } from "../src/lib/signal/pipeline";
 import { assess, fitCriteria, isObjective, STRATEGIC_LABEL, TECHNICAL_LABEL, type Objective } from "../src/app/signal/methodology";
 import { PLATFORM_LABEL, type Criterion, type Platform } from "../src/app/signal/data";
@@ -45,16 +46,19 @@ async function main() {
   const duration = meta.durationSeconds;
   console.log(dimensionsLabel(meta.width, meta.height) + (duration ? ` · ${formatClock(duration)}` : ""));
   const audio = isImage ? null : await detectAudioEvidence(file);
-  const cuts: number[] | null = isImage ? null : await detectCutTimes(file);
+  const shots = isImage ? null : await analyseShots(file);
   for (const platform of YOUTUBE) {
     const criteria: Criterion[] = [...fitCriteria(platform, format, { width: meta.width, height: meta.height })];
+    const unverified: { name: string; evidence: string }[] = [];
     if (!isImage && duration) {
       criteria.push(durationCriterion(duration, platform));
       const onsetCriterion = audio ? audioOnsetCriterion(audio, platform) : null;
       if (onsetCriterion) criteria.push(onsetCriterion);
-      if (cuts) criteria.push(cutPaceCriterion(avgSecondsPerShot(duration, cuts), platform, cuts.length));
+      const pace = shots ? cutPaceCheck(duration, shots.cuts, platform, CUT_DETECTOR_VALIDATED) : null;
+      if (pace && "criterion" in pace) criteria.push(pace.criterion);
+      if (pace && "unverified" in pace) unverified.push(pace.unverified);
     }
-    print(platform, assess({ platform, format, objective, criteria, width: meta.width, height: meta.height, durationSeconds: duration, audio: audio?.status ?? null }));
+    print(platform, assess({ platform, format, objective, criteria, unverified, width: meta.width, height: meta.height, durationSeconds: duration, audio: audio?.status ?? null }));
   }
   console.log("\nAI-judged criteria were skipped (run with --ai for the full analysis).");
 }

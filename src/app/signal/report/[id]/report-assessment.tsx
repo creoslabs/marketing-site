@@ -51,13 +51,18 @@ export function ExecutiveSummary({ exec, objectiveName, compact, counts }: { exe
           {exec.readiness}
         </span>
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <span style={{ fontSize: 18, fontWeight: 700 }}>{exec.tier}</span>
+          <span style={{ fontSize: 18, fontWeight: 700 }}>{exec.provisional ? `Provisional · ${exec.tier}` : exec.tier}</span>
           <Mono className={s.cardLabel} style={{ fontSize: 9 }}>
             Readiness · out of 100
           </Mono>
         </div>
         <span style={{ flex: "1 1 320px", fontSize: 15, lineHeight: 1.5, color: "var(--ws-ink)" }}>{exec.assessment}</span>
       </div>
+      )}
+      {exec.evidenceNote && (
+        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: "var(--ws-ink-60)" }}>
+          <b style={{ color: "var(--ws-ink)" }}>Limited evidence.</b> {exec.evidenceNote}
+        </p>
       )}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 18 }}>

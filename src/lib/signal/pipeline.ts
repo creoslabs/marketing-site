@@ -1,3 +1,6 @@
+import { planFrameTimes } from "./hook-evidence";
+import { analyseShots, CUT_DETECTOR_VALIDATED } from "./shots";
+import type { CreativeContext } from "./applicability";
 import { describesSpeech, reconcileAudio, type SpeechEvidence } from "./audio-evidence";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
@@ -5,15 +8,17 @@ import { probeVideo, extractFrames, probeImage, imageToDataUrl } from "./media";
 import {
   durationCriterion,
   audioOnsetCriterion,
-  cutPaceCriterion,
-  hookMomentCriterion,
+  hookMomentFromSample,
+  messageClarityCheck,
+  type HookCheck,
   detectAudioEvidence,
-  detectCutTimes,
-  avgSecondsPerShot,
+  cutPaceCheck,
+  hookMotionCriterion,
   safeZoneCriterion,
 } from "./criteria";
 import { judgeVideoCriteria, judgeStaticCriteria, aggregateSafeZone, AI_VERSION, type JudgedStatic, type JudgedVideo, type TopFixResult } from "./claude";
-import { assess, fitCriteria, METHODOLOGY_VERSION, type Assessment, type Objective } from "@/app/signal/methodology";
+import { assess, fitCriteria, METHODOLOGY_VERSION, type Assessment, type Objective, type UnverifiedCheck } from "@/app/signal/methodology";
+import { HOOK_WINDOW_SECONDS } from "@/app/signal/data";
 import type { Beat, Criterion, FixPlan, MomentumPoint, Platform, StaticFinding, VideoFinding } from "@/app/signal/data";
 
 export type PlatformResult = {
@@ -47,8 +52,18 @@ export type AnalysisMeta = {
   };
   // Speech onset is a separate measurement from audio onset. Signal does not transcribe, so it is not measured.
   speech?: { status: "detected" | "not_measured"; onsetSeconds?: number; reason?: string };
-  cutDetection?: "scene" | "unavailable";
+  // Opening elements the sampled frames could not place either side of a platform's hook window, by platform.
+  unverifiedChecks?: Partial<Record<Platform, UnverifiedCheck[]>>;
+  // What the creative was read as (what it promotes, how it is made), so applicability can be re-derived on every read.
+  creativeContext?: CreativeContext | null;
+  // The seconds the frames were taken at, so a time the model reports can be read against what it saw.
+  frameTimes?: number[];
+  cutDetection?: "frames" | "unavailable";
   cutsCounted?: number;
+  // Always true until the detector is validated: a count is a minimum, never an exact number.
+  cutsAreMinimum?: boolean;
+  // When sustained movement first appears (measured between consecutive frames); null when none was found.
+  motionOnsetSeconds?: number | null;
   objective: Objective;
 };
 
@@ -103,9 +118,11 @@ function toPlatformResult(
   criteria: Criterion[],
   format: "video" | "static",
   objective: Objective,
-  m: { width: number; height: number; durationSeconds?: number }
+  m: { width: number; height: number; durationSeconds?: number },
+  unverified?: UnverifiedCheck[],
+  context?: CreativeContext | null
 ): PlatformResult {
-  const a: Assessment = assess({ platform, format, objective, criteria, width: m.width, height: m.height, durationSeconds: m.durationSeconds });
+  const a: Assessment = assess({ platform, format, objective, criteria, width: m.width, height: m.height, durationSeconds: m.durationSeconds, unverified, context });
   const critical = a.technical.filter((t) => t.status === "fail").length + a.strategic.filter((s) => s.status === "weak").length;
   return { platform, score: a.readiness, failedChecks: critical, criteria };
 }
@@ -125,25 +142,23 @@ function shapeTopFix(t: TopFixResult): PipelineResult["topFix"] {
 export async function runVideoPipeline(filePath: string, platforms: Platform[], options: PipelineOptions = {}): Promise<PipelineResult> {
   const objective = options.objective ?? "general";
   const metadata = await probeVideo(filePath);
-  const [measuredAudio, cutTimes, contentHash] = await Promise.all([detectAudioEvidence(filePath, metadata.durationSeconds), detectCutTimes(filePath), hashFile(filePath)]);
+  const [measuredAudio, shots, contentHash] = await Promise.all([detectAudioEvidence(filePath, metadata.durationSeconds), analyseShots(filePath), hashFile(filePath)]);
   // Speech is a different measurement from sound, and Signal has no transcription step, so it is not measured.
   const speech: SpeechEvidence = { status: "not_measured", reason: "Signal does not transcribe audio." };
 
-  // Sample evenly across the clip, capped at 12 frames to bound cost/latency.
-  // The last sample is clamped a little short of the real duration — a fast
-  // seek requested right at (or past) the final decodable frame can overshoot
-  // end-of-stream and come back empty, depending on the container/keyframes.
-  const roundedDuration = Math.max(1, Math.floor(metadata.durationSeconds));
-  const safeMax = Math.max(0, Math.min(roundedDuration, metadata.durationSeconds - 0.5));
-  const sampleCount = Math.min(12, Math.max(4, roundedDuration + 1));
-  const timestamps = [...new Set(Array.from({ length: sampleCount }, (_, i) => Math.round((i / (sampleCount - 1)) * safeMax)))];
+  // Frames are placed densely through the longest hook window being assessed and evenly after it, capped at 12
+  // to bound cost and latency (see hook-evidence.ts). The last sample sits a little short of the end, because a
+  // fast seek right at the final frame can come back empty.
+  const hookWindow = Math.max(...platforms.map((p) => HOOK_WINDOW_SECONDS[p]));
+  const timestamps = planFrameTimes(metadata.durationSeconds, hookWindow);
   const frames = await extractFrames(filePath, timestamps);
+  const frameTimes = frames.map((f) => f.t);
 
   const cached = (await options.cache?.get(contentHash).catch(() => null)) as JudgedVideo | null;
   const judged: JudgedVideo =
     cached && Array.isArray(cached.criteria) && "safeZoneFrames" in cached
       ? cached
-      : await judgeVideoCriteria({ frames, durationSeconds: metadata.durationSeconds, audio: measuredAudio });
+      : await judgeVideoCriteria({ frames, durationSeconds: metadata.durationSeconds, audio: measuredAudio, dimensions: { width: metadata.width, height: metadata.height } });
   const fromCache = judged === cached;
   if (!fromCache) await options.cache?.set(contentHash, judged).catch(() => {});
 
@@ -165,29 +180,36 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
   const safeZone = aggregateSafeZone(judged.safeZoneFrames);
   const measured = { width: metadata.width, height: metadata.height, durationSeconds: metadata.durationSeconds, audio: audio.status, audioReason: audio.status === "unavailable" ? audio.reason : null, audioPeakDb: "peakDb" in audio ? (audio.peakDb ?? null) : null };
 
-  // Edit pace is counted from the file. If scene detection could not run, the
-  // criterion is left out rather than filled with a guess.
-  const avgShot = cutTimes ? avgSecondsPerShot(metadata.durationSeconds, cutTimes) : null;
-
+  const unverifiedChecks: Partial<Record<Platform, UnverifiedCheck[]>> = {};
   const platformResults = platforms.map((platform) => {
+    // Opening elements are timed from sampled frames, so each is read against the frames that were taken.
+    const hookChecks = [
+      // Movement is measured between consecutive frames, so it is exact and needs no sampling caveat.
+      shots
+        ? ({ criterion: hookMotionCriterion(shots.motionOnsetSeconds, platform) } as HookCheck)
+        : ({ unverified: { name: "Hook window motion detected", evidence: "Movement could not be measured because the file's frames could not be read." } } as HookCheck),
+      hookMomentFromSample("Hook window face detected", 1, judged.hookMeasurements.faceTimestampSeconds, frameTimes, platform, "No face detected"),
+      hookMomentFromSample("Hook window text on screen", 1, judged.hookMeasurements.textOnScreenTimestampSeconds, frameTimes, platform, "No on-screen text detected"),
+      messageClarityCheck(judged.hookMeasurements, frameTimes, platform, audio.status),
+      // Edit pace is counted from the file; the count is a minimum, so only a fast pace can be confirmed (see criteria.ts).
+      shots ? cutPaceCheck(metadata.durationSeconds, shots.cuts, platform, CUT_DETECTOR_VALIDATED) : ({ unverified: { name: "Cut frequency vs platform pacing", evidence: "Edit pace could not be measured because the file's frames could not be read." } } as HookCheck),
+    ];
+    const unverifiedHere = hookChecks.flatMap((h) => ("unverified" in h ? [h.unverified] : []));
+    if (unverifiedHere.length) unverifiedChecks[platform] = unverifiedHere;
     const platformVarying: Criterion[] = [
       durationCriterion(metadata.durationSeconds, platform),
       ...(audioOnsetCriterion(audio, platform, audioNote) ? [audioOnsetCriterion(audio, platform, audioNote) as Criterion] : []),
       safeZoneCriterion(safeZone.measurement.topClearancePct, safeZone.measurement.bottomClearancePct, platform, "video", { topT: safeZone.topT, bottomT: safeZone.bottomT }),
-      ...(avgShot !== null && cutTimes ? [cutPaceCriterion(avgShot, platform, cutTimes.length)] : []),
-      hookMomentCriterion("Hook window motion detected", 1, judged.hookMeasurements.motionTimestampSeconds, platform, "No motion detected"),
-      hookMomentCriterion("Hook window face detected", 1, judged.hookMeasurements.faceTimestampSeconds, platform, "No face detected"),
-      hookMomentCriterion("Hook window text on screen", 1, judged.hookMeasurements.textOnScreenTimestampSeconds, platform, "No on-screen text detected"),
-      hookMomentCriterion("Message clarity in hook window", 2, judged.hookMeasurements.messageClarityTimestampSeconds, platform, "Message never becomes clear"),
+      ...hookChecks.flatMap((h) => ("criterion" in h ? [h.criterion] : [])),
     ];
     const criteria = [...fitCriteria(platform, "video", measured), ...platformVarying, ...judged.criteria];
-    return toPlatformResult(platform, criteria, "video", objective, measured);
+    return toPlatformResult(platform, criteria, "video", objective, measured, unverifiedHere, judged.creativeContext);
   });
   const primary = platformResults[0];
 
   // Findings must agree with the criteria they cite: a narrated "failure" for
   // something the authoritative result rates Strong is shown as an observation.
-  const primaryAssessment = assess({ platform: primary.platform, format: "video", objective, criteria: primary.criteria, ...measured });
+  const primaryAssessment = assess({ platform: primary.platform, format: "video", objective, criteria: primary.criteria, ...measured, unverified: unverifiedChecks[primary.platform], context: judged.creativeContext });
   const findings = judged.findings.map((f) => ({
     ...f,
     failure: f.failure && !primaryAssessment.strategic.some((s) => s.name === f.criterion && s.status === "strong"),
@@ -215,6 +237,8 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
       cached: fromCache,
       tokens: fromCache ? { input: 0, output: 0 } : judged.tokens,
       sampledFrames: frames.length,
+      frameTimes,
+      unverifiedChecks: Object.keys(unverifiedChecks).length ? unverifiedChecks : undefined,
       safeZoneFrames: judged.safeZoneFrames,
       audio: {
         status: audio.status,
@@ -224,8 +248,11 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
         ...(reconciled.notes.length ? { notes: reconciled.notes } : {}),
       },
       speech: { status: speech.status, ...(speech.status === "not_measured" ? { reason: speech.reason } : {}) },
-      cutDetection: cutTimes ? "scene" : "unavailable",
-      cutsCounted: cutTimes?.length,
+      cutDetection: shots ? "frames" : "unavailable",
+      cutsCounted: shots?.cuts.length,
+      cutsAreMinimum: !CUT_DETECTOR_VALIDATED,
+      motionOnsetSeconds: shots ? shots.motionOnsetSeconds : undefined,
+      creativeContext: judged.creativeContext,
       objective,
     },
   };
@@ -236,7 +263,7 @@ export async function runStaticPipeline(filePath: string, platforms: Platform[],
   const [metadata, imageDataUrl, contentHash] = await Promise.all([probeImage(filePath), imageToDataUrl(filePath), hashFile(filePath)]);
 
   const cached = (await options.cache?.get(contentHash).catch(() => null)) as JudgedStatic | null;
-  const judged: JudgedStatic = cached && Array.isArray(cached.criteria) && "safeZoneMeasurement" in cached ? cached : await judgeStaticCriteria({ imageDataUrl });
+  const judged: JudgedStatic = cached && Array.isArray(cached.criteria) && "safeZoneMeasurement" in cached ? cached : await judgeStaticCriteria({ imageDataUrl, dimensions: { width: metadata.width, height: metadata.height } });
   const fromCache = judged === cached;
   if (!fromCache) await options.cache?.set(contentHash, judged).catch(() => {});
 
@@ -247,7 +274,7 @@ export async function runStaticPipeline(filePath: string, platforms: Platform[],
       safeZoneCriterion(judged.safeZoneMeasurement.topClearancePct, judged.safeZoneMeasurement.bottomClearancePct, platform, "static"),
       ...judged.criteria,
     ];
-    return toPlatformResult(platform, criteria, "static", objective, measured);
+    return toPlatformResult(platform, criteria, "static", objective, measured, undefined, judged.creativeContext);
   });
   const primary = platformResults[0];
 
@@ -263,6 +290,6 @@ export async function runStaticPipeline(filePath: string, platforms: Platform[],
     assessment: judged.assessment,
     fixPlan: judged.fixPlan,
     contentHash,
-    meta: { methodologyVersion: METHODOLOGY_VERSION, aiVersion: AI_VERSION, cached: fromCache, tokens: fromCache ? { input: 0, output: 0 } : judged.tokens, objective },
+    meta: { methodologyVersion: METHODOLOGY_VERSION, aiVersion: AI_VERSION, cached: fromCache, tokens: fromCache ? { input: 0, output: 0 } : judged.tokens, creativeContext: judged.creativeContext, objective },
   };
 }

@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import ffmpegPath from "@ffmpeg-installer/ffmpeg";
 import { formatClock } from "@/app/signal/format";
+import { resolveHookMoment, type HookMoment } from "./hook-evidence";
 import { formatPeak, parseAudioEvidence, SILENCE_FLOOR_DB, validateAudioOnset, type AudioEvidence } from "./audio-evidence";
 
 export type { AudioEvidence, AudioStatus } from "./audio-evidence";
@@ -62,6 +63,88 @@ export function hookMomentCriterion(
     tier,
     evidence: `${formatClock(momentSeconds)} — hook window on ${PLATFORM_LABEL[platform]} is ${window}s`,
     verdict: within ? (momentSeconds <= window / 2 ? "pass" : "partial") : "fail",
+  };
+}
+
+export type HookCheck = { criterion: Criterion } | { unverified: { name: string; evidence: string } };
+
+// The same check, reading the model's reported time as what it is: the earliest SAMPLED frame that showed the
+// element. If the frame before that was inside the window and this one is outside, the element appeared somewhere
+// in a gap that straddles the window's edge, so the check is "unable to verify", never a pass or a fail, and no
+// time between the frames is made up. Otherwise the verdict is the one the plain check gives.
+export function hookMomentFromSample(name: string, tier: 1 | 2, reportedSeconds: number | null, frameTimes: number[], platform: Platform, missingEvidence: string): HookCheck {
+  const window = HOOK_WINDOW_SECONDS[platform];
+  const moment: HookMoment = resolveHookMoment(reportedSeconds, frameTimes, window);
+  if (moment.status === "ambiguous") {
+    const [a, b] = moment.between;
+    return {
+      unverified: {
+        name,
+        evidence: `First observed at ${formatClock(b)} in the sampled frames; the frame before it (${formatClock(a)}) did not show it, so it appeared somewhere between ${formatClock(a)} and ${formatClock(b)}. The hook window on ${PLATFORM_LABEL[platform]} is ${window}s, and the sampled frames cannot place it either side of that: insufficient evidence.`,
+      },
+    };
+  }
+  if (moment.status === "not_observed") {
+    if (!moment.dense) {
+      return { unverified: { name, evidence: `Not observed in the sampled frames, but they are too far apart inside the ${window}s hook window on ${PLATFORM_LABEL[platform]} to show it was absent: insufficient evidence.` } };
+    }
+    return { criterion: { name, tier, evidence: `Not observed in any sampled frame through the first ${window}s on ${PLATFORM_LABEL[platform]} (frames at most 1s apart).`, verdict: "fail" } };
+  }
+  const c = hookMomentCriterion(name, tier, moment.atSeconds, platform, missingEvidence);
+  // The time is a sampled frame's, not a measured instant, and the evidence says so.
+  const where = moment.status === "within" ? `inside the ${window}s hook window` : `after the ${window}s hook window`;
+  return { criterion: { ...c, evidence: `First observed at ${formatClock(moment.atSeconds)} in the sampled frames, ${where} on ${PLATFORM_LABEL[platform]}.` } };
+}
+
+// How clearly the message comes across in the opening. It is judged from the picture and any on-screen text. When the
+// message is probably carried by speech, Signal cannot hear it (no transcription), so a message that never becomes clear
+// in the frames is "unable to verify", never a failure: captions being absent does not mean the message is unclear.
+export function messageClarityCheck(
+  measurements: { messageClarityTimestampSeconds: number | null; messageMayBeSpoken?: boolean },
+  frameTimes: number[],
+  platform: Platform,
+  audioStatus: AudioEvidence["status"]
+): HookCheck {
+  const name = "Message clarity in hook window";
+  if (measurements.messageClarityTimestampSeconds === null && measurements.messageMayBeSpoken && audioStatus === "detected") {
+    return { unverified: { name, evidence: "The opening message seems to be carried by speech, which Signal cannot hear (it does not transcribe), so it could not be judged from the frames: insufficient evidence." } };
+  }
+  return hookMomentFromSample(name, 2, measurements.messageClarityTimestampSeconds, frameTimes, platform, "Message never becomes clear");
+}
+
+// Movement in the opening, measured from consecutive frames of the file (see shots.ts), not inferred from a still.
+// Continuous frames cover the whole window, so "none measured" is a measured absence, not a gap in the evidence.
+export function hookMotionCriterion(onsetSeconds: number | null, platform: Platform): Criterion {
+  const window = HOOK_WINDOW_SECONDS[platform];
+  const name = "Hook window motion detected";
+  if (onsetSeconds === null) return { name, tier: 1, evidence: "No sustained movement was measured between frames anywhere in the file.", verdict: "fail" };
+  const within = onsetSeconds <= window;
+  return {
+    name,
+    tier: 1,
+    evidence: `Movement measured from ${onsetSeconds.toFixed(1)}s (between consecutive frames); the hook window on ${PLATFORM_LABEL[platform]} is ${window}s.`,
+    verdict: within ? (onsetSeconds <= window / 2 ? "pass" : "partial") : "fail",
+  };
+}
+
+// Edit pace from counted cuts. Cuts are detected from the picture and can be missed (dissolves, subtle changes), so the
+// count is a minimum and duration / (cuts + 1) is an upper bound on the true average shot. That is enough to confirm a
+// fast pace and never enough to confirm a slow one, so until the detector is validated on representative footage only
+// the first is scored; the second is "unable to verify". With a validated detector the plain two-sided check is used.
+export function cutPaceCheck(durationSeconds: number, cutTimes: number[], platform: Platform, validated: boolean): HookCheck {
+  const name = "Cut frequency vs platform pacing";
+  const upper = avgSecondsPerShot(durationSeconds, cutTimes);
+  if (validated) return { criterion: cutPaceCriterion(upper, platform, cutTimes.length) };
+  const { fastSeconds, moderateSeconds } = CUT_PACE_THRESHOLDS[platform];
+  const counted = `${cutTimes.length} cut${cutTimes.length === 1 ? "" : "s"} detected, so the average shot is at most ${upper.toFixed(1)}s`;
+  if (upper <= fastSeconds) {
+    return { criterion: { name, tier: 1, evidence: `${counted}. Cuts are counted by detecting picture changes and some can be missed, so the true average may be shorter. Signal's guideline for ${PLATFORM_LABEL[platform]} is ${fastSeconds}s or faster.`, verdict: "pass" } };
+  }
+  return {
+    unverified: {
+      name,
+      evidence: `${counted} (${upper <= moderateSeconds ? "within" : "beyond"} the ${moderateSeconds}s moderate range). The count is a minimum: dissolves and subtle changes can be missed, so the edit may be faster than this and a slow pace cannot be confirmed. Signal's guideline for ${PLATFORM_LABEL[platform]} is ${fastSeconds}s or faster. Not scored until cut detection is validated on representative footage.`,
+    },
   };
 }
 
@@ -136,25 +219,7 @@ export function describeAudioEvidence(e: AudioEvidence): string {
   }
 }
 
-// Counts hard cuts by scene detection, so edit pace is a measurement and not
-// the model's estimate (two runs of the same file used to give two answers).
-// Returns the cut timestamps; average seconds per shot is derived from them.
-// A threshold of 0.3 catches hard cuts and ignores camera movement.
-export const SCENE_THRESHOLD = 0.3;
-
-export async function detectCutTimes(filePath: string): Promise<number[] | null> {
-  try {
-    const { stderr } = await run(
-      ffmpegPath.path,
-      ["-i", filePath, "-an", "-vf", `scale=320:-2,select='gt(scene,${SCENE_THRESHOLD})',showinfo`, "-f", "null", "-"],
-      { maxBuffer: 32 * 1024 * 1024 }
-    );
-    const times = [...stderr.matchAll(/pts_time:([\d.]+)/g)].map((m) => parseFloat(m[1])).filter((t) => Number.isFinite(t) && t > 0.2);
-    return times;
-  } catch {
-    return null;
-  }
-}
+// Cuts and movement come from one pass over the file's own frames (shots.ts).
 
 export function avgSecondsPerShot(durationSeconds: number, cutTimes: number[]): number {
   return durationSeconds / (cutTimes.length + 1);

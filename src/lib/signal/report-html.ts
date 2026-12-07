@@ -104,8 +104,9 @@ function cover(m: ReportModel): string {
   <section class="top avoid">
     ${thumb}
     <div class="top-main">
-      <div class="score-row">${ring(e.readiness)}<div><div class="tier">${esc(e.tier)}</div><div class="muted small">Creative readiness · out of 100</div></div></div>
+      <div class="score-row">${ring(e.readiness)}<div><div class="tier">${esc(e.provisional ? `Provisional · ${e.tier}` : e.tier)}</div><div class="muted small">Creative readiness · out of 100</div></div></div>
       <p class="assessment">${esc(e.assessment)}</p>
+      ${e.evidenceNote ? `<p class="small"><b>Limited evidence.</b> <span class="muted">${esc(e.evidenceNote)}</span></p>` : ""}
       <div class="counts">${countChips(m.counts).map((c) => pill(c.text, c.tone === "fail" ? "bad" : c.text.includes("editing task") ? "warn" : "neutral")).join("")}</div>
     </div>
   </section>

@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import styles from "./site.module.css";
 import { BrandMark } from "@/components/brand";
 
-export const ENQUIRE_HREF = "mailto:hello@creos-labs.com?subject=Custom%20build%20enquiry";
+export const ENQUIRE_HREF = "mailto:hello@creos-labs.com?subject=Creos%20Labs%20enquiry";
 export const TEAMS_HREF = "mailto:hello@creos-labs.com?subject=Creos%20for%20teams";
 
 export function cx(...parts: Array<string | false | null | undefined>) {

@@ -62,7 +62,7 @@ export default async function OverviewPage() {
 
   const assets = library.assets;
   const latestAsset = [...assets].sort((a, b) => new Date(b.createdAtIso).getTime() - new Date(a.createdAtIso).getTime())[0] ?? null;
-  const percentile = latestAsset ? percentileWithin(latestAsset.score, latestAsset.format, assets) : null;
+  const percentile = latestAsset ? percentileWithin(latestAsset.score, latestAsset.format, assets.filter((a) => (a.methodologyVersion ?? "1.0.0") === (latestAsset.methodologyVersion ?? "1.0.0"))) : null;
 
   const paused = pullsPaused(jobs, finished[0]?.finishedAtIso ?? null);
 
