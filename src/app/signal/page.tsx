@@ -17,26 +17,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// Module-level so render stays pure.
-const nowMs = () => Date.now();
-
 // Older analyses stored these two as scored criteria; they are technical
 // requirements now, so they don't appear as recurring weaknesses.
 const NOT_A_WEAKNESS = new Set(["Aspect ratio", "Resolution"]);
-
-function Summary({ items }: { items: { label: string; value: string; hint?: string }[] }) {
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 0, border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", background: "var(--ws-surface)", overflow: "hidden" }}>
-      {items.map((i, n) => (
-        <div key={i.label} style={{ padding: "14px 18px", borderLeft: n === 0 ? "none" : "1px solid var(--ws-hairline)", display: "flex", flexDirection: "column", gap: 2 }}>
-          <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>{i.label}</span>
-          <span style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em" }}>{i.value}</span>
-          {i.hint && <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>{i.hint}</span>}
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export default async function LibraryPage(props: PageProps<"/signal">) {
   const { client: clientParam, issue: issueParam } = await props.searchParams;
@@ -103,17 +86,22 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
     return scores.length >= MIN_PEERS_FOR_COMPARISON ? String(medianOf(scores)) : "—";
   };
   const needsRevision = inScope.filter((a) => Math.round(a.score) < 70).length;
-  const oneWeekAgo = nowMs() - 7 * 24 * 60 * 60 * 1000;
-  const thisWeek = inScope.filter((a) => new Date(a.createdAtIso).getTime() >= oneWeekAgo).length;
   const campaigns = [...new Set(assets.map((a) => a.campaign).filter((c): c is string => Boolean(c)))].sort((a, b) => a.localeCompare(b));
   const clientNames = Object.fromEntries(clients.map((c) => [c.id, c.name]));
-  const orgName = org?.org.name;
 
   return (
     <AppMain>
       <PageHeader
         line1="Creative library"
-        sub={[orgName, scopeLabel, `${inScope.length} creative${inScope.length === 1 ? "" : "s"} analysed`].filter(Boolean).join(" · ")}
+        sub={[
+          scopeLabel,
+          `${inScope.length} creative${inScope.length === 1 ? "" : "s"}`,
+          needsRevision > 0 ? `${needsRevision} need${needsRevision === 1 ? "s" : ""} revision` : "None need revision",
+          medianFor("video") !== "—" ? `Median video readiness ${medianFor("video")}` : null,
+          medianFor("static") !== "—" ? `Median static readiness ${medianFor("static")}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         actions={
           <>
             {canUpload && (
@@ -123,15 +111,6 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
             )}
           </>
         }
-      />
-
-      <Summary
-        items={[
-          { label: "Creatives analysed", value: String(inScope.length), hint: `${thisWeek} this week` },
-          { label: "Median readiness, video", value: medianFor("video"), hint: `Needs ${MIN_PEERS_FOR_COMPARISON}+ videos` },
-          { label: "Median readiness, static", value: medianFor("static"), hint: `Needs ${MIN_PEERS_FOR_COMPARISON}+ statics` },
-          { label: "Needing revision", value: String(needsRevision), hint: "Readiness under 70" },
-        ]}
       />
 
       {issue && affected ? (

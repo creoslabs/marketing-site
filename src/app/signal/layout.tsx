@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { getUser, getDisplayName } from "@/lib/supabase/data";
 import { SignalChrome, type ScopeData } from "./signal-chrome";
 import { getActiveOrg, getMemberships } from "@/lib/signal/org";
-import { can } from "@/lib/signal/roles";
 import { getAssetCounts, getClients } from "./live-data";
 import { getClientScope } from "@/lib/signal/scope";
 import { WsUIProvider } from "@/components/ws-ui-provider";
@@ -41,7 +40,6 @@ export default async function SignalLayout({ children }: { children: React.React
         scope: scope.key,
         totalCount: counts.total,
         noClientCount: counts.noClient,
-        canUpload: can.upload(org.role),
       }
     : null;
 

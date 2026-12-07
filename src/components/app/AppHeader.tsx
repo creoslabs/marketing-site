@@ -51,25 +51,26 @@ function ProductSwitcher({ current }: { current: Exclude<AppProduct, "workspace"
   const outlierHref = useDashboardHref("outlier");
   const signalHref = useDashboardHref("signal");
   const entries = [
-    { key: "workspace", label: "Workspace", href: workspaceHref },
+    { key: "workspace", label: "Creos Labs home", href: workspaceHref },
     { key: "outlier", label: "Outlier", href: outlierHref },
     { key: "signal", label: "Signal", href: signalHref },
   ];
 
   return (
     <div ref={ref} style={{ position: "relative", display: "flex", alignItems: "center", gap: 12 }}>
-      <span className={styles.brandSlash} aria-hidden="true">
-        /
-      </span>
       <button
         type="button"
         className={styles.switcherBtn}
-        aria-label="Switch product"
+        style={{ border: "none", paddingLeft: 0, gap: 10 }}
+        aria-label={`${PRODUCT_LABEL[current]} by Creos Labs. Switch app`}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className={cx(styles.disp, styles.switcherName)}>{PRODUCT_LABEL[current]}</span>
+        <BrandMark size={26} />
+        <span className={cx(styles.disp, styles.switcherName)} style={{ fontSize: 20, letterSpacing: "0.01em" }}>
+          {PRODUCT_LABEL[current]}
+        </span>
         <Icon name="chevronDown" size={14} style={{ color: "var(--ws-ink-45)" }} />
       </button>
       {open && (
@@ -151,6 +152,8 @@ export function AppHeader({
   user,
   pulledLabel,
   context,
+  workspace,
+  primary,
 }: {
   product: AppProduct;
   tabs: AppTab[];
@@ -159,6 +162,10 @@ export function AppHeader({
   // A slim bar under the header: where the person is working, and the page's
   // primary action. Signal uses it for the workspace and client.
   context?: React.ReactNode;
+  // Wide screens: the workspace switcher beside the brand, and the primary
+  // action at the right of the header row. Narrow screens use `context` instead.
+  workspace?: React.ReactNode;
+  primary?: React.ReactNode;
 }) {
   const pathname = usePathname();
   // The integrations "needs attention" dot is fetched after render so the
@@ -188,15 +195,21 @@ export function AppHeader({
     <header className={styles.header}>
       <div className={styles.headerInner}>
         <div className={styles.brand}>
-          <Link href={homeHref} aria-label="Creos Labs workspace" style={{ display: "flex", alignItems: "center" }}>
-            <span className={styles.brandFull}>
-              <BrandLockup height={22} />
-            </span>
-            <span className={styles.brandCompact}>
-              <BrandMark size={26} />
-            </span>
-          </Link>
-          {product !== "workspace" && <ProductSwitcher current={product} />}
+          {/* In an app the brand is the app: the mark and its name, which opens the
+              app switcher. "Creos Labs" is one entry in that menu, not a second label. */}
+          {product === "workspace" ? (
+            <Link href={homeHref} aria-label="Creos Labs workspace" style={{ display: "flex", alignItems: "center" }}>
+              <span className={styles.brandFull}>
+                <BrandLockup height={22} />
+              </span>
+              <span className={styles.brandCompact}>
+                <BrandMark size={26} />
+              </span>
+            </Link>
+          ) : (
+            <ProductSwitcher current={product} />
+          )}
+          {workspace && <div className={styles.workspaceInline}>{workspace}</div>}
         </div>
 
         <nav className={styles.nav} aria-label="Main">
@@ -210,6 +223,8 @@ export function AppHeader({
             );
           })}
         </nav>
+
+        {primary && <div className={styles.primaryInline}>{primary}</div>}
 
         <div className={styles.headerRight}>
           {pulledLabel && <span className={styles.pulled}>Pulled {pulledLabel}</span>}

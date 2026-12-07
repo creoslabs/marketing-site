@@ -784,10 +784,40 @@
   display: flex;
   align-items: center;
   gap: 24px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+}
+
+/* On wide screens the workspace switcher and the primary action sit in the
+   header row; below this width they move to the slim bar under it. */
+.workspaceInline,
+.primaryInline {
+  display: flex;
+  align-items: center;
+}
+
+.primaryInline {
+  margin-left: auto;
+}
+
+.primaryInline + .headerRight {
+  margin-left: 0;
+}
+
+@media (max-width: 999px) {
+  .workspaceInline,
+  .primaryInline {
+    display: none;
+  }
+  .primaryInline + .headerRight {
+    margin-left: auto;
+  }
+}
+
+@media (min-width: 1000px) {
+  .contextBar {
+    display: none;
+  }
 }
 
 .navLink {

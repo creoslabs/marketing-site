@@ -6,7 +6,7 @@ import { PLATFORMS, PLATFORM_LABEL, type Asset, type Format, type Platform } fro
 import { readinessTier } from "./methodology";
 import { assetShapeLabel, readableTitle, readinessTone } from "./presentation";
 import { useDeleteAsset } from "./delete-asset-button";
-import { Button, StatusBadge, Tag, appStyles as s, cx } from "@/components/app/ui";
+import { Button, Tag, appStyles as s, cx } from "@/components/app/ui";
 import { Icon, type IconName } from "@/components/app/icons";
 import { Segmented } from "@/components/app/controls";
 import { EmptyState } from "@/components/ws-empty-state";
@@ -21,58 +21,71 @@ type ReadinessFilter = "all" | "ready" | "minor" | "revise";
 type DateFilter = "all" | "7" | "30" | "90";
 
 const DAY = 24 * 60 * 60 * 1000;
+const VIEW_KEY = "signal:library-view";
 // Module-level so render stays pure.
 const nowMs = () => Date.now();
 
-const field = (label: string, value: string, onChange: (v: string) => void, options: { value: string; label: string }[]) => (
-  <select className={s.input} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} style={{ minWidth: 0, maxWidth: 190 }}>
-    {options.map((o) => (
-      <option key={o.value} value={o.value}>
-        {o.label}
-      </option>
-    ))}
-  </select>
-);
+const TONE_COLOUR = { good: "var(--ws-success)", amber: "var(--ws-amber)", bad: "var(--ws-error)" } as const;
+const TONE_ICON: Record<"good" | "amber" | "bad", IconName> = { good: "check", amber: "alert", bad: "cross" };
 
-// The creative at its own shape, never stretched or cropped: it sits inside a
-// fixed frame with a neutral ground, so a 16:9 video and a 9:16 one line up.
-function Thumb({ asset, height }: { asset: Asset; height: number }) {
-  const [failed, setFailed] = useState(false);
-  const icon: IconName = asset.format === "video" ? "video" : "image";
+function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
   return (
-    <div style={{ height, width: "100%", borderRadius: "var(--ws-radius-sm)", background: "var(--ws-surface-header)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", color: "var(--ws-ink-45)" }}>
-      {asset.assetUrl && !failed ? (
-        // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
-        <img src={asset.assetUrl} alt="" onError={() => setFailed(true)} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", display: "block" }} />
-      ) : (
-        <Icon name={icon} size={height > 100 ? 34 : 22} />
-      )}
-    </div>
+    <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "var(--ws-ink-60)" }}>
+      {label}
+      <select className={s.input} value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
-function CardMenu({ asset, title }: { asset: Asset; title: string }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const { remove, pending } = useDeleteAsset(asset.id, title);
+function useDismiss(ref: React.RefObject<HTMLElement | null>, open: boolean, close: () => void) {
   useEffect(() => {
     if (!open) return;
-    const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && close();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && close();
     document.addEventListener("mousedown", down);
     document.addEventListener("keydown", key);
     return () => {
       document.removeEventListener("mousedown", down);
       document.removeEventListener("keydown", key);
     };
-  }, [open]);
+  }, [ref, open, close]);
+}
+
+// The creative at its own shape, never stretched or cropped, on a neutral
+// ground so a 16:9 video and a 9:16 one sit side by side.
+function Thumb({ asset, frame }: { asset: Asset; frame: React.CSSProperties }) {
+  const [failed, setFailed] = useState(false);
+  const icon: IconName = asset.format === "video" ? "video" : "image";
+  return (
+    <div style={{ background: "#0f0f0e", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", color: "var(--ws-ink-45)", position: "relative", ...frame }}>
+      {asset.assetUrl && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
+        <img src={asset.assetUrl} alt="" onError={() => setFailed(true)} style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
+      ) : (
+        <Icon name={icon} size={28} />
+      )}
+    </div>
+  );
+}
+
+function CardMenu({ asset, title, onDark }: { asset: Asset; title: string; onDark?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const { remove, pending } = useDeleteAsset(asset.id, title);
+  useDismiss(ref, open, () => setOpen(false));
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <button type="button" className={s.iconBtn} aria-label={`Actions for ${title}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <button type="button" className={s.iconBtn} aria-label={`Actions for ${title}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} style={onDark ? { background: "rgba(11,11,10,0.72)", border: "none" } : undefined}>
         <Icon name="more" />
       </button>
       {open && (
-        <div className={s.menu} role="menu" style={{ minWidth: 190, right: 0 }}>
+        <div className={s.menu} role="menu" style={{ minWidth: 180, right: 0 }}>
           <Link role="menuitem" className={s.menuItem} href={`/signal/report/${asset.id}`}>
             Open report
           </Link>
@@ -96,70 +109,140 @@ function CardMenu({ asset, title }: { asset: Asset; title: string }) {
   );
 }
 
-function AssetCard({ row, view, clientName }: { row: LibraryRow; view: View; clientName: string | null }) {
+function Readiness({ score, compact }: { score: number; compact?: boolean }) {
+  const tone = readinessTone(score);
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: TONE_COLOUR[tone], fontSize: compact ? 12 : 13, fontWeight: 600 }}>
+      <Icon name={TONE_ICON[tone]} size={13} />
+      {readinessTier(score)}
+    </span>
+  );
+}
+
+function GridCard({ row, workspace }: { row: LibraryRow; workspace: string | null }) {
   const { asset } = row;
   const title = readableTitle(asset.filename);
   const score = Math.round(asset.score);
-  const tier = readinessTier(score);
   const extra = asset.platforms.length - 1;
-  const meta = [clientName, asset.campaign].filter(Boolean).join(" · ");
-  const list = view === "list";
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: list ? "row" : "column",
-        gap: list ? 16 : 10,
-        alignItems: list ? "center" : "stretch",
-        padding: 12,
-        borderRadius: "var(--ws-radius)",
-        background: "var(--ws-surface)",
-        border: "1px solid var(--ws-hairline)",
-        position: "relative",
-        minWidth: 0,
-      }}
-    >
-      <Link href={`/signal/report/${asset.id}`} style={{ color: "inherit", display: "block", width: list ? 110 : "100%", flex: "none" }} aria-label={`Open report for ${title}`}>
-        <Thumb asset={asset} height={list ? 72 : 200} />
-      </Link>
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
-          <Link href={`/signal/report/${asset.id}`} title={asset.filename} style={{ color: "inherit", fontSize: 15, fontWeight: 700, lineHeight: 1.3, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", wordBreak: "break-word" }}>
-            {title}
-          </Link>
-          <CardMenu asset={asset} title={title} />
-        </div>
-        <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
-          {assetShapeLabel(asset)}
-          {asset.format === "video" && asset.duration ? ` · ${asset.duration}` : ""}
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
+      <div style={{ position: "relative" }}>
+        <Link href={`/signal/report/${asset.id}`} aria-label={`Open report for ${title}`} style={{ display: "block" }}>
+          <Thumb asset={asset} frame={{ aspectRatio: "16 / 10", borderRadius: "var(--ws-radius)", border: "1px solid var(--ws-hairline)" }} />
+        </Link>
+        <span style={{ position: "absolute", left: 10, bottom: 10, display: "inline-flex", alignItems: "baseline", gap: 4, padding: "3px 10px", borderRadius: 999, background: "rgba(11,11,10,0.82)", pointerEvents: "none" }} aria-label={`Readiness ${score} out of 100`}>
+          <span style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-0.02em", color: TONE_COLOUR[readinessTone(score)] }}>{score}</span>
+          <span style={{ fontSize: 11, color: "var(--ws-ink-60)" }}>/100</span>
         </span>
-        {meta && <span style={{ fontSize: 13, color: "var(--ws-ink-60)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{meta}</span>}
-        <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>
-          {PLATFORM_LABEL[asset.platforms[0]]}
-          {extra > 0 ? ` +${extra} more` : ""} · {asset.postedAt}
-        </span>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 2 }}>
-          <span style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1 }} aria-label={`Readiness ${score} out of 100`}>
-            {score}
-          </span>
-          <StatusBadge tone={readinessTone(score)}>{tier}</StatusBadge>
-        </div>
-        {(row.revisionOf || row.revisionCount > 0) && (
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {row.revisionOf && (
-              <Tag title={`A revision of ${row.revisionOf.title}`}>
-                Revision · {row.revisionOf.scoreDelta >= 0 ? "+" : ""}
-                {row.revisionOf.scoreDelta} vs original
-              </Tag>
-            )}
-            {row.revisionCount > 0 && (
-              <Tag>
-                {row.revisionCount} revision{row.revisionCount === 1 ? "" : "s"}
-              </Tag>
-            )}
-          </div>
+        {asset.format === "video" && asset.duration && (
+          <span style={{ position: "absolute", right: 10, bottom: 10, padding: "2px 8px", borderRadius: 999, background: "rgba(11,11,10,0.82)", fontSize: 12, fontWeight: 600, pointerEvents: "none" }}>{asset.duration}</span>
         )}
+        <div style={{ position: "absolute", right: 8, top: 8 }}>
+          <CardMenu asset={asset} title={title} onDark />
+        </div>
       </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+        <Link href={`/signal/report/${asset.id}`} title={asset.filename} style={{ color: "inherit", fontSize: 15, fontWeight: 600, lineHeight: 1.3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {title}
+        </Link>
+        <span style={{ fontSize: 13, color: "var(--ws-ink-60)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {[workspace, assetShapeLabel(asset), asset.postedAt].filter(Boolean).join(" · ")}
+        </span>
+        <span style={{ fontSize: 13, color: "var(--ws-ink-45)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {PLATFORM_LABEL[asset.platforms[0]]}
+          {extra > 0 ? ` +${extra}` : ""}
+        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 2 }}>
+          <Readiness score={score} compact />
+          {row.revisionOf && (
+            <Tag title={`A revision of ${row.revisionOf.title}`}>
+              {row.revisionOf.scoreDelta >= 0 ? "+" : ""}
+              {row.revisionOf.scoreDelta} vs original
+            </Tag>
+          )}
+          {row.revisionCount > 0 && (
+            <Tag>
+              {row.revisionCount} revision{row.revisionCount === 1 ? "" : "s"}
+            </Tag>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// The list view: one row per creative, scannable down the page.
+function ListTable({ rows, workspaceOf }: { rows: LibraryRow[]; workspaceOf: (a: Asset) => string | null }) {
+  const th: React.CSSProperties = { textAlign: "left", padding: "10px 12px", fontSize: 12, fontWeight: 600, color: "var(--ws-ink-45)", whiteSpace: "nowrap" };
+  const td: React.CSSProperties = { padding: "10px 12px", fontSize: 14, verticalAlign: "middle", borderTop: "1px solid var(--ws-hairline)" };
+  return (
+    <div style={{ overflowX: "auto", minWidth: 0, maxWidth: "100%", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", background: "var(--ws-surface)" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760 }}>
+        <thead>
+          <tr>
+            <th scope="col" style={th}>
+              Creative
+            </th>
+            <th scope="col" style={th}>
+              Workspace
+            </th>
+            <th scope="col" style={th}>
+              Placements
+            </th>
+            <th scope="col" style={th}>
+              Readiness
+            </th>
+            <th scope="col" style={th}>
+              Analysed
+            </th>
+            <th scope="col" style={{ ...th, width: 48, position: "relative" }}>
+              <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const { asset } = row;
+            const title = readableTitle(asset.filename);
+            const score = Math.round(asset.score);
+            const extra = asset.platforms.length - 1;
+            return (
+              <tr key={asset.id}>
+                <td style={td}>
+                  <Link href={`/signal/report/${asset.id}`} style={{ display: "flex", alignItems: "center", gap: 12, color: "inherit", minWidth: 0 }}>
+                    <Thumb asset={asset} frame={{ width: 76, height: 48, flex: "none", borderRadius: "var(--ws-radius-sm)" }} />
+                    <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                      <span title={asset.filename} style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 340 }}>
+                        {title}
+                      </span>
+                      <span style={{ fontSize: 12, color: "var(--ws-ink-60)" }}>
+                        {assetShapeLabel(asset)}
+                        {asset.format === "video" && asset.duration ? ` · ${asset.duration}` : ""}
+                        {row.revisionOf ? ` · ${row.revisionOf.scoreDelta >= 0 ? "+" : ""}${row.revisionOf.scoreDelta} vs original` : ""}
+                      </span>
+                    </span>
+                  </Link>
+                </td>
+                <td style={{ ...td, color: "var(--ws-ink-60)" }}>{workspaceOf(asset) ?? "—"}</td>
+                <td style={{ ...td, color: "var(--ws-ink-60)", whiteSpace: "nowrap" }}>
+                  {PLATFORM_LABEL[asset.platforms[0]]}
+                  {extra > 0 ? ` +${extra}` : ""}
+                </td>
+                <td style={td}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+                    <span style={{ fontSize: 18, fontWeight: 800, minWidth: 28 }}>{score}</span>
+                    <Readiness score={score} compact />
+                  </span>
+                </td>
+                <td style={{ ...td, color: "var(--ws-ink-60)", whiteSpace: "nowrap" }}>{asset.postedAt}</td>
+                <td style={td}>
+                  <CardMenu asset={asset} title={title} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -167,12 +250,7 @@ function AssetCard({ row, view, clientName }: { row: LibraryRow; view: View; cli
 function ExportMenu({ assetIds }: { assetIds: string[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    document.addEventListener("mousedown", down);
-    return () => document.removeEventListener("mousedown", down);
-  }, [open]);
+  useDismiss(ref, open, () => setOpen(false));
   const ids = encodeURIComponent(assetIds.slice(0, 200).join(","));
   return (
     <div ref={ref} style={{ position: "relative" }}>
@@ -215,11 +293,36 @@ export function LibraryGrid({
   const [dates, setDates] = useState<DateFilter>("all");
   const [sort, setSort] = useState<SortValue>("recent");
   const [view, setView] = useState<View>("grid");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersRef = useRef<HTMLDivElement>(null);
+  useDismiss(filtersRef, filtersOpen, () => setFiltersOpen(false));
+
+  // The last view chosen is remembered in this browser. Applied after load so
+  // the server-rendered page and the browser agree.
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(VIEW_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read after hydration so the server and browser agree
+      if (saved === "grid" || saved === "list") setView(saved);
+    } catch {
+      // Remembering the view is a convenience.
+    }
+  }, []);
+  const chooseView = (v: View) => {
+    setView(v);
+    try {
+      window.localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      // As above.
+    }
+  };
 
   const videoCount = rows.filter((r) => r.asset.format === "video").length;
   const staticCount = rows.length - videoCount;
   const platformsPresent = PLATFORMS.filter((p) => rows.some((r) => r.asset.platforms.includes(p)));
-  const filtering = query !== "" || format !== "all" || platform !== "all" || campaign !== "all" || readiness !== "all" || dates !== "all";
+  const secondary = (platform !== "all" ? 1 : 0) + (campaign !== "all" ? 1 : 0) + (readiness !== "all" ? 1 : 0) + (dates !== "all" ? 1 : 0);
+  const filtering = query !== "" || format !== "all" || secondary > 0;
+  const workspaceOf = (a: Asset) => (a.clientId ? (clientNames[a.clientId] ?? null) : null);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -259,50 +362,75 @@ export function LibraryGrid({
     setReadiness("all");
     setDates("all");
   };
+  // Workspace names only help when the library spans several.
+  const showWorkspace = new Set(rows.map((r) => r.asset.clientId)).size > 1;
 
   return (
-    <section style={{ display: "flex", flexDirection: "column", gap: 14 }} aria-label="Creative library">
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-        <label style={{ position: "relative", flex: "1 1 220px", maxWidth: 320 }}>
-          <span className="sr-only" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
-            Search creative
-          </span>
-          <input className={s.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search creative" style={{ width: "100%" }} />
-        </label>
-        <Segmented
-          label="Format"
-          value={format}
-          onChange={setFormat}
-          options={[
-            { value: "all", label: `All · ${rows.length}` },
-            { value: "video", label: `Video · ${videoCount}` },
-            { value: "static", label: `Static · ${staticCount}` },
-          ]}
-        />
-        {platformsPresent.length > 1 && field("Placement", platform, (v) => setPlatform(v as Platform | "all"), [{ value: "all", label: "All placements" }, ...platformsPresent.map((p) => ({ value: p, label: PLATFORM_LABEL[p] }))])}
-        {campaigns.length > 0 && field("Campaign", campaign, setCampaign, [{ value: "all", label: "All campaigns" }, ...campaigns.map((c) => ({ value: c, label: c }))])}
-        {field("Readiness", readiness, (v) => setReadiness(v as ReadinessFilter), [
-          { value: "all", label: "Any readiness" },
-          { value: "ready", label: "Ready for review (85+)" },
-          { value: "minor", label: "Minor improvements (70–84)" },
-          { value: "revise", label: "Needs revision (under 70)" },
-        ])}
-        {field("Date", dates, (v) => setDates(v as DateFilter), [
-          { value: "all", label: "All time" },
-          { value: "7", label: "Last 7 days" },
-          { value: "30", label: "Last 30 days" },
-          { value: "90", label: "Last 90 days" },
-        ])}
-        <span style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          {field("Sort", sort, (v) => setSort(v as SortValue), [
-            { value: "recent", label: "Most recent" },
-            { value: "score-desc", label: "Highest readiness" },
-            { value: "score-asc", label: "Lowest readiness" },
-            { value: "attention", label: "Needs attention first" },
-          ])}
+    <section style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0, maxWidth: "100%" }} aria-label="Creative library">
+      {/* One row: find, narrow down, order, view, export. */}
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <input className={s.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search creative" aria-label="Search creative" style={{ flex: "1 1 220px", minWidth: 0, maxWidth: 360 }} />
+        {videoCount > 0 && staticCount > 0 && (
+          <Segmented
+            label="Format"
+            value={format}
+            onChange={setFormat}
+            options={[
+              { value: "all", label: "All" },
+              { value: "video", label: `Video · ${videoCount}` },
+              { value: "static", label: `Static · ${staticCount}` },
+            ]}
+          />
+        )}
+        <div ref={filtersRef} style={{ position: "relative" }}>
+          <button type="button" className={cx(s.btn, s.btnSm, s.btnGhost)} aria-haspopup="dialog" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)}>
+            <Icon name="filter" />
+            <span>Filters{secondary > 0 ? ` · ${secondary}` : ""}</span>
+          </button>
+          {filtersOpen && (
+            <div className={cx(s.menu, s.menuLeft)} role="dialog" aria-label="Filters" style={{ minWidth: 280, display: "flex", flexDirection: "column", gap: 12, padding: 16 }}>
+              {platformsPresent.length > 1 && <Select label="Placement" value={platform} onChange={(v) => setPlatform(v as Platform | "all")} options={[{ value: "all", label: "All placements" }, ...platformsPresent.map((p) => ({ value: p, label: PLATFORM_LABEL[p] }))]} />}
+              {campaigns.length > 0 && <Select label="Campaign" value={campaign} onChange={setCampaign} options={[{ value: "all", label: "All campaigns" }, ...campaigns.map((c) => ({ value: c, label: c }))]} />}
+              <Select
+                label="Readiness"
+                value={readiness}
+                onChange={(v) => setReadiness(v as ReadinessFilter)}
+                options={[
+                  { value: "all", label: "Any readiness" },
+                  { value: "ready", label: "Ready for review (85+)" },
+                  { value: "minor", label: "Minor improvements (70–84)" },
+                  { value: "revise", label: "Needs revision (under 70)" },
+                ]}
+              />
+              <Select
+                label="Analysed"
+                value={dates}
+                onChange={(v) => setDates(v as DateFilter)}
+                options={[
+                  { value: "all", label: "Any time" },
+                  { value: "7", label: "Last 7 days" },
+                  { value: "30", label: "Last 30 days" },
+                  { value: "90", label: "Last 90 days" },
+                ]}
+              />
+              {secondary > 0 && (
+                <Button variant="ghost" size="sm" onClick={() => { setPlatform("all"); setCampaign("all"); setReadiness("all"); setDates("all"); }}>
+                  Clear filters
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+        <span style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
+          <select className={s.input} value={sort} onChange={(e) => setSort(e.target.value as SortValue)} aria-label="Sort" style={{ width: "auto" }}>
+            <option value="recent">Most recent</option>
+            <option value="score-desc">Highest readiness</option>
+            <option value="score-asc">Lowest readiness</option>
+            <option value="attention">Needs attention first</option>
+          </select>
           <div role="group" aria-label="View" style={{ display: "flex", gap: 2 }}>
             {(["grid", "list"] as const).map((v) => (
-              <button key={v} type="button" className={s.iconBtn} aria-label={`${v === "grid" ? "Grid" : "List"} view`} aria-pressed={view === v} onClick={() => setView(v)} style={view === v ? { color: "var(--ws-accent)" } : undefined}>
+              <button key={v} type="button" className={s.iconBtn} aria-label={`${v === "grid" ? "Grid" : "List"} view`} aria-pressed={view === v} onClick={() => chooseView(v)} style={view === v ? { color: "var(--ws-accent)" } : undefined}>
                 <Icon name={v === "grid" ? "grid" : "list"} />
               </button>
             ))}
@@ -311,9 +439,16 @@ export function LibraryGrid({
         </span>
       </div>
 
-      <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }} aria-live="polite">
-        {filtering ? `${visible.length} of ${rows.length} creative${rows.length === 1 ? "" : "s"}` : `${rows.length} creative${rows.length === 1 ? "" : "s"}`}
-      </span>
+      {filtering && (
+        <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 13, color: "var(--ws-ink-60)" }} aria-live="polite">
+          <span>
+            Showing {visible.length} of {rows.length} creative{rows.length === 1 ? "" : "s"}
+          </span>
+          <button type="button" onClick={clear} style={{ all: "unset", cursor: "pointer", color: "var(--ws-accent)", fontWeight: 600 }}>
+            Clear filters
+          </button>
+        </div>
+      )}
 
       {visible.length === 0 ? (
         <EmptyState
@@ -335,17 +470,13 @@ export function LibraryGrid({
           }
         />
       ) : view === "grid" ? (
-        <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))" }}>
+        <div style={{ display: "grid", gap: "26px 20px", gridTemplateColumns: "repeat(auto-fill, minmax(270px, 1fr))" }}>
           {visible.map((row) => (
-            <AssetCard key={row.asset.id} row={row} view="grid" clientName={row.asset.clientId ? (clientNames[row.asset.clientId] ?? null) : null} />
+            <GridCard key={row.asset.id} row={row} workspace={showWorkspace ? workspaceOf(row.asset) : null} />
           ))}
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {visible.map((row) => (
-            <AssetCard key={row.asset.id} row={row} view="list" clientName={row.asset.clientId ? (clientNames[row.asset.clientId] ?? null) : null} />
-          ))}
-        </div>
+        <ListTable rows={visible} workspaceOf={workspaceOf} />
       )}
     </section>
   );

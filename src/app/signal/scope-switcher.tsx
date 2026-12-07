@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import styles from "@/components/app/app.module.css";
 import { Icon } from "@/components/app/icons";
-import { Button, cx } from "@/components/app/ui";
+import { cx } from "@/components/app/ui";
 import { useToast } from "@/components/ws-toast";
 import { ROLE_LABEL, can, type Role } from "@/lib/signal/roles";
 
@@ -27,6 +27,8 @@ function Avatar({ name, size = 22 }: { name: string; size?: number }) {
 // the menu's footer rather than as a second level of choosing.
 function WorkspaceMenu({
   label,
+  orgName,
+  hasWorkspaces,
   scope,
   options,
   accounts,
@@ -37,6 +39,8 @@ function WorkspaceMenu({
   disabled,
 }: {
   label: string;
+  orgName: string;
+  hasWorkspaces: boolean;
   scope: string;
   options: { key: string; label: string; count: number }[];
   accounts: Account[];
@@ -75,11 +79,16 @@ function WorkspaceMenu({
       </button>
       {open && (
         <div className={cx(styles.menu, styles.menuLeft)} role="menu" aria-label="Workspaces" style={{ minWidth: 290, maxWidth: 350 }}>
-          <span className={styles.menuLabel} style={{ textTransform: "none", letterSpacing: 0, fontSize: 12 }}>
-            Workspaces
+          <span className={styles.menuLabel} style={{ textTransform: "none", letterSpacing: 0, fontSize: 12 }} title="Agency account">
+            {orgName}
           </span>
-          {many && <input className={styles.input} placeholder="Find a workspace" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Find a workspace" style={{ margin: "4px 8px 6px", width: "calc(100% - 16px)" }} autoFocus />}
-          <div style={{ maxHeight: 280, overflowY: "auto" }}>
+          {!hasWorkspaces && (
+            <p style={{ margin: 0, padding: "4px 12px 8px", fontSize: 13, lineHeight: 1.45, color: "var(--ws-ink-60)" }}>
+              No client workspaces yet. Add one for each client to keep their creative, reports and history separate.
+            </p>
+          )}
+          {hasWorkspaces && many && <input className={styles.input} placeholder="Find a workspace" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Find a workspace" style={{ margin: "4px 8px 6px", width: "calc(100% - 16px)" }} autoFocus />}
+          <div style={{ maxHeight: 280, overflowY: "auto", display: hasWorkspaces ? undefined : "none" }}>
             {shown.length === 0 ? (
               <span style={{ display: "block", padding: "8px 12px", fontSize: 13, color: "var(--ws-ink-45)" }}>No workspace matches.</span>
             ) : (
@@ -93,16 +102,18 @@ function WorkspaceMenu({
               ))
             )}
           </div>
-          <div className={styles.menuRule} />
+          {hasWorkspaces && <div className={styles.menuRule} />}
           {can.manageClients(role) && (
             <Link role="menuitem" href="/signal/team#workspaces" className={styles.menuItem} onClick={close}>
               <Icon name="plus" size={14} />
               <span style={{ flex: 1, textAlign: "left" }}>New workspace</span>
             </Link>
           )}
-          <Link role="menuitem" href="/signal/team#workspaces" className={styles.menuItem} onClick={close}>
-            Manage workspaces
-          </Link>
+          {hasWorkspaces && (
+            <Link role="menuitem" href="/signal/team#workspaces" className={styles.menuItem} onClick={close}>
+              Manage workspaces
+            </Link>
+          )}
           {others.length > 0 && (
             <>
               <div className={styles.menuRule} />
@@ -128,8 +139,7 @@ function WorkspaceMenu({
 }
 
 // Where the person is working, on every Signal page: the agency account as
-// context, the workspace (a client) as the one thing to switch, and the page's
-// primary action beside it. Changing workspace scopes the library and the
+// context, and the workspace (a client) as the one thing to switch. Changing workspace scopes the library and the
 // analysis defaults; switching account changes whose data is shown entirely.
 export function ScopeSwitcher({
   orgId,
@@ -140,7 +150,6 @@ export function ScopeSwitcher({
   scope,
   totalCount,
   noClientCount,
-  canUpload,
 }: {
   orgId: string | null;
   orgName: string;
@@ -150,14 +159,11 @@ export function ScopeSwitcher({
   scope: string;
   totalCount: number;
   noClientCount: number;
-  canUpload: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  // The library and the Analyse page already lead with this action.
-  const carriesOwnAction = pathname === "/signal" || pathname.startsWith("/signal/analyze");
 
   async function post(url: string, body: unknown, failure: string) {
     setBusy(true);
@@ -197,21 +203,18 @@ export function ScopeSwitcher({
   const current = options.find((o) => o.key === scope) ?? options[0];
 
   return (
-    <>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", minWidth: 0 }}>
-        <span style={{ fontSize: 13, color: "var(--ws-ink-60)", maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title="Agency account">
-          {orgName}
-        </span>
-        <span aria-hidden="true" style={{ color: "var(--ws-ink-45)" }}>
-          /
-        </span>
-        <WorkspaceMenu label={current.label} scope={scope} options={options} accounts={accounts} accountId={orgId} role={role} onPickWorkspace={pickWorkspace} onPickAccount={pickAccount} disabled={busy} />
-      </div>
-      {canUpload && !carriesOwnAction && (
-        <Button variant="primary" icon="upload" href="/signal/analyze">
-          Analyse creative
-        </Button>
-      )}
-    </>
+    <WorkspaceMenu
+      label={clients.length > 0 ? current.label : orgName}
+      orgName={orgName}
+      hasWorkspaces={clients.length > 0}
+      scope={scope}
+      options={options}
+      accounts={accounts}
+      accountId={orgId}
+      role={role}
+      onPickWorkspace={pickWorkspace}
+      onPickAccount={pickAccount}
+      disabled={busy}
+    />
   );
 }
