@@ -31,10 +31,10 @@ export async function getReportSettings(orgId: string): Promise<{ plan: OrgPlan;
   try {
     const admin = createAdminClient();
     const { data, error } = await admin.from("organisations").select("plan, report_branding").eq("id", orgId).maybeSingle();
-    if (error || !data) return { plan: "team", prefs: parsePrefs(null) };
-    return { plan: isOrgPlan(data.plan) ? data.plan : "team", prefs: parsePrefs(data.report_branding) };
+    if (error || !data) return { plan: "brand", prefs: parsePrefs(null) };
+    return { plan: isOrgPlan(data.plan) ? data.plan : "brand", prefs: parsePrefs(data.report_branding) };
   } catch {
-    return { plan: "team", prefs: parsePrefs(null) };
+    return { plan: "brand", prefs: parsePrefs(null) };
   }
 }
 

@@ -3,10 +3,11 @@ import { getUser, getDisplayName } from "@/lib/supabase/data";
 import { AppMain, Card, CardHead, Chip, Emoji, PageHeader, appStyles as s } from "@/components/app/ui";
 import { AddPaymentButton, EditBillingButton } from "../billing-actions";
 import { getActiveOrg } from "@/lib/signal/org";
-import { getAllowance, PLAN_ANALYSIS_LIMIT } from "@/lib/signal/usage";
+import { getAllowance } from "@/lib/signal/usage";
+import { PLAN_ANALYSIS_LIMIT, PLAN_WORKSPACE_LIMIT } from "@/lib/signal/plans";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { UsageMeter } from "@/components/app/usage-meter";
-import { allowedModes, PLAN_LABEL, REPORT_MODES, type OrgPlan } from "@/app/signal/report-branding";
+import { allowedModes, ORG_PLANS, PLAN_LABEL, REPORT_MODES } from "@/app/signal/report-branding";
 
 export const metadata: Metadata = {
   title: "Billing — Creos Labs",
@@ -57,14 +58,14 @@ export default async function BillingPage() {
                   Your plan is set by Creos Labs. Self-serve payment isn’t switched on yet, and nothing is charged. <a href="mailto:hello@creos-labs.com?subject=Signal%20plan" style={{ fontWeight: 600 }}>Talk to us</a> to change plan or raise a limit.
                 </p>
                 <div>
-                  {(["trial", "team", "agency"] as OrgPlan[]).map((plan) => (
+                  {ORG_PLANS.map((plan) => (
                     <div key={plan} style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 0", borderTop: "1px solid #dad7cf", opacity: plan === allowance.plan ? 1 : 0.6 }}>
                       <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
                         <span className={s.disp} style={{ fontSize: 16, letterSpacing: 0 }}>
                           {PLAN_LABEL[plan]}
                         </span>
                         <span style={{ fontSize: 13, color: "#55534d" }}>
-                          {PLAN_ANALYSIS_LIMIT[plan]} analyses a month · reports: {allowedModes(plan).map((m) => REPORT_MODES.find((r) => r.id === m)?.label).join(", ")}
+                          {plan === "enterprise" ? "Set per customer" : `${PLAN_WORKSPACE_LIMIT[plan]} brand workspace${PLAN_WORKSPACE_LIMIT[plan] === 1 ? "" : "s"} · ${PLAN_ANALYSIS_LIMIT[plan]} analyses a month`} · reports: {allowedModes(plan).map((m) => REPORT_MODES.find((r) => r.id === m)?.label).join(", ")}
                         </span>
                       </div>
                       {plan === allowance.plan && <Chip variant="ink">Your plan</Chip>}

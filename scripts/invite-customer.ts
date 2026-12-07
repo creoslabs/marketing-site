@@ -5,7 +5,7 @@
 //   npx tsx scripts/invite-customer.ts jane@agency.com --plan agency --name "Northwind" --days 14
 //   npx tsx scripts/invite-customer.ts jane@agency.com --site https://www.creos-labs.com --send
 //
-// --plan   trial (default) | team | agency
+// --plan   trial (default) | brand | agency | agency_pro | enterprise
 // --name   suggested account name (they can change it)
 // --days   how long the link works (default 14)
 // --site   the address the link should point at (default NEXT_PUBLIC_SITE_URL)
@@ -31,9 +31,9 @@ function flag(args: string[], name: string): string | undefined {
 async function main() {
   const args = process.argv.slice(2);
   const email = normaliseEmail(args.find((a) => !a.startsWith("--") && !["--plan", "--name", "--days", "--site"].includes(args[args.indexOf(a) - 1])));
-  if (!email) return console.error("Usage: npx tsx scripts/invite-customer.ts <email> [--plan trial|team|agency] [--name \"Workspace\"] [--days 14] [--site https://…] [--send]");
+  if (!email) return console.error("Usage: npx tsx scripts/invite-customer.ts <email> [--plan trial|brand|agency|agency_pro|enterprise] [--name \"Workspace\"] [--days 14] [--site https://…] [--send]");
   const plan = flag(args, "--plan") ?? "trial";
-  if (!isOrgPlan(plan)) return console.error(`Unknown plan "${plan}". Use trial, team or agency.`);
+  if (!isOrgPlan(plan)) return console.error(`Unknown plan "${plan}". Use trial, brand, agency, agency_pro or enterprise.`);
   const days = Math.max(1, Math.min(90, Number(flag(args, "--days") ?? 14) || 14));
   const name = flag(args, "--name")?.trim().slice(0, 60) || null;
   const site = (flag(args, "--site") ?? process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");

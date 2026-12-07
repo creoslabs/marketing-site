@@ -42,7 +42,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
   // Which branding treatments the export dialog offers: what the workspace's
   // plan includes, starting from the one it last chose.
   const settings = org ? await getReportSettings(org.org.id) : null;
-  const plan = settings?.plan ?? "team";
+  const plan = settings?.plan ?? "brand";
   const pdf = { allowed: allowedModes(plan), defaultMode: clampMode(settings?.prefs.mode ?? "signal", plan), plan: PLAN_LABEL[plan] };
 
   if (live.asset.format === "video") {

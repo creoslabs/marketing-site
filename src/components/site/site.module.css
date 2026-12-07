@@ -3980,15 +3980,31 @@
   color: var(--label-l);
 }
 
+.planIncl {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+  margin-bottom: 12px;
+}
+
+.planInclLbl {
+  font-size: 10px;
+  color: var(--label-d);
+}
+
+.planFeatured .planInclLbl {
+  color: var(--label-l);
+}
+
 .planList {
   list-style: none;
-  margin: 0 0 12px;
+  margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  flex: 1;
-  font-size: 17px;
+  gap: 13px;
+  font-size: 16px;
   line-height: 1.4;
   color: var(--body2);
 }
@@ -3998,23 +4014,19 @@
 }
 
 .planList li {
-  position: relative;
-  padding-left: 24px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
 }
 
-.planList li::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 0.55em;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
+.planTick {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
 }
 
-.planFeatured .planList li::before {
-  background: var(--ink);
+.planFeatured .planTick {
+  color: var(--ink);
 }
 
 .planSoon,
@@ -4328,5 +4340,128 @@
   .enterprise,
   .agencyCalc {
     padding: 28px;
+  }
+}
+
+/* Compare all features */
+.compare {
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.compareBtn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 32px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.compareBtn::-webkit-details-marker {
+  display: none;
+}
+
+.compareBtn svg {
+  transition: transform 0.2s ease;
+}
+
+.compare[open] .compareBtn svg {
+  transform: rotate(180deg);
+}
+
+.compare[open] .compareBtn {
+  border-bottom: 1px solid var(--line);
+}
+
+.cmpScroll {
+  overflow-x: auto;
+}
+
+.cmp {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+
+.cmp th,
+.cmp td {
+  padding: 16px 24px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+}
+
+.cmp thead th {
+  vertical-align: bottom;
+  padding-block: 28px 20px;
+}
+
+.cmp thead th:not(:first-child),
+.cmp td {
+  width: 20%;
+}
+
+.cmp thead .disp {
+  display: block;
+  font-size: 20px;
+}
+
+.cmpPrice {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--label-d);
+}
+
+.cmp tbody th[scope="row"] {
+  color: var(--body2);
+}
+
+.cmpGroup {
+  padding-block: 28px 10px !important;
+  font-size: 10px !important;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  border-bottom: 0 !important;
+}
+
+.cmpFeat {
+  background: rgba(242, 240, 234, 0.05);
+}
+
+.cmpTick {
+  color: var(--accent);
+}
+
+.cmpNo {
+  color: var(--grey);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .compareBtn {
+    padding: 20px 24px;
+  }
+
+  .cmp th,
+  .cmp td {
+    padding: 14px 16px;
   }
 }

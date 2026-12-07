@@ -8,7 +8,8 @@
 //                Signal or Creos Labs branding anywhere in the file.
 
 export type ReportMode = "signal" | "co_branded" | "white_label";
-export type OrgPlan = "trial" | "team" | "agency";
+export type OrgPlan = "trial" | "brand" | "agency" | "agency_pro" | "enterprise";
+export const ORG_PLANS: OrgPlan[] = ["trial", "brand", "agency", "agency_pro", "enterprise"];
 
 export const REPORT_MODES: { id: ReportMode; label: string; blurb: string }[] = [
   { id: "signal", label: "Signal", blurb: "Signal branding." },
@@ -16,13 +17,14 @@ export const REPORT_MODES: { id: ReportMode; label: string; blurb: string }[] = 
   { id: "white_label", label: "White-label", blurb: "Your logo, name, colour and footer. No Signal branding." },
 ];
 
-export const PLAN_LABEL: Record<OrgPlan, string> = { trial: "Trial", team: "Team", agency: "Agency" };
+export const PLAN_LABEL: Record<OrgPlan, string> = { trial: "Trial", brand: "Brand", agency: "Agency", agency_pro: "Agency Pro", enterprise: "Enterprise" };
 
 // Which treatments a plan includes. Full white-labelling is for agency
 // customers; a workspace on a trial exports Signal-branded reports.
 export function allowedModes(plan: OrgPlan): ReportMode[] {
-  if (plan === "agency") return ["signal", "co_branded", "white_label"];
-  if (plan === "team") return ["signal", "co_branded"];
+  // Full white-labelling is for the agency plans; Brand gets co-branded reports.
+  if (plan === "agency" || plan === "agency_pro" || plan === "enterprise") return ["signal", "co_branded", "white_label"];
+  if (plan === "brand") return ["signal", "co_branded"];
   return ["signal"];
 }
 
@@ -31,7 +33,7 @@ export function isReportMode(value: unknown): value is ReportMode {
 }
 
 export function isOrgPlan(value: unknown): value is OrgPlan {
-  return value === "trial" || value === "team" || value === "agency";
+  return typeof value === "string" && (ORG_PLANS as string[]).includes(value);
 }
 
 // A request for a mode the plan doesn't include falls back to the best one it

@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ws-toast";
 import { useConfirm } from "@/components/ws-confirm";
 import { Button, Card, CardHead, Chip, Mono, appStyles as s } from "@/components/app/ui";
-import { PLAN_LABEL, type OrgPlan } from "@/app/signal/report-branding";
+import { ORG_PLANS, PLAN_LABEL, type OrgPlan } from "@/app/signal/report-branding";
+import { PLAN_ANALYSIS_LIMIT, PLAN_WORKSPACE_LIMIT } from "@/lib/signal/plans";
 
 export type InviteRow = { id: string; email: string; plan: OrgPlan; workspaceName: string | null; status: "pending" | "used" | "expired"; expiresAt: string; createdAt: string; link: string | null };
-export type WorkspaceRow = { id: string; name: string; plan: OrgPlan; limitOverride: number | null; used: number; limit: number; members: number; createdAt: string };
+export type WorkspaceRow = { id: string; name: string; plan: OrgPlan; limitOverride: number | null; workspaceOverride: number | null; workspaces: number; workspaceLimit: number | null; used: number; limit: number; members: number; createdAt: string };
 
-const PLANS: OrgPlan[] = ["trial", "team", "agency"];
+const PLANS: OrgPlan[] = ORG_PLANS;
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 const field = { display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "var(--ws-ink-60)" } as const;
 
@@ -178,14 +179,18 @@ function WorkspaceLine({ w }: { w: WorkspaceRow }) {
   const [plan, setPlan] = useState<OrgPlan>(w.plan);
   const [limit, setLimit] = useState(w.limitOverride === null ? "" : String(w.limitOverride));
   const [busy, setBusy] = useState(false);
-  const dirty = plan !== w.plan || limit !== (w.limitOverride === null ? "" : String(w.limitOverride));
+  const [cap, setCap] = useState(w.workspaceOverride === null ? "" : String(w.workspaceOverride));
+  const dirty = plan !== w.plan || limit !== (w.limitOverride === null ? "" : String(w.limitOverride)) || cap !== (w.workspaceOverride === null ? "" : String(w.workspaceOverride));
 
   async function save() {
     const trimmed = limit.trim();
     const monthlyLimit = trimmed === "" ? null : Number(trimmed);
     if (monthlyLimit !== null && !Number.isInteger(monthlyLimit)) return toast("The limit must be a whole number, or empty for the plan default.", "error");
+    const capTrimmed = cap.trim();
+    const maxWorkspaces = capTrimmed === "" ? null : Number(capTrimmed);
+    if (maxWorkspaces !== null && !Number.isInteger(maxWorkspaces)) return toast("The workspace cap must be a whole number, or empty for the plan default.", "error");
     setBusy(true);
-    const { ok, data } = await call(`/api/admin/workspaces/${w.id}`, "PATCH", { plan, monthlyLimit });
+    const { ok, data } = await call(`/api/admin/workspaces/${w.id}`, "PATCH", { plan, monthlyLimit, maxWorkspaces });
     setBusy(false);
     if (!ok) return toast(errorText(data, "Couldn’t save."), "error");
     toast("Saved.", "success");
@@ -202,6 +207,8 @@ function WorkspaceLine({ w }: { w: WorkspaceRow }) {
       </div>
       <span className={s.mono} style={{ fontSize: 12, minWidth: 110 }}>
         {w.used} / {w.limit} this month
+        <br />
+        {w.workspaces} / {w.workspaceLimit === null ? "no cap" : w.workspaceLimit} workspaces
       </span>
       <select className={s.input} value={plan} onChange={(e) => setPlan(e.target.value as OrgPlan)} aria-label={`Plan for ${w.name}`}>
         {PLANS.map((p) => (
@@ -210,7 +217,8 @@ function WorkspaceLine({ w }: { w: WorkspaceRow }) {
           </option>
         ))}
       </select>
-      <input className={s.input} value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="Plan default" inputMode="numeric" aria-label={`Monthly limit for ${w.name}`} style={{ width: 120 }} />
+      <input className={s.input} value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="Analyses" inputMode="numeric" aria-label={`Monthly limit for ${w.name}`} style={{ width: 110 }} />
+      <input className={s.input} value={cap} onChange={(e) => setCap(e.target.value)} placeholder="Workspaces" inputMode="numeric" aria-label={`Workspace cap for ${w.name}`} style={{ width: 120 }} />
       <Button variant={dirty ? "primary" : "ghost"} onClick={save} disabled={!dirty || busy}>
         {busy ? "Saving…" : "Save"}
       </Button>
@@ -223,10 +231,10 @@ export function WorkspacesCard({ workspaces }: { workspaces: WorkspaceRow[] }) {
     <Card style={{ padding: 24, gap: 6 }}>
       <CardHead label={`Accounts · ${workspaces.length}`} />
       <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
-        Each account is one agency, covering all its client workspaces. Leave the limit empty to use the plan’s default (Trial 10, Team 100, Agency 500 a month).
+        Each account is one agency, covering all its client workspaces. Leave the analyses or workspaces box empty to use the plan’s own numbers: {ORG_PLANS.map((p) => `${PLAN_LABEL[p]} ${PLAN_ANALYSIS_LIMIT[p]} analyses / ${PLAN_WORKSPACE_LIMIT[p] ?? "no cap"} workspaces`).join(" · ")}.
       </Mono>
       {workspaces.map((w) => (
-        <WorkspaceLine key={`${w.id}:${w.plan}:${w.limitOverride}`} w={w} />
+        <WorkspaceLine key={`${w.id}:${w.plan}:${w.limitOverride}:${w.workspaceOverride}`} w={w} />
       ))}
     </Card>
   );

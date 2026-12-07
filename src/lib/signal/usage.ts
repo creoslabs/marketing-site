@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { OrgPlan } from "@/app/signal/report-branding";
+import { isOrgPlan, type OrgPlan } from "@/app/signal/report-branding";
+import { PLAN_ANALYSIS_LIMIT, workspaceLimitFor } from "./plans";
 
 // How much an agency account may use, across all of its client workspaces. Every analysis spends real money (a model call
 // per file), so the limit is enforced on the server before any work starts, and
@@ -9,7 +10,7 @@ import type { OrgPlan } from "@/app/signal/report-branding";
 // Re-analysing a file that was analysed before costs nothing (the answer is
 // reused), so those don't count.
 
-export const PLAN_ANALYSIS_LIMIT: Record<OrgPlan, number> = { trial: 10, team: 100, agency: 500 };
+export { PLAN_ANALYSIS_LIMIT };
 
 // At most this many analyses may be in progress at once for one account, so
 // a burst of uploads can't run up cost before the monthly count catches up.
@@ -63,7 +64,7 @@ type Db = SupabaseClient<any>;
 // rather than blocking people.
 export async function getAllowance(admin: Db, orgId: string, now = new Date()): Promise<Allowance> {
   const { data: org } = await admin.from("organisations").select("plan, monthly_analysis_limit").eq("id", orgId).maybeSingle();
-  const plan: OrgPlan = org?.plan === "trial" || org?.plan === "agency" || org?.plan === "team" ? org.plan : "team";
+  const plan: OrgPlan = isOrgPlan(org?.plan) ? org.plan : "brand";
   const since = monthStartUtc(now).toISOString();
   const base = () => admin.from("signal_assets").select("id", { count: "exact", head: true }).eq("org_id", orgId).gte("created_at", since).neq("status", "failed");
   const [{ count: total }, { count: reused }] = await Promise.all([base(), base().eq("analysis_meta->>cached", "true")]);
@@ -83,4 +84,21 @@ export async function checkAllowance(admin: Db, orgId: string, now = new Date())
     return { ok: false, allowance, reason: "Several analyses are already running for this account. Wait for a few to finish, then try again." };
   }
   return { ok: true, allowance };
+}
+
+export type WorkspaceAllowance = { plan: OrgPlan; used: number; limit: number | null; canAdd: boolean };
+
+// How many client workspaces the account has against its plan's cap. A read
+// error (a database without migration 0029) means no cap is applied, rather
+// than blocking people from adding a client.
+export async function getWorkspaceAllowance(admin: Db, orgId: string): Promise<WorkspaceAllowance> {
+  const [{ data: org, error }, { count }] = await Promise.all([
+    admin.from("organisations").select("plan, max_workspaces").eq("id", orgId).maybeSingle(),
+    admin.from("signal_clients").select("id", { count: "exact", head: true }).eq("org_id", orgId),
+  ]);
+  const plan: OrgPlan = isOrgPlan(org?.plan) ? org.plan : "brand";
+  const used = count ?? 0;
+  if (error || !org) return { plan, used, limit: null, canAdd: true };
+  const limit = workspaceLimitFor(plan, org.max_workspaces);
+  return { plan, used, limit, canAdd: limit === null || used < limit };
 }

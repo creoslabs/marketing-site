@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getWorkspaceAllowance } from "@/lib/signal/usage";
 import { requireOrg } from "@/lib/signal/org";
 import { can } from "@/lib/signal/roles";
 import { cleanName, MAX_CLIENT_NAME } from "@/app/signal/data";
@@ -16,6 +17,14 @@ export async function POST(request: Request) {
   if (!name) return NextResponse.json({ error: "Give the client a name." }, { status: 400 });
 
   const admin = createAdminClient();
+  // The plan's cap on client workspaces. Asking again for a name that already
+  // exists is allowed through below (it just returns that workspace).
+  const room = await getWorkspaceAllowance(admin, ctx.org.id);
+  if (!room.canAdd) {
+    const { data: same } = await admin.from("signal_clients").select("id, name").eq("org_id", ctx.org.id).ilike("name", name).maybeSingle();
+    if (same) return NextResponse.json({ client: { id: same.id, name: same.name, assetCount: 0 }, existed: true });
+    return NextResponse.json({ error: `Your plan includes ${room.limit} brand workspace${room.limit === 1 ? "" : "s"}. Talk to us to add more.`, limit: true }, { status: 403 });
+  }
   const { data, error } = await admin.from("signal_clients").insert({ org_id: ctx.org.id, name, created_by: ctx.user.id }).select("id, name").single();
   if (error) {
     // 23505 = unique violation: the same name (ignoring case) already exists.

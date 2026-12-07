@@ -371,7 +371,7 @@ export function InviteCard({ myRole, pending: initialPending }: { myRole: Role; 
 // Clients
 // ---------------------------------------------------------------------
 
-export function ClientsCard({ clients: initial, role }: { clients: SignalClient[]; role: Role }) {
+export function ClientsCard({ clients: initial, role, limit }: { clients: SignalClient[]; role: Role; limit: number | null }) {
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
@@ -381,6 +381,8 @@ export function ClientsCard({ clients: initial, role }: { clients: SignalClient[
   const [editName, setEditName] = useState("");
   const [busy, setBusy] = useState(false);
   const canManage = can.manageClients(role);
+  // The plan's cap on client workspaces (null: none).
+  const atCap = limit !== null && clients.length >= limit;
 
   async function add() {
     const name = cleanName(newName, MAX_CLIENT_NAME);
@@ -428,7 +430,7 @@ export function ClientsCard({ clients: initial, role }: { clients: SignalClient[
   return (
     <Card style={{ gap: 6 }}>
       <span id="workspaces" style={{ scrollMarginTop: 120 }} />
-      <CardHead label={`Workspaces · ${clients.length}`} />
+      <CardHead label={limit === null ? `Workspaces · ${clients.length}` : `Workspaces · ${clients.length} of ${limit}`} />
       <span style={{ fontSize: 13, color: "var(--ws-ink-45)", lineHeight: 1.45, paddingBottom: 6 }}>
         Each client has its own workspace. Its creative, reports and history are kept together, and the library shows one workspace at a time.
       </span>
@@ -486,7 +488,16 @@ export function ClientsCard({ clients: initial, role }: { clients: SignalClient[
           )}
         </div>
       ))}
-      {canManage && (
+      {canManage && atCap && (
+        <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.45, paddingTop: 10, borderTop: "1px solid var(--ws-hairline)" }}>
+          Your plan includes {limit} brand workspace{limit === 1 ? "" : "s"}, and all of them are in use.{" "}
+          <a href="mailto:hello@creos-labs.com?subject=More%20Signal%20workspaces" style={{ fontWeight: 600 }}>
+            Talk to us
+          </a>{" "}
+          to add more.
+        </span>
+      )}
+      {canManage && !atCap && (
         <span style={{ display: "flex", gap: 8, paddingTop: 10, borderTop: clients.length ? "1px solid var(--ws-hairline)" : "none" }}>
           <input
             className={s.input}

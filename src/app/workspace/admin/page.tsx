@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requirePlatformAdmin } from "@/lib/platform-admin";
 import { customerInviteLink } from "@/lib/auth-signup";
-import { getAllowance } from "@/lib/signal/usage";
+import { getAllowance, getWorkspaceAllowance } from "@/lib/signal/usage";
 import { isOrgPlan, type OrgPlan } from "@/app/signal/report-branding";
 import { AppMain, PageHeader } from "@/components/app/ui";
 import { InviteCustomerCard, InvitesCard, WorkspacesCard, type InviteRow, type WorkspaceRow } from "./admin-panels";
@@ -25,7 +25,7 @@ export default async function AdminPage() {
   const admin = createAdminClient();
   const [{ data: inviteRows }, { data: orgRows }, { data: memberRows }] = await Promise.all([
     admin.from("customer_invites").select("id, token, email, plan, workspace_name, expires_at, accepted_at, created_at").order("created_at", { ascending: false }).limit(60),
-    admin.from("organisations").select("id, name, plan, monthly_analysis_limit, created_at").order("created_at", { ascending: false }).limit(100),
+    admin.from("organisations").select("id, name, plan, monthly_analysis_limit, max_workspaces, created_at").order("created_at", { ascending: false }).limit(100),
     admin.from("organisation_members").select("org_id"),
   ]);
 
@@ -45,12 +45,15 @@ export default async function AdminPage() {
   for (const m of memberRows ?? []) members.set(m.org_id, (members.get(m.org_id) ?? 0) + 1);
   const workspaces: WorkspaceRow[] = await Promise.all(
     (orgRows ?? []).map(async (o) => {
-      const allowance = await getAllowance(admin, o.id).catch(() => null);
+      const [allowance, ws] = await Promise.all([getAllowance(admin, o.id).catch(() => null), getWorkspaceAllowance(admin, o.id).catch(() => null)]);
       return {
         id: o.id,
         name: o.name,
-        plan: (isOrgPlan(o.plan) ? o.plan : "team") as OrgPlan,
+        plan: (isOrgPlan(o.plan) ? o.plan : "brand") as OrgPlan,
         limitOverride: o.monthly_analysis_limit ?? null,
+        workspaceOverride: o.max_workspaces ?? null,
+        workspaces: ws?.used ?? 0,
+        workspaceLimit: ws?.limit ?? null,
         used: allowance?.used ?? 0,
         limit: allowance?.limit ?? 0,
         members: members.get(o.id) ?? 0,
