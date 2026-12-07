@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getUser, getDisplayName } from "@/lib/supabase/data";
+import { outlierVisible } from "@/lib/outlier-access";
 import { WorkspaceChrome } from "./workspace-chrome";
 import { WsUIProvider } from "@/components/ws-ui-provider";
 import { isPlatformAdminEmail } from "@/lib/platform-admin";
@@ -34,7 +35,7 @@ export default async function WorkspaceLayout({
   return (
     <div className="ws">
       <WsUIProvider>
-        <WorkspaceChrome name={name} email={email} initials={initials} isAdmin={isPlatformAdminEmail(email)} />
+        <WorkspaceChrome name={name} email={email} initials={initials} isAdmin={isPlatformAdminEmail(email)} showOutlier={outlierVisible(email)} />
         {children}
       </WsUIProvider>
     </div>

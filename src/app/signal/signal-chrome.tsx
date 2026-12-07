@@ -21,12 +21,13 @@ export type ScopeData = {
   scope: string;
 };
 
-export function SignalChrome({ name, email, initials, scope }: { name: string; email: string; initials: string; scope: ScopeData | null }) {
+export function SignalChrome({ name, email, initials, scope, showOutlier }: { name: string; email: string; initials: string; scope: ScopeData | null; showOutlier?: boolean }) {
   return (
     <AppHeader
       product="signal"
       tabs={TABS}
       user={{ name, email, initials }}
+      showOutlier={showOutlier}
       workspace={scope ? <ScopeSwitcher {...scope} /> : undefined}
       context={scope ? <ScopeSwitcher {...scope} /> : undefined}
     />

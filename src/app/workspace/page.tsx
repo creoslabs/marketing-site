@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import Link from "next/link";
+import { outlierVisible } from "@/lib/outlier-access";
 import { getCreators, getTopPosts, getJobs } from "@/app/outlier/live-data";
 import { pullsPaused } from "@/app/outlier/pull-errors";
 import { getLibrary, percentileWithin } from "@/app/signal/live-data";
@@ -47,6 +48,7 @@ export default async function OverviewPage() {
   const signalHref = (path: string) => serverProductHref(headerList, "signal", path);
 
   const [user, creators, topPosts, library, { jobs, finished }] = await Promise.all([getUser(), getCreators(), getTopPosts(100), getLibrary(), getJobs()]);
+  const showOutlier = outlierVisible(user?.email);
   const firstName = getDisplayName(user).split(" ")[0];
   const today = new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
 
@@ -66,7 +68,11 @@ export default async function OverviewPage() {
   const paused = pullsPaused(jobs, finished[0]?.finishedAtIso ?? null);
 
   const sub =
-    headlinePost && latestAsset
+    !showOutlier
+      ? latestAsset
+        ? `Your latest ad scored ${Math.round(latestAsset.score)}.`
+        : "Upload creative to see how ready it is."
+      : headlinePost && latestAsset
       ? `A ${headlinePost.score.toFixed(1)}× outlier broke out, and your latest ad scored ${Math.round(latestAsset.score)}.`
       : headlinePost
         ? `A ${headlinePost.score.toFixed(1)}× outlier broke out.`
@@ -86,14 +92,16 @@ export default async function OverviewPage() {
             <Button variant="ghost" icon="upload" href={signalHref("/analyze")}>
               New analysis
             </Button>
-            <PullHandlesButton handles={allHandles} variant="primary" icon="refresh">
-              Pull now
-            </PullHandlesButton>
+            {showOutlier && (
+              <PullHandlesButton handles={allHandles} variant="primary" icon="refresh">
+                Pull now
+              </PullHandlesButton>
+            )}
           </>
         }
       />
 
-      {paused && (
+      {showOutlier && paused && (
         <Alert
           title="Outlier pulls are paused"
           actions={
@@ -109,6 +117,7 @@ export default async function OverviewPage() {
       )}
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>
+        {showOutlier && (
         <div style={{ flex: "1 1 520px", minWidth: 0, display: "flex" }}>
           <Card className={s.cardFill} style={{ padding: 28, flex: 1 }}>
             <CardHead
@@ -159,11 +168,12 @@ export default async function OverviewPage() {
             </div>
           </Card>
         </div>
+        )}
 
         <div style={{ flex: "1 1 520px", minWidth: 0, display: "flex" }}>
           <Card className={s.cardFill} style={{ padding: 28, flex: 1 }}>
             <CardHead
-              label="02 / Signal · creative analysis"
+              label={`${showOutlier ? "02" : "01"} / Signal · creative analysis`}
               right={
                 percentile !== null && (
                   <Mono className={s.cardLabel} style={{ fontSize: 10 }}>

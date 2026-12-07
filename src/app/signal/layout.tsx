@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getUser, getDisplayName } from "@/lib/supabase/data";
+import { outlierVisible } from "@/lib/outlier-access";
 import { SignalChrome, type ScopeData } from "./signal-chrome";
 import { getActiveOrg, getMemberships } from "@/lib/signal/org";
 import { getClients } from "./live-data";
@@ -44,7 +45,7 @@ export default async function SignalLayout({ children }: { children: React.React
   return (
     <div className="ws">
       <WsUIProvider>
-        <SignalChrome name={name} email={email} initials={initials} scope={scopeData} />
+        <SignalChrome name={name} email={email} initials={initials} scope={scopeData} showOutlier={outlierVisible(email)} />
         {children}
       </WsUIProvider>
     </div>

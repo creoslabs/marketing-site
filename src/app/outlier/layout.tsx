@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getUser, getDisplayName } from "@/lib/supabase/data";
+import { outlierVisible } from "@/lib/outlier-access";
 import { OutlierChrome } from "./outlier-chrome";
 import { WsUIProvider } from "@/components/ws-ui-provider";
 import { getJobs } from "./live-data";
@@ -21,6 +22,8 @@ export default async function OutlierLayout({ children }: { children: React.Reac
   if (!user) {
     redirect("/login");
   }
+  // Not offered to customers yet.
+  if (!outlierVisible(user.email)) redirect("/workspace");
 
   const runningCount = jobs.filter((j) => j.state === "running").length;
   const lastPulledLabel = finished[0]?.relativeTime ?? null;
@@ -31,7 +34,7 @@ export default async function OutlierLayout({ children }: { children: React.Reac
   return (
     <div className="ws">
       <WsUIProvider>
-        <OutlierChrome runningCount={runningCount} lastPulledLabel={lastPulledLabel} name={name} email={email} initials={initials} />
+        <OutlierChrome runningCount={runningCount} lastPulledLabel={lastPulledLabel} name={name} email={email} initials={initials} showOutlier />
         {children}
       </WsUIProvider>
     </div>

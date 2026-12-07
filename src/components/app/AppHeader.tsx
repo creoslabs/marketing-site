@@ -42,7 +42,7 @@ function useOutside(ref: React.RefObject<HTMLElement | null>, onOutside: () => v
 // "/ [Product ▾]" — switches between Workspace, Outlier and Signal. Each
 // entry lands on that product's app (the signed-in dashboard), never its
 // public landing page.
-function ProductSwitcher({ current }: { current: Exclude<AppProduct, "workspace"> }) {
+function ProductSwitcher({ current, showOutlier }: { current: Exclude<AppProduct, "workspace">; showOutlier: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useOutside(ref, () => setOpen(false), open);
@@ -52,7 +52,7 @@ function ProductSwitcher({ current }: { current: Exclude<AppProduct, "workspace"
   const signalHref = useDashboardHref("signal");
   const entries = [
     { key: "workspace", label: "Creos Labs home", href: workspaceHref },
-    { key: "outlier", label: "Outlier", href: outlierHref },
+    ...(showOutlier ? [{ key: "outlier", label: "Outlier", href: outlierHref }] : []),
     { key: "signal", label: "Signal", href: signalHref },
   ];
 
@@ -154,6 +154,7 @@ export function AppHeader({
   context,
   workspace,
   primary,
+  showOutlier = false,
 }: {
   product: AppProduct;
   tabs: AppTab[];
@@ -166,6 +167,8 @@ export function AppHeader({
   // action at the right of the header row. Narrow screens use `context` instead.
   workspace?: React.ReactNode;
   primary?: React.ReactNode;
+  // Outlier is hidden from customers for now; the layout decides per person.
+  showOutlier?: boolean;
 }) {
   const pathname = usePathname();
   // The integrations "needs attention" dot is fetched after render so the
@@ -207,7 +210,7 @@ export function AppHeader({
               </span>
             </Link>
           ) : (
-            <ProductSwitcher current={product} />
+            <ProductSwitcher current={product} showOutlier={showOutlier} />
           )}
           {workspace && <div className={styles.workspaceInline}>{workspace}</div>}
         </div>
