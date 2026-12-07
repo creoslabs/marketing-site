@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button, appStyles as s } from "@/components/app/ui";
+import { useDashboardHref } from "@/lib/use-product-href";
 import { MIN_PASSWORD } from "@/lib/auth-rules";
 
 // Create the account an invitation is for. The address is fixed by the
@@ -24,7 +24,7 @@ export function InviteSignup({
   orgName?: string;
   defaultWorkspaceName?: string;
 }) {
-  const router = useRouter();
+  const dashboardHref = useDashboardHref("signal");
   const [fullName, setFullName] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [password, setPassword] = useState("");
@@ -64,8 +64,9 @@ export function InviteSignup({
         return setError(body?.error ?? "Your account was created, but joining failed. Reload this page to try again.");
       }
     }
-    router.push("/signal");
-    router.refresh();
+    // A full navigation: the dashboard lives on the Signal subdomain, and a new
+    // account lands in its welcome setup from there.
+    window.location.assign(dashboardHref);
   }
 
   return (

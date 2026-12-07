@@ -15,6 +15,8 @@ export async function POST(request: Request) {
   if (!updates) return NextResponse.json({ error: "Unknown action." }, { status: 400 });
 
   const { error } = await createAdminClient().from("organisations").update(updates).eq("id", auth.org.id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  // Before migration 0028 the flag columns don't exist; the setup still works
+  // (it's gated on having a workspace), so don't fail it for that.
+  if (error && !/onboarded_at|onboarding_dismissed_at|column/i.test(error.message)) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true });
 }

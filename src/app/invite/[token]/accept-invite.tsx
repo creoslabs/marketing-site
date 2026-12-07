@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useDashboardHref } from "@/lib/use-product-href";
 import { Button } from "@/components/app/ui";
 
 export function AcceptInvite({ token, orgName }: { token: string; orgName: string }) {
-  const router = useRouter();
+  // The real Signal dashboard address (its own subdomain in production).
+  const dashboardHref = useDashboardHref("signal");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,8 +20,7 @@ export function AcceptInvite({ token, orgName }: { token: string; orgName: strin
       setError(data?.error ?? "Couldn't accept the invitation.");
       return;
     }
-    router.push("/signal");
-    router.refresh();
+    window.location.assign(dashboardHref);
   }
 
   return (

@@ -1,17 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OrgPlan } from "@/app/signal/report-branding";
 
-// How much a workspace may use. Every analysis spends real money (a model call
+// How much an agency account may use, across all of its client workspaces. Every analysis spends real money (a model call
 // per file), so the limit is enforced on the server before any work starts, and
 // the same numbers drive the usage meter people see. Plans set the default; a
-// workspace can be given its own (organisations.monthly_analysis_limit).
+// account can be given its own (organisations.monthly_analysis_limit).
 //
 // Re-analysing a file that was analysed before costs nothing (the answer is
 // reused), so those don't count.
 
 export const PLAN_ANALYSIS_LIMIT: Record<OrgPlan, number> = { trial: 10, team: 100, agency: 500 };
 
-// At most this many analyses may be in progress at once for one workspace, so
+// At most this many analyses may be in progress at once for one account, so
 // a burst of uploads can't run up cost before the monthly count catches up.
 export const MAX_CONCURRENT = 5;
 // A "processing" row older than this is a crashed run, not a running one.
@@ -58,7 +58,7 @@ export function allowanceOf(plan: OrgPlan, override: number | null | undefined, 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- this project doesn't generate a Database type for the Supabase client.
 type Db = SupabaseClient<any>;
 
-// This month's counted analyses for a workspace. Failed runs and reused answers
+// This month's counted analyses for an account (every client workspace together). Failed runs and reused answers
 // are free. Read errors (a database without the latest migration) count as zero
 // rather than blocking people.
 export async function getAllowance(admin: Db, orgId: string, now = new Date()): Promise<Allowance> {

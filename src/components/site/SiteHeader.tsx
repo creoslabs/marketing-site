@@ -89,10 +89,19 @@ export function SiteHeader({ product, isLoggedIn = false, fromRoot = false }: { 
               ))}
             </nav>
             <div className={styles.actions}>
-              <Link href={isLoggedIn ? dashboardHref : loginHref}>{isLoggedIn ? "Dashboard" : "Log in"}</Link>
-              <a href={cta.href} className={styles.navCta}>
-                {cta.label}
-              </a>
+              {isLoggedIn ? (
+                // Signed in: the dashboard is the only action.
+                <Link href={dashboardHref} className={styles.navCta}>
+                  Dashboard
+                </Link>
+              ) : (
+                <>
+                  <Link href={loginHref}>Log in</Link>
+                  <a href={cta.href} className={styles.navCta}>
+                    {cta.label}
+                  </a>
+                </>
+              )}
             </div>
           </>
         ) : (
@@ -138,14 +147,22 @@ export function SiteHeader({ product, isLoggedIn = false, fromRoot = false }: { 
               {l.label}
             </a>
           ))}
-          {product && (
-            <Link href={isLoggedIn ? dashboardHref : loginHref} onClick={close}>
-              {isLoggedIn ? "Dashboard" : "Log in"}
+          {product && isLoggedIn ? (
+            <Link href={dashboardHref} className={styles.menuCta} onClick={close}>
+              Dashboard
             </Link>
+          ) : (
+            <>
+              {product && (
+                <Link href={loginHref} onClick={close}>
+                  Log in
+                </Link>
+              )}
+              <a href={cta.href} className={styles.menuCta} onClick={close}>
+                {cta.label}
+              </a>
+            </>
           )}
-          <a href={cta.href} className={styles.menuCta} onClick={close}>
-            {cta.label}
-          </a>
         </nav>
       )}
     </>

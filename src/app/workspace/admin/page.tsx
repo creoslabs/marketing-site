@@ -61,7 +61,7 @@ export default async function AdminPage() {
 
   return (
     <AppMain>
-      <PageHeader eyebrow="Admin · Platform" line1="Customers." line2="Invites and plans." sub="Only you can see this page. Invite a customer into a workspace of their own, and set each workspace’s plan and limit." />
+      <PageHeader eyebrow="Admin · Platform" line1="Customers." line2="Invites and plans." sub="Only you can see this page. Invite a customer into an account of their own, and set each account’s plan and monthly limit. The limit covers all of that account’s client workspaces together." />
       <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 980 }}>
         <InviteCustomerCard />
         <InvitesCard invites={invites} />

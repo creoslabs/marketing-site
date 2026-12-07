@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { outlierVisible } from "@/lib/outlier-access";
 import { getCreators, getTopPosts, getJobs } from "@/app/outlier/live-data";
 import { pullsPaused } from "@/app/outlier/pull-errors";
@@ -9,7 +8,7 @@ import { getLibrary, percentileWithin } from "@/app/signal/live-data";
 import { assetShapeLabel } from "@/app/signal/presentation";
 import { serverProductHref, serverDashboardHref } from "@/lib/product-links";
 import { getUser, getDisplayName } from "@/lib/supabase/data";
-import { Alert, AppMain, Button, Card, CardHead, Chip, Mono, PageHeader, appStyles as s } from "@/components/app/ui";
+import { Alert, AppMain, Button, Card, CardHead, Mono, PageHeader, appStyles as s } from "@/components/app/ui";
 import { Skeleton } from "@/components/app/skeletons";
 import { MediaTile } from "@/components/app/media";
 import { BrandMark } from "@/components/brand";
@@ -228,22 +227,6 @@ export default async function OverviewPage() {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>
         <Card style={{ flex: "1 1 420px", padding: 20 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-            <span className={s.emo} style={{ width: 48, height: 48, flex: "none", borderRadius: "50%", background: "var(--ws-surface-header)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24 }} aria-hidden="true">
-              🧪
-            </span>
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
-              <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
-                03 / In the lab
-              </Mono>
-              <span style={{ fontSize: 15 }}>Something new is forming. It’ll arrive with early access.</span>
-            </div>
-            <span className={s.disp} style={{ fontSize: 28, color: "var(--ws-headline-grey)" }}>
-              ???
-            </span>
-          </div>
-        </Card>
-        <Card style={{ flex: "1 1 420px", padding: 20 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
             <span style={{ width: 48, height: 48, flex: "none", borderRadius: "50%", border: "2px solid var(--ws-accent)", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <BrandMark size={22} />
             </span>
@@ -258,14 +241,6 @@ export default async function OverviewPage() {
             </Button>
           </div>
         </Card>
-      </div>
-
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, paddingTop: 20, borderTop: "1px solid var(--ws-hairline)" }}>
-        <Chip variant="accent">Early access</Chip>
-        <span style={{ fontSize: 14, color: "var(--ws-ink-45)" }}>You’re in the early-access group. We’ll tell you before anything changes.</span>
-        <Link href="/workspace/billing" style={{ marginLeft: "auto", fontSize: 14, fontWeight: 600 }}>
-          Billing →
-        </Link>
       </div>
     </AppMain>
   );

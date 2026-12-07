@@ -58,7 +58,7 @@ export default async function AnalyzePage(props: PageProps<"/signal/analyze">) {
           </Card>
         ) : (
           <Card style={{ padding: 24, gap: 8 }}>
-            <span style={{ fontSize: 16, fontWeight: 700 }}>You have view-only access to this workspace</span>
+            <span style={{ fontSize: 16, fontWeight: 700 }}>You have view-only access to this account</span>
             <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>Ask an admin to make you a member if you need to upload and analyse creative here.</span>
           </Card>
         )}

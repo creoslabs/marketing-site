@@ -6,7 +6,7 @@ import { isOrgPlan } from "@/app/signal/report-branding";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_LIMIT = 100_000;
 
-// Operator only: change a workspace's plan and/or its monthly analysis limit.
+// Operator only: change an account's plan and/or its monthly analysis limit.
 // A null limit goes back to the plan's default.
 export async function PATCH(request: Request, ctx: RouteContext<"/api/admin/workspaces/[id]">) {
   const auth = await requirePlatformAdmin();
@@ -29,6 +29,6 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/admin/work
 
   const { data, error } = await createAdminClient().from("organisations").update(updates).eq("id", id).select("id");
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  if (!data || data.length === 0) return NextResponse.json({ error: "Workspace not found." }, { status: 404 });
+  if (!data || data.length === 0) return NextResponse.json({ error: "Account not found." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

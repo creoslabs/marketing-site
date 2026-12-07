@@ -1,7 +1,7 @@
 import { Chip } from "./ui";
 import type { Allowance } from "@/lib/signal/usage";
 
-// How much of this month's analysis allowance a workspace has used. Used on the
+// How much of this month's analysis allowance an agency account has used, shared by all its client workspaces. Used on the
 // analyse page (where the limit bites) and on the billing page.
 export function UsageMeter({ allowance, compact }: { allowance: Allowance; compact?: boolean }) {
   const resets = new Date(allowance.resetsOn).toLocaleDateString("en-US", { month: "long", day: "numeric" });
@@ -9,7 +9,7 @@ export function UsageMeter({ allowance, compact }: { allowance: Allowance; compa
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>Analyses this month</span>
+        <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }} title="Shared by all your client workspaces">Analyses this month</span>
         <span style={{ fontSize: compact ? 13 : 15, fontWeight: 700 }}>
           {allowance.used} of {allowance.limit}
         </span>

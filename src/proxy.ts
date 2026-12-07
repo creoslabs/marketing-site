@@ -61,7 +61,9 @@ export async function proxy(request: NextRequest) {
     const match = originalPath.match(/^\/(outlier|signal)(\/.*)?$/);
     if (match) {
       const [, product, rest] = match;
-      const target = new URL(rest ?? "/", `https://${product}.creos-labs.com`);
+      // The bare /signal (or /outlier) is the signed-in app, which lives at /app on
+      // the subdomain; "/" there is the public landing page.
+      const target = new URL(rest ?? "/app", `https://${product}.creos-labs.com`);
       target.search = request.nextUrl.search;
       return NextResponse.redirect(target);
     }

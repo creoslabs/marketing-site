@@ -3,6 +3,18 @@ import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getActiveOrg } from "./org";
 
+type Flags = { onboarded_at?: string | null; onboarding_dismissed_at?: string | null };
+
+// The account's onboarding flags. If migration 0028 (which adds them) hasn't
+// been run, falls back to a plain read with no flags, so the "no workspace
+// yet" prompt still works without it. Null when the account can't be read.
+async function readFlags(admin: ReturnType<typeof createAdminClient>, orgId: string): Promise<Flags | null> {
+  const full = await admin.from("organisations").select("onboarded_at, onboarding_dismissed_at").eq("id", orgId).maybeSingle();
+  if (!full.error) return full.data ? (full.data as Flags) : null;
+  const plain = await admin.from("organisations").select("id").eq("id", orgId).maybeSingle();
+  return plain.error || !plain.data ? null : {};
+}
+
 export type OnboardingState = {
   orgId: string;
   // Set when an owner has finished the welcome setup.
@@ -24,17 +36,19 @@ export const getOnboarding = cache(async (): Promise<OnboardingState | null> => 
     const admin = createAdminClient();
     const { org } = active;
     const [row, clients, members, invites, assets] = await Promise.all([
-      admin.from("organisations").select("onboarded_at, onboarding_dismissed_at").eq("id", org.id).maybeSingle(),
+      readFlags(admin, org.id),
       admin.from("signal_clients").select("id", { count: "exact", head: true }).eq("org_id", org.id),
       admin.from("organisation_members").select("user_id", { count: "exact", head: true }).eq("org_id", org.id),
       admin.from("organisation_invites").select("id", { count: "exact", head: true }).eq("org_id", org.id).is("accepted_at", null),
       admin.from("signal_assets").select("id", { count: "exact", head: true }).eq("org_id", org.id),
     ]);
-    if (row.error || !row.data) return null;
+    if (!row) return null;
+    const flags = row;
+    const hasFlags = "onboarded_at" in flags;
     return {
       orgId: org.id,
-      onboarded: Boolean(row.data.onboarded_at),
-      dismissed: Boolean(row.data.onboarding_dismissed_at),
+      onboarded: hasFlags ? Boolean(flags.onboarded_at) : true,
+      dismissed: hasFlags ? Boolean(flags.onboarding_dismissed_at) : true,
       hasLogo: Boolean(org.logoPath),
       hasClient: (clients.count ?? 0) > 0,
       teamSize: (members.count ?? 0) + (invites.count ?? 0),
@@ -45,11 +59,17 @@ export const getOnboarding = cache(async (): Promise<OnboardingState | null> => 
   }
 });
 
-// Owners of a brand-new account are taken through the welcome setup before
-// anything else. Everyone else (teammates, existing accounts) is never gated.
+// Whether the owner still has to do the welcome setup: a brand-new account, or
+// any account that has no client workspace yet (everything lives in one).
+export function needsWelcome(role: string, state: OnboardingState): boolean {
+  return role === "owner" && (!state.onboarded || !state.hasClient);
+}
+
+// Owners of a new account are taken through the welcome setup before anything
+// else. Everyone else (teammates) is never gated.
 export async function redirectToWelcomeIfNew() {
   const [active, state] = await Promise.all([getActiveOrg(), getOnboarding()]);
-  if (active && state && active.role === "owner" && !state.onboarded) redirect("/signal/welcome");
+  if (active && state && needsWelcome(active.role, state)) redirect("/signal/welcome");
 }
 
 export type ChecklistItem = { id: string; label: string; hint: string; done: boolean; href: string; cta: string };
