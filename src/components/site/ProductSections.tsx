@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import styles from "./site.module.css";
 import { Accent, Asterisk, Avatar, AvatarStack, Eyebrow, Mono, TEAMS_HREF, cx } from "./ui";
 import { GetCreosForm } from "@/components/GetCreosForm";
-import { PRICE_BASIS, PRO_PER_CLIENT, SIGNAL_PLANS, WORKSPACE_POINTS } from "./signal-plans";
+import { AGENCY_VALUE, ENTERPRISE, EVERY_PLAN, PRICE_BASIS, PRO_PER_CLIENT, SIGNAL_PLANS, WORKSPACE_POINTS } from "./signal-plans";
 
 type Product = "outlier" | "signal";
 
@@ -89,14 +89,14 @@ export function ProductClose({ children, sub }: { children: ReactNode; sub: stri
   );
 }
 
-// Signal's pricing: four plans that scale with the number of brands served and
-// the total analyses needed, never with the number of people. Allowances are
-// pooled across the whole account.
+// Signal's pricing: plans scale with the number of brands served and the total
+// analyses needed, never with the number of people. Allowances are pooled
+// across the whole account.
 export function SignalPlans({ salesHref }: { salesHref: string }) {
   return (
     <>
       <section id="pricing" className={styles.plansSec}>
-        <div className={styles.wrap}>
+        <div className={styles.plansWrap}>
           <Eyebrow>Pricing</Eyebrow>
           <div className={styles.plansHead}>
             <h2 className={cx(styles.disp, styles.h2)}>
@@ -109,29 +109,26 @@ export function SignalPlans({ salesHref }: { salesHref: string }) {
 
           <div className={styles.plansGrid}>
             {SIGNAL_PLANS.map((p) => (
-              <div key={p.id} className={cx(styles.plan, p.recommended && styles.planHot)}>
-                {p.recommended && <Mono className={styles.planTag}>Recommended</Mono>}
-                <span className={cx(styles.disp, styles.planName)}>{p.name}</span>
+              <div key={p.id} className={cx(styles.plan, p.featured && styles.planFeatured)}>
+                <div className={styles.planTop}>
+                  <span className={cx(styles.disp, styles.planName)}>{p.name}</span>
+                  {p.featured && <Mono className={styles.planTag}>Recommended</Mono>}
+                </div>
                 <p className={styles.planBlurb}>{p.blurb}</p>
+
                 <div className={styles.planPrice}>
-                  {p.price !== null ? (
-                    <>
-                      <span className={styles.disp}>A${p.price}</span>
-                      <span>/ month</span>
-                    </>
-                  ) : (
-                    <span className={cx(styles.disp, styles.planPriceText)}>Custom pricing</span>
-                  )}
+                  <span className={styles.disp}>A${p.price}</span>
+                  <span>/ month</span>
                 </div>
 
                 <div className={styles.planStats}>
                   <div>
                     <span className={cx(styles.disp, styles.planStatNum)}>{p.workspaces}</span>
-                    <Mono className={styles.planStatLbl}>{p.workspaces === "1" ? "Brand workspace" : "Brand workspaces"}</Mono>
+                    <Mono className={styles.planStatLbl}>Brand {p.workspaces === 1 ? "workspace" : "workspaces"}</Mono>
                   </div>
                   <div>
                     <span className={cx(styles.disp, styles.planStatNum)}>{p.analyses}</span>
-                    <Mono className={styles.planStatLbl}>{p.pooled ? "Shared analyses / month" : "Analyses / month"}</Mono>
+                    <Mono className={styles.planStatLbl}>{p.pooled ? "Shared analyses a month" : "Analyses a month"}</Mono>
                   </div>
                 </div>
 
@@ -139,32 +136,73 @@ export function SignalPlans({ salesHref }: { salesHref: string }) {
                   {p.features.map((f) => (
                     <li key={f.text}>
                       {f.text}
-                      {f.soon && <Mono className={styles.planSoon}>Coming soon</Mono>}
+                      {f.soon && <Mono className={styles.planSoon}>Soon</Mono>}
                     </li>
                   ))}
                 </ul>
 
-                <a href={p.cta.href === "sales" ? salesHref : p.cta.href} className={cx(styles.btn, p.recommended ? styles.btnAccent : styles.btnOutline, styles.btnMobFull)}>
-                  {p.cta.label}
+                <a href="#access" className={cx(styles.btn, p.featured ? styles.btnInk : styles.btnOutline, styles.btnMobFull)}>
+                  Request early access
                 </a>
               </div>
             ))}
           </div>
 
-          <div className={styles.plansFoot}>
-            <p>
-              Your monthly analysis allowance is shared across all brand workspaces, giving your team the flexibility to allocate usage wherever it&apos;s needed most. Unlimited team members on every plan.
-            </p>
-            <p>
-              Analysis allowances are pooled across the whole organisation. They are not allocated to each workspace individually.
-            </p>
-            <Mono className={styles.plansGst}>{PRICE_BASIS}</Mono>
+          <div className={styles.enterprise}>
+            <div className={styles.entHead}>
+              <span className={cx(styles.disp, styles.planName)}>{ENTERPRISE.name}</span>
+              <p className={styles.planBlurb}>{ENTERPRISE.blurb}</p>
+              <span className={cx(styles.disp, styles.entPrice)}>Custom pricing</span>
+            </div>
+            <ul className={styles.entList}>
+              {ENTERPRISE.points.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+            <a href={salesHref} className={cx(styles.btn, styles.btnOutline, styles.btnMobFull)}>
+              Contact sales
+            </a>
+          </div>
+
+          <div className={styles.plansNotes}>
+            <div>
+              <Mono className={styles.noteLbl}>Pooled allowance</Mono>
+              <p>
+                Your monthly analysis allowance is shared across all brand workspaces, so your team can use it wherever it&apos;s needed most. It isn&apos;t split between workspaces.
+              </p>
+            </div>
+            <div>
+              <Mono className={styles.noteLbl}>No per-seat fees</Mono>
+              <p>Unlimited team members on every plan. You&apos;re never charged for the number of people using Signal.</p>
+            </div>
+            <div>
+              <Mono className={styles.noteLbl}>Currency and GST</Mono>
+              <p>{PRICE_BASIS}</p>
+            </div>
           </div>
         </div>
       </section>
 
+      <section className={styles.everySec}>
+        <div className={styles.plansWrap}>
+          <div className={styles.everyHead}>
+            <h2 className={cx(styles.disp, styles.h3Plans)}>
+              Every plan. <Accent>The full picture.</Accent>
+            </h2>
+          </div>
+          <ul className={styles.everyList}>
+            {EVERY_PLAN.map((f) => (
+              <li key={f.text}>
+                {f.text}
+                {f.soon && <Mono className={styles.planSoon}>Coming soon</Mono>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       <section className={cx(styles.wsValueSec, styles.secLight)}>
-        <div className={styles.wrap}>
+        <div className={styles.plansWrap}>
           <Eyebrow tone="light">Brand workspaces</Eyebrow>
           <div className={styles.plansHead}>
             <h2 className={cx(styles.disp, styles.h2)}>
@@ -189,22 +227,33 @@ export function SignalPlans({ salesHref }: { salesHref: string }) {
       </section>
 
       <section className={styles.agencySec}>
-        <div className={styles.wrap}>
-          <Eyebrow>For agencies</Eyebrow>
-          <div className={styles.plansHead}>
-            <h2 className={cx(styles.disp, styles.h2)}>
-              Expand your service offering. <Accent>Not your headcount.</Accent>
-            </h2>
-            <p className={cx(styles.leadD, styles.plansLead)}>
-              Deliver creative quality assurance, strategic recommendations and white-label reporting under your own agency brand. Introduce creative intelligence as a standalone billable service, or enhance the value of your existing retainers.
-            </p>
+        <div className={styles.plansWrap}>
+          <div className={styles.agencyTop}>
+            <div className={styles.agencyCopy}>
+              <Eyebrow>For agencies</Eyebrow>
+              <h2 className={cx(styles.disp, styles.h2)}>
+                Expand your services. <Accent>Not your headcount.</Accent>
+              </h2>
+              <p className={cx(styles.leadD, styles.plansLead)}>
+                Give performance and creative agencies a way to deliver strategic creative assessments, white-label reports and pre-launch quality assurance, as part of the services you already sell or as a new billable offering.
+              </p>
+            </div>
+            <div className={styles.agencyCalc}>
+              <Mono className={styles.agencyCalcLbl}>Agency Pro</Mono>
+              <span className={cx(styles.disp, styles.agencyCalcNum)}>A${PRO_PER_CLIENT}</span>
+              <span className={styles.agencyCalcText}>per client, per month, when all 15 brand workspaces are in use.</span>
+              <Mono className={styles.agencyCalcSum}>A$499 ÷ 15 workspaces</Mono>
+            </div>
           </div>
-          <div className={styles.agencyCalc}>
-            <span className={cx(styles.disp, styles.agencyCalcNum)}>~A${PRO_PER_CLIENT}</span>
-            <span className={styles.agencyCalcText}>
-              per client, per month, on Agency Pro when all 15 brand workspaces are in use.
-            </span>
-          </div>
+          <ol className={styles.agencyProps}>
+            {AGENCY_VALUE.map((v, i) => (
+              <li key={v.title}>
+                <Mono className={styles.agencyPropNum}>{String(i + 1).padStart(2, "0")}</Mono>
+                <span className={styles.agencyPropTitle}>{v.title}</span>
+                <span className={styles.agencyPropBody}>{v.body}</span>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
     </>

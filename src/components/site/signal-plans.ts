@@ -1,26 +1,24 @@
 // The plans shown on the Signal page, kept in one place so a price or an
 // allowance changes once. Prices are in AUD.
 //
-// Only list a feature that exists. One that is built but not yet switched on
-// for customers is marked `soon`, and shows as "Coming soon" on the page.
+// Only list what exists. A feature that is built but not yet switched on for
+// customers is marked `soon` and shows as "Coming soon".
 
-export const PRICE_BASIS = "All prices in Australian dollars (AUD), per month, excluding GST.";
+export const PRICE_BASIS = "All prices are in Australian dollars (AUD) per month, excluding GST.";
 
 export type PlanFeature = { text: string; soon?: boolean };
 
 export type PlanCard = {
-  id: "brand" | "agency" | "agency-pro" | "enterprise";
+  id: "brand" | "agency" | "agency-pro";
   name: string;
   blurb: string;
-  // Whole dollars; null for a custom-priced plan.
-  price: number | null;
-  // Shown big on the card.
-  workspaces: string;
+  price: number;
+  workspaces: number;
   analyses: string;
+  // Allowances are pooled across the account on every plan with several workspaces.
   pooled: boolean;
   features: PlanFeature[];
-  cta: { label: string; href: "#access" | "sales" };
-  recommended?: boolean;
+  featured?: boolean;
 };
 
 export const SIGNAL_PLANS: PlanCard[] = [
@@ -29,67 +27,66 @@ export const SIGNAL_PLANS: PlanCard[] = [
     name: "Brand",
     blurb: "For in-house marketing teams.",
     price: 79,
-    workspaces: "1",
+    workspaces: 1,
     analyses: "100",
     pooled: false,
-    features: [
-      { text: "Unlimited team members" },
-      { text: "Static and video analysis" },
-      { text: "Platform-specific assessments" },
-      { text: "Timestamped recommendations" },
-      { text: "Revision tracking" },
-      { text: "PDF reporting" },
-      { text: "Creative library and benchmarking", soon: true },
-      { text: "Side-by-side creative comparison", soon: true },
-    ],
-    cta: { label: "Request early access", href: "#access" },
+    features: [{ text: "Unlimited team members" }],
   },
   {
     id: "agency",
     name: "Agency",
     blurb: "For performance and creative agencies.",
     price: 249,
-    workspaces: "5",
+    workspaces: 5,
     analyses: "400",
     pooled: true,
     features: [
       { text: "Everything in Brand" },
-      { text: "Independent client creative libraries" },
-      { text: "Centralised client management" },
-      { text: "Fully white-labelled PDF reporting" },
-      { text: "Client-specific benchmarks", soon: true },
+      { text: "Independent client libraries" },
+      { text: "Client benchmarks", soon: true },
+      { text: "White-label reporting" },
+      { text: "Unlimited team members" },
     ],
-    cta: { label: "Request early access", href: "#access" },
-    recommended: true,
+    featured: true,
   },
   {
     id: "agency-pro",
     name: "Agency Pro",
     blurb: "For agencies managing larger client portfolios.",
     price: 499,
-    workspaces: "15",
+    workspaces: 15,
     analyses: "1,000",
     pooled: true,
-    features: [{ text: "Everything in Agency" }, { text: "Capacity for a larger client portfolio" }, { text: "A larger shared analysis allowance" }],
-    cta: { label: "Request early access", href: "#access" },
-  },
-  {
-    id: "enterprise",
-    name: "Enterprise",
-    blurb: "For large agencies and multi-brand organisations.",
-    price: null,
-    workspaces: "Custom",
-    analyses: "Custom",
-    pooled: true,
-    features: [{ text: "Everything in Agency Pro" }, { text: "Workspace capacity set to your portfolio" }, { text: "Shared analysis allowance set to your volume" }, { text: "Volume-based pricing" }, { text: "Tailored onboarding" }],
-    cta: { label: "Contact sales", href: "sales" },
+    features: [
+      { text: "Everything in Agency" },
+      { text: "Room for a larger client portfolio" },
+      { text: "Additional workspaces on request" },
+      { text: "Unlimited team members" },
+    ],
   },
 ];
 
-// What an agency pays per client at full use of Agency Pro, worked out rather
-// than typed, so it can't drift from the price.
+export const ENTERPRISE = {
+  name: "Enterprise",
+  blurb: "For large agencies and multi-brand organisations.",
+  points: ["Workspace capacity to match your portfolio", "A shared analysis allowance set to your volume", "Volume-based pricing", "Tailored commercial arrangements"],
+};
+
+// Functionality every plan includes. Built but not yet switched on is `soon`.
+export const EVERY_PLAN: PlanFeature[] = [
+  { text: "Static and video analysis, scored per placement" },
+  { text: "Timestamped recommendations" },
+  { text: "Revision history" },
+  { text: "PDF exports" },
+  { text: "Unlimited team members, no per-seat fees" },
+  { text: "Creative benchmarking", soon: true },
+  { text: "Side-by-side creative comparison", soon: true },
+];
+
+// What an agency pays per client at full use of Agency Pro. Worked out from the
+// price and the workspace count so it can't drift from either.
 const PRO = SIGNAL_PLANS.find((p) => p.id === "agency-pro")!;
-export const PRO_PER_CLIENT = Math.round((PRO.price ?? 0) / Number(PRO.workspaces));
+export const PRO_PER_CLIENT = (PRO.price / PRO.workspaces).toFixed(2);
 
 export const WORKSPACE_POINTS = [
   { title: "Brand-specific context", body: "Each brand keeps its own assets, objectives and settings." },
@@ -98,4 +95,11 @@ export const WORKSPACE_POINTS = [
   { title: "Client-specific recommendations", body: "Every fix list is written for that brand’s creative." },
   { title: "Creative revision history", body: "See how each revision scored against the last." },
   { title: "Client-ready reporting", body: "Branded PDF reports for each client, from the same account." },
+];
+
+export const AGENCY_VALUE = [
+  { title: "Protect client advertising investment", body: "Check creative against each placement’s requirements before it goes live." },
+  { title: "Deliver reports under your agency brand", body: "White-label PDF reports with your name, colours and contact line." },
+  { title: "Introduce additional billable services", body: "Offer creative assessment as its own line, or fold it into a retainer." },
+  { title: "Scale creative intelligence across your portfolio", body: "One account, a separate workspace for every client." },
 ];
