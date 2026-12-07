@@ -70,6 +70,8 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
         exec={live.exec}
         safeZoneFrames={live.safeZoneFrames}
         pdf={pdf}
+        recStatus={live.recStatus}
+        canEdit={org ? can.share(org.role) : true}
       />
     );
   }
@@ -93,6 +95,8 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
       assessments={live.assessments}
       exec={live.exec}
       pdf={pdf}
+      recStatus={live.recStatus}
+      canEdit={org ? can.share(org.role) : true}
     />
   );
 }

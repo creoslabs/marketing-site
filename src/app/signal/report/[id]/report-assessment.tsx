@@ -5,7 +5,6 @@ import {
   CATEGORIES,
   PROVENANCE_LABEL,
   STRATEGIC_LABEL,
-  TECHNICAL_LABEL,
   METHODOLOGY_VERSION,
   objectiveLabel,
   type Assessment,
@@ -17,6 +16,7 @@ import {
 } from "../../methodology";
 import { Card, Chip, Mono, appStyles as s } from "@/components/app/ui";
 import { PRACTICES_READ_ON, practicesFor } from "../../practices";
+import { categoryLabel, displayName, technicalSummary, STRAT_WORD, TECH_WORD } from "../../presentation";
 
 type ChipTone = "soft" | "fail" | "outline" | "paper";
 
@@ -31,7 +31,7 @@ const muted = { fontSize: 13, color: "var(--ws-ink-45)", lineHeight: 1.45 } as c
 // The first thing on every report: where the creative stands and what to do
 // about it, in a form a client can read in half a minute. The detail below it
 // is unchanged.
-export function ExecutiveSummary({ exec, objectiveName }: { exec: ExecSummary; objectiveName?: string }) {
+export function ExecutiveSummary({ exec, objectiveName, compact }: { exec: ExecSummary; objectiveName?: string; compact?: boolean }) {
   const legacy = exec.methodologyVersion !== METHODOLOGY_VERSION;
   return (
     <Card style={{ padding: 24, gap: 18 }}>
@@ -45,6 +45,9 @@ export function ExecutiveSummary({ exec, objectiveName }: { exec: ExecSummary; o
         </Chip>
       </div>
 
+      {compact ? (
+        <p style={{ margin: 0, fontSize: 16, lineHeight: 1.55 }}>{exec.assessment}</p>
+      ) : (
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 14 }}>
         <span className={s.disp} style={{ fontSize: 56, letterSpacing: "-0.05em", lineHeight: 0.9 }} aria-label={`Readiness ${exec.readiness} out of 100`}>
           {exec.readiness}
@@ -57,21 +60,25 @@ export function ExecutiveSummary({ exec, objectiveName }: { exec: ExecSummary; o
         </div>
         <span style={{ flex: "1 1 320px", fontSize: 15, lineHeight: 1.5, color: "var(--ws-ink)" }}>{exec.assessment}</span>
       </div>
+      )}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 18 }}>
         <SummaryList title="What's working" empty="Nothing stands out yet." items={exec.strengths} />
         <SummaryList title="Priority improvements" empty="No improvements needed." items={exec.priorities} />
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
-            Highest-impact change
-          </Mono>
-          <span style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.35 }}>{exec.highestImpact}</span>
-        </div>
+        {!compact && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
+              Highest-impact change
+            </Mono>
+            <span style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.35 }}>{exec.highestImpact}</span>
+          </div>
+        )}
       </div>
 
+      {!compact && (
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         <Chip variant={exec.criticalIssues > 0 ? "fail" : "soft"}>
-          {exec.criticalIssues} critical issue{exec.criticalIssues === 1 ? "" : "s"}
+          {exec.criticalIssues} confirmed technical issue{exec.criticalIssues === 1 ? "" : "s"}
         </Chip>
         <Chip variant="outline">
           {exec.opportunities} opportunit{exec.opportunities === 1 ? "y" : "ies"}
@@ -82,6 +89,7 @@ export function ExecutiveSummary({ exec, objectiveName }: { exec: ExecSummary; o
           </Chip>
         )}
       </div>
+      )}
       {legacy && (
         <span style={{ ...muted, fontSize: 12 }}>
           Analysed under an earlier method (v{exec.methodologyVersion}), so the score is kept as it was. Re-analyse to score it under v{METHODOLOGY_VERSION}.
@@ -114,13 +122,11 @@ function SummaryList({ title, items, empty }: { title: string; items: { name: st
 // Facts: measured from the file and checked against what the platform
 // publishes. Only a requirement confirmed on an official page can fail.
 export function TechnicalSection({ results, platform }: { results: TechnicalResult[]; platform: keyof typeof PLATFORM_LABEL }) {
-  const passing = results.filter((r) => r.status === "pass").length;
-  const evaluated = results.filter((r) => r.status === "pass" || r.status === "fail").length;
   return (
     <details open style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: 20, padding: "18px 22px" }}>
       <summary style={{ cursor: "pointer", listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
         <Mono style={{ fontSize: 11 }}>Technical requirements · {PLATFORM_LABEL[platform]}</Mono>
-        <span style={muted}>{evaluated === 0 ? "None could be verified" : `${passing} / ${evaluated} met`}</span>
+        <span style={muted}>{technicalSummary({ technical: results } as never).text}</span>
       </summary>
       <p style={{ ...muted, margin: "8px 0 0" }}>Measured from the file and checked against {PLATFORM_LABEL[platform]}&rsquo;s published requirements. These are facts, not advice.</p>
       <div style={{ marginTop: 6 }}>
@@ -130,7 +136,7 @@ export function TechnicalSection({ results, platform }: { results: TechnicalResu
               {TECH_MARK[r.status]}
             </span>
             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-              <span style={{ fontSize: 14, fontWeight: 600 }}>{r.name}</span>
+              <span style={{ fontSize: 14, fontWeight: 600 }}>{displayName(r.name)}</span>
               <span style={muted}>{r.evidence}</span>
               {r.references.length > 0 && (
                 <span style={{ ...muted, fontSize: 12 }}>
@@ -147,7 +153,7 @@ export function TechnicalSection({ results, platform }: { results: TechnicalResu
                 </span>
               )}
             </div>
-            <Chip variant={TECH_TONE[r.status]}>{TECHNICAL_LABEL[r.status]}</Chip>
+            <Chip variant={TECH_TONE[r.status]}>{TECH_WORD[r.status]}</Chip>
           </div>
         ))}
       </div>
@@ -163,35 +169,43 @@ export function StrategicSection({ results }: { results: StrategicResult[] }) {
   const strong = results.filter((r) => r.status === "strong").length;
   const groups = CATEGORIES.map((category) => ({ category, items: results.filter((r) => r.category === category) })).filter((g) => g.items.length > 0);
   return (
-    <details open style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: 20, padding: "18px 22px" }}>
-      <summary style={{ cursor: "pointer", listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+    <div style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: 20, padding: "18px 22px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
         <Mono style={{ fontSize: 11 }}>Strategic best practices</Mono>
         <span style={muted}>
           {strong} / {results.length} strong
         </span>
-      </summary>
-      <p style={{ ...muted, margin: "8px 0 0" }}>Judgement against what tends to work, not rules. Each result says whether it was measured, read from sampled frames, or judged.</p>
-      {groups.map((g) => (
-        <div key={g.category} style={{ marginTop: 14 }}>
-          <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
-            {g.category}
-          </Mono>
-          {g.items.map((r) => (
-            <div key={r.name} style={{ display: "flex", gap: 14, padding: "13px 0", borderTop: "1px solid var(--ws-hairline)" }}>
-              <span style={{ fontSize: 15, width: 18, textAlign: "center" }} aria-hidden="true">
-                {STRAT_MARK[r.status]}
-              </span>
-              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-                <span style={{ fontSize: 14, fontWeight: 600 }}>{r.name}</span>
-                <span style={muted}>{r.evidence}</span>
-                <span style={{ ...muted, fontSize: 12 }}>{PROVENANCE_LABEL[r.source]}</span>
-              </div>
-              <Chip variant={STRAT_TONE[r.status]}>{STRATEGIC_LABEL[r.status]}</Chip>
-            </div>
-          ))}
-        </div>
-      ))}
-    </details>
+      </div>
+      <p style={{ ...muted, margin: "8px 0 8px" }}>Judgement against what tends to work, not rules. A weak area is something to improve, not a blocker.</p>
+      {groups.map((g) => {
+        const gaps = g.items.filter((r) => r.status === "weak" || r.status === "opportunity").length;
+        return (
+          <details key={g.category} open={gaps > 0} style={{ borderTop: "1px solid var(--ws-hairline)", padding: "10px 0" }}>
+            <summary style={{ cursor: "pointer", listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+              <span style={{ fontSize: 14, fontWeight: 700 }}>{categoryLabel(g.category)}</span>
+              <span style={muted}>{gaps === 0 ? "All strong" : `${gaps} to improve`}</span>
+            </summary>
+            {g.items.map((r) => (
+              <details key={r.name} style={{ padding: "8px 0 4px" }}>
+                <summary style={{ cursor: "pointer", listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                  <span style={{ fontSize: 14, fontWeight: 600 }}>
+                    <span aria-hidden="true" style={{ marginRight: 8 }}>
+                      {STRAT_MARK[r.status]}
+                    </span>
+                    {displayName(r.name)}
+                  </span>
+                  <Chip variant={STRAT_TONE[r.status]}>{STRAT_WORD[r.status]}</Chip>
+                </summary>
+                <div style={{ display: "flex", flexDirection: "column", gap: 3, padding: "6px 0 4px 22px" }}>
+                  <span style={muted}>{r.evidence}</span>
+                  <span style={{ ...muted, fontSize: 12 }}>{PROVENANCE_LABEL[r.source]}</span>
+                </div>
+              </details>
+            ))}
+          </details>
+        );
+      })}
+    </div>
   );
 }
 
@@ -214,24 +228,22 @@ export function PlatformOverview({ assessments, format }: { assessments: Assessm
               <th style={{ padding: "6px 8px 6px 0", fontWeight: 600 }}>Placement</th>
               <th style={{ padding: "6px 8px", fontWeight: 600 }}>Readiness</th>
               <th style={{ padding: "6px 8px", fontWeight: 600 }}>Technical</th>
-              <th style={{ padding: "6px 8px", fontWeight: 600 }}>Critical</th>
+              <th style={{ padding: "6px 8px", fontWeight: 600 }}>Weak areas</th>
               <th style={{ padding: "6px 0 6px 8px", fontWeight: 600 }}>Opportunities</th>
             </tr>
           </thead>
           <tbody>
             {assessments.map((a) => {
-              const fails = a.technical.filter((t) => t.status === "fail").length;
-              const verified = a.technical.filter((t) => t.status === "pass" || t.status === "fail").length;
-              const critical = fails + a.strategic.filter((r) => r.status === "weak").length;
+              const weak = a.strategic.filter((r) => r.status === "weak").length;
               const opps = a.strategic.filter((r) => r.status === "opportunity").length;
               return (
                 <tr key={a.platform} style={{ borderTop: "1px solid var(--ws-hairline)" }}>
                   <td style={{ padding: "10px 8px 10px 0", fontWeight: 600 }}>{PLATFORM_LABEL[a.platform]}</td>
                   <td style={{ padding: "10px 8px" }}>{a.readiness}</td>
                   <td style={{ padding: "10px 8px", color: "var(--ws-ink-60)" }}>
-                    {verified === 0 ? "Unable to verify" : fails === 0 ? "All met" : `${fails} not met`}
+                    {technicalSummary(a).text}
                   </td>
-                  <td style={{ padding: "10px 8px", color: critical > 0 ? "var(--ws-warn)" : undefined }}>{critical}</td>
+                  <td style={{ padding: "10px 8px" }}>{weak}</td>
                   <td style={{ padding: "10px 0 10px 8px" }}>{opps}</td>
                 </tr>
               );
@@ -246,7 +258,7 @@ export function PlatformOverview({ assessments, format }: { assessments: Assessm
           </Mono>
           {shared.map((r) => (
             <span key={r.name} style={{ fontSize: 13, lineHeight: 1.45 }}>
-              <b>{r.name}</b> <span style={{ color: "var(--ws-ink-45)" }}>· {STRATEGIC_LABEL[r.status]}</span>
+              <b>{displayName(r.name)}</b> <span style={{ color: "var(--ws-ink-45)" }}>· {STRATEGIC_LABEL[r.status]}</span>
             </span>
           ))}
         </div>

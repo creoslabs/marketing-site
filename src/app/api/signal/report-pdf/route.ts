@@ -7,6 +7,7 @@ import { htmlToPdf } from "@/lib/signal/report-pdf-render";
 import { getAssetDetail, getFormatScores, medianOf, peersOf, percentileWithin } from "@/app/signal/live-data";
 import { hasEnoughPeers } from "@/app/signal/methodology";
 import { isReportMode } from "@/app/signal/report-branding";
+import type { ReportOptions } from "@/lib/signal/report-data";
 
 // Headless Chromium launch + page render can run past Vercel's default 10s.
 export const runtime = "nodejs";
@@ -32,6 +33,12 @@ export async function POST(request: Request) {
   const assetId = typeof body?.assetId === "string" ? body.assetId : null;
   if (!assetId) return NextResponse.json({ error: "Missing asset." }, { status: 400 });
   const requested = isReportMode(body?.mode) ? body.mode : "signal";
+  // Client report by default: concise and light. Technical is the full analysis.
+  const options: ReportOptions = {
+    reportType: body?.reportType === "technical" ? "technical" : "client",
+    theme: body?.theme === "dark" ? "dark" : "light",
+    includeEvidence: body?.includeEvidence !== false,
+  };
   const notes =
     typeof body?.notes === "string"
       ?  
@@ -50,11 +57,11 @@ export async function POST(request: Request) {
       : null;
 
     const brand = await resolveBrand({ assetId, org: auth.org, requested });
-    const model = await buildReportModel({ detail, brand, notes, comparison });
+    const model = await buildReportModel({ detail, brand, notes, comparison, options });
     const pdf = await htmlToPdf(renderReportHtml(model));
 
     // A white-labelled file shouldn't carry Signal's name even in its filename.
-    const filename = `${slugify(detail.asset.filename)}${brand.showSignal ? "-signal" : ""}-report.pdf`;
+    const filename = `${slugify(detail.asset.filename)}${brand.showSignal ? "-signal" : ""}-${options.reportType}-report.pdf`;
     return new NextResponse(new Uint8Array(pdf), {
       headers: {
         "Content-Type": "application/pdf",

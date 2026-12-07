@@ -2,6 +2,11 @@ import type { Metadata } from "next";
 import { getUser, getDisplayName } from "@/lib/supabase/data";
 import { AppMain, Card, CardHead, Chip, Emoji, PageHeader, appStyles as s } from "@/components/app/ui";
 import { AddPaymentButton, EditBillingButton } from "../billing-actions";
+import { getActiveOrg } from "@/lib/signal/org";
+import { getAllowance, PLAN_ANALYSIS_LIMIT } from "@/lib/signal/usage";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { UsageMeter } from "@/components/app/usage-meter";
+import { allowedModes, PLAN_LABEL, REPORT_MODES, type OrgPlan } from "@/app/signal/report-branding";
 
 export const metadata: Metadata = {
   title: "Billing — Creos Labs",
@@ -20,11 +25,13 @@ export default async function BillingPage() {
   const user = await getUser();
   const email = user?.email ?? "";
   const billedTo = getDisplayName(user);
+  const active = await getActiveOrg();
+  const allowance = active ? await getAllowance(createAdminClient(), active.org.id).catch(() => null) : null;
 
   return (
     <AppMain>
       <PageHeader
-        eyebrow="Billing · Early access"
+        eyebrow="Billing · Plan and usage"
         line1="Early access."
         line2="Every tool."
         sub="You’re in the early-access group. Billing isn’t open yet, and we’ll tell you before anything changes."
@@ -32,6 +39,45 @@ export default async function BillingPage() {
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>
         <div style={{ flex: "1 1 620px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
+          {allowance && active ? (
+            <>
+              <Card paper ring style={{ padding: 30 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                    <span className={s.mono} style={{ fontSize: 10, color: "#55534d" }}>
+                      {active.org.name} · current plan
+                    </span>
+                    <span className={s.disp} style={{ fontSize: 56, letterSpacing: "-0.04em", lineHeight: 0.9 }}>
+                      {PLAN_LABEL[allowance.plan]}
+                    </span>
+                  </div>
+                  <Chip variant="white">{allowance.limit} analyses a month</Chip>
+                </div>
+                <p style={{ margin: 0, fontSize: 15, color: "#46443f" }}>
+                  Your plan is set by Creos Labs. Self-serve payment isn’t switched on yet, and nothing is charged. <a href="mailto:hello@creos-labs.com?subject=Signal%20plan" style={{ fontWeight: 600 }}>Talk to us</a> to change plan or raise a limit.
+                </p>
+                <div>
+                  {(["trial", "team", "agency"] as OrgPlan[]).map((plan) => (
+                    <div key={plan} style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 0", borderTop: "1px solid #dad7cf", opacity: plan === allowance.plan ? 1 : 0.6 }}>
+                      <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
+                        <span className={s.disp} style={{ fontSize: 16, letterSpacing: 0 }}>
+                          {PLAN_LABEL[plan]}
+                        </span>
+                        <span style={{ fontSize: 13, color: "#55534d" }}>
+                          {PLAN_ANALYSIS_LIMIT[plan]} analyses a month · reports: {allowedModes(plan).map((m) => REPORT_MODES.find((r) => r.id === m)?.label).join(", ")}
+                        </span>
+                      </div>
+                      {plan === allowance.plan && <Chip variant="ink">Your plan</Chip>}
+                    </div>
+                  ))}
+                </div>
+              </Card>
+              <Card>
+                <CardHead label="Usage" />
+                <UsageMeter allowance={allowance} />
+              </Card>
+            </>
+          ) : (
           <Card paper ring style={{ padding: 30 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -62,6 +108,7 @@ export default async function BillingPage() {
               ))}
             </div>
           </Card>
+          )}
         </div>
 
         <div style={{ flex: "1 1 380px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>

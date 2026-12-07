@@ -34,6 +34,7 @@ import {
 } from "./data";
 import { ASPECT_TOLERANCE, PLATFORM_SPECS, SPECS_VERIFIED_ON, type SpecSource } from "./specs";
 import { dimensionsLabel, formatClock, orientationOf, ratioLabel } from "./format";
+import { displayName } from "./labels";
 
 export const METHODOLOGY_VERSION = "2.0.0";
 // Assets analysed before objectives and the technical/strategic split existed.
@@ -436,7 +437,7 @@ export const PROVENANCE_LABEL: Record<Provenance, string> = {
 
 export type ExecSummary = {
   readiness: number;
-  tier: "Ready to run" | "Nearly there" | "Needs work" | "Not ready";
+  tier: "Ready for review" | "Minor improvements recommended" | "Revision recommended" | "Significant revision recommended";
   // One or two sentences. Written by the model on new analyses; derived
   // from the results otherwise.
   assessment: string;
@@ -452,7 +453,7 @@ export type ExecSummary = {
 };
 
 export function readinessTier(score: number): ExecSummary["tier"] {
-  return score >= 85 ? "Ready to run" : score >= 70 ? "Nearly there" : score >= 50 ? "Needs work" : "Not ready";
+  return score >= 85 ? "Ready for review" : score >= 70 ? "Minor improvements recommended" : score >= 50 ? "Revision recommended" : "Significant revision recommended";
 }
 
 function firstSentence(text: string): string {
@@ -480,12 +481,14 @@ export function buildExecSummary(args: {
   const techFails = a.technical.filter((r) => r.status === "fail");
 
   const priorities = [
-    ...techFails.map((r) => ({ name: r.name, detail: r.evidence })),
-    ...gaps.map((r) => ({ name: r.name, detail: firstSentence(r.evidence) })),
+    ...techFails.map((r) => ({ name: displayName(r.name), detail: r.evidence })),
+    ...gaps.map((r) => ({ name: displayName(r.name), detail: firstSentence(r.evidence) })),
   ].slice(0, 3);
-  const strengths = strong.slice(0, 3).map((r) => ({ name: r.name, detail: firstSentence(r.evidence) }));
+  const strengths = strong.slice(0, 3).map((r) => ({ name: displayName(r.name), detail: firstSentence(r.evidence) }));
 
-  const criticalIssues = techFails.length + a.strategic.filter((r) => r.status === "weak").length;
+  // "Critical" is reserved for a confirmed technical problem. A weak strategic
+  // area is a priority change, not a launch blocker.
+  const criticalIssues = techFails.length;
   const opportunities = a.strategic.filter((r) => r.status === "opportunity").length;
   const unverified =
     a.technical.filter((r) => r.status === "unverified").length + a.strategic.filter((r) => r.status === "unverified").length;
@@ -494,8 +497,8 @@ export function buildExecSummary(args: {
   const fallback =
     criticalIssues === 0 && opportunities === 0
       ? "Every check this creative was assessed against is met."
-      : `${tier}. ${criticalIssues > 0 ? `${criticalIssues} critical issue${criticalIssues === 1 ? "" : "s"} to resolve` : "No critical issues"}${
-          opportunities > 0 ? ` and ${opportunities} opportunit${opportunities === 1 ? "y" : "ies"} to improve` : ""
+      : `${tier}. ${criticalIssues > 0 ? `${criticalIssues} confirmed technical issue${criticalIssues === 1 ? "" : "s"} to resolve` : "No confirmed technical issues"}${
+          gaps.length > 0 ? `, and ${gaps.length} area${gaps.length === 1 ? "" : "s"} to improve` : ""
         }${priorities[0] ? `, starting with ${priorities[0].name.toLowerCase()}` : ""}.`;
 
   return {
@@ -540,6 +543,31 @@ export const MIN_PEERS_FOR_COMPARISON = 3;
 
 export function hasEnoughPeers(peerCount: number): boolean {
   return peerCount >= MIN_PEERS_FOR_COMPARISON;
+}
+
+// What the readiness score would be if the named criteria were fixed. An
+// estimate from the same scoring, never a promise and never a prediction of
+// results. Counts only criteria that exist and aren't already fine.
+export function estimateReadiness(a: Assessment, fixed: string[]): { estimate: number; delta: number; flipped: string[] } | null {
+  const wanted = new Set(fixed.map((n) => n.trim().toLowerCase()));
+  const flipped: string[] = [];
+  const strategic = a.strategic.map((r) => {
+    if ((r.status === "weak" || r.status === "opportunity") && wanted.has(r.name.toLowerCase())) {
+      flipped.push(r.name);
+      return { ...r, status: "strong" as const };
+    }
+    return r;
+  });
+  const technical = a.technical.map((r) => {
+    if (r.status === "fail" && wanted.has(r.name.toLowerCase())) {
+      flipped.push(r.name);
+      return { ...r, status: "pass" as const };
+    }
+    return r;
+  });
+  if (flipped.length === 0) return null;
+  const estimate = readinessOf(strategicScoreOf(strategic), technicalPassRateOf(technical));
+  return { estimate, delta: Math.max(0, estimate - a.readiness), flipped };
 }
 
 export { ratioLabel };

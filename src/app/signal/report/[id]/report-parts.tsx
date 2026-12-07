@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { PLATFORM_LABEL, type Asset, type Criterion, type Platform } from "../../data";
 import { dimensionsLabel, formatClock, ratioLabel } from "../../format";
+import { displayName, readableTitle } from "../../presentation";
+import { objectiveLabel } from "../../methodology";
 import { Button, Card, Chip, Mono, Status, appStyles as s, cx, statusEmoji, type StatusKind } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
 import { Icon } from "@/components/app/icons";
@@ -66,14 +68,15 @@ export function ReportHeader({
         <Icon name="chevronLeft" size={14} />
         Library
       </Link>
-      <span className={s.disp} style={{ fontSize: 26, letterSpacing: "-0.02em", textTransform: "none" }}>
-        {asset.filename}
+      <span className={s.disp} style={{ fontSize: 26, letterSpacing: "-0.02em", textTransform: "none" }} title={asset.filename}>
+        {readableTitle(asset.filename)}
       </span>
       <Chip variant="outline">{formatChip(asset)}</Chip>
       {clientName && <Chip variant="paper">{clientName}</Chip>}
       {asset.campaign && <Chip variant="soft">{asset.campaign}</Chip>}
+      <Chip variant="outline">{objectiveLabel(asset.objective)}</Chip>
       <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>
-        {asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")} · {asset.postedAt}
+        {asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")} · {asset.postedAt} · Method v{asset.methodologyVersion ?? "1.0.0"}
       </span>
       {previousVersion && (
         <Link href={`/signal/report/${previousVersion.id}`} style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>
@@ -109,7 +112,9 @@ export function ScoreCard({
   stale,
   revealed,
   scoreLabel,
+  footnote,
 }: {
+  footnote?: string;
   score: number;
   // Small status chips under the score, e.g. "9 strong", "2 weak".
   chips: { text: string; tone?: "fail" | "soft" }[];
@@ -174,6 +179,7 @@ export function ScoreCard({
             />
           )}
           {stale && <span style={{ fontSize: 13, color: "var(--ws-warn)", lineHeight: 1.4 }}>{stale}</span>}
+          {footnote && <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.4 }}>{footnote}</span>}
         </div>
       </div>
     </Card>
@@ -236,12 +242,12 @@ export function TierList({ title, criteria }: { title: string; criteria: Criteri
 }
 
 // Always first in the right column — the single most useful thing to change.
-export function TopFixCard({ topFix }: { topFix: TopFix }) {
+export function TopFixCard({ topFix, onViewDetails }: { topFix: TopFix; onViewDetails?: () => void }) {
   if (!topFix.title) return null;
   return (
     <Card paper ring>
       <Mono className={s.cardLabel} style={{ fontSize: 10, color: "#55534d" }}>
-        Top fix · improves {topFix.clears} check{topFix.clears === 1 ? "" : "s"}
+        Highest-impact change · addresses {topFix.clears} check{topFix.clears === 1 ? "" : "s"}
         {topFix.priority ? ` · ${topFix.priority} priority` : ""}
       </Mono>
       <span style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.3 }}>{topFix.title}</span>
@@ -260,9 +266,20 @@ export function TopFixCard({ topFix }: { topFix: TopFix }) {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
           {topFix.criteria.map((c) => (
             <Chip key={c} variant="white">
-              {c}
+              {displayName(c)}
             </Chip>
           ))}
+        </div>
+      )}
+      {onViewDetails && (
+        <div>
+          <button
+            type="button"
+            onClick={onViewDetails}
+            style={{ padding: "9px 16px", borderRadius: 999, border: "1.5px solid var(--ws-paper-ink)", background: "transparent", color: "var(--ws-paper-ink)", font: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+          >
+            See the full recommendation →
+          </button>
         </div>
       )}
     </Card>

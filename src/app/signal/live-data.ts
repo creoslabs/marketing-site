@@ -257,6 +257,8 @@ export type AssetDetail = {
   // The scoring method this asset's score came from. "1.0.0" for assets
   // analysed before objectives and the technical/strategic split existed.
   methodologyVersion: string;
+  // Where each recommendation stands (migration 0026); empty until used.
+  recStatus: Record<string, string>;
   // Per-frame safe-zone clearance (video, new analyses). Empty for older assets.
   safeZoneFrames: { t: number; topClearancePct: number; bottomClearancePct: number }[];
   assetUrl: string | null;
@@ -483,6 +485,7 @@ async function loadAssetDetail(supabase: DbClient, id: string, options: { histor
     assessments,
     exec,
     methodologyVersion: asset.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION,
+    recStatus: assetRow.recommendation_status && typeof assetRow.recommendation_status === "object" ? assetRow.recommendation_status : {},
     safeZoneFrames: Array.isArray(assetRow.analysis_meta?.safeZoneFrames) ? assetRow.analysis_meta.safeZoneFrames : [],
     assetUrl: signedUrlData?.signedUrl ?? null,
     frames,

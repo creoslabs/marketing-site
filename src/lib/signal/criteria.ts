@@ -103,11 +103,23 @@ export async function detectAudioOnsetSeconds(filePath: string): Promise<number 
       "null",
       "-",
     ]);
-    const match = stderr.match(/silence_end: ([\d.]+)/);
-    if (match) return parseFloat(match[1]);
-    // No silence detected at all means audio starts at 0.
-    if (stderr.includes("Stream") && !stderr.includes("silence_start")) return 0;
-    return null;
+    // Audio starts at the first moment that isn't silent. Only a silence that
+    // begins at the very start delays it; a silent gap later in the file says
+    // nothing about when the sound began (the old code read the end of the
+    // first silence anywhere, so a file with sound from 0:00 and a pause at
+    // 0:50 was reported as starting at 0:50).
+    if (!stderr.includes("Audio:")) return null;
+    const starts = [...stderr.matchAll(/silence_start: (-?[\d.]+)/g)].map((m) => parseFloat(m[1]));
+    const ends = [...stderr.matchAll(/silence_end: ([\d.]+)/g)].map((m) => parseFloat(m[1]));
+    if (starts.length === 0 || starts[0] > 0.1) return 0;
+    // Silent from the start: onset is where that silence ends. No end means
+    // the whole track is silent, so there is no onset.
+    // ffmpeg closes a trailing silence at end of file, so a silence that ends
+    // where the file does means the track never made a sound.
+    const dm = stderr.match(/Duration: (\d+):(\d+):([\d.]+)/);
+    const total = dm ? Number(dm[1]) * 3600 + Number(dm[2]) * 60 + parseFloat(dm[3]) : null;
+    if (ends.length === 0 || (total !== null && ends[0] >= total - 0.15)) return null;
+    return ends[0];
   } catch {
     return null;
   }

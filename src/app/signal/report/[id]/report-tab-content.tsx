@@ -1,0 +1,641 @@
+"use client";
+
+import { useState } from "react";
+import { useToast } from "@/components/ws-toast";
+import { Card, Chip, Mono, appStyles as s, cx } from "@/components/app/ui";
+import { Segmented } from "@/components/app/controls";
+import { PLATFORM_LABEL, type Beat, type Format, type Platform } from "../../data";
+import { formatClock } from "../../format";
+import {
+  CATEGORIES,
+  OBJECTIVE_WEIGHTS,
+  PROVENANCE_LABEL,
+  STRATEGIC_WEIGHT,
+  TECHNICAL_WEIGHT,
+  catalogEntry,
+  objectiveLabel,
+  type Assessment,
+  type Category,
+  type Objective,
+} from "../../methodology";
+import {
+  REC_STATUSES,
+  categoryLabel,
+  categoryScores,
+  displayName,
+  estimateAfter,
+  placementMatrix,
+  showCtaSuggestions,
+  timestampLabel,
+  type RecStatus,
+  type Recommendation,
+} from "../../presentation";
+import { CopyLine } from "./report-depth";
+import { PracticesSection } from "./report-assessment";
+import { SPECS_VERIFIED_ON } from "../../specs";
+
+const muted = { fontSize: 13, color: "var(--ws-ink-45)", lineHeight: 1.45 } as const;
+
+// ---------------------------------------------------------------------
+// Tabs
+// ---------------------------------------------------------------------
+
+export type TabId = "overview" | "recommendations" | "assessment" | "timeline" | "methodology";
+
+export function TabBar({ tabs, active, onChange }: { tabs: { id: TabId; label: string }[]; active: TabId; onChange: (id: TabId) => void }) {
+  return (
+    <div role="tablist" aria-label="Report sections" style={{ display: "flex", gap: 4, borderBottom: "1px solid var(--ws-hairline)", overflowX: "auto" }}>
+      {tabs.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          role="tab"
+          id={`tab-${t.id}`}
+          aria-selected={active === t.id}
+          aria-controls={`panel-${t.id}`}
+          onClick={() => onChange(t.id)}
+          style={{
+            padding: "12px 16px",
+            border: "none",
+            background: "none",
+            font: "inherit",
+            fontSize: 14,
+            fontWeight: active === t.id ? 700 : 500,
+            color: active === t.id ? "var(--ws-ink)" : "var(--ws-ink-45)",
+            borderBottom: `2px solid ${active === t.id ? "var(--ws-accent)" : "transparent"}`,
+            marginBottom: -1,
+            cursor: "pointer",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function TabPanel({ id, active, children }: { id: TabId; active: TabId; children: React.ReactNode }) {
+  if (id !== active) return null;
+  return (
+    <div role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      {children}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Overview: category bars
+// ---------------------------------------------------------------------
+
+function Bar({ label, score, note }: { label: string; score: number; note?: string }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+      <span style={{ width: 190, flex: "none", fontSize: 13, fontWeight: 600 }}>{label}</span>
+      <div style={{ flex: 1, height: 8, borderRadius: 4, background: "var(--ws-surface-header)", overflow: "hidden" }} aria-hidden="true">
+        <div style={{ width: `${score}%`, height: "100%", borderRadius: 4, background: score >= 70 ? "var(--ws-paper)" : "var(--ws-warn)" }} />
+      </div>
+      <span className={cx(s.mono, s.tabular)} style={{ width: 90, flex: "none", fontSize: 12, textAlign: "right" }}>
+        {score}
+        {note ? <span style={{ color: "var(--ws-ink-45)" }}> · {note}</span> : null}
+      </span>
+    </div>
+  );
+}
+
+// Video: the ad's own beats, each scored on its job (the analysis already has
+// them). Static: the strategic categories.
+export function CategoryOverview({ beats, assessment, onSeek }: { beats: Beat[]; assessment: Assessment; onSeek?: (t: number) => void }) {
+  const rows =
+    beats.length > 0
+      ? beats.map((b) => ({ key: b.name + b.start, label: b.name, score: b.score, note: `${formatClock(b.start)}`, seek: b.start }))
+      : categoryScores(assessment).map((c) => ({ key: c.category, label: c.label, score: c.score, note: `${c.strong}/${c.total}`, seek: undefined as number | undefined }));
+  if (rows.length === 0) return null;
+  return (
+    <Card style={{ padding: 22, gap: 12 }}>
+      <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
+        {beats.length > 0 ? "How each part of the ad is doing" : "How each area is doing"}
+      </Mono>
+      {rows.map((r) => (
+        <button
+          key={r.key}
+          type="button"
+          onClick={() => r.seek !== undefined && onSeek?.(r.seek)}
+          style={{ all: "unset", cursor: r.seek !== undefined && onSeek ? "pointer" : "default", display: "block" }}
+        >
+          <Bar label={r.label} score={r.score} note={r.note} />
+        </button>
+      ))}
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Recommendations
+// ---------------------------------------------------------------------
+
+const PRIORITY_TONE = { high: "fail", medium: "outline", low: "soft" } as const;
+
+function RecommendationCard({
+  rec,
+  index,
+  status,
+  onStatus,
+  frameUrl,
+  canEdit,
+}: {
+  rec: Recommendation;
+  index: number;
+  status: RecStatus;
+  onStatus: (s: RecStatus) => void;
+  frameUrl: string | null;
+  canEdit: boolean;
+}) {
+  const done = status === "resolved" || status === "dismissed";
+  return (
+    <Card style={{ padding: 22, gap: 14, opacity: done ? 0.6 : 1 }}>
+      <div style={{ display: "flex", gap: 18, alignItems: "flex-start", flexWrap: "wrap" }}>
+        {frameUrl && (
+          // eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL
+          <img src={frameUrl} alt="" style={{ width: 120, height: "auto", borderRadius: 10, flex: "none" }} />
+        )}
+        <div style={{ flex: "1 1 360px", minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            <span className={cx(s.mono, s.tabular)} style={{ fontSize: 11, color: "var(--ws-ink-45)" }}>
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            <span style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3, textDecoration: status === "resolved" ? "line-through" : "none" }}>{rec.title}</span>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            <Chip variant={PRIORITY_TONE[rec.priority]}>{rec.priority} priority</Chip>
+            {rec.timestamps.length > 0 && <Chip variant="outline">{timestampLabel(rec.timestamps)}</Chip>}
+            {rec.kind === "technical" && <Chip variant="fail">Technical requirement</Chip>}
+          </div>
+          {rec.issue && (
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: "var(--ws-ink-60)" }}>
+              <b style={{ color: "var(--ws-ink)" }}>Issue.</b> {rec.issue}
+            </p>
+          )}
+          {rec.edit && (
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
+              <b>Recommended edit.</b> {rec.edit}
+            </p>
+          )}
+          {rec.benefit && (
+            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.45, color: "var(--ws-ink-60)" }}>
+              <b style={{ color: "var(--ws-ink)" }}>Why it helps.</b> {rec.benefit}
+            </p>
+          )}
+          {rec.criteria.length > 0 && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+              <span style={{ ...muted, fontSize: 12 }}>Addresses</span>
+              {rec.criteria.map((c) => (
+                <Chip key={c} variant="outline">
+                  {c}
+                </Chip>
+              ))}
+            </div>
+          )}
+        </div>
+        <div style={{ flex: "none" }}>
+          <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <Mono className={s.cardLabel} style={{ fontSize: 9 }}>
+              Status
+            </Mono>
+            <select className={s.input} value={status} disabled={!canEdit} onChange={(e) => onStatus(e.target.value as RecStatus)} aria-label={`Status of ${rec.title}`}>
+              {REC_STATUSES.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+export function RecommendationsTab({
+  assetId,
+  recs,
+  initialStatus,
+  frames,
+  assessment,
+  readiness,
+  format,
+  objective,
+  hookLines,
+  ctaLines,
+  canEdit,
+}: {
+  assetId: string;
+  recs: Recommendation[];
+  initialStatus: Record<string, string>;
+  frames: { t: number; url: string }[];
+  assessment: Assessment;
+  readiness: number;
+  format: Format;
+  objective: Objective | null | undefined;
+  hookLines: string[];
+  ctaLines: string[];
+  canEdit: boolean;
+}) {
+  const toast = useToast();
+  const [status, setStatus] = useState<Record<string, RecStatus>>(() => {
+    const out: Record<string, RecStatus> = {};
+    for (const [k, v] of Object.entries(initialStatus)) if (REC_STATUSES.some((x) => x.id === v)) out[k] = v as RecStatus;
+    return out;
+  });
+  const statusOf = (id: string): RecStatus => status[id] ?? "outstanding";
+
+  async function change(id: string, next: RecStatus) {
+    const before = status[id];
+    setStatus((p) => ({ ...p, [id]: next }));
+    const res = await fetch(`/api/signal/assets/${assetId}/recommendations`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status: next }),
+    });
+    if (!res.ok) {
+      setStatus((p) => ({ ...p, [id]: before ?? "outstanding" }));
+      const body = await res.json().catch(() => null);
+      toast(body?.error ?? "Couldn't save that.", "error");
+    }
+  }
+
+  const open = recs.filter((r) => statusOf(r.id) === "outstanding" || statusOf(r.id) === "in_progress");
+  const resolved = recs.filter((r) => statusOf(r.id) === "resolved").length;
+  const estimate = estimateAfter(assessment, open, readiness);
+  const frameUrl = (t: number | null) => (t === null ? null : (frames.find((f) => f.t === t)?.url ?? null));
+  const showCta = showCtaSuggestions(objective) && ctaLines.length > 0;
+  const showHooks = hookLines.length > 0;
+
+  if (recs.length === 0) {
+    return (
+      <Card style={{ padding: 24 }}>
+        <span style={{ fontSize: 15 }}>No changes recommended. This creative meets every check it was assessed against.</span>
+      </Card>
+    );
+  }
+
+  return (
+    <>
+      <Card style={{ padding: 22, gap: 8 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "baseline", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
+              Revision brief
+            </Mono>
+            <span style={{ fontSize: 15 }}>
+              {resolved} of {recs.length} resolved · {open.length} still open
+            </span>
+          </div>
+          {estimate && (
+            <span style={{ fontSize: 13, color: "var(--ws-ink-60)", maxWidth: 420, lineHeight: 1.45 }}>
+              <b style={{ color: "var(--ws-ink)" }}>
+                Estimated readiness {readiness} → about {estimate.estimate}
+              </b>{" "}
+              if the open recommendations are completed. An estimate from the same scoring, not a revised score or a prediction of results.
+            </span>
+          )}
+        </div>
+      </Card>
+
+      {recs.map((rec, i) => (
+        <RecommendationCard key={rec.id} rec={rec} index={i} status={statusOf(rec.id)} onStatus={(next) => change(rec.id, next)} frameUrl={frameUrl(rec.frameT)} canEdit={canEdit} />
+      ))}
+
+      {(showHooks || showCta) && (
+        <Card style={{ padding: 22, gap: 14 }}>
+          <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
+            Messaging to test
+          </Mono>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 24 }}>
+            {showHooks && (
+              <div style={{ flex: "1 1 280px", display: "flex", flexDirection: "column", gap: 8 }}>
+                <span style={muted}>{format === "video" ? "Opening lines" : "Headlines"}</span>
+                {hookLines.map((l) => (
+                  <CopyLine key={l} text={l} />
+                ))}
+              </div>
+            )}
+            {showCta && (
+              <div style={{ flex: "1 1 280px", display: "flex", flexDirection: "column", gap: 8 }}>
+                <span style={muted}>Calls to action</span>
+                {ctaLines.map((l) => (
+                  <CopyLine key={l} text={l} />
+                ))}
+              </div>
+            )}
+          </div>
+          {!showCta && ctaLines.length > 0 && <span style={{ ...muted, fontSize: 12 }}>Call-to-action suggestions appear when the campaign objective is Traffic, Lead generation, Sales or Retargeting.</span>}
+        </Card>
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Assessment: matrix across placements
+// ---------------------------------------------------------------------
+
+const TONE_STYLE = {
+  good: { color: "var(--ws-ink)", background: "var(--ws-surface-header)" },
+  warn: { color: "var(--ws-warn)", background: "transparent" },
+  bad: { color: "var(--ws-warn-ink)", background: "var(--ws-warn)" },
+  neutral: { color: "var(--ws-ink-45)", background: "transparent" },
+} as const;
+
+export function PlacementMatrix({ assessments }: { assessments: Assessment[] }) {
+  const [onlyDifferences, setOnlyDifferences] = useState(false);
+  if (assessments.length < 2) return null;
+  const rows = placementMatrix(assessments, (p) => PLATFORM_LABEL[p]);
+  const shown = onlyDifferences ? rows.filter((r) => r.differs) : rows;
+  return (
+    <Card style={{ padding: 22, gap: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
+          Placement comparison
+        </Mono>
+        <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
+          <input type="checkbox" checked={onlyDifferences} onChange={(e) => setOnlyDifferences(e.target.checked)} />
+          Only show differences ({rows.filter((r) => r.differs).length})
+        </label>
+      </div>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <thead>
+            <tr style={{ textAlign: "left", color: "var(--ws-ink-45)" }}>
+              <th style={{ padding: "6px 8px 6px 0", fontWeight: 600 }}>Assessment</th>
+              {assessments.map((a) => (
+                <th key={a.platform} style={{ padding: "6px 8px", fontWeight: 600 }}>
+                  {PLATFORM_LABEL[a.platform]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r) => (
+              <tr key={r.kind + r.name} style={{ borderTop: "1px solid var(--ws-hairline)" }}>
+                <td style={{ padding: "9px 8px 9px 0", fontWeight: r.differs ? 700 : 500 }}>
+                  {r.name}
+                  {r.kind === "technical" && <span style={{ ...muted, fontSize: 11 }}> · requirement</span>}
+                </td>
+                {r.cells.map((c) => (
+                  <td key={c.platform} style={{ padding: "9px 8px" }}>
+                    <span style={{ ...TONE_STYLE[c.tone], padding: "2px 9px", borderRadius: 999, fontSize: 12, fontWeight: 600, display: "inline-block" }}>{c.word}</span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Findings with filters
+// ---------------------------------------------------------------------
+
+export type FindingRow = {
+  id: string;
+  t: number | null;
+  marker?: string;
+  criterion: string;
+  body: string;
+  failure: boolean;
+};
+
+type Filter = "all" | "strengths" | "opportunities" | "technical";
+
+export function FindingsList({
+  findings,
+  assessment,
+  onSeek,
+  activeT,
+  sampledNote,
+  onHover,
+}: {
+  findings: FindingRow[];
+  assessment: Assessment;
+  onSeek?: (t: number) => void;
+  activeT?: number;
+  sampledNote?: string;
+  onHover?: (id: string | null) => void;
+}) {
+  const [filter, setFilter] = useState<Filter>("all");
+  const [category, setCategory] = useState<Category | "all">("all");
+  const categoryOf = (name: string) => catalogEntry(name)?.category ?? null;
+  const techFails = assessment.technical.filter((t) => t.status === "fail");
+  const shown = findings.filter((f) => {
+    if (filter === "strengths" && f.failure) return false;
+    if (filter === "opportunities" && !f.failure) return false;
+    if (filter === "technical") return false;
+    if (category !== "all" && categoryOf(f.criterion) !== category) return false;
+    return true;
+  });
+  const present = CATEGORIES.filter((c) => findings.some((f) => categoryOf(f.criterion) === c));
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
+        <Segmented
+          label="Filter findings"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: "All" },
+            { value: "strengths", label: "Strengths" },
+            { value: "opportunities", label: "To improve" },
+            { value: "technical", label: `Technical${techFails.length ? ` (${techFails.length})` : ""}` },
+          ]}
+        />
+        {present.length > 1 && filter !== "technical" && (
+          <select className={s.input} value={category} onChange={(e) => setCategory(e.target.value as Category | "all")} aria-label="Category">
+            <option value="all">All categories</option>
+            {present.map((c) => (
+              <option key={c} value={c}>
+                {categoryLabel(c)}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      {sampledNote && <span style={{ ...muted, fontSize: 12 }}>{sampledNote}</span>}
+
+      {filter === "technical" ? (
+        techFails.length === 0 ? (
+          <span style={muted}>No confirmed technical issues.</span>
+        ) : (
+          techFails.map((t) => (
+            <Card key={t.name} style={{ padding: 14, gap: 4 }}>
+              <span style={{ fontSize: 13, fontWeight: 700 }}>{displayName(t.name)}</span>
+              <span style={muted}>{t.evidence}</span>
+            </Card>
+          ))
+        )
+      ) : shown.length === 0 ? (
+        <span style={muted}>Nothing matches this filter.</span>
+      ) : (
+        shown.map((f) => {
+          const active = f.t !== null && activeT !== undefined && Math.abs(f.t - activeT) <= 1;
+          const clickable = f.t !== null && !!onSeek;
+          return (
+            <button
+              key={f.id}
+              type="button"
+              disabled={!clickable && !onHover}
+              onClick={() => f.t !== null && onSeek?.(f.t)}
+              onMouseEnter={() => onHover?.(f.id)}
+              onMouseLeave={() => onHover?.(null)}
+              style={{
+                display: "flex",
+                gap: 12,
+                width: "100%",
+                textAlign: "left",
+                padding: 12,
+                borderRadius: 14,
+                border: `1px solid ${active ? "var(--ws-accent)" : "var(--ws-hairline)"}`,
+                background: "var(--ws-surface)",
+                color: "var(--ws-ink)",
+                font: "inherit",
+                cursor: clickable ? "pointer" : "default",
+              }}
+            >
+              <span
+                className={cx(s.mono, s.tabular)}
+                style={{ flex: "none", fontSize: 10, padding: "4px 6px", borderRadius: 6, height: "fit-content", background: f.failure ? "var(--ws-warn)" : "var(--ws-surface-header)", color: f.failure ? "var(--ws-warn-ink)" : "var(--ws-ink)" }}
+              >
+                {f.t !== null ? formatClock(Math.floor(f.t)) : f.marker}
+              </span>
+              <span style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                <span style={{ fontSize: 13, fontWeight: 700 }}>{displayName(f.criterion)}</span>
+                <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.4 }}>{f.body}</span>
+              </span>
+            </button>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Methodology
+// ---------------------------------------------------------------------
+
+export function MethodologyTab({
+  assessments,
+  objective,
+  methodologyVersion,
+  platforms,
+  format,
+  sampledFrames,
+  durationSeconds,
+}: {
+  assessments: Assessment[];
+  objective: Objective;
+  methodologyVersion: string;
+  platforms: Platform[];
+  format: Format;
+  sampledFrames: number;
+  durationSeconds?: number | null;
+}) {
+  const weights = OBJECTIVE_WEIGHTS[objective];
+  const sources = new Map<string, string>();
+  for (const a of assessments) for (const t of a.technical) for (const r of t.references) sources.set(r.url, r.label);
+  const step = durationSeconds && sampledFrames > 1 ? durationSeconds / (sampledFrames - 1) : null;
+  const kinds: [string, string][] = [
+    ["Measured from the file", "Read by code from the complete file: dimensions, length, when the audio starts, and cuts counted by scene detection."],
+    ["Read from sampled frames", "Observed by the AI in a sample of frames, not the whole video. Counts are given as “N of M sampled frames”."],
+    ["AI judgement", "The AI's strategic assessment of the creative, such as tone and platform-native style."],
+    ["Platform requirement", "A published requirement from the platform's own page, with its source linked. Only these can fail a technical check."],
+    ["Best-practice guideline", "Our own guidance, built from platform advice and experience. Advice, not a rule."],
+  ];
+  const card = (title: string, children: React.ReactNode) => (
+    <Card style={{ padding: 22, gap: 10 }}>
+      <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
+        {title}
+      </Mono>
+      {children}
+    </Card>
+  );
+  const p = (t: React.ReactNode) => <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "var(--ws-ink-60)" }}>{t}</p>;
+  return (
+    <>
+      {card(
+        "How readiness is scored",
+        <>
+          {p(
+            <>
+              Scoring method <b style={{ color: "var(--ws-ink)" }}>v{methodologyVersion}</b>. Readiness is {Math.round(STRATEGIC_WEIGHT * 100)}% strategic best practice (weighted for the campaign objective) and{" "}
+              {Math.round(TECHNICAL_WEIGHT * 100)}% technical requirements met. It rates the creative against these criteria. It is not a prediction of advertising performance.
+            </>
+          )}
+          {p("Technical requirements are objective and can pass or fail. Strategic results are judgement: Strong, Opportunity or Weak. A weak area is something to improve, not a blocker.")}
+        </>
+      )}
+      {card(
+        `Campaign objective · ${objectiveLabel(objective)}`,
+        <>
+          {p("The objective changes how much each strategic area counts. It never changes a technical result.")}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {CATEGORIES.map((c) => (
+              <Chip key={c} variant={weights[c] > 1 ? "accent" : weights[c] < 1 ? "outline" : "soft"}>
+                {categoryLabel(c)} ×{weights[c]}
+              </Chip>
+            ))}
+          </div>
+        </>
+      )}
+      {card(
+        "Where each result comes from",
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {kinds.map(([k, v]) => (
+            <div key={k} style={{ display: "flex", gap: 14 }}>
+              <b style={{ width: 190, flex: "none", fontSize: 13 }}>{k}</b>
+              <span style={{ fontSize: 13, lineHeight: 1.5, color: "var(--ws-ink-60)" }}>{v}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {format === "video" &&
+        card(
+          "Sampling limits",
+          p(
+            <>
+              The visual analysis is based on {sampledFrames} sampled frames
+              {step ? `, about one every ${step.toFixed(1)} seconds` : ""}. Anything that happens between samples can be missed, and a finding about a frame is not a measurement of the whole video. {PROVENANCE_LABEL.measured} results do cover the whole file.
+            </>
+          )
+        )}
+      {card(
+        "Platform requirements and sources",
+        sources.size === 0 ? (
+          p("No confirmed platform requirements apply to the selected placements, so technical checks are marked “Unable to verify”.")
+        ) : (
+          <>
+            {p(`Checked against these official pages, read ${SPECS_VERIFIED_ON}. Where a platform doesn't publish a requirement, the result is “Unable to verify”, not a fail.`)}
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.7 }}>
+              {[...sources].map(([url, label]) => (
+                <li key={url}>
+                  <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ws-accent)" }}>
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </>
+        )
+      )}
+      <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
+        Platform guidance
+      </Mono>
+      {platforms.map((pl) => (
+        <PracticesSection key={pl} platform={pl} format={format} />
+      ))}
+    </>
+  );
+}

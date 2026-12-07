@@ -21,7 +21,7 @@ export default function LoginPage() {
         <h1 className="mt-8 text-3xl font-semibold tracking-tight">
           Sign in
         </h1>
-        <p className="mt-2 text-sm text-muted">Internal access only.</p>
+        <p className="mt-2 text-sm text-muted">Access is by invitation.</p>
 
         <div className="mt-8">
           <LoginForm
@@ -33,6 +33,11 @@ export default function LoginPage() {
               router.refresh();
             }}
           />
+          <p className="mt-4 text-sm">
+            <Link href="/login/forgot" className="text-muted underline">
+              Forgot your password?
+            </Link>
+          </p>
         </div>
       </div>
     </main>

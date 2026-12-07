@@ -54,7 +54,7 @@ export type ReportPrefs = {
 };
 
 export const DEFAULT_PREFS: ReportPrefs = { mode: "signal", accent: null, footer: null, contact: null };
-export const SIGNAL_ACCENT = "#2997ff";
+export const SIGNAL_ACCENT = "#ffd60a";
 export const MAX_FOOTER = 140;
 export const MAX_CONTACT = 120;
 
@@ -105,6 +105,7 @@ export type ResolvedBrand = {
 // report that wording is rewritten so the product name never appears.
 export function unbrand(text: string): string {
   return text
+    .replace(/(^|[.!?]\s+)Signal's (guideline|guidance)/g, "$1The $2")
     .replace(/Signal's (guideline|guidance)/g, "the $1")
     .replace(/Signal guideline/g, "Guideline");
 }

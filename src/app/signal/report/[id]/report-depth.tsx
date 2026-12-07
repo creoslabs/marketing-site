@@ -176,7 +176,7 @@ export function BeatTimeline({
 // Fix plan (video + static)
 // ---------------------------------------------------------------------
 
-function CopyLine({ text }: { text: string }) {
+export function CopyLine({ text }: { text: string }) {
   const toast = useToast();
   return (
     <button

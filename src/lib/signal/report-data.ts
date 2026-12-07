@@ -13,6 +13,23 @@ import {
 } from "@/app/signal/methodology";
 import type { ResolvedBrand } from "@/app/signal/report-branding";
 import { SPECS_VERIFIED_ON } from "@/app/signal/specs";
+import {
+  buildRecommendations,
+  categoryScores,
+  estimateAfter,
+  placementMatrix,
+  readableTitle,
+  showCtaSuggestions,
+  technicalSummary,
+  TECH_WORD,
+  type MatrixRow,
+  type Recommendation,
+} from "@/app/signal/presentation";
+
+export type ReportType = "client" | "technical";
+export type ReportTheme = "light" | "dark";
+export type ReportOptions = { reportType: ReportType; theme: ReportTheme; includeEvidence: boolean };
+export type ReportRec = Recommendation & { frame?: ReportFrame };
 
 // What the PDF renders. Built on the server from the stored analysis, never
 // from anything the browser sends, so the PDF can only say what the report
@@ -37,6 +54,18 @@ export type ReportPlatformSection = {
 };
 
 export type ReportModel = {
+  options: ReportOptions;
+  // A readable name for the creative; the raw upload name stays in file.name.
+  title: string;
+  cover: { dataUrl: string; ratio: number } | null;
+  recs: ReportRec[];
+  resolvedCount: number;
+  estimate: { from: number; to: number } | null;
+  bars: { label: string; score: number; note: string }[];
+  matrix: MatrixRow[];
+  techByPlatform: { label: string; summary: string; rows: { name: string; word: string; tone: "good" | "bad" | "neutral"; evidence: string }[] }[];
+  showCta: boolean;
+  objectiveId: string;
   brand: ResolvedBrand;
   file: {
     name: string;
@@ -93,8 +122,9 @@ export async function buildReportModel(args: {
   brand: ResolvedBrand;
   notes: string | null;
   comparison: ReportModel["comparison"];
+  options: ReportOptions;
 }): Promise<ReportModel> {
-  const { detail, brand, notes, comparison } = args;
+  const { detail, brand, notes, comparison, options } = args;
   const { asset, assessments, exec } = detail;
   const isVideo = asset.format === "video";
   const primary = assessments[0];
@@ -148,11 +178,56 @@ export async function buildReportModel(args: {
     }));
   }
 
+  // The revision brief. Resolved and dismissed items drop out of the client
+  // report; the count says how many were done.
+  const status = detail.recStatus;
+  const allRecs = buildRecommendations({ assessment: primary, topFix: detail.topFix, fixPlan: detail.fixPlan, format: asset.format, frameTimes: frames.map((f) => f.t) });
+  const isOpen = (r: Recommendation) => (status[r.id] ?? "outstanding") === "outstanding" || status[r.id] === "in_progress";
+  const openRecs = allRecs.filter(isOpen);
+  const recs: ReportRec[] = openRecs.map((r) => ({ ...r, frame: r.frameT === null ? undefined : frames.find((f) => f.t === r.frameT) }));
+  const est = estimateAfter(primary, openRecs, exec.readiness);
+
+  const bars =
+    isVideo && detail.beats.length > 0
+      ? detail.beats.map((b) => ({ label: b.name, score: b.score, note: formatClock(b.start) }))
+      : categoryScores(primary).map((c) => ({ label: c.label, score: c.score, note: `${c.strong}/${c.total} strong` }));
+
+  const techByPlatform = assessments.map((a) => ({
+    label: PLATFORM_LABEL[a.platform],
+    summary: technicalSummary(a).text,
+    rows: a.technical.map((t) => ({
+      name: t.name,
+      word: TECH_WORD[t.status],
+      tone: t.status === "pass" ? ("good" as const) : t.status === "fail" ? ("bad" as const) : ("neutral" as const),
+      evidence: t.evidence,
+    })),
+  }));
+
   // Every official page a technical result was checked against.
   const seen = new Map<string, string>();
   for (const a of assessments) for (const t of a.technical) for (const r of t.references) seen.set(r.url, r.label);
 
+  const coverFrame = frames[0];
+  const cover = isVideo
+    ? coverFrame
+      ? { dataUrl: coverFrame.dataUrl, ratio: asset.width && asset.height ? asset.width / asset.height : 9 / 16 }
+      : null
+    : hero
+      ? { dataUrl: hero.dataUrl, ratio: asset.width && asset.height ? asset.width / asset.height : 4 / 5 }
+      : null;
+
   return {
+    options,
+    title: readableTitle(asset.filename),
+    cover,
+    recs,
+    resolvedCount: allRecs.length - openRecs.length,
+    estimate: est ? { from: exec.readiness, to: est.estimate } : null,
+    bars,
+    matrix: assessments.length > 1 ? placementMatrix(assessments, (p) => PLATFORM_LABEL[p]) : [],
+    techByPlatform,
+    showCta: showCtaSuggestions(asset.objective),
+    objectiveId: asset.objective ?? "general",
     brand,
     file: {
       name: asset.filename,

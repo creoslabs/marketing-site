@@ -1,18 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Asset, Criterion, FixPlan, Platform, PlatformScore, StaticFinding } from "../../data";
-import { PLATFORM_LABEL, placementReadiness } from "../../data";
+import { PLATFORM_LABEL, SAFE_ZONE_THRESHOLDS, placementReadiness } from "../../data";
 import type { VersionStep } from "../../live-data";
 import type { ShareState } from "@/lib/signal/shares";
-import { FixPlanCard, PlacementCard, VersionTrail } from "./report-depth";
-import { SAFE_ZONE_THRESHOLDS } from "../../data";
+import { PlacementCard, VersionTrail } from "./report-depth";
 import { useCountUp, useRevealed } from "./score-reveal";
 import type { PdfOptions } from "./report-pdf";
-import { FindingsHeader, MedianBar, ReportHeader, ScoreCard, TopFixCard, type TopFix, type VersionLink } from "./report-parts";
-import { ExecutiveSummary, PlatformOverview, PracticesSection, StrategicSection, TechnicalSection } from "./report-assessment";
-import type { Assessment, ExecSummary } from "../../methodology";
+import { ReportHeader, ScoreCard, TopFixCard, type TopFix, type VersionLink } from "./report-parts";
+import { ExecutiveSummary, PlatformOverview, StrategicSection, TechnicalSection } from "./report-assessment";
+import { CategoryOverview, FindingsList, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, type FindingRow, type TabId } from "./report-tab-content";
+import { buildRecommendations, technicalSummary } from "../../presentation";
+import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
 import { AppMain, Mono, appStyles as s, cx } from "@/components/app/ui";
+import { Segmented } from "@/components/app/controls";
 
 const MARKER_STYLE: Record<StaticFinding["marker"], { bg: string; fg: string; label: string }> = {
   B: { bg: "var(--ws-warn)", fg: "var(--ws-warn-ink)", label: "B" },
@@ -20,14 +23,21 @@ const MARKER_STYLE: Record<StaticFinding["marker"], { bg: string; fg: string; la
   check: { bg: "var(--ws-accent)", fg: "var(--ws-accent-ink)", label: "✓" },
 };
 
+// Static images have no timeline, so their findings tab is called Findings.
+const TABS: { id: TabId; label: string }[] = [
+  { id: "overview", label: "Overview" },
+  { id: "recommendations", label: "Recommendations" },
+  { id: "assessment", label: "Assessment" },
+  { id: "timeline", label: "Findings" },
+  { id: "methodology", label: "Methodology" },
+];
+
 export function StaticReport({
   asset,
   criteria,
   platformScores,
   findings,
   topFix,
-  median,
-  percentile,
   assetUrl,
   previousVersion,
   nextVersion,
@@ -39,7 +49,11 @@ export function StaticReport({
   assessments,
   exec,
   pdf,
+  recStatus,
+  canEdit,
 }: {
+  recStatus: Record<string, string>;
+  canEdit: boolean;
   pdf: PdfOptions;
   assessments: Assessment[];
   exec: ExecSummary;
@@ -48,8 +62,8 @@ export function StaticReport({
   platformScores: PlatformScore[];
   findings: StaticFinding[];
   topFix: TopFix;
-  median: number | null;
-  percentile: number | null;
+  median?: number | null;
+  percentile?: number | null;
   assetUrl?: string | null;
   previousVersion?: VersionLink;
   nextVersion?: VersionLink;
@@ -61,16 +75,25 @@ export function StaticReport({
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-  // Only safe zone varies by platform for a static image — switching tabs
-  // swaps in that platform's full result. A row with an empty criteria
-  // array is stale data from before a criteria-set update — treat it as
-  // unusable rather than rendering a broken empty state.
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const tabParam = params.get("tab");
+  const tab: TabId = TABS.some((x) => x.id === tabParam) ? (tabParam as TabId) : "overview";
+  function setTab(next: TabId) {
+    const q = new URLSearchParams(params.toString());
+    if (next === "overview") q.delete("tab");
+    else q.set("tab", next);
+    router.replace(q.size ? `${pathname}?${q}` : pathname, { scroll: false });
+  }
+
+  // A row with an empty criteria array is stale data from before a criteria-set
+  // update; treat it as unusable rather than broken.
   const [selectedPlatform, setSelectedPlatform] = useState<Platform>(asset.platforms[0]);
   const rawAltPlatform = platformScores.find((p) => p.platform === selectedPlatform);
   const altPlatform = rawAltPlatform && rawAltPlatform.criteria.length > 0 ? rawAltPlatform : null;
   const isStalePlatform = selectedPlatform !== asset.platforms[0] && !altPlatform;
   const activeScore = altPlatform ? altPlatform.score : asset.score;
-  const displayCriteria = altPlatform ? altPlatform.criteria : criteria;
   const placements = placementReadiness(
     [{ platform: asset.platforms[0], score: asset.score, criteria }, ...platformScores.map((p) => ({ platform: p.platform, score: p.score, criteria: p.criteria }))],
     "static"
@@ -79,26 +102,36 @@ export function StaticReport({
   const displayScore = useCountUp(activeScore);
   const revealed = useRevealed();
   const active = assessments.find((a) => a.platform === (isStalePlatform ? asset.platforms[0] : selectedPlatform)) ?? assessments[0];
+  const recs = useMemo(() => buildRecommendations({ assessment: assessments[0], topFix, fixPlan, format: "static" }), [assessments, topFix, fixPlan]);
+  const openRecs = recs.filter((r) => (recStatus[r.id] ?? "outstanding") === "outstanding" || recStatus[r.id] === "in_progress").length;
+  const tech = technicalSummary(active);
   const chips = [
-    { text: `${active.strategic.filter((r) => r.status === "strong").length} strong` },
-    { text: `${active.strategic.filter((r) => r.status === "opportunity").length} opportunity` },
-    ...(active.strategic.some((r) => r.status === "weak") ? [{ text: `${active.strategic.filter((r) => r.status === "weak").length} weak`, tone: "fail" as const }] : []),
-    ...(active.technical.some((r) => r.status === "fail") ? [{ text: `${active.technical.filter((r) => r.status === "fail").length} requirement not met`, tone: "fail" as const }] : []),
+    { text: `${recs.length} priority change${recs.length === 1 ? "" : "s"}` },
+    { text: `${tech.failed} confirmed technical issue${tech.failed === 1 ? "" : "s"}`, tone: tech.failed > 0 ? ("fail" as const) : undefined },
+    ...(tech.unverified > 0 ? [{ text: `${tech.unverified} unable to verify` }] : []),
   ];
 
   // The preview takes the image's own shape, so the finding markers sit on the
   // same spot as in the original.
   const staticRatio = asset.width && asset.height ? asset.width / asset.height : 4 / 5;
-  const staticWidth = staticRatio >= 1.2 ? 520 : staticRatio >= 0.9 ? 400 : 320;
+  const staticWidth = staticRatio >= 1.2 ? 520 : staticRatio >= 0.9 ? 400 : 340;
   const zone = SAFE_ZONE_THRESHOLDS[selectedPlatform];
 
-  return (
-    <AppMain>
-      <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} />
-      <ExecutiveSummary exec={exec} />
-      <VersionTrail steps={versionTrail} />
+  const rows: FindingRow[] = findings.map((f) => ({
+    id: f.id,
+    t: null,
+    marker: f.marker === "check" ? "✓" : f.marker,
+    criterion: f.criterion,
+    body: f.body,
+    failure: reconcileFailure(f.criterion, f.marker === "B", active),
+  }));
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
+  const platformPicker =
+    asset.platforms.length > 1 ? (
+      <Segmented label="Placement" value={selectedPlatform} onChange={setSelectedPlatform} options={asset.platforms.map((p) => ({ value: p, label: PLATFORM_LABEL[p] }))} />
+    ) : null;
+
+  const preview = (
         <div style={{ flex: `0 1 ${staticWidth}px`, minWidth: 0, width: staticWidth, display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ position: "relative" }}>
             <div className={s.tile} style={{ aspectRatio: String(staticRatio), borderRadius: 16 }} role="img" aria-label={asset.filename}>
@@ -176,60 +209,85 @@ export function StaticReport({
           </div>
           <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.4 }}>Single-frame overlay. No timeline — nothing in a static ad changes over time.</span>
         </div>
+  );
 
-        <div style={{ flex: "2 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
-          <ScoreCard
-            score={displayScore}
-            scoreLabel={String(activeScore)}
-            chips={chips}
-            caption={`Readiness · static · ${active.technical.length + active.strategic.length} checks`}
-            note={percentile === null ? "Not enough other statics to compare yet" : `${percentile}th percentile among your statics`}
-            platforms={asset.platforms}
-            selectedPlatform={selectedPlatform}
-            onSelectPlatform={setSelectedPlatform}
-            revealed={revealed}
-            stale={
-              isStalePlatform
-                ? `${PLATFORM_LABEL[selectedPlatform]} hasn’t been scored with the current criteria yet — showing ${PLATFORM_LABEL[asset.platforms[0]]}’s result instead. Upload a revision to refresh it.`
-                : null
-            }
-          />
-          <MedianBar score={activeScore} median={median} format="static" />
-          <PlatformOverview assessments={assessments} format="static" />
-          <PlacementCard placements={placements} />
-          <TechnicalSection results={active.technical} platform={active.platform} />
-          <StrategicSection results={active.strategic} />
-          <PracticesSection platform={active.platform} format="static" />
-          <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.4 }}>Video-only checks are absent by design — a greyed row would read like a failure.</span>
-        </div>
+  return (
+    <AppMain>
+      <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} />
+      <VersionTrail steps={versionTrail} />
+      <TabBar tabs={TABS.map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Recommendations · ${openRecs}` } : x))} active={tab} onChange={setTab} />
 
-        <div style={{ flex: "1 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
-          <TopFixCard topFix={topFix} />
-          <FixPlanCard fixPlan={fixPlan} topFix={topFix} criteria={displayCriteria} format="static" />
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <FindingsHeader title="Findings · spatial" hint="Hover to highlight" />
-            {findings.map((finding) => {
-              const style = MARKER_STYLE[finding.marker];
-              return (
-                <div
-                  key={finding.id}
-                  onMouseEnter={() => setHoveredId(finding.id)}
-                  onMouseLeave={() => setHoveredId((id) => (id === finding.id ? null : id))}
-                  style={{ display: "flex", gap: 12, padding: 12, borderRadius: 14, border: `1px solid ${hoveredId === finding.id ? "var(--ws-accent)" : "var(--ws-hairline)"}`, background: "var(--ws-surface)" }}
-                >
-                  <span style={{ width: 22, height: 22, flex: "none", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, background: style.bg, color: style.fg }}>{style.label}</span>
-                  <span style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                    <span style={{ fontSize: 13, fontWeight: 700 }}>
-                      {finding.criterion} <Mono className={s.cardLabel} style={{ fontSize: 9, marginLeft: 6 }}>Tier {finding.tier}</Mono>
-                    </span>
-                    <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.4 }}>{finding.body}</span>
-                  </span>
-                </div>
-              );
-            })}
+      <TabPanel id="overview" active={tab}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
+          {preview}
+          <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+            <ScoreCard
+              score={displayScore}
+              scoreLabel={String(activeScore)}
+              chips={chips}
+              caption={`Creative readiness · static · ${active.technical.length + active.strategic.length} checks`}
+              note={exec.tier}
+              footnote="Rates this creative against the criteria for the selected placements. It does not guarantee advertising performance."
+              platforms={asset.platforms}
+              selectedPlatform={selectedPlatform}
+              onSelectPlatform={setSelectedPlatform}
+              revealed={revealed}
+              stale={isStalePlatform ? `${PLATFORM_LABEL[selectedPlatform]} hasn’t been scored with the current criteria yet — showing ${PLATFORM_LABEL[asset.platforms[0]]}’s result instead. Upload a revision to refresh it.` : null}
+            />
+            <TopFixCard topFix={topFix} onViewDetails={() => setTab("recommendations")} />
+            <ExecutiveSummary exec={exec} compact />
           </div>
         </div>
-      </div>
+        <CategoryOverview beats={[]} assessment={active} />
+        <PlatformOverview assessments={assessments} format="static" />
+      </TabPanel>
+
+      <TabPanel id="recommendations" active={tab}>
+        <RecommendationsTab
+          assetId={asset.id}
+          recs={recs}
+          initialStatus={recStatus}
+          frames={[]}
+          assessment={assessments[0]}
+          readiness={exec.readiness}
+          format="static"
+          objective={asset.objective}
+          hookLines={fixPlan?.hookLines ?? []}
+          ctaLines={fixPlan?.ctaLines ?? []}
+          canEdit={canEdit}
+        />
+      </TabPanel>
+
+      <TabPanel id="assessment" active={tab}>
+        <PlacementMatrix assessments={assessments} />
+        {platformPicker}
+        <PlacementCard placements={placements} />
+        <TechnicalSection results={active.technical} platform={active.platform} />
+        <StrategicSection results={active.strategic} />
+      </TabPanel>
+
+      <TabPanel id="timeline" active={tab}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
+          <div style={{ position: "sticky", top: 16, flex: "none" }}>{preview}</div>
+          <div style={{ flex: "1 1 420px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+            <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
+              Findings · where on the image
+            </Mono>
+            <FindingsList findings={rows} assessment={active} onHover={setHoveredId} sampledNote="Each marker points to the region of the image the finding is about." />
+          </div>
+        </div>
+      </TabPanel>
+
+      <TabPanel id="methodology" active={tab}>
+        <MethodologyTab
+          assessments={assessments}
+          objective={asset.objective ?? "general"}
+          methodologyVersion={asset.methodologyVersion ?? "1.0.0"}
+          platforms={asset.platforms}
+          format="static"
+          sampledFrames={0}
+        />
+      </TabPanel>
     </AppMain>
   );
 }

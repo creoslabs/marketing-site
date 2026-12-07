@@ -26,6 +26,10 @@ export function ExportPdfButton({ assetId, filename, options }: { assetId: strin
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<ReportMode>(options.defaultMode);
   const [notes, setNotes] = useState("");
+  // A concise, light, client-ready report unless asked otherwise.
+  const [reportType, setReportType] = useState<"client" | "technical">("client");
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [includeEvidence, setIncludeEvidence] = useState(true);
 
   const choices = REPORT_MODES.filter((m) => options.allowed.includes(m.id));
   const locked = REPORT_MODES.filter((m) => !options.allowed.includes(m.id));
@@ -36,7 +40,7 @@ export function ExportPdfButton({ assetId, filename, options }: { assetId: strin
       const res = await fetch("/api/signal/report-pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ assetId, mode, notes: notes.trim() || null }),
+        body: JSON.stringify({ assetId, mode, notes: notes.trim() || null, reportType, theme, includeEvidence }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
@@ -46,7 +50,7 @@ export function ExportPdfButton({ assetId, filename, options }: { assetId: strin
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${slugify(filename)}${mode === "white_label" ? "" : "-signal"}-report.pdf`;
+      a.download = `${slugify(filename)}${mode === "white_label" ? "" : "-signal"}-${reportType}-report.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -82,6 +86,40 @@ export function ExportPdfButton({ assetId, filename, options }: { assetId: strin
           }
         >
           <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
+                Report
+              </Mono>
+              <Segmented
+                label="Report type"
+                value={reportType}
+                onChange={setReportType}
+                options={[
+                  { value: "client", label: "Client report" },
+                  { value: "technical", label: "Technical report" },
+                ]}
+              />
+              <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
+                {reportType === "client"
+                  ? "A concise report to forward to a client or creative team: summary, revision plan and placement comparison."
+                  : "The complete analysis for strategists: every criterion, per-placement detail, platform guidance and methodology."}
+              </span>
+              <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
+                <Segmented
+                  label="Theme"
+                  value={theme}
+                  onChange={setTheme}
+                  options={[
+                    { value: "light", label: "Light" },
+                    { value: "dark", label: "Dark" },
+                  ]}
+                />
+                <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
+                  <input type="checkbox" checked={includeEvidence} onChange={(e) => setIncludeEvidence(e.target.checked)} />
+                  Include frames and findings
+                </label>
+              </div>
+            </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
                 Branding

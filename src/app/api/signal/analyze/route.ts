@@ -7,6 +7,7 @@ import { requireOrg } from "@/lib/signal/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runVideoPipeline, runStaticPipeline, type JudgementCache } from "@/lib/signal/pipeline";
 import { AI_VERSION } from "@/lib/signal/claude";
+import { checkAllowance } from "@/lib/signal/usage";
 import { isObjective, type Objective } from "@/app/signal/methodology";
 import { cleanName, isPlatform, MAX_CAMPAIGN_NAME, type Platform, type StaticFinding, type VideoFinding } from "@/app/signal/data";
 import { shouldNotify } from "@/lib/notification-prefs";
@@ -73,6 +74,12 @@ export async function POST(request: Request) {
   if (org && clientId) {
     const { data: client } = await admin.from("signal_clients").select("id").eq("id", clientId).eq("org_id", org.id).maybeSingle();
     if (!client) return NextResponse.json({ error: "That client isn't in this workspace." }, { status: 400 });
+  }
+
+  // The workspace's monthly allowance, checked before any work (or cost) starts.
+  if (org) {
+    const allowance = await checkAllowance(admin, org.id);
+    if (!allowance.ok) return NextResponse.json({ error: allowance.reason, limit: true }, { status: 429 });
   }
 
   const { data: assetRow, error: insertError } = await admin
