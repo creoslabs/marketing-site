@@ -1190,8 +1190,9 @@
 
 .input {
   height: 40px;
-  padding: 0 14px;
-  border-radius: var(--ws-radius-sm);
+  padding: 0 18px;
+  /* Fully rounded, like the buttons and the header search it sits beside. */
+  border-radius: 999px;
   border: 1px solid var(--ws-hairline-strong);
   background: var(--ws-ground);
   color: var(--ws-ink);
@@ -1324,9 +1325,28 @@
   background: transparent;
 }
 
+/* Dropdowns: a drawn chevron with even padding, instead of the browser's own,
+   which sits hard against the edge and differs between browsers. */
+select.input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 42px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23999' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 18px center;
+  background-size: 12px 12px;
+}
+
+select.input:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 textarea.input {
   height: auto;
-  padding: 12px 14px;
+  padding: 12px 16px;
+  border-radius: var(--ws-radius);
   resize: none;
   line-height: 1.5;
 }

@@ -20,8 +20,7 @@ const PRODUCT_NAV: Record<Product, Array<{ href: string; label: string }>> = {
   signal: [
     { href: "#how", label: "How it works" },
     { href: "#demo", label: "Breakdown" },
-    { href: "#round", label: "Review a round" },
-    { href: "#access", label: "Early access" },
+    { href: "#pricing", label: "Pricing" },
     { href: "#faq", label: "FAQ" },
   ],
 };
@@ -96,7 +95,7 @@ export function SiteHeader({ product, isLoggedIn = false, fromRoot = false }: { 
                 </Link>
               ) : (
                 <>
-                  <Link href={loginHref}>Log in</Link>
+                  {product !== "signal" && <Link href={loginHref}>Log in</Link>}
                   <a href={cta.href} className={styles.navCta}>
                     {cta.label}
                   </a>
@@ -153,7 +152,7 @@ export function SiteHeader({ product, isLoggedIn = false, fromRoot = false }: { 
             </Link>
           ) : (
             <>
-              {product && (
+              {product && product !== "signal" && (
                 <Link href={loginHref} onClick={close}>
                   Log in
                 </Link>

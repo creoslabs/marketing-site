@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import styles from "./site.module.css";
 import { Accent, Asterisk, Avatar, AvatarStack, Eyebrow, Mono, TEAMS_HREF, cx } from "./ui";
 import { GetCreosForm } from "@/components/GetCreosForm";
+import { PRICE_BASIS, PRO_PER_CLIENT, SIGNAL_PLANS, WORKSPACE_POINTS } from "./signal-plans";
 
 type Product = "outlier" | "signal";
 
@@ -85,5 +86,127 @@ export function ProductClose({ children, sub }: { children: ReactNode; sub: stri
         Request early access
       </a>
     </section>
+  );
+}
+
+// Signal's pricing: four plans that scale with the number of brands served and
+// the total analyses needed, never with the number of people. Allowances are
+// pooled across the whole account.
+export function SignalPlans({ salesHref }: { salesHref: string }) {
+  return (
+    <>
+      <section id="pricing" className={styles.plansSec}>
+        <div className={styles.wrap}>
+          <Eyebrow>Pricing</Eyebrow>
+          <div className={styles.plansHead}>
+            <h2 className={cx(styles.disp, styles.h2)}>
+              Better creative. <Accent>At every scale.</Accent>
+            </h2>
+            <p className={cx(styles.leadD, styles.plansLead)}>
+              Creative intelligence that scales with your business. For individual brands, ambitious agencies and everything in between.
+            </p>
+          </div>
+
+          <div className={styles.plansGrid}>
+            {SIGNAL_PLANS.map((p) => (
+              <div key={p.id} className={cx(styles.plan, p.recommended && styles.planHot)}>
+                {p.recommended && <Mono className={styles.planTag}>Recommended</Mono>}
+                <span className={cx(styles.disp, styles.planName)}>{p.name}</span>
+                <p className={styles.planBlurb}>{p.blurb}</p>
+                <div className={styles.planPrice}>
+                  {p.price !== null ? (
+                    <>
+                      <span className={styles.disp}>A${p.price}</span>
+                      <span>/ month</span>
+                    </>
+                  ) : (
+                    <span className={cx(styles.disp, styles.planPriceText)}>Custom pricing</span>
+                  )}
+                </div>
+
+                <div className={styles.planStats}>
+                  <div>
+                    <span className={cx(styles.disp, styles.planStatNum)}>{p.workspaces}</span>
+                    <Mono className={styles.planStatLbl}>{p.workspaces === "1" ? "Brand workspace" : "Brand workspaces"}</Mono>
+                  </div>
+                  <div>
+                    <span className={cx(styles.disp, styles.planStatNum)}>{p.analyses}</span>
+                    <Mono className={styles.planStatLbl}>{p.pooled ? "Shared analyses / month" : "Analyses / month"}</Mono>
+                  </div>
+                </div>
+
+                <ul className={styles.planList}>
+                  {p.features.map((f) => (
+                    <li key={f.text}>
+                      {f.text}
+                      {f.soon && <Mono className={styles.planSoon}>Coming soon</Mono>}
+                    </li>
+                  ))}
+                </ul>
+
+                <a href={p.cta.href === "sales" ? salesHref : p.cta.href} className={cx(styles.btn, p.recommended ? styles.btnAccent : styles.btnOutline, styles.btnMobFull)}>
+                  {p.cta.label}
+                </a>
+              </div>
+            ))}
+          </div>
+
+          <div className={styles.plansFoot}>
+            <p>
+              Your monthly analysis allowance is shared across all brand workspaces, giving your team the flexibility to allocate usage wherever it&apos;s needed most. Unlimited team members on every plan.
+            </p>
+            <p>
+              Analysis allowances are pooled across the whole organisation. They are not allocated to each workspace individually.
+            </p>
+            <Mono className={styles.plansGst}>{PRICE_BASIS}</Mono>
+          </div>
+        </div>
+      </section>
+
+      <section className={cx(styles.wsValueSec, styles.secLight)}>
+        <div className={styles.wrap}>
+          <Eyebrow tone="light">Brand workspaces</Eyebrow>
+          <div className={styles.plansHead}>
+            <h2 className={cx(styles.disp, styles.h2)}>
+              Every brand deserves <span style={{ color: "var(--label-l)" }}>its own Signal.</span>
+            </h2>
+            <p className={cx(styles.leadL, styles.plansLead)}>
+              Manage your entire client portfolio from one account, without mixing creative history, brand standards or benchmarks.
+            </p>
+          </div>
+          <ul className={styles.wsPoints}>
+            {WORKSPACE_POINTS.map((w) => (
+              <li key={w.title}>
+                <span className={styles.wsPointTitle}>
+                  {w.title}
+                  {w.soon && <Mono className={styles.planSoonLight}>Coming soon</Mono>}
+                </span>
+                <span className={styles.wsPointBody}>{w.body}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className={styles.agencySec}>
+        <div className={styles.wrap}>
+          <Eyebrow>For agencies</Eyebrow>
+          <div className={styles.plansHead}>
+            <h2 className={cx(styles.disp, styles.h2)}>
+              Expand your service offering. <Accent>Not your headcount.</Accent>
+            </h2>
+            <p className={cx(styles.leadD, styles.plansLead)}>
+              Deliver creative quality assurance, strategic recommendations and white-label reporting under your own agency brand. Introduce creative intelligence as a standalone billable service, or enhance the value of your existing retainers.
+            </p>
+          </div>
+          <div className={styles.agencyCalc}>
+            <span className={cx(styles.disp, styles.agencyCalcNum)}>~A${PRO_PER_CLIENT}</span>
+            <span className={styles.agencyCalcText}>
+              per client, per month, on Agency Pro when all 15 brand workspaces are in use.
+            </span>
+          </div>
+        </div>
+      </section>
+    </>
   );
 }

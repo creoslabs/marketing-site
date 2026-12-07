@@ -5,9 +5,9 @@ import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
 import { Faq, type FaqItem } from "./Faq";
 import { Journey, type JourneyStage } from "./Journey";
-import { PricingSection, ProductClose } from "./ProductSections";
+import { PricingSection, ProductClose, SignalPlans } from "./ProductSections";
 import { IntegrationsLine } from "./IntegrationsBand";
-import { Accent, Asterisk, Avatar, Emoji, Eyebrow, Grey, Mono, PillLinks, ProductBadge, cx } from "./ui";
+import { Accent, Asterisk, Avatar, Emoji, Eyebrow, Grey, Mono, PillLinks, ProductBadge, TEAMS_HREF, cx } from "./ui";
 import { serverProductHref, serverDashboardHref } from "@/lib/product-links";
 import { getUser } from "@/lib/supabase/data";
 
@@ -172,6 +172,7 @@ export async function SignalPage() {
                 links={[
                   { href: "#how", label: "How it works" },
                   { href: "#demo", label: "See a breakdown" },
+                  { href: "#pricing", label: "Pricing" },
                   { href: "#access", label: "Early access" },
                 ]}
               />
@@ -348,6 +349,8 @@ export async function SignalPage() {
             <Mono className={styles.caption}>Sample data.</Mono>
           </div>
         </section>
+
+        <SignalPlans salesHref={TEAMS_HREF} />
 
         <PricingSection
           product="signal"
