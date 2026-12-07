@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getUser, getDisplayName } from "@/lib/supabase/data";
 import { WorkspaceChrome } from "./workspace-chrome";
 import { WsUIProvider } from "@/components/ws-ui-provider";
+import { isPlatformAdminEmail } from "@/lib/platform-admin";
 
 function deriveInitials(name: string) {
   return (
@@ -33,7 +34,7 @@ export default async function WorkspaceLayout({
   return (
     <div className="ws">
       <WsUIProvider>
-        <WorkspaceChrome name={name} email={email} initials={initials} />
+        <WorkspaceChrome name={name} email={email} initials={initials} isAdmin={isPlatformAdminEmail(email)} />
         {children}
       </WsUIProvider>
     </div>

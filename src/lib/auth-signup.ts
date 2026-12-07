@@ -5,6 +5,7 @@ import { siteUrl } from "@/lib/integrations/config";
 import { isInviteToken, normaliseEmail } from "@/lib/signal/team";
 import { isOrgPlan, type OrgPlan } from "@/app/signal/report-branding";
 import { DEFAULT_WORKSPACE_NAME } from "@/lib/signal/roles";
+import { sendResend } from "@/lib/integrations/adapters/email";
 
 // Accounts are created only through an invitation. The invitation link went to
 // one address, so holding it is the proof of that address: the account is
@@ -44,3 +45,18 @@ export async function getCustomerInvite(token: unknown): Promise<CustomerInvite 
 export const customerInviteLink = (token: string) => `${siteUrl()}/invite/customer/${token}`;
 export const newCustomerToken = () => randomBytes(24).toString("base64url");
 export const customerWorkspaceName = (invite: CustomerInvite, chosen: string | null) => chosen ?? invite.workspaceName ?? DEFAULT_WORKSPACE_NAME;
+
+// The customer invitation email. False (not an error) when email isn't set up:
+// the operator is shown the link to send themselves.
+export async function sendCustomerInviteEmail(to: string, link: string, days: number): Promise<boolean> {
+  try {
+    await sendResend(to, {
+      subject: "You're invited to Signal",
+      text: `You've been invited to Signal by Creos Labs.\n\nCreate your account and workspace: ${link}\n\nThe link works for ${days} days. If you weren't expecting this, ignore it.`,
+      html: `<p>You've been invited to Signal by Creos Labs.</p><p><a href="${link}">Create your account and workspace</a></p><p style="color:#77746d;font-size:12px">The link works for ${days} days. If you weren't expecting this, ignore it.</p>`,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}

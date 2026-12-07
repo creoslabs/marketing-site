@@ -1,0 +1,72 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requirePlatformAdmin } from "@/lib/platform-admin";
+import { customerInviteLink } from "@/lib/auth-signup";
+import { getAllowance } from "@/lib/signal/usage";
+import { isOrgPlan, type OrgPlan } from "@/app/signal/report-branding";
+import { AppMain, PageHeader } from "@/components/app/ui";
+import { InviteCustomerCard, InvitesCard, WorkspacesCard, type InviteRow, type WorkspaceRow } from "./admin-panels";
+
+// Module-level so render stays pure.
+const nowMs = () => Date.now();
+
+export const metadata: Metadata = {
+  title: "Admin — Creos Labs",
+  robots: { index: false, follow: false },
+};
+
+// Platform operator only. Anyone else gets the ordinary "not found" page, so
+// this page doesn't announce itself.
+export default async function AdminPage() {
+  const auth = await requirePlatformAdmin();
+  if (!auth.ok) notFound();
+
+  const admin = createAdminClient();
+  const [{ data: inviteRows }, { data: orgRows }, { data: memberRows }] = await Promise.all([
+    admin.from("customer_invites").select("id, token, email, plan, workspace_name, expires_at, accepted_at, created_at").order("created_at", { ascending: false }).limit(60),
+    admin.from("organisations").select("id, name, plan, monthly_analysis_limit, created_at").order("created_at", { ascending: false }).limit(100),
+    admin.from("organisation_members").select("org_id"),
+  ]);
+
+  const now = nowMs();
+  const invites: InviteRow[] = (inviteRows ?? []).map((r) => ({
+    id: r.id,
+    email: r.email,
+    plan: isOrgPlan(r.plan) ? r.plan : "trial",
+    workspaceName: r.workspace_name,
+    status: r.accepted_at ? "used" : new Date(r.expires_at).getTime() < now ? "expired" : "pending",
+    expiresAt: r.expires_at,
+    createdAt: r.created_at,
+    link: r.accepted_at ? null : customerInviteLink(r.token),
+  }));
+
+  const members = new Map<string, number>();
+  for (const m of memberRows ?? []) members.set(m.org_id, (members.get(m.org_id) ?? 0) + 1);
+  const workspaces: WorkspaceRow[] = await Promise.all(
+    (orgRows ?? []).map(async (o) => {
+      const allowance = await getAllowance(admin, o.id).catch(() => null);
+      return {
+        id: o.id,
+        name: o.name,
+        plan: (isOrgPlan(o.plan) ? o.plan : "team") as OrgPlan,
+        limitOverride: o.monthly_analysis_limit ?? null,
+        used: allowance?.used ?? 0,
+        limit: allowance?.limit ?? 0,
+        members: members.get(o.id) ?? 0,
+        createdAt: o.created_at,
+      };
+    })
+  );
+
+  return (
+    <AppMain>
+      <PageHeader eyebrow="Admin · Platform" line1="Customers." line2="Invites and plans." sub="Only you can see this page. Invite a customer into a workspace of their own, and set each workspace’s plan and limit." />
+      <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 980 }}>
+        <InviteCustomerCard />
+        <InvitesCard invites={invites} />
+        <WorkspacesCard workspaces={workspaces} />
+      </div>
+    </AppMain>
+  );
+}

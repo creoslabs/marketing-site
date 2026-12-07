@@ -8,6 +8,9 @@ const TABS: AppTab[] = [
   { href: "/workspace/billing", label: "Billing" },
 ];
 
-export function WorkspaceChrome({ name, email, initials }: { name: string; email: string; initials: string }) {
-  return <AppHeader product="workspace" tabs={TABS} user={{ name, email, initials }} />;
+// The Admin tab is for the platform operator only; the page and every API behind
+// it check that again on the server.
+export function WorkspaceChrome({ name, email, initials, isAdmin }: { name: string; email: string; initials: string; isAdmin?: boolean }) {
+  const tabs = isAdmin ? [...TABS, { href: "/workspace/admin", label: "Admin" }] : TABS;
+  return <AppHeader product="workspace" tabs={tabs} user={{ name, email, initials }} />;
 }

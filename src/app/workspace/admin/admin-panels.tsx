@@ -1,0 +1,233 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ws-toast";
+import { useConfirm } from "@/components/ws-confirm";
+import { Button, Card, CardHead, Chip, Mono, appStyles as s } from "@/components/app/ui";
+import { PLAN_LABEL, type OrgPlan } from "@/app/signal/report-branding";
+
+export type InviteRow = { id: string; email: string; plan: OrgPlan; workspaceName: string | null; status: "pending" | "used" | "expired"; expiresAt: string; createdAt: string; link: string | null };
+export type WorkspaceRow = { id: string; name: string; plan: OrgPlan; limitOverride: number | null; used: number; limit: number; members: number; createdAt: string };
+
+const PLANS: OrgPlan[] = ["trial", "team", "agency"];
+const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const field = { display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "var(--ws-ink-60)" } as const;
+
+async function call(url: string, method: string, body?: unknown): Promise<{ ok: boolean; data: Record<string, unknown> | null }> {
+  const res = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+  return { ok: res.ok, data: await res.json().catch(() => null) };
+}
+const errorText = (d: Record<string, unknown> | null, fallback: string) => (typeof d?.error === "string" ? d.error : fallback);
+
+async function copy(text: string, toast: (m: string, k?: "success" | "error") => void) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("Link copied.", "success");
+  } catch {
+    toast("Couldn’t copy. Select the link and copy it instead.", "error");
+  }
+}
+
+// ---------------------------------------------------------------------
+// Invite a customer
+// ---------------------------------------------------------------------
+export function InviteCustomerCard() {
+  const toast = useToast();
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [plan, setPlan] = useState<OrgPlan>("trial");
+  const [name, setName] = useState("");
+  const [days, setDays] = useState(14);
+  const [send, setSend] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ link: string; emailed: boolean; sent: boolean; to: string } | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setResult(null);
+    const { ok, data } = await call("/api/admin/invites", "POST", { email, plan, workspaceName: name, days, send });
+    setBusy(false);
+    if (!ok || typeof data?.link !== "string") return toast(errorText(data, "Couldn’t create the invitation."), "error");
+    setResult({ link: data.link, emailed: data.emailed === true, sent: send, to: email });
+    setEmail("");
+    setName("");
+    router.refresh();
+  }
+
+  return (
+    <Card style={{ padding: 24, gap: 16 }}>
+      <CardHead label="Invite a customer" />
+      <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
+        They create their own account and a new workspace on the plan you choose. They are never added to yours. The link works once, for that address only.
+      </span>
+      <form onSubmit={submit} style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "flex-end" }}>
+        <label style={{ ...field, flex: "2 1 240px" }}>
+          Email
+          <input className={s.input} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="jane@theiragency.com" />
+        </label>
+        <label style={{ ...field, flex: "1 1 160px" }}>
+          Workspace name (optional)
+          <input className={s.input} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Northwind" />
+        </label>
+        <label style={field}>
+          Plan
+          <select className={s.input} value={plan} onChange={(e) => setPlan(e.target.value as OrgPlan)}>
+            {PLANS.map((p) => (
+              <option key={p} value={p}>
+                {PLAN_LABEL[p]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label style={field}>
+          Link works for
+          <select className={s.input} value={days} onChange={(e) => setDays(Number(e.target.value))}>
+            {[7, 14, 30].map((d) => (
+              <option key={d} value={d}>
+                {d} days
+              </option>
+            ))}
+          </select>
+        </label>
+        <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, paddingBottom: 10 }}>
+          <input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} />
+          Also email it
+        </label>
+        <Button variant="primary" type="submit" disabled={busy}>
+          {busy ? "Creating…" : "Create invite"}
+        </Button>
+      </form>
+      {result && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: 14, borderRadius: 14, background: "var(--ws-surface-header)" }}>
+          <span style={{ fontSize: 14, fontWeight: 700 }}>
+            Invite created for {result.to}.{" "}
+            {result.sent && (result.emailed ? "Email sent." : "The email couldn’t be sent (is email set up?), so send the link yourself.")}
+          </span>
+          <div style={{ display: "flex", gap: 8 }}>
+            <input className={s.input} readOnly value={result.link} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" style={{ flex: 1, minWidth: 0 }} />
+            <Button variant="primary" onClick={() => copy(result.link, toast)}>
+              Copy
+            </Button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Invitations sent
+// ---------------------------------------------------------------------
+const STATUS_CHIP = { pending: "soft", used: "outline", expired: "fail" } as const;
+
+export function InvitesCard({ invites }: { invites: InviteRow[] }) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const router = useRouter();
+
+  async function revoke(inv: InviteRow) {
+    const ok = await confirm({ title: `Withdraw the invitation to ${inv.email}?`, description: "The link stops working. You can invite them again.", confirmLabel: "Withdraw", danger: true });
+    if (!ok) return;
+    const { ok: done, data } = await call(`/api/admin/invites/${inv.id}`, "DELETE");
+    if (!done) return toast(errorText(data, "Couldn’t withdraw it."), "error");
+    router.refresh();
+  }
+
+  return (
+    <Card style={{ padding: 24, gap: 6 }}>
+      <CardHead label={`Invitations · ${invites.length}`} />
+      {invites.length === 0 ? (
+        <span style={{ fontSize: 14, color: "var(--ws-ink-45)" }}>No invitations yet.</span>
+      ) : (
+        invites.map((inv) => (
+          <div key={inv.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, padding: "12px 0", borderTop: "1px solid var(--ws-hairline)" }}>
+            <div style={{ flex: "1 1 240px", minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+              <span style={{ fontSize: 14, fontWeight: 600 }}>{inv.email}</span>
+              <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>
+                {PLAN_LABEL[inv.plan]}
+                {inv.workspaceName ? ` · ${inv.workspaceName}` : ""} · sent {fmt(inv.createdAt)}
+                {inv.status === "pending" ? ` · expires ${fmt(inv.expiresAt)}` : ""}
+              </span>
+            </div>
+            <Chip variant={STATUS_CHIP[inv.status]}>{inv.status}</Chip>
+            {inv.link && inv.status === "pending" && (
+              <Button variant="ghost" onClick={() => copy(inv.link!, toast)}>
+                Copy link
+              </Button>
+            )}
+            {inv.status !== "used" && (
+              <Button variant="linkDanger" onClick={() => revoke(inv)}>
+                Withdraw
+              </Button>
+            )}
+          </div>
+        ))
+      )}
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Workspaces: plan and limit
+// ---------------------------------------------------------------------
+function WorkspaceLine({ w }: { w: WorkspaceRow }) {
+  const toast = useToast();
+  const router = useRouter();
+  const [plan, setPlan] = useState<OrgPlan>(w.plan);
+  const [limit, setLimit] = useState(w.limitOverride === null ? "" : String(w.limitOverride));
+  const [busy, setBusy] = useState(false);
+  const dirty = plan !== w.plan || limit !== (w.limitOverride === null ? "" : String(w.limitOverride));
+
+  async function save() {
+    const trimmed = limit.trim();
+    const monthlyLimit = trimmed === "" ? null : Number(trimmed);
+    if (monthlyLimit !== null && !Number.isInteger(monthlyLimit)) return toast("The limit must be a whole number, or empty for the plan default.", "error");
+    setBusy(true);
+    const { ok, data } = await call(`/api/admin/workspaces/${w.id}`, "PATCH", { plan, monthlyLimit });
+    setBusy(false);
+    if (!ok) return toast(errorText(data, "Couldn’t save."), "error");
+    toast("Saved.", "success");
+    router.refresh();
+  }
+
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, padding: "12px 0", borderTop: "1px solid var(--ws-hairline)" }}>
+      <div style={{ flex: "1 1 200px", minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+        <span style={{ fontSize: 14, fontWeight: 600 }}>{w.name}</span>
+        <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>
+          {w.members} member{w.members === 1 ? "" : "s"} · created {fmt(w.createdAt)}
+        </span>
+      </div>
+      <span className={s.mono} style={{ fontSize: 12, minWidth: 110 }}>
+        {w.used} / {w.limit} this month
+      </span>
+      <select className={s.input} value={plan} onChange={(e) => setPlan(e.target.value as OrgPlan)} aria-label={`Plan for ${w.name}`}>
+        {PLANS.map((p) => (
+          <option key={p} value={p}>
+            {PLAN_LABEL[p]}
+          </option>
+        ))}
+      </select>
+      <input className={s.input} value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="Plan default" inputMode="numeric" aria-label={`Monthly limit for ${w.name}`} style={{ width: 120 }} />
+      <Button variant={dirty ? "primary" : "ghost"} onClick={save} disabled={!dirty || busy}>
+        {busy ? "Saving…" : "Save"}
+      </Button>
+    </div>
+  );
+}
+
+export function WorkspacesCard({ workspaces }: { workspaces: WorkspaceRow[] }) {
+  return (
+    <Card style={{ padding: 24, gap: 6 }}>
+      <CardHead label={`Workspaces · ${workspaces.length}`} />
+      <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
+        Leave the limit empty to use the plan’s default (Trial 10, Team 100, Agency 500 a month).
+      </Mono>
+      {workspaces.map((w) => (
+        <WorkspaceLine key={`${w.id}:${w.plan}:${w.limitOverride}`} w={w} />
+      ))}
+    </Card>
+  );
+}
