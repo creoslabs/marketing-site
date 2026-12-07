@@ -4,9 +4,10 @@ import { AppHeader, type AppTab } from "@/components/app/AppHeader";
 import { ScopeSwitcher } from "./scope-switcher";
 import type { Role } from "@/lib/signal/roles";
 
-// Analysing is a button, not a tab: it is the thing you do most, and it sits at
-// the right of the header (or in the bar under it on narrow screens).
+// Analyse comes first: it is the thing you do most. It is a plain nav item like
+// the others, not a button.
 const TABS: AppTab[] = [
+  { href: "/signal/analyze", label: "Analyse" },
   { href: "/signal", label: "Library", exact: true },
   { href: "/signal/team", label: "Settings" },
 ];

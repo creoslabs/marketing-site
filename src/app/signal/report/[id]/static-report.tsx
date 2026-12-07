@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import type { Asset, Criterion, FixPlan, Platform, PlatformScore, StaticFinding } from "../../data";
 import { PLATFORM_LABEL, SAFE_ZONE_THRESHOLDS, placementReadiness } from "../../data";
 import type { VersionStep } from "../../live-data";
@@ -75,16 +75,17 @@ export function StaticReport({
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-  const router = useRouter();
-  const pathname = usePathname();
+  // Local state so switching is instant; the URL (?tab=) is synced without a
+  // server round trip so a link still opens on the right tab.
   const params = useSearchParams();
-  const tabParam = params.get("tab");
-  const tab: TabId = TABS.some((x) => x.id === tabParam) ? (tabParam as TabId) : "overview";
+  const initialTab = params.get("tab");
+  const [tab, setTabState] = useState<TabId>(TABS.some((x) => x.id === initialTab) ? (initialTab as TabId) : "overview");
   function setTab(next: TabId) {
-    const q = new URLSearchParams(params.toString());
-    if (next === "overview") q.delete("tab");
-    else q.set("tab", next);
-    router.replace(q.size ? `${pathname}?${q}` : pathname, { scroll: false });
+    setTabState(next);
+    const url = new URL(window.location.href);
+    if (next === "overview") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", next);
+    window.history.replaceState(null, "", url);
   }
 
   // A row with an empty criteria array is stale data from before a criteria-set
