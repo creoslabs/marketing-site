@@ -12,9 +12,9 @@ export default function Loading() {
         <Skeleton style={{ width: 340, maxWidth: "100%", height: 16 }} />
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 20 }}>
-        <Skeleton style={{ flex: "1 1 280px", height: 260, borderRadius: 22 }} />
-        <Skeleton style={{ flex: "1 1 280px", height: 260, borderRadius: 22 }} />
-        <Skeleton style={{ flex: "1 1 280px", height: 260, borderRadius: 22 }} />
+        <Skeleton style={{ flex: "1 1 280px", height: 260, borderRadius: "var(--ws-radius)" }} />
+        <Skeleton style={{ flex: "1 1 280px", height: 260, borderRadius: "var(--ws-radius)" }} />
+        <Skeleton style={{ flex: "1 1 280px", height: 260, borderRadius: "var(--ws-radius)" }} />
       </div>
     </AppMain>
   );

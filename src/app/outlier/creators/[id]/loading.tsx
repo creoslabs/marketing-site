@@ -13,7 +13,7 @@ export default function CreatorLoading() {
         </div>
       </div>
       <StatsRowSkeleton count={4} />
-      <Skeleton style={{ height: 240, borderRadius: 22 }} />
+      <Skeleton style={{ height: 240, borderRadius: "var(--ws-radius)" }} />
       <CardGridSkeleton count={6} height={300} />
     </AppMain>
   );

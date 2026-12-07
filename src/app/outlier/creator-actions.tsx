@@ -666,7 +666,7 @@ export function BatchRepurposeButton({
 
   function handleOpen() {
     if (eligible.length === 0) {
-      toast("Analyze at least one post first — repurposing borrows its hook and beat structure.");
+      toast("Analyse at least one post first — repurposing borrows its hook and beat structure.");
       return;
     }
     setOpen(true);

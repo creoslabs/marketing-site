@@ -150,11 +150,15 @@ export function AppHeader({
   tabs,
   user,
   pulledLabel,
+  context,
 }: {
   product: AppProduct;
   tabs: AppTab[];
   user: { name: string; email: string; initials: string };
   pulledLabel?: string | null;
+  // A slim bar under the header: where the person is working, and the page's
+  // primary action. Signal uses it for the workspace and client.
+  context?: React.ReactNode;
 }) {
   const pathname = usePathname();
   // The integrations "needs attention" dot is fetched after render so the
@@ -227,6 +231,12 @@ export function AppHeader({
           </button>
         </div>
       </div>
+
+      {context && (
+        <div className={styles.contextBar}>
+          <div className={styles.contextInner}>{context}</div>
+        </div>
+      )}
 
       {mobileOpen && (
         <nav className={styles.mobileNav} aria-label="Menu">

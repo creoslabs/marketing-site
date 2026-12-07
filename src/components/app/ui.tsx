@@ -194,6 +194,12 @@ export function Avatar({
 
 // Accent eyebrow, two-line uppercase headline (second line grey), one-line
 // summary, actions aligned right.
+// The old numbered section labels ("02 / Library") are dropped: navigation
+// already says where you are. Anything else passes through unchanged.
+function eyebrowText(eyebrow: ReactNode): ReactNode {
+  return typeof eyebrow === "string" ? eyebrow.replace(/^\d+\s*\/\s*/, "") : eyebrow;
+}
+
 export function PageHeader({
   eyebrow,
   line1,
@@ -201,7 +207,7 @@ export function PageHeader({
   sub,
   actions,
 }: {
-  eyebrow: ReactNode;
+  eyebrow?: ReactNode;
   line1: ReactNode;
   line2?: ReactNode;
   sub?: ReactNode;
@@ -210,12 +216,12 @@ export function PageHeader({
   return (
     <div className={styles.pageHead}>
       <div className={styles.pageHeadText}>
-        <span className={cx(styles.mono, styles.eyebrow)}>{eyebrow}</span>
+        {eyebrowText(eyebrow) && <span className={cx(styles.mono, styles.eyebrow)}>{eyebrowText(eyebrow)}</span>}
         <h1 className={cx(styles.disp, styles.h1)}>
           {line1}
           {line2 && (
             <>
-              <br />
+              {" "}
               <span className={styles.h1Grey}>{line2}</span>
             </>
           )}
@@ -277,6 +283,43 @@ export function StatsRow({ stats }: { stats: Stat[] }) {
         </div>
       ))}
     </div>
+  );
+}
+
+// A small sentence-case label for facts (format, objective, revision). Unlike
+// Chip it isn't set in capitals, which are hard to read at this size.
+export function Tag({ children, title }: { children: ReactNode; title?: string }) {
+  return (
+    <span title={title} style={{ display: "inline-flex", alignItems: "center", padding: "2px 10px", borderRadius: 999, border: "1px solid var(--ws-hairline-strong)", fontSize: 12, lineHeight: 1.5, color: "var(--ws-ink-60)", whiteSpace: "nowrap" }}>
+      {children}
+    </span>
+  );
+}
+
+// ----------------------------------------------------------- StatusBadge --
+
+export type StatusTone = "good" | "amber" | "bad" | "neutral";
+
+const TONE_STYLE: Record<StatusTone, { color: string; background: string; icon: IconName }> = {
+  good: { color: "var(--ws-success)", background: "var(--ws-success-tint)", icon: "check" },
+  amber: { color: "var(--ws-amber)", background: "var(--ws-amber-tint)", icon: "alert" },
+  bad: { color: "var(--ws-error)", background: "var(--ws-error-tint)", icon: "cross" },
+  neutral: { color: "var(--ws-neutral)", background: "var(--ws-neutral-tint)", icon: "dash" },
+};
+
+// The one status badge used everywhere a result is shown: a distinct icon and a
+// word on a tinted ground, so meaning never depends on colour alone. Strong is
+// green, Opportunity amber, Weak or a confirmed issue red, and Not applicable
+// or Unable to verify neutral grey.
+export function StatusBadge({ tone, children, unverified }: { tone: StatusTone; children: ReactNode; unverified?: boolean }) {
+  const t = TONE_STYLE[tone];
+  return (
+    <span
+      style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 10px 3px 8px", borderRadius: 999, fontSize: 12, fontWeight: 600, lineHeight: 1.3, whiteSpace: "nowrap", color: t.color, background: t.background, border: `1px solid ${t.color}33` }}
+    >
+      <Icon name={unverified ? "help" : t.icon} size={12} />
+      {children}
+    </span>
   );
 }
 

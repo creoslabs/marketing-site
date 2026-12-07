@@ -11,17 +11,17 @@ export default function ReportLoading() {
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
         <div style={{ flex: "0 1 300px", width: 300 }}>
-          <Skeleton style={{ height: 520, borderRadius: 16 }} />
+          <Skeleton style={{ height: 520, borderRadius: "var(--ws-radius)" }} />
         </div>
         <div style={{ flex: "2 1 520px", display: "flex", flexDirection: "column", gap: 16 }}>
-          <Skeleton style={{ height: 180, borderRadius: 22 }} />
+          <Skeleton style={{ height: 180, borderRadius: "var(--ws-radius)" }} />
           <Skeleton style={{ height: 34 }} />
-          <Skeleton style={{ height: 320, borderRadius: 20 }} />
+          <Skeleton style={{ height: 320, borderRadius: "var(--ws-radius)" }} />
         </div>
         <div style={{ flex: "1 1 320px", display: "flex", flexDirection: "column", gap: 16 }}>
-          <Skeleton style={{ height: 200, borderRadius: 22 }} />
+          <Skeleton style={{ height: 200, borderRadius: "var(--ws-radius)" }} />
           {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} style={{ height: 64, borderRadius: 14 }} />
+            <Skeleton key={i} style={{ height: 64, borderRadius: "var(--ws-radius)" }} />
           ))}
         </div>
       </div>

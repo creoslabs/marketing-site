@@ -5,7 +5,7 @@ import { PLATFORM_LABEL, type Asset, type Criterion, type Platform } from "../..
 import { dimensionsLabel, formatClock, ratioLabel } from "../../format";
 import { displayName, readableTitle } from "../../presentation";
 import { objectiveLabel } from "../../methodology";
-import { Button, Card, Chip, Mono, Status, appStyles as s, cx, statusEmoji, type StatusKind } from "@/components/app/ui";
+import { Button, Card, Chip, Mono, Status, Tag, appStyles as s, cx, statusEmoji, type StatusKind } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
 import { Icon } from "@/components/app/icons";
 import { ExportPdfButton, type PdfOptions } from "./report-pdf";
@@ -42,8 +42,9 @@ export function formatChip(asset: Asset): string {
 
 export { dimensionsLabel };
 
-// Top row of every report: back link, filename, format chip, platforms and
-// date, revision links, and the three page-level actions.
+// The header shared by every tab of a report: where this sits (the library, the
+// client), the creative's name and facts, and the actions in order of use. The
+// primary action is uploading a revision; the rest are secondary.
 export function ReportHeader({
   asset,
   pdf,
@@ -62,38 +63,62 @@ export function ReportHeader({
   canShare?: boolean;
   share?: ShareState | null;
 }) {
+  const title = readableTitle(asset.filename);
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14 }}>
-      <Link href="/signal" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--ws-ink-45)" }}>
-        <Icon name="chevronLeft" size={14} />
-        Library
-      </Link>
-      <span className={s.disp} style={{ fontSize: 26, letterSpacing: "-0.02em", textTransform: "none" }} title={asset.filename}>
-        {readableTitle(asset.filename)}
-      </span>
-      <Chip variant="outline">{formatChip(asset)}</Chip>
-      {clientName && <Chip variant="paper">{clientName}</Chip>}
-      {asset.campaign && <Chip variant="soft">{asset.campaign}</Chip>}
-      <Chip variant="outline">{objectiveLabel(asset.objective)}</Chip>
-      <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>
-        {asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")} · {asset.postedAt} · Method v{asset.methodologyVersion ?? "1.0.0"}
-      </span>
-      {previousVersion && (
-        <Link href={`/signal/report/${previousVersion.id}`} style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>
-          ← Revision of {previousVersion.filename} ({previousVersion.score})
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <nav aria-label="Breadcrumb" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--ws-ink-60)", flexWrap: "wrap" }}>
+        <Link href="/signal" style={{ color: "inherit" }}>
+          Creative library
         </Link>
-      )}
-      {nextVersion && (
-        <Link href={`/signal/report/${nextVersion.id}`} style={{ fontSize: 12, fontWeight: 600, color: "var(--ws-accent)" }}>
-          Newer revision: {nextVersion.filename} ({nextVersion.score}) →
-        </Link>
-      )}
-      <div style={{ marginLeft: "auto", display: "flex", gap: 10, flexWrap: "wrap" }}>
-        {canShare && <ShareButton assetId={asset.id} initial={share ?? null} />}
-        <SendToMenu kind="signal" id={asset.id} product="signal" />
-        <CompareButton assetId={asset.id} format={asset.format} />
-        <ExportPdfButton assetId={asset.id} filename={asset.filename} options={pdf} />
-        <ReanalyzeButton assetId={asset.id} platforms={asset.platforms} />
+        {clientName && asset.clientId && (
+          <>
+            <Icon name="chevronRight" size={12} />
+            <Link href={`/signal?client=${encodeURIComponent(asset.clientId)}`} style={{ color: "inherit" }}>
+              {clientName}
+            </Link>
+          </>
+        )}
+        <Icon name="chevronRight" size={12} />
+        <span aria-current="page" style={{ color: "var(--ws-ink)", maxWidth: 360, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={asset.filename}>
+          {title}
+        </span>
+      </nav>
+
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0, flex: "1 1 420px" }}>
+          <h1 title={asset.filename} style={{ margin: 0, fontSize: 28, lineHeight: 1.15, letterSpacing: "-0.02em", fontWeight: 700, overflowWrap: "anywhere" }}>
+            {title}
+          </h1>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+            <Tag>{formatChip(asset)}</Tag>
+            <Tag>{objectiveLabel(asset.objective)}</Tag>
+            {asset.campaign && <Tag>{asset.campaign}</Tag>}
+            <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
+              {asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")} · Analysed {asset.postedAt} · Scoring method v{asset.methodologyVersion ?? "1.0.0"}
+            </span>
+          </div>
+          {(previousVersion || nextVersion) && (
+            <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 13 }}>
+              {previousVersion && (
+                <Link href={`/signal/report/${previousVersion.id}`} style={{ color: "var(--ws-ink-60)" }}>
+                  ← Revision of {readableTitle(previousVersion.filename)} ({previousVersion.score})
+                </Link>
+              )}
+              {nextVersion && (
+                <Link href={`/signal/report/${nextVersion.id}`} style={{ fontWeight: 600, color: "var(--ws-accent)" }}>
+                  Newer revision: {readableTitle(nextVersion.filename)} ({nextVersion.score}) →
+                </Link>
+              )}
+            </div>
+          )}
+        </div>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <ReanalyzeButton assetId={asset.id} platforms={asset.platforms} />
+          <ExportPdfButton assetId={asset.id} filename={asset.filename} options={pdf} />
+          <CompareButton assetId={asset.id} format={asset.format} />
+          {canShare && <ShareButton assetId={asset.id} initial={share ?? null} />}
+          <SendToMenu kind="signal" id={asset.id} product="signal" />
+        </div>
       </div>
     </div>
   );
@@ -216,7 +241,7 @@ export function TierList({ title, criteria }: { title: string; criteria: Criteri
   if (criteria.length === 0) return null;
   const passing = criteria.filter((c) => c.verdict === "pass").length;
   return (
-    <details open style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: 20, padding: "18px 22px" }}>
+    <details open style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "18px 22px" }}>
       <summary style={{ cursor: "pointer", listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
         <Mono style={{ fontSize: 11 }}>{title}</Mono>
         <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>

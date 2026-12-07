@@ -181,7 +181,7 @@ export async function buildReportModel(args: {
   // The revision brief. Resolved and dismissed items drop out of the client
   // report; the count says how many were done.
   const status = detail.recStatus;
-  const allRecs = buildRecommendations({ assessment: primary, topFix: detail.topFix, fixPlan: detail.fixPlan, format: asset.format, frameTimes: frames.map((f) => f.t) });
+  const allRecs = buildRecommendations({ assessment: primary, topFix: detail.topFix, fixPlan: detail.fixPlan, format: asset.format, frameTimes: frames.map((f) => f.t), durationSeconds: asset.durationSeconds });
   const isOpen = (r: Recommendation) => (status[r.id] ?? "outstanding") === "outstanding" || status[r.id] === "in_progress";
   const openRecs = allRecs.filter(isOpen);
   const recs: ReportRec[] = openRecs.map((r) => ({ ...r, frame: r.frameT === null ? undefined : frames.find((f) => f.t === r.frameT) }));

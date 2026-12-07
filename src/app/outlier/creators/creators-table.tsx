@@ -169,7 +169,7 @@ export function CreatorsTable({ creators: allCreators }: { creators: Creator[] }
       ) : creators.length === 0 ? (
         <EmptyState size="large" emoji="🔍" title="No creators match these filters" />
       ) : (
-        <div style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: 20, overflowX: "auto" }}>
+        <div style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", color: "var(--ws-ink)", minWidth: 860 }}>
             <thead>
               <tr>

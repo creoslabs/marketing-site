@@ -112,7 +112,7 @@ export default async function VideoDetailPage(props: PageProps<"/outlier/video/[
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
             {[...HEADLINE_STATS.map((f) => ({ key: f.key, label: f.label, value: statValues[f.key], tip: f.tip })), ...extraStats].map((f) => (
-              <div key={f.key} title={f.tip} style={{ background: "var(--ws-surface-header)", borderRadius: 14, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 4 }}>
+              <div key={f.key} title={f.tip} style={{ background: "var(--ws-surface-header)", borderRadius: "var(--ws-radius)", padding: "12px 14px", display: "flex", flexDirection: "column", gap: 4 }}>
                 <Mono className={s.cardLabel} style={{ fontSize: 9 }}>
                   {f.label}
                 </Mono>
@@ -127,7 +127,7 @@ export default async function VideoDetailPage(props: PageProps<"/outlier/video/[
               right={
                 row.analysis_status !== "none" && row.analysis_status !== "done" ? (
                   <Mono className={s.cardLabel} style={{ fontSize: 10, color: row.analysis_status === "failed" ? "var(--ws-warn)" : undefined }}>
-                    {row.analysis_status === "analyzing" ? "Analyzing…" : row.analysis_error}
+                    {row.analysis_status === "analyzing" ? "Analysing…" : row.analysis_error}
                   </Mono>
                 ) : (
                   <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
@@ -141,7 +141,7 @@ export default async function VideoDetailPage(props: PageProps<"/outlier/video/[
                 <div style={{ display: "flex", gap: 3 }} aria-hidden="true">
                   {beats.map((beat, i) => (
                     <div key={beat.name + beat.timecode} style={{ flex: `${beatWeights[i]} 1 0`, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-                      <div style={{ height: 10, borderRadius: 5, background: BEAT_COLORS[i % BEAT_COLORS.length] }} />
+                      <div style={{ height: 10, borderRadius: "var(--ws-radius-sm)", background: BEAT_COLORS[i % BEAT_COLORS.length] }} />
                       <Mono style={{ fontSize: 9, color: i === 0 ? "var(--ws-ink)" : "var(--ws-ink-45)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{beat.name}</Mono>
                     </div>
                   ))}
@@ -167,8 +167,8 @@ export default async function VideoDetailPage(props: PageProps<"/outlier/video/[
               <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                 <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
                   {row.video_url || row.platform === "TT"
-                    ? "Not analyzed yet — transcribe the audio and identify the hook, structure, and beats."
-                    : "No downloadable video for this post, so structure can't be analyzed."}
+                    ? "Not analysed yet — transcribe the audio and identify the hook, structure, and beats."
+                    : "No downloadable video for this post, so structure can't be analysed."}
                 </span>
                 {(row.video_url || row.platform === "TT") && (
                   <div>
@@ -229,7 +229,7 @@ export default async function VideoDetailPage(props: PageProps<"/outlier/video/[
                       display: "flex",
                       gap: 12,
                       padding: "10px 12px",
-                      borderRadius: 12,
+                      borderRadius: "var(--ws-radius-sm)",
                       ...(line.isHook ? { background: "var(--ws-surface-header)", boxShadow: "inset 2px 0 0 var(--ws-accent)" } : null),
                     }}
                   >

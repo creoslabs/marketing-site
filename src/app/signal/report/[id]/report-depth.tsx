@@ -93,7 +93,7 @@ export function BeatTimeline({
                 flexDirection: "column",
                 gap: 4,
                 padding: "10px 10px 11px",
-                borderRadius: 12,
+                borderRadius: "var(--ws-radius-sm)",
                 border: "none",
                 textAlign: "left",
                 cursor: "pointer",
@@ -131,7 +131,7 @@ export function BeatTimeline({
             preserveAspectRatio="none"
             role="img"
             aria-label="Estimated viewer hold across the ad"
-            style={{ width: "100%", height: 64, display: "block", cursor: "pointer", borderRadius: 10, background: "var(--ws-surface-header)" }}
+            style={{ width: "100%", height: 64, display: "block", cursor: "pointer", borderRadius: "var(--ws-radius-sm)", background: "var(--ws-surface-header)" }}
             onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               onSeek(Math.round(((e.clientX - rect.left) / rect.width) * duration));
@@ -190,7 +190,7 @@ export function CopyLine({ text }: { text: string }) {
         }
       }}
       title="Click to copy"
-      style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, width: "100%", textAlign: "left", padding: "10px 12px", borderRadius: 12, border: "1px solid var(--ws-hairline)", background: "var(--ws-surface)", color: "var(--ws-ink)", font: "inherit", fontSize: 14, fontWeight: 600, cursor: "pointer" }}
+      style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, width: "100%", textAlign: "left", padding: "10px 12px", borderRadius: "var(--ws-radius-sm)", border: "1px solid var(--ws-hairline)", background: "var(--ws-surface)", color: "var(--ws-ink)", font: "inherit", fontSize: 14, fontWeight: 600, cursor: "pointer" }}
     >
       <span>{text}</span>
       <Mono className={s.cardLabel} style={{ fontSize: 9, flex: "none" }}>
@@ -264,7 +264,7 @@ export function FixPlanCard({
           </Mono>
           {fixPlan.changes.map((c, i) => (
             <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-              <span className={cx(s.mono, s.tabular)} style={{ flex: "none", width: 20, height: 20, borderRadius: 10, background: "var(--ws-surface-header)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, marginTop: 1 }}>
+              <span className={cx(s.mono, s.tabular)} style={{ flex: "none", width: 20, height: 20, borderRadius: "var(--ws-radius-sm)", background: "var(--ws-surface-header)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, marginTop: 1 }}>
                 {i + 1}
               </span>
               <span style={{ display: "flex", flexDirection: "column", gap: 3 }}>
@@ -352,7 +352,7 @@ export function VersionTrail({ steps }: { steps: VersionStep[] }) {
             flexDirection: "column" as const,
             gap: 4,
             padding: "10px 14px",
-            borderRadius: 14,
+            borderRadius: "var(--ws-radius)",
             border: `1px solid ${step.current ? "var(--ws-accent)" : "var(--ws-hairline)"}`,
             background: "var(--ws-surface)",
             color: "var(--ws-ink)",

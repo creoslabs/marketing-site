@@ -18,6 +18,23 @@ const PATHS = {
   external: "M7 17L17 7M8 7h9v9",
   check: "M5 12l5 5 9-10",
   search: "M20 20l-4.5-4.5",
+  // Status marks: a tick, a triangle, a cross, a dash and a question mark read
+  // differently in shape as well as colour.
+  alert: "M12 4l9 16H3zM12 10v4M12 17v.01",
+  cross: "M6 6l12 12M18 6L6 18",
+  dash: "M6 12h12",
+  help: "M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17v.01",
+  // File and layout marks
+  image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5v.01",
+  video: "M4 6h11v12H4zM15 10l5-3v10l-5-3",
+  file: "M7 3h7l5 5v13H7zM14 3v5h5",
+  folder: "M3 6h6l2 2h10v11H3z",
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  list: "M8 6h12M8 12h12M8 18h12M4 6v.01M4 12v.01M4 18v.01",
+  filter: "M4 5h16l-6 8v6l-4-2v-4z",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-4 4-6 8-6s8 2 8 6",
+  layers: "M12 4l9 5-9 5-9-5zM3 14l9 5 9-5",
+  copy: "M8 8h11v12H8zM5 16V4h11",
 } as const;
 
 export type IconName = keyof typeof PATHS | "bell" | "searchGlass";

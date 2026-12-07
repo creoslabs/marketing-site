@@ -82,6 +82,11 @@ type LibraryRow = {
   storage_path: string;
   client_id?: string | null;
   campaign?: string | null;
+  width?: number | null;
+  height?: number | null;
+  objective?: string | null;
+  methodology_version?: string | null;
+  revision_of?: string | null;
 };
 
 // Which workspace and (optionally) client a query is limited to. `orgId` is
@@ -110,7 +115,11 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
     if (orgId) q = q.eq("org_id", orgId);
     return q.returns<LibraryRow[]>();
   };
-  let { data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign`);
+  // Newer columns arrive with later migrations; each query falls back to the
+  // ones before it, so an older database still loads.
+  let { data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version`);
+  if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of`));
+  if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign`));
   if (error) ({ data, error } = await build(LIBRARY_COLUMNS));
 
   if (error || !data) return { assets: [], isLive: false };
@@ -177,6 +186,12 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
     clientId: row.client_id ?? null,
     campaign: row.campaign ?? null,
     duration: row.duration_seconds ? formatDuration(row.duration_seconds) : undefined,
+    width: row.width ?? null,
+    height: row.height ?? null,
+    durationSeconds: row.duration_seconds ?? null,
+    objective: isObjective(row.objective) ? row.objective : null,
+    methodologyVersion: row.methodology_version ?? LEGACY_METHODOLOGY_VERSION,
+    revisionOf: row.revision_of ?? null,
     criteria: [],
     assetUrl:
       row.format === "video" ? previewUrlByAssetId.get(row.id) ?? null : urlByStaticPath.get(row.storage_path) ?? null,
@@ -412,6 +427,10 @@ async function loadAssetDetail(supabase: DbClient, id: string, options: { histor
       .filter((p) => p.criteria.length > 0)
       .map((p) => assess({ platform: p.platform, format: asset.format, objective, criteria: p.criteria, ...measured })),
   ];
+  // The version saved with the analysis is authoritative everywhere. The
+  // assessments are grouped and labelled with today's wording, but they never
+  // claim to have been scored under a method the asset wasn't.
+  for (const a of assessments) a.methodologyVersion = asset.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION;
   const exec = buildExecSummary({
     assessment: assessments[0],
     score: asset.score,
@@ -551,6 +570,24 @@ async function scopedAssets<T>(columns: string, clientId: string | null | undefi
   return data ?? [];
 }
 
+// How widely one criterion is rated Weak in the workspace (and client) being
+// looked at: which assets, out of how many that were assessed on it at all.
+// The second number matters: a video-only criterion can't be "weak" in a static.
+export const getCriterionCoverage = cache(async (name: string, clientId?: string | null): Promise<{ weakIds: string[]; applicable: number }> => {
+  if (!isSupabaseConfigured()) return { weakIds: [], applicable: 0 };
+  const supabase = await createClient();
+  const orgId = await activeOrgId();
+  let q = supabase.from("signal_criteria").select("asset_id, verdict, signal_assets!inner(org_id, client_id, status)").eq("name", name).eq("signal_assets.status", "done");
+  if (orgId) {
+    q = q.eq("signal_assets.org_id", orgId);
+    if (clientId === null) q = q.is("signal_assets.client_id", null);
+    else if (typeof clientId === "string") q = q.eq("signal_assets.client_id", clientId);
+  }
+  const { data } = await q.returns<{ asset_id: string; verdict: string }[]>();
+  const rows = data ?? [];
+  return { weakIds: rows.filter((r) => r.verdict === "fail").map((r) => r.asset_id), applicable: rows.length };
+});
+
 export const getFailureThemes = cache(async (clientId?: string | null): Promise<FailureTheme[]> => {
   if (!isSupabaseConfigured()) return [];
   const data = await criteriaRowsFor("fail", clientId);
@@ -664,6 +701,20 @@ export const getClients = cache(async (): Promise<SignalClient[]> => {
   const counts = new Map<string, number>();
   for (const row of assetRows ?? []) counts.set(row.client_id, (counts.get(row.client_id) ?? 0) + 1);
   return clients.map((c) => ({ id: c.id, name: c.name, assetCount: counts.get(c.id) ?? 0 }));
+});
+
+// Just the totals the client switcher shows, without the previews or any signed
+// URLs the full library needs.
+export const getAssetCounts = cache(async (): Promise<{ total: number; noClient: number }> => {
+  if (!isSupabaseConfigured()) return { total: 0, noClient: 0 };
+  const orgId = await activeOrgId();
+  if (!orgId) return { total: 0, noClient: 0 };
+  const supabase = await createClient();
+  const [{ count: total }, { count: noClient, error }] = await Promise.all([
+    supabase.from("signal_assets").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "done"),
+    supabase.from("signal_assets").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "done").is("client_id", null),
+  ]);
+  return { total: total ?? 0, noClient: error ? (total ?? 0) : (noClient ?? 0) };
 });
 
 // Campaign names already used in this workspace, for suggestions when

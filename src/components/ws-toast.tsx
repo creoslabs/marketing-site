@@ -42,7 +42,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               pointerEvents: "auto",
               padding: "12px 16px",
               width: 340,
-              borderRadius: 16,
+              borderRadius: "var(--ws-radius)",
               borderLeft: `3px solid ${VARIANT_BORDER[t.variant]}`,
             }}
           >

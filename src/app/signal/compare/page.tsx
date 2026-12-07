@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { PLATFORM_LABEL } from "../data";
+import { assetShapeLabel, displayName, readableTitle } from "../presentation";
+import { objectiveLabel } from "../methodology";
 import { getAssetDetail, getLibrary } from "../live-data";
 import { AssetPicker, ExportCompareButton, SwapButton } from "./compare-controls";
-import { AppMain, Button, Card, Chip, PageHeader, appStyles as s, statusEmoji, type StatusKind } from "@/components/app/ui";
+import { AppMain, Button, Card, Chip, PageHeader, StatusBadge, appStyles as s } from "@/components/app/ui";
 import { MediaTile } from "@/components/app/media";
+import { Icon } from "@/components/app/icons";
 import { EmptyState } from "@/components/ws-empty-state";
 
 export const metadata: Metadata = {
@@ -58,8 +61,10 @@ export default async function ComparePage(props: PageProps<"/signal/compare">) {
   }
   const shownIds = details.map((d) => d.asset.id);
 
-  // Only criteria every selected asset was scored on.
-  const shared = details[0].criteria.filter((c) => details.every((d) => d.criteria.some((x) => x.name === c.name)));
+  // Only criteria every selected asset was scored on. The two older technical
+  // rows are left out: they are measured facts now, reported in each report's
+  // technical section, not strategic ratings to compare.
+  const shared = details[0].criteria.filter((c) => c.name !== "Aspect ratio" && c.name !== "Resolution" && details.every((d) => d.criteria.some((x) => x.name === c.name)));
   const rows = shared.map((c) => {
     const cells = details.map((d) => d.criteria.find((x) => x.name === c.name)!);
     return { name: c.name, tier: c.tier, cells, differs: new Set(cells.map((x) => x.verdict)).size > 1 };
@@ -69,21 +74,36 @@ export default async function ComparePage(props: PageProps<"/signal/compare">) {
   const ranked = [...details].sort((a, b) => b.asset.score - a.asset.score);
   const [top, runnerUp] = ranked;
   const gap = Math.round(top.asset.score - runnerUp.asset.score);
-  const summary = gap === 0 ? `${top.asset.filename} and ${runnerUp.asset.filename} score the same.` : `${top.asset.filename} scores ${gap} point${gap === 1 ? "" : "s"} higher than ${runnerUp.asset.filename}.`;
+  // Scores are only comparable when they were produced the same way: the same
+  // scoring method, campaign objective and placements. Otherwise no overall
+  // winner is declared, and the comparison is limited to shared criteria.
+  const methods = new Set(details.map((d) => d.asset.methodologyVersion ?? "1.0.0"));
+  const objectives = new Set(details.map((d) => d.asset.objective ?? "general"));
+  const placements = new Set(details.map((d) => [...d.asset.platforms].sort().join("|")));
+  const differences = [
+    methods.size > 1 ? `scoring methods (${[...methods].map((m) => `v${m}`).join(" and ")})` : null,
+    objectives.size > 1 ? `campaign objectives (${[...objectives].map((o) => objectiveLabel(o as never)).join(" and ")})` : null,
+    placements.size > 1 ? "selected placements" : null,
+  ].filter((x): x is string => Boolean(x));
+  const comparable = differences.length === 0;
+  const name = (d: { asset: { filename: string } }) => readableTitle(d.asset.filename);
+  const summary = !comparable
+    ? null
+    : gap === 0
+      ? `${name(top)} and ${name(runnerUp)} score the same.`
+      : `${name(top)} scores ${gap} point${gap === 1 ? "" : "s"} higher than ${name(runnerUp)}.`;
   const options = sameFormat.map((a) => ({ id: a.id, filename: a.filename, score: a.score }));
 
   const csv = [
-    ["Criterion", "Tier", ...details.map((d) => d.asset.filename)],
-    ...rows.map((r) => [r.name, `Tier ${r.tier}`, ...r.cells.map((x) => x.verdict)]),
+    ["Criterion", ...details.map((d) => readableTitle(d.asset.filename))],
+    ...rows.map((r) => [displayName(r.name), ...r.cells.map((x) => (x.verdict === "pass" ? "Strong" : x.verdict === "partial" ? "Opportunity" : "Weak"))]),
   ];
 
   return (
     <AppMain>
       <PageHeader
-        eyebrow="04 / Compare"
-        line1={`Compare ${details.length === 2 ? "two" : details.length} assets.`}
-        line2="Same format only."
-        sub="Only criteria both assets were scored on are shown. Video vs static comparisons aren’t possible — the criteria sets don’t overlap enough to be fair."
+        line1="Compare creatives"
+        sub="Only criteria every creative was assessed on are shown. A video and a static can’t be compared: their criteria don’t overlap enough to be fair."
         actions={
           <>
             {details.length === 2 && <SwapButton ids={shownIds} />}
@@ -94,7 +114,7 @@ export default async function ComparePage(props: PageProps<"/signal/compare">) {
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>
         {details.map((d, i) => {
-          const winner = d.asset.id === top.asset.id && gap > 0;
+          const winner = comparable && d.asset.id === top.asset.id && gap > 0;
           return (
             <Card key={d.asset.id} ring={winner} style={{ flex: "1 1 360px", padding: 20 }}>
               <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
@@ -110,7 +130,7 @@ export default async function ComparePage(props: PageProps<"/signal/compare">) {
                     <span style={{ color: "var(--ws-ink-45)" }}>/100</span>
                   </div>
                   <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>
-                    {d.asset.format === "video" ? "9:16 video" : "Static"} · {d.asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")}
+                    {assetShapeLabel(d.asset)} · {d.asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")}
                   </span>
                 </div>
               </div>
@@ -119,21 +139,31 @@ export default async function ComparePage(props: PageProps<"/signal/compare">) {
         })}
       </div>
 
-      <Card paper ring style={{ padding: 22 }}>
-        <span className={s.mono} style={{ fontSize: 10, color: "#55534d" }}>
-          What separates them
-        </span>
-        <span style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.4 }}>{summary}</span>
+      {!comparable && (
+        <div role="note" style={{ display: "flex", gap: 12, padding: "14px 16px", borderRadius: "var(--ws-radius)", background: "var(--ws-amber-tint)", border: "1px solid var(--ws-amber)", fontSize: 14, lineHeight: 1.5 }}>
+          <span style={{ color: "var(--ws-amber)", marginTop: 2 }}>
+            <Icon name="alert" size={18} />
+          </span>
+          <span>
+            <b>These readiness scores aren&rsquo;t directly comparable.</b> The creatives differ in {differences.join(", ")}, so no overall winner is shown. The table below is limited to criteria all of them were assessed on, and each
+            creative&rsquo;s own report has its full assessment.
+          </span>
+        </div>
+      )}
+
+      <Card paper ring={comparable} style={{ padding: 22 }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color: "#55534d" }}>What separates them</span>
+        {summary && <span style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.4 }}>{summary}</span>}
         <span style={{ fontSize: 14, color: "#46443f" }}>
           {differing} of {rows.length} shared check{rows.length === 1 ? "" : "s"} differ.
-          {bothFail.length > 0 ? ` Both fail ${bothFail.slice(0, 2).join(" and ").toLowerCase()}${bothFail.length > 2 ? ` and ${bothFail.length - 2} more` : ""}.` : ""}
+          {bothFail.length > 0 ? ` All are weak on ${bothFail.slice(0, 2).map((n) => displayName(n).toLowerCase()).join(" and ")}${bothFail.length > 2 ? ` and ${bothFail.length - 2} more` : ""}.` : ""}
         </span>
       </Card>
 
       {rows.length === 0 ? (
         <EmptyState size="large" emoji="⚖️" title="No shared criteria" description="These assets weren’t scored on any of the same checks." />
       ) : (
-        <div style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: 20, overflowX: "auto" }}>
+        <div style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", color: "var(--ws-ink)", minWidth: 520 }}>
             <thead>
               <tr>
@@ -144,8 +174,8 @@ export default async function ComparePage(props: PageProps<"/signal/compare">) {
                 </th>
                 {details.map((d) => (
                   <th key={d.asset.id} scope="col" style={{ textAlign: "left", padding: "14px 18px", fontWeight: 500 }}>
-                    <span className={s.mono} style={{ fontSize: 10, color: "var(--ws-ink-45)" }}>
-                      {d.asset.filename}
+                    <span title={d.asset.filename} style={{ fontSize: 13, fontWeight: 600, color: "var(--ws-ink)" }}>
+                      {readableTitle(d.asset.filename)}
                     </span>
                   </th>
                 ))}
@@ -159,18 +189,14 @@ export default async function ComparePage(props: PageProps<"/signal/compare">) {
                 <tr key={r.name} style={{ borderTop: "1px solid var(--ws-hairline)", background: r.differs ? "var(--ws-surface-header)" : undefined }}>
                   <td style={{ padding: "14px 18px" }}>
                     <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                      <span style={{ fontSize: 14, fontWeight: 600 }}>{r.name}</span>
-                      <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>Tier {r.tier}</span>
+                      <span style={{ fontSize: 14, fontWeight: 600 }}>{displayName(r.name)}</span>
                     </div>
                   </td>
                   {r.cells.map((c, i) => (
                     <td key={i} style={{ padding: "14px 18px" }} title={c.evidence}>
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: c.verdict === "fail" ? "var(--ws-warn)" : c.verdict === "partial" ? "var(--ws-ink)" : "var(--ws-ink-45)", textTransform: "capitalize" }}>
-                        <span className={s.emo} style={{ fontSize: 13 }} aria-hidden="true">
-                          {statusEmoji(c.verdict as StatusKind)}
-                        </span>
-                        {c.verdict}
-                      </span>
+                      <StatusBadge tone={c.verdict === "pass" ? "good" : c.verdict === "partial" ? "amber" : "bad"}>
+                        {c.verdict === "pass" ? "Strong" : c.verdict === "partial" ? "Opportunity" : "Weak"}
+                      </StatusBadge>
                     </td>
                   ))}
                   <td style={{ padding: "14px 18px", textAlign: "right" }}>{r.differs && <Chip variant="accent">Differs</Chip>}</td>

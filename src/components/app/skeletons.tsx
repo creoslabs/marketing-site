@@ -6,7 +6,7 @@ import { AppMain } from "./ui";
 // layout doesn't jump when the real content arrives.
 
 export function Skeleton({ style }: { style?: CSSProperties }) {
-  return <div className="ws-skeleton" style={{ borderRadius: 12, ...style }} aria-hidden="true" />;
+  return <div className="ws-skeleton" style={{ borderRadius: "var(--ws-radius-sm)", ...style }} aria-hidden="true" />;
 }
 
 // The eyebrow + big title + subtitle that every page opens with.
@@ -24,7 +24,7 @@ export function StatsRowSkeleton({ count = 4 }: { count?: number }) {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
       {Array.from({ length: count }, (_, i) => (
-        <Skeleton key={i} style={{ flex: "1 1 160px", height: 88, borderRadius: 18 }} />
+        <Skeleton key={i} style={{ flex: "1 1 160px", height: 88, borderRadius: "var(--ws-radius)" }} />
       ))}
     </div>
   );
@@ -32,14 +32,14 @@ export function StatsRowSkeleton({ count = 4 }: { count?: number }) {
 
 // A toolbar strip of filter/sort controls.
 export function ToolbarSkeleton() {
-  return <Skeleton style={{ height: 52, borderRadius: 22 }} />;
+  return <Skeleton style={{ height: 52, borderRadius: "var(--ws-radius)" }} />;
 }
 
 export function CardGridSkeleton({ count = 8, height = 300, minWidth = 240 }: { count?: number; height?: number; minWidth?: number }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${minWidth}px, 1fr))`, gap: 18 }}>
       {Array.from({ length: count }, (_, i) => (
-        <Skeleton key={i} style={{ height, borderRadius: 20 }} />
+        <Skeleton key={i} style={{ height, borderRadius: "var(--ws-radius)" }} />
       ))}
     </div>
   );
@@ -49,7 +49,7 @@ export function RowListSkeleton({ rows = 6, height = 64, gap = 10 }: { rows?: nu
   return (
     <div style={{ display: "flex", flexDirection: "column", gap }}>
       {Array.from({ length: rows }, (_, i) => (
-        <Skeleton key={i} style={{ height, borderRadius: 16 }} />
+        <Skeleton key={i} style={{ height, borderRadius: "var(--ws-radius)" }} />
       ))}
     </div>
   );
@@ -63,7 +63,7 @@ export function SettingsSkeleton({ sections = 3, rows = 3 }: { sections?: number
         <div key={s} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <Skeleton style={{ width: 120, height: 14 }} />
           <Skeleton style={{ width: 320, maxWidth: "100%", height: 14 }} />
-          <Skeleton style={{ height: rows * 52, borderRadius: 20 }} />
+          <Skeleton style={{ height: rows * 52, borderRadius: "var(--ws-radius)" }} />
         </div>
       ))}
     </div>

@@ -160,7 +160,7 @@ export async function pullHandle(
     // pulled post (or even every new one) would multiply download+
     // transcribe+Claude cost across a whole pull for posts nobody will ever
     // look at, and could easily blow well past this request's time budget.
-    // The rest stay one click away via the manual "Transcribe & analyze"
+    // The rest stay one click away via the manual "Transcribe & analyse"
     // button. Eligibility is "never analyzed" rather than "new this pull" —
     // a post that flopped on day one and later crosses the outlier bar
     // (its views/likes get refreshed on every pull, same as any other post)

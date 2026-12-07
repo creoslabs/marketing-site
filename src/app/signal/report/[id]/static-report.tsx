@@ -132,9 +132,9 @@ export function StaticReport({
     ) : null;
 
   const preview = (
-        <div style={{ flex: `0 1 ${staticWidth}px`, minWidth: 0, width: staticWidth, display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ minWidth: 0, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ position: "relative" }}>
-            <div className={s.tile} style={{ aspectRatio: String(staticRatio), borderRadius: 16 }} role="img" aria-label={asset.filename}>
+            <div className={s.tile} style={{ aspectRatio: String(staticRatio), borderRadius: "var(--ws-radius)" }} role="img" aria-label={asset.filename}>
               {assetUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
                 <img src={assetUrl} alt="" className={s.tileImg} />
@@ -146,7 +146,7 @@ export function StaticReport({
               <span className={cx(s.mono, s.tileLabel)}>Safe zone · {PLATFORM_LABEL[selectedPlatform]}</span>
             </div>
             <div
-              style={{ position: "absolute", left: 10, right: 10, top: `${zone.topPct}%`, bottom: `${zone.bottomPct}%`, border: "1.5px dashed var(--ws-accent)", borderRadius: 10, pointerEvents: "none" }}
+              style={{ position: "absolute", left: 10, right: 10, top: `${zone.topPct}%`, bottom: `${zone.bottomPct}%`, border: "1.5px dashed var(--ws-accent)", borderRadius: "var(--ws-radius-sm)", pointerEvents: "none" }}
               aria-hidden="true"
             />
             {findings.map((finding) => {
@@ -219,13 +219,16 @@ export function StaticReport({
 
       <TabPanel id="overview" active={tab}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
-          {preview}
+          <div style={{ flex: `0 1 ${staticWidth}px`, width: staticWidth, minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+            {preview}
+            <CategoryOverview beats={[]} assessment={active} />
+          </div>
           <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
             <ScoreCard
               score={displayScore}
               scoreLabel={String(activeScore)}
               chips={chips}
-              caption={`Creative readiness · static · ${active.technical.length + active.strategic.length} checks`}
+              caption={`Creative readiness · ${PLATFORM_LABEL[active.platform]}${asset.platforms.length > 1 ? (active.platform === asset.platforms[0] ? " (primary placement)" : " (this placement)") : ""}`}
               note={exec.tier}
               footnote="Rates this creative against the criteria for the selected placements. It does not guarantee advertising performance."
               platforms={asset.platforms}
@@ -238,7 +241,6 @@ export function StaticReport({
             <ExecutiveSummary exec={exec} compact />
           </div>
         </div>
-        <CategoryOverview beats={[]} assessment={active} />
         <PlatformOverview assessments={assessments} format="static" />
       </TabPanel>
 
@@ -268,7 +270,7 @@ export function StaticReport({
 
       <TabPanel id="timeline" active={tab}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
-          <div style={{ position: "sticky", top: 16, flex: "none" }}>{preview}</div>
+          <div style={{ position: "sticky", top: 16, flex: `0 1 ${staticWidth}px`, width: staticWidth, minWidth: 0 }}>{preview}</div>
           <div style={{ flex: "1 1 420px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
             <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
               Findings · where on the image

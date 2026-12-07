@@ -104,7 +104,7 @@ export default async function CreatorDetailPage(props: PageProps<"/outlier/creat
       <NotesField creatorId={creator.id} initialNotes={creator.notes} />
 
       {creator.platformStats.length > 1 && (
-        <div className={s.toolbar} style={{ borderRadius: 22 }}>
+        <div className={s.toolbar} style={{ borderRadius: "var(--ws-radius)" }}>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label="Platform">
             {creator.platformStats.map((stat) => (
               <Link

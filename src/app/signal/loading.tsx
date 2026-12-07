@@ -11,11 +11,11 @@ export default function LibraryLoading() {
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
         <div style={{ flex: "3 1 800px", minWidth: 0 }}>
-          <Skeleton style={{ height: 480, borderRadius: 22 }} />
+          <Skeleton style={{ height: 480, borderRadius: "var(--ws-radius)" }} />
         </div>
         <div style={{ flex: "1 1 320px", display: "flex", flexDirection: "column", gap: 16 }}>
-          <Skeleton style={{ height: 220, borderRadius: 22 }} />
-          <Skeleton style={{ height: 140, borderRadius: 22 }} />
+          <Skeleton style={{ height: 220, borderRadius: "var(--ws-radius)" }} />
+          <Skeleton style={{ height: 140, borderRadius: "var(--ws-radius)" }} />
         </div>
       </div>
     </AppMain>

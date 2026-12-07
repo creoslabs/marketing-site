@@ -3,7 +3,7 @@ import { LoadingPage, RowListSkeleton, Skeleton } from "@/components/app/skeleto
 export default function ProgressLoading() {
   return (
     <LoadingPage>
-      <Skeleton style={{ height: 110, borderRadius: 22 }} />
+      <Skeleton style={{ height: 110, borderRadius: "var(--ws-radius)" }} />
       <RowListSkeleton rows={6} height={64} />
     </LoadingPage>
   );

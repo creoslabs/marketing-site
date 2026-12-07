@@ -20,7 +20,7 @@ function EmptyStack() {
         top,
         width: 100,
         height: 150,
-        borderRadius: 16,
+        borderRadius: "var(--ws-radius)",
         overflow: "hidden",
         background: "radial-gradient(120% 80% at 30% 20%, #34322c 0%, #1a1917 55%, #0f0f0e 100%)",
         display: "flex",
@@ -32,7 +32,7 @@ function EmptyStack() {
       <span className={s.emo} style={{ fontSize: 30 }}>
         {emoji}
       </span>
-      <span className={s.disp} style={{ position: "absolute", left: 10, bottom: 10, fontSize: 18, letterSpacing: "-0.02em", padding: "5px 9px", borderRadius: 10, background: "var(--ws-accent)", color: "var(--ws-accent-ink)" }}>
+      <span className={s.disp} style={{ position: "absolute", left: 10, bottom: 10, fontSize: 18, letterSpacing: "-0.02em", padding: "5px 9px", borderRadius: "var(--ws-radius-sm)", background: "var(--ws-accent)", color: "var(--ws-accent-ink)" }}>
         {score}
       </span>
     </div>
@@ -74,7 +74,7 @@ export function FavouritesGrid({ posts, creators, collections }: { posts: Post[]
             textAlign: "center",
             background: "var(--ws-surface)",
             border: "1px dashed var(--ws-hairline-strong)",
-            borderRadius: 24,
+            borderRadius: "var(--ws-radius)",
           }}
         >
           <EmptyStack />

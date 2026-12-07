@@ -65,7 +65,7 @@ export async function LatestAssetDetails({ assetId }: { assetId: string }) {
         <StatusCountChip kind="fail" count={counts.fail} />
       </div>
       {detail.topFix.title && (
-        <div style={{ background: "var(--ws-surface-header)", borderRadius: 14, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ background: "var(--ws-surface-header)", borderRadius: "var(--ws-radius)", padding: "14px 16px", display: "flex", flexDirection: "column", gap: 6 }}>
           <Mono style={{ fontSize: 9, color: "var(--ws-accent)" }}>
             Top fix{detail.topFix.clears > 0 ? ` · clears ${detail.topFix.clears} check${detail.topFix.clears === 1 ? "" : "s"}` : ""}
           </Mono>

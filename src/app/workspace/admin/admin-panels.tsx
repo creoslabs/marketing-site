@@ -100,7 +100,7 @@ export function InviteCustomerCard() {
         </Button>
       </form>
       {result && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: 14, borderRadius: 14, background: "var(--ws-surface-header)" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: 14, borderRadius: "var(--ws-radius)", background: "var(--ws-surface-header)" }}>
           <span style={{ fontSize: 14, fontWeight: 700 }}>
             Invite created for {result.to}.{" "}
             {result.sent && (result.emailed ? "Email sent." : "The email couldn’t be sent (is email set up?), so send the link yourself.")}

@@ -7,16 +7,15 @@ import { useToast } from "@/components/ws-toast";
 import { Icon } from "@/components/app/icons";
 import { appStyles as s } from "@/components/app/ui";
 
-// Hover-revealed, and always behind a confirm — deleting is one step removed.
-export function DeleteAssetButton({ assetId, filename }: { assetId: string; filename: string }) {
+// Deleting is always behind a confirm. Shared by the card's overflow menu and
+// the standalone button below.
+export function useDeleteAsset(assetId: string, filename: string) {
   const router = useRouter();
   const confirm = useConfirm();
   const toast = useToast();
   const [pending, startTransition] = useTransition();
 
-  async function handleDelete(e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
+  async function remove() {
     const confirmed = await confirm({
       title: `Delete "${filename}"?`,
       description: "This removes the analysis and the stored preview. This can't be undone.",
@@ -35,6 +34,18 @@ export function DeleteAssetButton({ assetId, filename }: { assetId: string; file
         toast(body?.error ?? "Couldn't delete that asset.", "error");
       }
     });
+  }
+  return { remove, pending };
+}
+
+// Hover-revealed, and always behind a confirm — deleting is one step removed.
+export function DeleteAssetButton({ assetId, filename }: { assetId: string; filename: string }) {
+  const { remove, pending } = useDeleteAsset(assetId, filename);
+
+  async function handleDelete(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    await remove();
   }
 
   return (

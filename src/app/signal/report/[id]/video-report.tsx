@@ -152,8 +152,8 @@ export function VideoReport({
   }));
 
   const recs = useMemo(
-    () => buildRecommendations({ assessment: assessments[0], topFix, fixPlan, format: "video", frameTimes: (frames ?? []).map((f) => f.t) }),
-    [assessments, topFix, fixPlan, frames]
+    () => buildRecommendations({ assessment: assessments[0], topFix, fixPlan, format: "video", frameTimes: (frames ?? []).map((f) => f.t), durationSeconds }),
+    [assessments, topFix, fixPlan, frames, durationSeconds]
   );
   const openRecs = recs.filter((r) => (recStatus[r.id] ?? "outstanding") === "outstanding" || recStatus[r.id] === "in_progress").length;
 
@@ -174,9 +174,9 @@ export function VideoReport({
   const ratio = asset.width && asset.height ? asset.width / asset.height : 9 / 16;
 
   const player = (
-    <div style={{ flex: `0 1 ${playerWidth}px`, minWidth: 0, width: playerWidth, display: "flex", flexDirection: "column", gap: 12 }}>
+    <div style={{ minWidth: 0, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ position: "relative" }}>
-        <div className={s.tile} style={{ aspectRatio: String(ratio), borderRadius: 16 }} role="img" aria-label={currentFrame ? `Frame at ${formatTime(currentFrame.t)}` : "No frame preview"}>
+        <div className={s.tile} style={{ aspectRatio: String(ratio), borderRadius: "var(--ws-radius)" }} role="img" aria-label={currentFrame ? `Frame at ${formatTime(currentFrame.t)}` : "No frame preview"}>
           {currentFrame ? (
             // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
             <img src={currentFrame.url} alt="" className={s.tileImg} />
@@ -196,7 +196,7 @@ export function VideoReport({
           )}
         </div>
         {/* Safe-zone guide: the area the selected platform's UI chrome leaves free. */}
-        <div style={{ position: "absolute", left: 10, right: 10, top: `${zone.topPct}%`, bottom: `${zone.bottomPct}%`, border: "1.5px dashed var(--ws-accent)", borderRadius: 10, pointerEvents: "none" }} aria-hidden="true" />
+        <div style={{ position: "absolute", left: 10, right: 10, top: `${zone.topPct}%`, bottom: `${zone.bottomPct}%`, border: "1.5px dashed var(--ws-accent)", borderRadius: "var(--ws-radius-sm)", pointerEvents: "none" }} aria-hidden="true" />
         <button
           type="button"
           aria-label={playing ? "Pause" : "Play"}
@@ -228,7 +228,7 @@ export function VideoReport({
           <span><span style={{ color: "var(--ws-warn)" }}>■</span> To improve</span>
         </div>
       </div>
-      <Card style={{ padding: "12px 14px", gap: 4, borderRadius: 16 }}>
+      <Card style={{ padding: "12px 14px", gap: 4, borderRadius: "var(--ws-radius)" }}>
         <Mono style={{ fontSize: 10, color: "var(--ws-accent)" }}>At {formatTime(t)}</Mono>
         <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
           {rows.find((f) => Math.abs(f.t - t) <= 1)?.body ?? "Nothing flagged at this frame."}
@@ -250,13 +250,16 @@ export function VideoReport({
 
       <TabPanel id="overview" active={tab}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
-          {player}
+          <div style={{ flex: `0 1 ${playerWidth}px`, width: playerWidth, minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+            {player}
+            <CategoryOverview beats={beats} assessment={active} onSeek={seekTo} />
+          </div>
           <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
             <ScoreCard
               score={displayScore}
               scoreLabel={String(activeScore)}
               chips={chips}
-              caption={`Creative readiness · ${active.technical.length + active.strategic.length} checks`}
+              caption={`Creative readiness · ${PLATFORM_LABEL[active.platform]}${asset.platforms.length > 1 ? (active.platform === asset.platforms[0] ? " (primary placement)" : " (this placement)") : ""}`}
               note={exec.tier}
               footnote="Rates this creative against the criteria for the selected placements. It does not guarantee advertising performance."
               platforms={asset.platforms}
@@ -269,7 +272,6 @@ export function VideoReport({
             <ExecutiveSummary exec={exec} compact />
           </div>
         </div>
-        <CategoryOverview beats={beats} assessment={active} onSeek={seekTo} />
         <PlatformOverview assessments={assessments} format="video" />
       </TabPanel>
 
@@ -299,7 +301,7 @@ export function VideoReport({
 
       <TabPanel id="timeline" active={tab}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
-          <div style={{ position: "sticky", top: 16, flex: "none" }}>{player}</div>
+          <div style={{ position: "sticky", top: 16, flex: `0 1 ${playerWidth}px`, width: playerWidth, minWidth: 0 }}>{player}</div>
           <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
             <BeatTimeline beats={beats} momentum={momentum} duration={duration} t={t} onSeek={seekTo} />
             <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
@@ -321,7 +323,7 @@ export function VideoReport({
                   {frames.map((f) => (
                     <button key={f.t} type="button" onClick={() => seekTo(f.t)} style={{ all: "unset", cursor: "pointer", display: "flex", flexDirection: "column", gap: 4 }}>
                       {/* eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL */}
-                      <img src={f.url} alt={`Frame at ${formatTime(f.t)}`} style={{ width: "100%", aspectRatio: String(ratio), objectFit: "cover", borderRadius: 8, outline: Math.abs(f.t - t) <= 1 ? "2px solid var(--ws-accent)" : "none" }} />
+                      <img src={f.url} alt={`Frame at ${formatTime(f.t)}`} style={{ width: "100%", aspectRatio: String(ratio), objectFit: "cover", borderRadius: "var(--ws-radius-sm)", outline: Math.abs(f.t - t) <= 1 ? "2px solid var(--ws-accent)" : "none" }} />
                       <span className={cx(s.mono, s.tabular)} style={{ fontSize: 10, color: "var(--ws-ink-45)" }}>
                         {formatTime(f.t)}
                       </span>

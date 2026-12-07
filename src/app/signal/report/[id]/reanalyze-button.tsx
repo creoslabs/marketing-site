@@ -20,7 +20,7 @@ export function ReanalyzeButton({ assetId, platforms }: { assetId: string; platf
       const { assetId: newAssetId } = await analyzeOne(file, assetId, platforms);
       router.push(`/signal/report/${newAssetId}`);
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Couldn't analyze that revision.", "error");
+      toast(err instanceof Error ? err.message : "Couldn't analyse that revision.", "error");
       setUploading(false);
     }
   }

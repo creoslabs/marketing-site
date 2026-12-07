@@ -1,45 +1,89 @@
 "use client";
 
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { PLATFORM_GROUPS, PLATFORM_LABEL, type Platform, type SignalClient } from "../data";
+import { ASPECT_TARGETS, PLATFORM_GROUPS, PLATFORM_LABEL, type Format, type Platform, type SignalClient } from "../data";
 import { ClientPicker } from "../client-picker";
-import { OBJECTIVES, type Objective } from "../methodology";
-import { Button, Mono, appStyles as s, cx } from "@/components/app/ui";
+import { OBJECTIVES, isObjective, type Objective } from "../methodology";
+import { formatClock, ratioLabel } from "../format";
+import { Button, Card, Mono, StatusBadge, Tag, appStyles as s, cx } from "@/components/app/ui";
+import { Icon } from "@/components/app/icons";
 import { Segmented } from "@/components/app/controls";
 
-// Which placement chips show under each platform name in the picker — Meta
-// splits into Reels / Stories / Feed because each has different UI chrome,
+// Meta splits into Reels / Stories / Feed because each has different UI chrome,
 // pacing and accepted ratios; everything else is a single surface.
 const CHIP_LABEL: Partial<Record<Platform, string>> = { Meta: "Reels", "Meta Stories": "Stories", "Meta Feed": "Feed" };
 
-type QueueItem = {
+const MAX_BYTES = 500 * 1024 * 1024;
+
+// Quick selections of placements. A preset only sets the selection; it never
+// implies every creative suits every placement (see the notes under the picker).
+const PRESETS: { id: string; label: string; platforms: Platform[] }[] = [
+  { id: "meta", label: "All Meta placements", platforms: ["Meta", "Meta Stories", "Meta Feed"] },
+  { id: "youtube", label: "All YouTube placements", platforms: ["YouTube Shorts", "YouTube Demand Gen", "YouTube In-Stream"] },
+  { id: "short", label: "Short-form video", platforms: ["TikTok", "Meta", "YouTube Shorts"] },
+];
+
+type Meta = { width: number; height: number; duration: number | null };
+
+type Staged = {
   id: string;
   file: File;
-  status: "queued" | "uploading" | "analyzing" | "done" | "error";
-  assetId?: string;
-  error?: string;
-  score?: number;
-  counts?: { pass: number; partial: number; fail: number };
+  format: Format;
+  // Object URL for the thumbnail; revoked when the item is removed.
+  url: string;
+  meta: Meta | null;
+  // What's wrong with it, if anything. A file with a problem is shown and can't be analysed.
+  problem: string | null;
 };
 
-// The server does this work in one request with no granular progress
-// signal, so these stages are a client-side heartbeat, not a real percentage
-// — they cycle to show the pipeline is alive during the minute-plus a video
-// can take, not to claim a specific completion fraction.
-const VIDEO_STAGES = ["Extracting frames…", "Transcribing audio…", "Checking best practices…", "Scoring the hook window…"];
-const STATIC_STAGES = ["Reading the frame…", "Checking best practices…", "Scoring composition…"];
+type Stage = "queued" | "uploading" | "analysing" | "done" | "error";
+type Run = { stage: Stage; assetId?: string; error?: string; score?: number; counts?: { pass: number; partial: number; fail: number } };
 
-function useCyclingStage(active: boolean, stages: string[], intervalMs = 2200) {
+const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+function problemFor(file: File): string | null {
+  if (!file.type.startsWith("video/") && !file.type.startsWith("image/")) return "Unsupported format. Use a video or an image.";
+  if (file.size > MAX_BYTES) return "Over 500 MB.";
+  if (file.size === 0) return "The file is empty.";
+  return null;
+}
+
+// Dimensions and length, read in the browser from the file itself, so they can
+// be shown (and checked against placements) before anything is uploaded.
+function readMeta(file: File, url: string): Promise<Meta | null> {
+  return new Promise((resolve) => {
+    if (file.type.startsWith("image/")) {
+      const img = new Image();
+      img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight, duration: null });
+      img.onerror = () => resolve(null);
+      img.src = url;
+    } else {
+      const v = document.createElement("video");
+      v.preload = "metadata";
+      v.muted = true;
+      v.onloadedmetadata = () => resolve({ width: v.videoWidth, height: v.videoHeight, duration: Number.isFinite(v.duration) ? v.duration : null });
+      v.onerror = () => resolve(null);
+      v.src = url;
+    }
+  });
+}
+
+// The server does this work in one request with no granular progress signal,
+// so these labels are a heartbeat that shows it is alive, not a percentage.
+const VIDEO_PHASES = ["Extracting creative information", "Analysing the creative", "Generating results"];
+const STATIC_PHASES = ["Reading the creative", "Analysing the creative", "Generating results"];
+
+function usePhase(active: boolean, phases: string[], intervalMs = 3500) {
   const [i, setI] = useState(0);
   useEffect(() => {
     if (!active) return;
-    const id = setInterval(() => setI((prev) => (prev + 1) % stages.length), intervalMs);
+    const id = setInterval(() => setI((prev) => Math.min(prev + 1, phases.length - 1)), intervalMs);
     return () => clearInterval(id);
-  }, [active, stages, intervalMs]);
-  return stages[i % stages.length];
+  }, [active, phases, intervalMs]);
+  return active ? phases[i] : phases[0];
 }
 
 function Spinner({ size = 13 }: { size?: number }) {
@@ -51,113 +95,121 @@ function Spinner({ size = 13 }: { size?: number }) {
   );
 }
 
-const rowStyle: React.CSSProperties = { display: "flex", alignItems: "center", gap: 12, padding: "12px 18px", borderTop: "1px solid var(--ws-hairline)" };
-const fileName: React.CSSProperties = { flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
-const stageText: React.CSSProperties = { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--ws-ink-60)", flex: "none" };
-
-function QueueRow({ item }: { item: QueueItem }) {
-  const isVideo = item.file.type.startsWith("video/");
-  const stage = useCyclingStage(item.status === "analyzing", isVideo ? VIDEO_STAGES : STATIC_STAGES);
-
+function Thumb({ item }: { item: Staged }) {
+  const box: React.CSSProperties = { width: 64, height: 64, flex: "none", borderRadius: "var(--ws-radius-sm)", background: "var(--ws-surface-header)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", color: "var(--ws-ink-45)" };
+  if (item.problem) return <div style={box}><Icon name="file" size={22} /></div>;
   return (
-    <div style={{ ...rowStyle, flexWrap: "wrap" }}>
-      <span style={fileName}>{item.file.name}</span>
-      {item.status === "done" && item.assetId ? (
-        <Link href={`/signal/report/${item.assetId}`} style={{ fontSize: 13, fontWeight: 600 }}>
-          View report →
-        </Link>
-      ) : item.status === "error" ? (
-        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ws-warn)" }}>❌ Failed</span>
-      ) : item.status === "analyzing" ? (
-        <span style={stageText}>
-          <Spinner />
-          {stage}
-        </span>
+    <div style={box}>
+      {item.file.type.startsWith("image/") ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a local object URL, not a static asset next/image can optimize
+        <img src={item.url} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
       ) : (
-        <span style={{ ...stageText, color: "var(--ws-ink-45)", textTransform: "capitalize" }}>
-          {item.status === "uploading" && <Spinner />}
-          {item.status}
-        </span>
+        <video src={`${item.url}#t=0.1`} preload="metadata" muted playsInline style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} aria-hidden />
       )}
-      {item.status === "error" && item.error && <p style={{ flexBasis: "100%", margin: 0, fontSize: 13, color: "var(--ws-warn)", lineHeight: 1.4 }}>{item.error}</p>}
+    </div>
+  );
+}
+
+function QueueRow({ item, run, locked, onRemove, onRetry }: { item: Staged; run?: Run; locked: boolean; onRemove: () => void; onRetry: () => void }) {
+  const phases = item.format === "video" ? VIDEO_PHASES : STATIC_PHASES;
+  const phase = usePhase(run?.stage === "analysing", phases);
+  const details = [
+    item.format === "video" ? "Video" : "Static",
+    item.meta ? ratioLabel(item.meta.width, item.meta.height) : null,
+    item.meta ? `${item.meta.width}×${item.meta.height}` : null,
+    item.meta?.duration ? formatClock(item.meta.duration) : null,
+    kb(item.file.size),
+  ].filter(Boolean);
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 0", borderTop: "1px solid var(--ws-hairline)", flexWrap: "wrap" }}>
+      <Thumb item={item} />
+      <div style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
+        <span title={item.file.name} style={{ fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {item.file.name}
+        </span>
+        <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>{item.problem ? "—" : details.join(" · ")}</span>
+        {run?.stage === "error" && run.error && <span style={{ fontSize: 13, color: "var(--ws-error)", lineHeight: 1.4 }}>{run.error}</span>}
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flex: "none" }}>
+        {item.problem ? (
+          <StatusBadge tone="bad">{item.problem}</StatusBadge>
+        ) : !run || run.stage === "queued" ? (
+          <StatusBadge tone="good">Ready</StatusBadge>
+        ) : run.stage === "uploading" ? (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--ws-ink-60)" }}>
+            <Spinner />
+            Uploading
+          </span>
+        ) : run.stage === "analysing" ? (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--ws-ink-60)" }}>
+            <Spinner />
+            {phase}
+          </span>
+        ) : run.stage === "done" ? (
+          <>
+            <StatusBadge tone="good">Completed</StatusBadge>
+            {run.assetId && (
+              <Link href={`/signal/report/${run.assetId}`} style={{ fontSize: 13, fontWeight: 600 }}>
+                View report
+              </Link>
+            )}
+          </>
+        ) : (
+          <>
+            <StatusBadge tone="bad">Failed</StatusBadge>
+            <Button variant="ghost" size="sm" onClick={onRetry}>
+              Retry
+            </Button>
+          </>
+        )}
+        {!locked && (
+          <button type="button" className={s.iconBtn} aria-label={`Remove ${item.file.name}`} onClick={onRemove}>
+            <Icon name="close" />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
 
 type ScorecardSort = "score" | "order";
 
-// A live, sortable leaderboard for a batch upload (2+ files) — replaces the
-// plain queue list once there's more than one item, so scoring 3-5 variants
-// stays one working session instead of upload → wait → view → repeat for
-// each one individually. Rows still in progress just sink to the bottom
-// (no score yet) until they land.
-function Scorecard({ items, sort, onSortChange }: { items: QueueItem[]; sort: ScorecardSort; onSortChange: (sort: ScorecardSort) => void }) {
-  const anyDone = items.some((i) => i.status === "done");
-  const sorted = sort === "score" ? [...items].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : items;
-
+// A live leaderboard for a batch of 2+ files, so scoring several variants stays
+// one working session. Rows still running sink to the bottom until they land.
+function Scorecard({ rows, sort, onSortChange }: { rows: { item: Staged; run: Run }[]; sort: ScorecardSort; onSortChange: (s: ScorecardSort) => void }) {
+  const done = rows.filter((r) => r.run.stage === "done" && typeof r.run.score === "number");
+  if (done.length < 2) return null;
+  const sorted = sort === "score" ? [...done].sort((a, b) => (b.run.score ?? 0) - (a.run.score ?? 0)) : done;
   return (
-    <div style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: 22, overflow: "hidden" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "16px 18px" }}>
+    <Card style={{ padding: 20, gap: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
-          Scorecard
+          Results
         </Mono>
-        {anyDone && (
-          <Segmented
-            label="Sort scorecard"
-            value={sort}
-            onChange={onSortChange}
-            options={[
-              { value: "score", label: "Highest score" },
-              { value: "order", label: "Upload order" },
-            ]}
-          />
-        )}
+        <Segmented label="Sort results" value={sort} onChange={onSortChange} options={[{ value: "score", label: "Highest readiness" }, { value: "order", label: "Upload order" }]} />
       </div>
-      {sorted.map((item, i) => (
-        <ScorecardRow key={item.id} item={item} rank={sort === "score" && item.status === "done" ? i + 1 : undefined} winner={sort === "score" && item.status === "done" && i === 0} />
-      ))}
-    </div>
-  );
-}
-
-function ScorecardRow({ item, rank, winner }: { item: QueueItem; rank?: number; winner?: boolean }) {
-  const isVideo = item.file.type.startsWith("video/");
-  const stage = useCyclingStage(item.status === "analyzing", isVideo ? VIDEO_STAGES : STATIC_STAGES);
-
-  return (
-    <div style={{ ...rowStyle, ...(winner ? { boxShadow: "inset 2px 0 0 var(--ws-accent)", background: "var(--ws-surface-header)" } : null) }}>
-      <span className={cx(s.mono, s.tabular)} style={{ width: 26, height: 26, flex: "none", borderRadius: "50%", background: winner ? "var(--ws-accent)" : "var(--ws-surface-header)", color: winner ? "var(--ws-accent-ink)" : "var(--ws-ink-45)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11 }}>
-        {rank ?? "–"}
-      </span>
-      <span style={fileName}>{item.file.name}</span>
-      {item.status === "done" && item.counts ? (
-        <>
-          <span style={{ display: "inline-flex", gap: 10, fontSize: 13, color: "var(--ws-ink-60)", flex: "none" }}>
-            <span>✅ {item.counts.pass}</span>
-            <span>⚠️ {item.counts.partial}</span>
-            <span style={{ color: item.counts.fail > 0 ? "var(--ws-warn)" : undefined }}>❌ {item.counts.fail}</span>
+      {sorted.map(({ item, run }, i) => (
+        <div key={item.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: "1px solid var(--ws-hairline)", flexWrap: "wrap" }}>
+          <span className={cx(s.mono, s.tabular)} style={{ width: 24, color: "var(--ws-ink-45)" }}>
+            {sort === "score" ? i + 1 : ""}
           </span>
-          <span className={cx(s.disp, s.tabular)} style={{ fontSize: 24, flex: "none" }}>
-            {item.score}
+          <span title={item.file.name} style={{ flex: "1 1 200px", minWidth: 0, fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {item.file.name}
           </span>
-          <Link href={`/signal/report/${item.assetId}`} style={{ fontSize: 13, fontWeight: 600, flex: "none" }}>
-            View →
+          {run.counts && (
+            <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
+              {run.counts.pass} strong · {run.counts.partial} opportunity · {run.counts.fail} weak
+            </span>
+          )}
+          <span className={cx(s.tabular)} style={{ fontSize: 22, fontWeight: 800 }}>
+            {run.score}
+          </span>
+          <Link href={`/signal/report/${run.assetId}`} style={{ fontSize: 13, fontWeight: 600 }}>
+            View report
           </Link>
-        </>
-      ) : item.status === "error" ? (
-        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ws-warn)", flex: "none" }}>❌ Failed</span>
-      ) : item.status === "analyzing" ? (
-        <span style={stageText}>
-          <Spinner />
-          {stage}
-        </span>
-      ) : (
-        <span style={{ ...stageText, color: "var(--ws-ink-45)", textTransform: "capitalize" }}>
-          {item.status === "uploading" && <Spinner />}
-          {item.status}
-        </span>
-      )}
-    </div>
+        </div>
+      ))}
+    </Card>
   );
 }
 
@@ -167,9 +219,12 @@ export async function analyzeOne(
   platforms: Platform[] = ["Meta"],
   // Which client and campaign this belongs to. A revision inherits both from
   // the ad it replaces when these are left out.
-  grouping: { clientId?: string | null; campaign?: string | null; objective?: Objective | null } = {}
+  grouping: { clientId?: string | null; campaign?: string | null; objective?: Objective | null } = {},
+  // Told when the upload finishes and the analysis begins.
+  onStage?: (stage: "uploading" | "analysing") => void
 ): Promise<{ assetId: string; score: number; counts: { pass: number; partial: number; fail: number } }> {
   const format = file.type.startsWith("video/") ? "video" : "static";
+  onStage?.("uploading");
 
   const urlRes = await fetch("/api/signal/upload-url", {
     method: "POST",
@@ -180,11 +235,10 @@ export async function analyzeOne(
   if (!urlRes.ok) throw new Error(urlData.error ?? "Could not start the upload.");
 
   const supabase = createClient();
-  const { error: uploadError } = await supabase.storage
-    .from("signal-assets")
-    .uploadToSignedUrl(urlData.path, urlData.token, file);
+  const { error: uploadError } = await supabase.storage.from("signal-assets").uploadToSignedUrl(urlData.path, urlData.token, file);
   if (uploadError) throw uploadError;
 
+  onStage?.("analysing");
   const analyzeRes = await fetch("/api/signal/analyze", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -200,33 +254,77 @@ const LAST_CLIENT_KEY = "signal:last-client";
 
 export function AnalyzeDropzone({
   workspaceReady,
+  workspaceId,
   clients: initialClients,
   campaigns,
   canCreateClients,
   defaultClientId,
+  remaining,
 }: {
   workspaceReady: boolean;
+  // Keys the remembered settings, so each workspace keeps its own.
+  workspaceId: string | null;
   clients: SignalClient[];
   campaigns: string[];
   canCreateClients: boolean;
   defaultClientId: string | null;
+  // Analyses left this month, or null when there's no limit to show.
+  remaining: number | null;
 }) {
   const router = useRouter();
   const [clients, setClients] = useState<SignalClient[]>(initialClients);
   const [clientId, setClientId] = useState<string | null>(defaultClientId);
-  // The last client used, so a run of uploads for one client doesn't mean
-  // choosing them again each time. Applied after the page loads rather than in
-  // the initial state, so the server-rendered page and the browser agree.
-  useEffect(() => {
-    if (defaultClientId) return;
-    try {
-      const last = window.localStorage.getItem(LAST_CLIENT_KEY);
-      if (last && initialClients.some((c) => c.id === last)) setClientId(last);
-    } catch {
-      // Remembering the choice is a convenience, never required.
-    }
-  }, [defaultClientId, initialClients]);
   const [campaign, setCampaign] = useState("");
+  const [objective, setObjective] = useState<Objective>("general");
+  // Ordered: the first placement picked is the primary one (its score is the
+  // headline number in the library); the rest are scored alongside it from the
+  // same analysis at no extra cost.
+  const [platforms, setPlatforms] = useState<Platform[]>(["Meta"]);
+  const [staged, setStaged] = useState<Staged[]>([]);
+  const [runs, setRuns] = useState<Record<string, Run>>({});
+  const [running, setRunning] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const [scorecardSort, setScorecardSort] = useState<ScorecardSort>("score");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const stagedRef = useRef<Staged[]>([]);
+  stagedRef.current = staged;
+
+  // What this workspace used last time, so recurring work isn't set up again.
+  // Applied after load so the server-rendered page and the browser agree. It is
+  // remembered in this browser, per workspace.
+  const settingsKey = `signal:defaults:${workspaceId ?? "none"}`;
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(settingsKey) ?? "null") as { objective?: unknown; platforms?: unknown } | null;
+      if (saved && isObjective(saved.objective)) setObjective(saved.objective);
+      if (saved && Array.isArray(saved.platforms)) {
+        const valid = saved.platforms.filter((p): p is Platform => typeof p === "string" && p in PLATFORM_LABEL);
+        if (valid.length > 0) setPlatforms(valid);
+      }
+      if (!defaultClientId) {
+        const last = window.localStorage.getItem(LAST_CLIENT_KEY);
+        if (last && initialClients.some((c) => c.id === last)) setClientId(last);
+      }
+    } catch {
+      // Remembering settings is a convenience, never required.
+    }
+  }, [settingsKey, defaultClientId, initialClients]);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(settingsKey, JSON.stringify({ objective, platforms }));
+    } catch {
+      // As above.
+    }
+  }, [settingsKey, objective, platforms]);
+
+  // Free the object URLs when leaving the page.
+  useEffect(
+    () => () => {
+      for (const item of stagedRef.current) URL.revokeObjectURL(item.url);
+    },
+    []
+  );
+
   function chooseClient(id: string | null) {
     setClientId(id);
     try {
@@ -236,124 +334,237 @@ export function AnalyzeDropzone({
       // Remembering the choice is a convenience, never required.
     }
   }
-  const [dragOver, setDragOver] = useState(false);
-  const [queue, setQueue] = useState<QueueItem[]>([]);
-  const [running, setRunning] = useState(false);
-  // Ordered: the first placement picked is the primary one (its score is the
-  // headline number in the library); the rest are scored alongside it from the
-  // same analysis at no extra cost.
-  const [platforms, setPlatforms] = useState<Platform[]>(["Meta"]);
-  const [objective, setObjective] = useState<Objective>("general");
+
   function togglePlatform(p: Platform) {
     setPlatforms((prev) => (prev.includes(p) ? (prev.length > 1 ? prev.filter((x) => x !== p) : prev) : [...prev, p]));
   }
-  const [scorecardSort, setScorecardSort] = useState<ScorecardSort>("score");
-  const inputRef = useRef<HTMLInputElement>(null);
-  const isBatch = queue.length > 1;
 
-  const activeItem = queue.find((q) => q.status === "analyzing") ?? queue.find((q) => q.status === "uploading");
-  const activeIsVideo = activeItem?.file.type.startsWith("video/") ?? true;
-  const headlineStage = useCyclingStage(
-    Boolean(activeItem && activeItem.status === "analyzing"),
-    activeIsVideo ? VIDEO_STAGES : STATIC_STAGES
-  );
-
-  const idle = queue.length === 0;
-  const finished = queue.length > 0 && !running && queue.every((q) => q.status === "done" || q.status === "error");
-
-  async function handleFiles(files: FileList | File[] | null) {
+  async function addFiles(files: FileList | File[] | null) {
     const list = Array.from(files ?? []);
     if (list.length === 0) return;
+    const seen = new Set(stagedRef.current.map((i) => `${i.file.name}:${i.file.size}`));
+    const fresh: Staged[] = [];
+    for (const file of list) {
+      const key = `${file.name}:${file.size}`;
+      // The same file twice in one go would be analysed (and counted) twice.
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const url = URL.createObjectURL(file);
+      const problem = problemFor(file);
+      fresh.push({ id: `${Date.now()}-${fresh.length}-${Math.random().toString(36).slice(2, 7)}`, file, format: file.type.startsWith("video/") ? "video" : "static", url, meta: null, problem });
+    }
+    if (fresh.length === 0) return;
+    setStaged((prev) => [...prev, ...fresh]);
+    // Read each file's dimensions and length so they can be shown and checked.
+    for (const item of fresh) {
+      if (item.problem) continue;
+      const meta = await readMeta(item.file, item.url);
+      setStaged((prev) => prev.map((p) => (p.id === item.id ? { ...p, meta, problem: meta ? null : "Couldn’t read this file." } : p)));
+    }
+  }
 
-    // A single file keeps the old behavior: go straight to its report once
-    // it's done. Multiple files stay on this page as a visible queue —
-    // jumping straight to the last one processed would hide the others.
-    const items: QueueItem[] = list.map((file, i) => ({
-      id: `${Date.now()}-${i}`,
-      file,
-      status: "queued",
-    }));
-    setQueue(items);
+  function remove(id: string) {
+    const item = stagedRef.current.find((i) => i.id === id);
+    if (item) URL.revokeObjectURL(item.url);
+    setStaged((prev) => prev.filter((i) => i.id !== id));
+    setRuns((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  }
+
+  const ready = staged.filter((i) => !i.problem);
+  const toRun = ready.filter((i) => runs[i.id]?.stage !== "done");
+  const overAllowance = remaining !== null && toRun.length > remaining;
+
+  // Shape checks before anything is analysed: a heads-up, never a block.
+  const shapeNotes = useMemo(() => {
+    const notes = new Map<string, Set<string>>();
+    for (const item of ready) {
+      if (!item.meta) continue;
+      const ratio = item.meta.width / item.meta.height;
+      for (const p of platforms) {
+        const accepted = ASPECT_TARGETS[p][item.format === "video" ? "video" : "static"];
+        if (!accepted.some((t) => Math.abs(ratio - t.ratio) < 0.03)) {
+          const label = `${ratioLabel(item.meta.width, item.meta.height)} ${item.format === "video" ? "video" : "static"}`;
+          const set = notes.get(label) ?? new Set<string>();
+          set.add(PLATFORM_LABEL[p]);
+          notes.set(label, set);
+        }
+      }
+    }
+    return [...notes].map(([label, ps]) => `${label} isn’t the recommended shape for ${[...ps].join(", ")}.`);
+  }, [ready, platforms]);
+
+  async function runItems(items: Staged[]) {
     setRunning(true);
-
-    let lastAssetId: string | null = null;
+    let lastDone: string | null = null;
     for (const item of items) {
-      setQueue((prev) => prev.map((q) => (q.id === item.id ? { ...q, status: "uploading" } : q)));
+      setRuns((prev) => ({ ...prev, [item.id]: { stage: "uploading" } }));
       try {
-        setQueue((prev) => prev.map((q) => (q.id === item.id ? { ...q, status: "analyzing" } : q)));
-        const { assetId, score, counts } = await analyzeOne(item.file, undefined, platforms, { clientId, campaign, objective });
-        lastAssetId = assetId;
-        setQueue((prev) => prev.map((q) => (q.id === item.id ? { ...q, status: "done", assetId, score, counts } : q)));
+        const { assetId, score, counts } = await analyzeOne(item.file, undefined, platforms, { clientId, campaign, objective }, (stage) => setRuns((prev) => ({ ...prev, [item.id]: { stage } })));
+        lastDone = assetId;
+        setRuns((prev) => ({ ...prev, [item.id]: { stage: "done", assetId, score, counts } }));
       } catch (err) {
-        setQueue((prev) =>
-          prev.map((q) =>
-            q.id === item.id
-              ? { ...q, status: "error", error: err instanceof Error ? err.message : "Something went wrong." }
-              : q
-          )
-        );
+        setRuns((prev) => ({ ...prev, [item.id]: { stage: "error", error: err instanceof Error ? err.message : "Something went wrong." } }));
       }
     }
     setRunning(false);
-
-    if (items.length === 1 && lastAssetId) {
-      router.push(`/signal/report/${lastAssetId}`);
-    }
+    // A single creative goes straight to its report, as it always has.
+    if (items.length === 1 && staged.length === 1 && lastDone) router.push(`/signal/report/${lastDone}`);
   }
+
+  const started = Object.keys(runs).length > 0;
+  const doneCount = ready.filter((i) => runs[i.id]?.stage === "done").length;
+  const failedCount = ready.filter((i) => runs[i.id]?.stage === "error").length;
+  const finished = started && !running && toRun.length === 0;
+  const rows = staged.map((item) => ({ item, run: runs[item.id] ?? ({ stage: "queued" } as Run) }));
 
   function handleDrop(e: DragEvent<HTMLDivElement>) {
     e.preventDefault();
     setDragOver(false);
-    handleFiles(e.dataTransfer.files);
+    void addFiles(e.dataTransfer.files);
   }
 
-  function reset() {
-    setQueue([]);
-  }
-
-  const doneCount = queue.filter((q) => q.status === "done" || q.status === "error").length;
+  const labelled = (label: string, hint: string | null, control: React.ReactNode) => (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <span style={{ fontSize: 14, fontWeight: 600 }}>{label}</span>
+      {control}
+      {hint && <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.4 }}>{hint}</span>}
+    </div>
+  );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-      {idle && workspaceReady && (
-        <ClientPicker
-          clients={clients}
-          onClientsChange={setClients}
-          clientId={clientId}
-          onClientId={chooseClient}
-          campaign={campaign}
-          onCampaign={setCampaign}
-          campaigns={campaigns}
-          canCreate={canCreateClients}
-        />
-      )}
-
-      {idle && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <label htmlFor="objective" style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>
-            What is this campaign for? <span style={{ color: "var(--ws-ink-45)" }}>Optional. It changes what counts most, never the technical checks.</span>
-          </label>
-          <select id="objective" className={s.input} value={objective} onChange={(e) => setObjective(e.target.value as Objective)} style={{ maxWidth: 320 }}>
-            {OBJECTIVES.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>{OBJECTIVES.find((o) => o.id === objective)?.blurb}</span>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
+      {/* Left: the creative */}
+      <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={handleDrop}
+          style={{
+            border: `1.5px dashed ${dragOver ? "var(--ws-accent)" : "var(--ws-hairline-strong)"}`,
+            borderRadius: "var(--ws-radius)",
+            padding: staged.length === 0 ? "56px 28px" : "22px 28px",
+            display: "flex",
+            flexDirection: staged.length === 0 ? "column" : "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: staged.length === 0 ? 12 : 16,
+            textAlign: "center",
+            background: dragOver ? "var(--ws-surface-header)" : "var(--ws-surface)",
+            transition: "background-color 0.15s ease, border-color 0.15s ease",
+          }}
+        >
+          <input ref={inputRef} type="file" multiple accept="video/*,image/*" style={{ display: "none" }} onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
+          <span style={{ width: 44, height: 44, borderRadius: "var(--ws-radius-sm)", background: "var(--ws-surface-header)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--ws-ink-60)" }}>
+            <Icon name="upload" size={20} />
+          </span>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: staged.length === 0 ? "center" : "flex-start" }}>
+            <span style={{ fontSize: staged.length === 0 ? 18 : 15, fontWeight: 700 }}>{staged.length === 0 ? "Drop creative here" : "Add more creative"}</span>
+            <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>Videos and images, one or many · up to 500 MB each</span>
+          </div>
+          <Button variant={staged.length === 0 ? "primary" : "ghost"} onClick={() => inputRef.current?.click()} disabled={running}>
+            Choose files
+          </Button>
         </div>
-      )}
 
-      {idle && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>Where will this run? Pick every placement — each one is scored against its own rules.</span>
-          <div role="group" aria-label="Where will this run?" style={{ display: "flex", flexWrap: "wrap", gap: 18 }}>
-            {PLATFORM_GROUPS.map((group) => (
-              <div key={group.name} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <Mono className={s.cardLabel} style={{ fontSize: 9 }}>
-                  {group.name}
-                </Mono>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {staged.length > 0 && (
+          <Card style={{ padding: "8px 20px 12px", gap: 0 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0" }}>
+              <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
+                {staged.length} file{staged.length === 1 ? "" : "s"}
+                {staged.some((i) => i.problem) ? ` · ${staged.filter((i) => i.problem).length} can’t be analysed` : ""}
+              </Mono>
+              {running && (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--ws-ink-60)" }}>
+                  <Spinner /> {doneCount + failedCount} of {ready.length} processed
+                </span>
+              )}
+            </div>
+            {rows.map(({ item, run }) => (
+              <QueueRow key={item.id} item={item} run={run} locked={running || run.stage === "done"} onRemove={() => remove(item.id)} onRetry={() => void runItems([item])} />
+            ))}
+          </Card>
+        )}
+
+        <Scorecard rows={rows} sort={scorecardSort} onSortChange={setScorecardSort} />
+
+        {finished && (
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <Button variant="ghost" onClick={() => { for (const i of staged) URL.revokeObjectURL(i.url); setStaged([]); setRuns({}); }}>
+              Analyse more
+            </Button>
+            <Button variant="primary" href="/signal">
+              Go to library
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Right: how to analyse it */}
+      <div style={{ flex: "1 1 360px", maxWidth: 520, minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+        <Card style={{ padding: 22, gap: 12 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline", flexWrap: "wrap" }}>
+            <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>
+              {toRun.length === 0 ? "Nothing to analyse yet" : `${toRun.length} creative${toRun.length === 1 ? "" : "s"} · ${platforms.length} placement${platforms.length === 1 ? "" : "s"}`}
+            </span>
+            {toRun.length > 0 && (
+              <Tag>
+                Uses {toRun.length} analysis credit{toRun.length === 1 ? "" : "s"}
+              </Tag>
+            )}
+          </div>
+          <Button variant="primary" icon="upload" disabled={toRun.length === 0 || running || overAllowance || staged.some((i) => !i.problem && !i.meta)} onClick={() => void runItems(toRun)}>
+            {running ? "Analysing…" : failedCount > 0 && toRun.length === failedCount ? "Retry failed" : "Analyse creative"}
+          </Button>
+          {overAllowance && remaining !== null && (
+            <span style={{ fontSize: 13, color: "var(--ws-error)", lineHeight: 1.4 }}>
+              This would use {toRun.length} credits but only {remaining} {remaining === 1 ? "is" : "are"} left this month. Remove some files, or contact us to raise the limit.
+            </span>
+          )}
+          <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
+            One credit per creative, however many placements. Re-analysing a file you&rsquo;ve already analysed is free, and failed analyses aren&rsquo;t counted.
+          </span>
+        </Card>
+        <Card style={{ padding: 22, gap: 20 }}>
+          <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
+            Analysis settings
+          </Mono>
+          {workspaceReady && (
+            <ClientPicker clients={clients} onClientsChange={setClients} clientId={clientId} onClientId={chooseClient} campaign={campaign} onCampaign={setCampaign} campaigns={campaigns} canCreate={canCreateClients} disabled={running} />
+          )}
+          {labelled(
+            "Campaign objective",
+            OBJECTIVES.find((o) => o.id === objective)?.blurb ?? null,
+            <select className={s.input} value={objective} onChange={(e) => setObjective(e.target.value as Objective)} aria-label="Campaign objective" disabled={running}>
+              {OBJECTIVES.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          )}
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <span style={{ fontSize: 14, fontWeight: 600 }}>Placements</span>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label="Placement presets">
+              {PRESETS.map((p) => {
+                const on = p.platforms.length === platforms.length && p.platforms.every((x) => platforms.includes(x));
+                return (
+                  <button key={p.id} type="button" aria-pressed={on} disabled={running} onClick={() => setPlatforms(p.platforms)} className={cx(s.mono, s.chip, s.chipButton, on ? s.chipPaper : s.chipOutline)} style={{ textTransform: "none", letterSpacing: 0 }}>
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div role="group" aria-label="Placements" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {PLATFORM_GROUPS.map((group) => (
+                <div key={group.name} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <span style={{ width: 76, fontSize: 13, color: "var(--ws-ink-60)" }}>{group.targets.length > 1 ? group.name : ""}</span>
                   {group.targets.map((p) => {
                     const on = platforms.includes(p);
                     const isPrimary = platforms[0] === p;
@@ -363,139 +574,33 @@ export function AnalyzeDropzone({
                         type="button"
                         role="checkbox"
                         aria-checked={on}
+                        disabled={running}
                         onClick={() => togglePlatform(p)}
-                        title={isPrimary && platforms.length > 1 ? "Primary — its score is the headline number" : PLATFORM_LABEL[p]}
-                        style={{
-                          padding: "8px 14px",
-                          borderRadius: 999,
-                          border: `1px solid ${on ? "var(--ws-accent)" : "var(--ws-hairline-strong)"}`,
-                          background: on ? "var(--ws-accent)" : "var(--ws-surface)",
-                          color: on ? "var(--ws-accent-ink)" : "var(--ws-ink)",
-                          font: "inherit",
-                          fontSize: 13,
-                          fontWeight: 600,
-                          cursor: "pointer",
-                        }}
+                        title={isPrimary && platforms.length > 1 ? "Primary: its score is the headline number" : PLATFORM_LABEL[p]}
+                        style={{ padding: "7px 13px", borderRadius: 999, border: `1px solid ${on ? "var(--ws-accent)" : "var(--ws-hairline-strong)"}`, background: on ? "var(--ws-accent)" : "var(--ws-surface)", color: on ? "var(--ws-accent-ink)" : "var(--ws-ink)", font: "inherit", fontSize: 13, fontWeight: 600, cursor: running ? "default" : "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}
                       >
-                        {CHIP_LABEL[p] ?? PLATFORM_LABEL[p]}
-                        {isPrimary && platforms.length > 1 ? " ·1" : ""}
+                        {on && <Icon name="check" size={13} />}
+                        {CHIP_LABEL[p] ?? (group.targets.length === 1 ? group.name : PLATFORM_LABEL[p].replace(/^YouTube /, ""))}
+                        {isPrimary && platforms.length > 1 ? " · primary" : ""}
                       </button>
                     );
                   })}
                 </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragOver(true);
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={handleDrop}
-        style={{
-          border: `1.5px dashed ${dragOver ? "var(--ws-accent)" : "var(--ws-hairline-strong)"}`,
-          borderRadius: 28,
-          padding: idle ? "64px 32px" : "44px 32px",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: 16,
-          textAlign: "center",
-          background: dragOver ? "var(--ws-surface-header)" : "var(--ws-surface)",
-          transition: "background-color 0.15s ease, border-color 0.15s ease",
-        }}
-      >
-        <input ref={inputRef} type="file" multiple accept="video/*,image/*" style={{ display: "none" }} onChange={(e) => handleFiles(e.target.files)} />
-
-        {idle && (
-          <>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }} aria-hidden="true">
-              {[
-                { w: 64, h: 110, e: "🎬" },
-                { w: 88, h: 88, e: "🖼️" },
-                { w: 64, h: 110, e: "🎞️" },
-              ].map((t) => (
-                <div key={t.e} style={{ width: t.w, height: t.h, flex: "none", borderRadius: 16, background: "radial-gradient(120% 80% at 30% 20%, #34322c 0%, #1a1917 55%, #0f0f0e 100%)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <span className={s.emo} style={{ fontSize: 28 }}>
-                    {t.e}
-                  </span>
-                </div>
               ))}
             </div>
-            <span className={s.disp} style={{ fontSize: 28, marginTop: 8 }}>
-              Drop assets to analyse
-            </span>
-            <span style={{ fontSize: 15, color: "var(--ws-ink-60)" }}>Static or video, one or many · up to 500 MB each</span>
-            <Button variant="primary" icon="upload" onClick={() => inputRef.current?.click()}>
-              Choose files
-            </Button>
-          </>
-        )}
-
-        {!idle && (
-          <>
-            <Mono style={{ fontSize: 11, color: "var(--ws-accent)", display: "inline-flex", alignItems: "center", gap: 8 }}>
-              {running && <Spinner size={12} />}
-              {running ? "Processing" : "Done"} · {doneCount}/{queue.length}
-            </Mono>
-            <span style={{ fontSize: 15, color: "var(--ws-ink-60)" }}>
-              {running
-                ? activeItem
-                  ? headlineStage
-                  : "Starting the next file…"
-                : queue.some((q) => q.status === "error")
-                  ? `${queue.filter((q) => q.status === "error").length} of ${queue.length} failed — see below.`
-                  : "All files processed."}
-            </span>
-            <div className={running ? "ws-progress-indeterminate" : undefined} style={{ height: 4, width: "100%", maxWidth: 420, borderRadius: 2, background: "var(--ws-hairline)", overflow: "hidden" }}>
-              {!running && <div style={{ height: "100%", borderRadius: 2, width: `${(doneCount / queue.length) * 100}%`, background: "var(--ws-accent)" }} />}
-            </div>
-          </>
-        )}
-      </div>
-
-      {isBatch ? (
-        <Scorecard items={queue} sort={scorecardSort} onSortChange={setScorecardSort} />
-      ) : (
-        queue.length > 0 && (
-          <div style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: 22, overflow: "hidden" }}>
-            {queue.map((item) => (
-              <QueueRow key={item.id} item={item} />
-            ))}
+            <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.4 }}>Each placement is assessed against its own requirements and guidance, from the same analysis.</span>
+            {shapeNotes.length > 0 && (
+              <div role="note" style={{ display: "flex", gap: 10, padding: "10px 12px", borderRadius: "var(--ws-radius-sm)", background: "var(--ws-amber-tint)", color: "var(--ws-ink)", fontSize: 13, lineHeight: 1.45 }}>
+                <Icon name="alert" size={16} style={{ color: "var(--ws-amber)", marginTop: 2 }} />
+                <span>
+                  {shapeNotes.join(" ")} They&rsquo;ll still be analysed, and the report will say how that affects the result.
+                </span>
+              </div>
+            )}
           </div>
-        )
-      )}
+        </Card>
 
-      {finished && (
-        <div style={{ display: "flex", justifyContent: "center", gap: 10 }}>
-          <Button variant="ghost" onClick={reset}>
-            {queue.some((q) => q.status === "error") ? "Try again" : "Analyse more"}
-          </Button>
-          <Button variant="primary" href="/signal">
-            Go to Library
-          </Button>
-        </div>
-      )}
-
-      {idle && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 20 }}>
-          {[
-            ["01", "Format detected", "Video or static, and its aspect ratio — the right criteria set is applied automatically."],
-            ["02", "Scored tier by tier", "Structural checks first, then contextual ones, each with a timestamp where it applies."],
-            ["03", "Benchmarked", "Placed against everything you’ve analysed in that format, so the number means something."],
-          ].map(([n, title, body], i) => (
-            <div key={n} style={{ flex: "1 1 220px", display: "flex", flexDirection: "column", gap: 8, paddingTop: 16, borderTop: `2px solid ${i === 0 ? "var(--ws-accent)" : "var(--ws-hairline-strong)"}` }}>
-              <Mono style={{ fontSize: 10, color: i === 0 ? "var(--ws-accent)" : "var(--ws-ink-45)" }}>{n}</Mono>
-              <span style={{ fontSize: 15, fontWeight: 700 }}>{title}</span>
-              <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>{body}</span>
-            </div>
-          ))}
-        </div>
-      )}
+      </div>
     </div>
   );
 }

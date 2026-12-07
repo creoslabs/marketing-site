@@ -76,7 +76,7 @@ export default async function ProgressPage() {
             const uniqueRetry = [...new Map(retryHandles.map((h) => [h.id, h])).values()];
             return (
               <DismissableGroup key={group.key} signature={signature}>
-                <div style={{ background: "var(--ws-warn-tint)", border: "1px solid var(--ws-warn-tint-border)", borderRadius: 22, padding: 26, display: "flex", flexDirection: "column", gap: 18 }}>
+                <div style={{ background: "var(--ws-warn-tint)", border: "1px solid var(--ws-warn-tint-border)", borderRadius: "var(--ws-radius)", padding: 26, display: "flex", flexDirection: "column", gap: 18 }}>
                   <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 16 }}>
                     <span className={s.emo} style={{ fontSize: 26 }} aria-hidden="true">
                       ⚠️
@@ -117,7 +117,7 @@ export default async function ProgressPage() {
                   </div>
                   <details style={{ borderTop: "1px solid var(--ws-warn-tint-border)", paddingTop: 14 }}>
                     <summary style={{ cursor: "pointer", fontSize: 13, color: "var(--ws-ink-45)" }}>Show raw error</summary>
-                    <pre style={{ margin: "12px 0 0", padding: 14, background: "var(--ws-ground)", borderRadius: 12, fontSize: 12, color: "var(--ws-ink-60)", whiteSpace: "pre-wrap", overflowX: "auto" }}>{group.raw}</pre>
+                    <pre style={{ margin: "12px 0 0", padding: 14, background: "var(--ws-ground)", borderRadius: "var(--ws-radius-sm)", fontSize: 12, color: "var(--ws-ink-60)", whiteSpace: "pre-wrap", overflowX: "auto" }}>{group.raw}</pre>
                   </details>
                 </div>
               </DismissableGroup>
@@ -127,7 +127,7 @@ export default async function ProgressPage() {
           {groups.length === 0 && running.length === 0 && queued.length === 0 && (
             <Card>
               <CardHead label="Status" />
-              <div style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--ws-surface-header)", borderRadius: 14, padding: 16 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--ws-surface-header)", borderRadius: "var(--ws-radius)", padding: 16 }}>
                 <span className={s.emo} style={{ fontSize: 18 }} aria-hidden="true">
                   ✅
                 </span>
@@ -161,7 +161,7 @@ export default async function ProgressPage() {
           <Card style={{ padding: 22 }}>
             <CardHead label="Running" />
             {running.length === 0 ? (
-              <div style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--ws-surface-header)", borderRadius: 14, padding: 16 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--ws-surface-header)", borderRadius: "var(--ws-radius)", padding: 16 }}>
                 <span className={s.emo} style={{ fontSize: 18 }} aria-hidden="true">
                   {paused ? "⏸️" : "💤"}
                 </span>
@@ -188,7 +188,7 @@ export default async function ProgressPage() {
           <Card style={{ padding: 22 }}>
             <CardHead label="Finished recently" />
             {finishedToday.length === 0 ? (
-              <div style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--ws-surface-header)", borderRadius: 14, padding: 16 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--ws-surface-header)", borderRadius: "var(--ws-radius)", padding: 16 }}>
                 <span className={s.emo} style={{ fontSize: 18 }} aria-hidden="true">
                   🕒
                 </span>

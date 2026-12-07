@@ -86,7 +86,7 @@ export function RepurposeButton({ postId, ready }: { postId: string; ready: bool
 
   function handleOpen() {
     if (!ready) {
-      toast("Analyze this post first — repurposing borrows its hook and beat structure.");
+      toast("Analyse this post first — repurposing borrows its hook and beat structure.");
       return;
     }
     setOpen(true);
@@ -160,7 +160,7 @@ export function AnalyzePostButton({ postId, status }: { postId: string; status: 
       toast("Transcript and structure are ready.", "success");
       router.refresh();
     } else {
-      toast(data?.error ?? "Couldn't analyze this post.", "error");
+      toast(data?.error ?? "Couldn't analyse this post.", "error");
       router.refresh();
     }
   }
@@ -170,7 +170,7 @@ export function AnalyzePostButton({ postId, status }: { postId: string; status: 
   const busy = pending || status === "analyzing";
   return (
     <Button variant="primary" onClick={handleAnalyze} disabled={busy}>
-      {busy ? "Transcribing & analyzing…" : status === "failed" ? "Retry analysis" : "Transcribe & analyze"}
+      {busy ? "Transcribing & analysing…" : status === "failed" ? "Retry analysis" : "Transcribe & analyse"}
     </Button>
   );
 }

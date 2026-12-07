@@ -62,7 +62,7 @@ export function OnboardingChecklist({
   const steps: Step[] = [
     { label: "Track a creator", description: "Add someone by handle to start scoring their posts.", done: hasCreator },
     { label: "Pull their posts", description: "Fetch their recent history to compute a real median.", done: hasPost },
-    { label: "Analyze your first outlier", description: "Transcribe and break down the structure of your best pull.", done: hasAnalyzed },
+    { label: "Analyse your first outlier", description: "Transcribe and break down the structure of your best pull.", done: hasAnalyzed },
   ];
 
   const currentIndex = steps.findIndex((st) => !st.done);

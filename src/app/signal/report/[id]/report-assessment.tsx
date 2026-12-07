@@ -14,17 +14,14 @@ import {
   type TechnicalResult,
   type TechnicalStatus,
 } from "../../methodology";
-import { Card, Chip, Mono, appStyles as s } from "@/components/app/ui";
+import { Card, Chip, Mono, StatusBadge, appStyles as s, type StatusTone } from "@/components/app/ui";
 import { PRACTICES_READ_ON, practicesFor } from "../../practices";
 import { categoryLabel, displayName, technicalSummary, STRAT_WORD, TECH_WORD } from "../../presentation";
 
-type ChipTone = "soft" | "fail" | "outline" | "paper";
 
-const TECH_TONE: Record<TechnicalStatus, ChipTone> = { pass: "soft", fail: "fail", na: "outline", unverified: "outline" };
-const STRAT_TONE: Record<StrategicStatus, ChipTone> = { strong: "soft", opportunity: "outline", weak: "fail", na: "outline", unverified: "outline" };
+const TECH_TONE: Record<TechnicalStatus, StatusTone> = { pass: "good", fail: "bad", na: "neutral", unverified: "neutral" };
+const STRAT_TONE: Record<StrategicStatus, StatusTone> = { strong: "good", opportunity: "amber", weak: "bad", na: "neutral", unverified: "neutral" };
 
-const TECH_MARK: Record<TechnicalStatus, string> = { pass: "✓", fail: "✕", na: "–", unverified: "?" };
-const STRAT_MARK: Record<StrategicStatus, string> = { strong: "✓", opportunity: "△", weak: "✕", na: "–", unverified: "?" };
 
 const muted = { fontSize: 13, color: "var(--ws-ink-45)", lineHeight: 1.45 } as const;
 
@@ -123,7 +120,7 @@ function SummaryList({ title, items, empty }: { title: string; items: { name: st
 // publishes. Only a requirement confirmed on an official page can fail.
 export function TechnicalSection({ results, platform }: { results: TechnicalResult[]; platform: keyof typeof PLATFORM_LABEL }) {
   return (
-    <details open style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: 20, padding: "18px 22px" }}>
+    <details open style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "18px 22px" }}>
       <summary style={{ cursor: "pointer", listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
         <Mono style={{ fontSize: 11 }}>Technical requirements · {PLATFORM_LABEL[platform]}</Mono>
         <span style={muted}>{technicalSummary({ technical: results } as never).text}</span>
@@ -132,9 +129,6 @@ export function TechnicalSection({ results, platform }: { results: TechnicalResu
       <div style={{ marginTop: 6 }}>
         {results.map((r) => (
           <div key={r.name} style={{ display: "flex", gap: 14, padding: "13px 0", borderTop: "1px solid var(--ws-hairline)" }}>
-            <span style={{ fontSize: 15, width: 18, textAlign: "center" }} aria-hidden="true">
-              {TECH_MARK[r.status]}
-            </span>
             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
               <span style={{ fontSize: 14, fontWeight: 600 }}>{displayName(r.name)}</span>
               <span style={muted}>{r.evidence}</span>
@@ -153,7 +147,7 @@ export function TechnicalSection({ results, platform }: { results: TechnicalResu
                 </span>
               )}
             </div>
-            <Chip variant={TECH_TONE[r.status]}>{TECH_WORD[r.status]}</Chip>
+            <StatusBadge tone={TECH_TONE[r.status]} unverified={r.status === "unverified"}>{TECH_WORD[r.status]}</StatusBadge>
           </div>
         ))}
       </div>
@@ -169,7 +163,7 @@ export function StrategicSection({ results }: { results: StrategicResult[] }) {
   const strong = results.filter((r) => r.status === "strong").length;
   const groups = CATEGORIES.map((category) => ({ category, items: results.filter((r) => r.category === category) })).filter((g) => g.items.length > 0);
   return (
-    <div style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: 20, padding: "18px 22px" }}>
+    <div style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "18px 22px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
         <Mono style={{ fontSize: 11 }}>Strategic best practices</Mono>
         <span style={muted}>
@@ -189,14 +183,11 @@ export function StrategicSection({ results }: { results: StrategicResult[] }) {
               <details key={r.name} style={{ padding: "8px 0 4px" }}>
                 <summary style={{ cursor: "pointer", listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
                   <span style={{ fontSize: 14, fontWeight: 600 }}>
-                    <span aria-hidden="true" style={{ marginRight: 8 }}>
-                      {STRAT_MARK[r.status]}
-                    </span>
                     {displayName(r.name)}
                   </span>
-                  <Chip variant={STRAT_TONE[r.status]}>{STRAT_WORD[r.status]}</Chip>
+                  <StatusBadge tone={STRAT_TONE[r.status]} unverified={r.status === "unverified"}>{STRAT_WORD[r.status]}</StatusBadge>
                 </summary>
-                <div style={{ display: "flex", flexDirection: "column", gap: 3, padding: "6px 0 4px 22px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 3, padding: "6px 0 4px 0" }}>
                   <span style={muted}>{r.evidence}</span>
                   <span style={{ ...muted, fontSize: 12 }}>{PROVENANCE_LABEL[r.source]}</span>
                 </div>
@@ -290,7 +281,7 @@ export function PracticesSection({ platform, format }: { platform: keyof typeof 
     </div>
   );
   return (
-    <details style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: 20, padding: "18px 22px" }}>
+    <details style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "18px 22px" }}>
       <summary style={{ cursor: "pointer", listStyle: "none", display: "flex", justifyContent: "space-between", gap: 12 }}>
         <Mono style={{ fontSize: 11 }}>Best practices · {PLATFORM_LABEL[platform]}</Mono>
         <span style={muted}>{official.length} from the platform</span>

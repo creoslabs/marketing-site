@@ -359,6 +359,24 @@ button:hover .cta-arrow {
   --ws-white: #ffffff;
   --ws-grey: #8c8a84;
 
+  /* Corner radii. One for every surface (cards, panels, dialogs, menus,
+     thumbnails), a smaller one for elements nested inside them. Buttons, badges
+     and avatars are fully round and don't use these. */
+  --ws-radius: 16px;
+  --ws-radius-sm: 8px;
+
+  /* Semantic status colours, used with an icon and a word (never colour alone).
+     Strong: green. Opportunity: amber. Weak or confirmed issue: red.
+     Not applicable or unverified: neutral grey. */
+  --ws-success: #7fcf9b;
+  --ws-success-tint: #14231a;
+  --ws-amber: #f0b44c;
+  --ws-amber-tint: #261d0d;
+  --ws-error: #f08a7c;
+  --ws-error-tint: #2a1512;
+  --ws-neutral: #a8a59d;
+  --ws-neutral-tint: #1f1e1b;
+
   /* Per-product marks are retired in the new header (text switcher only);
      these remain for any leftover glyph usage. */
   --outlier-accent: #ffd60a;
@@ -407,7 +425,7 @@ button:hover .cta-arrow {
   gap: 1px;
   background: var(--ws-hairline);
   border: 1px solid var(--ws-hairline);
-  border-radius: 18px;
+  border-radius: var(--ws-radius);
   overflow: hidden;
 }
 
@@ -440,7 +458,7 @@ button:hover .cta-arrow {
 .ws .ws-card {
   background: var(--ws-surface);
   border: 1px solid var(--ws-hairline);
-  border-radius: 22px;
+  border-radius: var(--ws-radius);
 }
 
 .ws .ws-btn-primary {
@@ -500,7 +518,7 @@ button:hover .cta-arrow {
   top: 26px;
   width: 176px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--ws-radius-sm);
   background: var(--ws-surface);
   border: 1px solid var(--ws-hairline);
   font-size: 11px;

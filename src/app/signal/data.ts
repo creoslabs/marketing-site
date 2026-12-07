@@ -150,6 +150,8 @@ export type Asset = {
   objective?: import("./methodology").Objective | null;
   // The scoring methodology this asset's score came from.
   methodologyVersion?: string;
+  // The asset this one revises, when it is a revision.
+  revisionOf?: string | null;
   issuePill?: string;
   criteria: Criterion[];
   assetUrl?: string | null;

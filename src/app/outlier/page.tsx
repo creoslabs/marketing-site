@@ -56,7 +56,7 @@ function nextStepTip({
     return {
       id: "tip-try-repurpose",
       label: "Tip",
-      text: "You've analyzed a post — turn its hook into an original script for your own content.",
+      text: "You've analysed a post — turn its hook into an original script for your own content.",
       href: "/outlier/feed",
       cta: "Find a post to repurpose",
     };
@@ -254,7 +254,7 @@ export default async function OutlierHomePage() {
                 ))}
               </div>
             ) : (
-              <div style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--ws-surface-header)", borderRadius: 14, padding: 16 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--ws-surface-header)", borderRadius: "var(--ws-radius)", padding: 16 }}>
                 <span className={s.emo} style={{ fontSize: 20 }} aria-hidden="true">
                   {paused ? "⏸️" : "💤"}
                 </span>

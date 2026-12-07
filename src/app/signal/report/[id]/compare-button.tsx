@@ -86,7 +86,7 @@ export function CompareButton({ assetId, format }: { assetId: string; format: Fo
                           width: 18,
                           height: 18,
                           flex: "none",
-                          borderRadius: 6,
+                          borderRadius: "var(--ws-radius-sm)",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",

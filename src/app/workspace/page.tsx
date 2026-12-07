@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getCreators, getTopPosts, getJobs } from "@/app/outlier/live-data";
 import { pullsPaused } from "@/app/outlier/pull-errors";
 import { getLibrary, percentileWithin } from "@/app/signal/live-data";
+import { assetShapeLabel } from "@/app/signal/presentation";
 import { serverProductHref, serverDashboardHref } from "@/lib/product-links";
 import { getUser, getDisplayName } from "@/lib/supabase/data";
 import { Alert, AppMain, Button, Card, CardHead, Chip, Mono, PageHeader, appStyles as s } from "@/components/app/ui";
@@ -20,7 +21,6 @@ export const metadata: Metadata = {
 };
 
 const PLATFORM_LABEL: Record<string, string> = { IG: "Instagram", TT: "TikTok", YT: "YouTube" };
-const FORMAT_LABEL: Record<string, string> = { video: "9:16 video", static: "1:1 static" };
 
 function formatCompact(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
@@ -140,7 +140,7 @@ export default async function OverviewPage() {
                     </span>
                   </div>
                 </div>
-                <Suspense fallback={<Skeleton style={{ height: 112, borderRadius: 14 }} />}>
+                <Suspense fallback={<Skeleton style={{ height: 112, borderRadius: "var(--ws-radius)" }} />}>
                   <CreatorRecentBars creatorId={headlinePost.creatorId} />
                 </Suspense>
               </>
@@ -176,7 +176,7 @@ export default async function OverviewPage() {
               <>
                 <div style={{ display: "flex", gap: 20, alignItems: "center" }}>
                   <div style={{ width: 120, flex: "none" }}>
-                    <MediaTile src={latestAsset.assetUrl} platform={latestAsset.format === "video" ? "9:16" : "1:1"} height={200} emoji="🎬" />
+                    <MediaTile src={latestAsset.assetUrl} platform={assetShapeLabel(latestAsset)} height={200} emoji="🎬" />
                   </div>
                   <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
                     <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
@@ -190,11 +190,11 @@ export default async function OverviewPage() {
                     </div>
                     <span style={{ fontSize: 15, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{latestAsset.filename}</span>
                     <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>
-                      Scored against {FORMAT_LABEL[latestAsset.format] ?? latestAsset.format} criteria, before launch.
+                      Assessed against the criteria for its selected placements.
                     </span>
                   </div>
                 </div>
-                <Suspense fallback={<Skeleton style={{ height: 96, borderRadius: 14 }} />}>
+                <Suspense fallback={<Skeleton style={{ height: 96, borderRadius: "var(--ws-radius)" }} />}>
                   <LatestAssetDetails assetId={latestAsset.id} />
                 </Suspense>
               </>

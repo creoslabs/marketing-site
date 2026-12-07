@@ -5,18 +5,22 @@ import { getActiveOrg } from "@/lib/signal/org";
 import { can } from "@/lib/signal/roles";
 import { getCampaigns, getClients } from "../live-data";
 import { getAllowance } from "@/lib/signal/usage";
+import { getClientScope } from "@/lib/signal/scope";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { UsageMeter } from "@/components/app/usage-meter";
 
 export const metadata: Metadata = {
-  title: "Analyze — Signal",
+  title: "Analyse creative — Signal",
   robots: { index: false, follow: false },
 };
 
 export default async function AnalyzePage(props: PageProps<"/signal/analyze">) {
   const { client: clientParam } = await props.searchParams;
   const [org, clients, campaigns] = await Promise.all([getActiveOrg(), getClients(), getCampaigns()]);
-  const requestedClient = typeof clientParam === "string" ? clientParam : null;
+  const scope = await getClientScope(clientParam);
+  // A client chosen in the header, or in the address, is where uploads go by default.
+  const requestedClient = scope.clientId ?? null;
+  const scopeName = clients.find((c) => c.id === scope.clientId)?.name ?? (scope.key === "none" ? "No client" : null);
   // Read failures (say, before the latest migration) just hide the meter.
   const allowance = org ? await getAllowance(createAdminClient(), org.org.id).catch(() => null) : null;
 
@@ -27,16 +31,21 @@ export default async function AnalyzePage(props: PageProps<"/signal/analyze">) {
 
   return (
     <AppMain>
-      <div style={{ maxWidth: 860, width: "100%", margin: "0 auto", display: "flex", flexDirection: "column", gap: 28 }}>
-        <PageHeader eyebrow="01 / Analyse" line1="Analyse new creative." sub="Format is detected on upload — the right criteria set is applied automatically." />
+      <div style={{ maxWidth: 1180, width: "100%", margin: "0 auto", display: "flex", flexDirection: "column", gap: 22 }}>
+        <PageHeader
+          line1="Analyse creative"
+          sub={[org?.org.name, scopeName, "The format is detected from the file, and each placement is assessed against its own requirements."].filter(Boolean).join(" · ")}
+        />
         {allowance && (
-          <Card style={{ padding: 18 }}>
+          <div style={{ maxWidth: 420 }}>
             <UsageMeter allowance={allowance} compact />
-          </Card>
+          </div>
         )}
         {canUpload && allowance?.state !== "exhausted" ? (
           <AnalyzeDropzone
             workspaceReady={Boolean(org)}
+            workspaceId={org?.org.id ?? null}
+            remaining={allowance ? allowance.remaining : null}
             clients={clients}
             campaigns={campaigns}
             canCreateClients={canCreateClients}

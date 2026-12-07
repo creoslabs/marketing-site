@@ -49,8 +49,8 @@ export default async function TrendsPage() {
                         {p.postCount} post{p.postCount === 1 ? "" : "s"} · {p.creatorCount} creators
                       </span>
                     </div>
-                    <div style={{ flex: 1, minWidth: 120, height: 12, borderRadius: 6, background: "var(--ws-surface-header)" }} aria-hidden="true">
-                      <div style={{ width: `${Math.min(100, (p.avgScore / maxScore) * 100)}%`, height: 12, borderRadius: 6, background: i === 0 ? "var(--ws-accent)" : "var(--ws-grey)" }} />
+                    <div style={{ flex: 1, minWidth: 120, height: 12, borderRadius: "var(--ws-radius-sm)", background: "var(--ws-surface-header)" }} aria-hidden="true">
+                      <div style={{ width: `${Math.min(100, (p.avgScore / maxScore) * 100)}%`, height: 12, borderRadius: "var(--ws-radius-sm)", background: i === 0 ? "var(--ws-accent)" : "var(--ws-grey)" }} />
                     </div>
                     <span className={s.disp} style={{ width: 90, textAlign: "right", fontSize: 26, color: i === 0 ? "var(--ws-accent)" : undefined }}>
                       {formatScore(p.avgScore)}
@@ -59,7 +59,7 @@ export default async function TrendsPage() {
                 ))}
               </div>
             ) : (
-              <div style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--ws-surface-header)", borderRadius: 14, padding: "14px 16px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--ws-surface-header)", borderRadius: "var(--ws-radius)", padding: "14px 16px" }}>
                 <span className={s.emo} style={{ fontSize: 18 }} aria-hidden="true">
                   🌱
                 </span>
@@ -73,7 +73,7 @@ export default async function TrendsPage() {
 
         {top && (
           <div style={{ flex: "1 1 340px", minWidth: 0 }}>
-            <Suspense fallback={<Skeleton style={{ height: 300, borderRadius: 22 }} />}>
+            <Suspense fallback={<Skeleton style={{ height: 300, borderRadius: "var(--ws-radius)" }} />}>
               <WorthRepurposing top={top} />
             </Suspense>
           </div>

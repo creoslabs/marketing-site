@@ -134,7 +134,7 @@ export function SharedReport({
                   return (
                     <figure key={frame.t} style={{ margin: 0, flex: "none", display: "flex", flexDirection: "column", gap: 6 }}>
                       {/* eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL */}
-                      <img src={frame.url} alt={`Frame at ${formatTime(frame.t)}`} style={{ height: 200, width: "auto", borderRadius: 12, display: "block", outline: flagged ? "2px solid var(--ws-warn)" : "none" }} />
+                      <img src={frame.url} alt={`Frame at ${formatTime(frame.t)}`} style={{ height: 200, width: "auto", borderRadius: "var(--ws-radius-sm)", display: "block", outline: flagged ? "2px solid var(--ws-warn)" : "none" }} />
                       <figcaption className={cx(s.mono, s.tabular)} style={{ fontSize: 10, color: flagged ? "var(--ws-warn)" : "var(--ws-ink-45)" }}>
                         {formatTime(frame.t)}
                       </figcaption>
@@ -147,7 +147,7 @@ export function SharedReport({
 
           {!isVideo && assetUrl && (
             // eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL
-            <img src={assetUrl} alt={asset.filename} style={{ maxHeight: 520, maxWidth: "100%", width: "auto", borderRadius: 16, alignSelf: "flex-start" }} />
+            <img src={assetUrl} alt={asset.filename} style={{ maxHeight: 520, maxWidth: "100%", width: "auto", borderRadius: "var(--ws-radius)", alignSelf: "flex-start" }} />
           )}
 
           {isVideo && beats.length > 0 && <BeatTimeline beats={beats} momentum={momentum} duration={duration} t={t} onSeek={setT} />}
@@ -174,7 +174,7 @@ export function SharedReport({
               {isVideo
                 ? (findings as VideoFinding[]).map((f) => (
                     <div key={f.id} style={{ display: "flex", gap: 12, padding: "12px 0", borderTop: "1px solid var(--ws-hairline)" }}>
-                      <span className={cx(s.mono, s.tabular)} style={{ flex: "none", fontSize: 10, padding: "4px 6px", borderRadius: 6, height: "fit-content", background: f.failure ? "var(--ws-warn)" : "var(--ws-surface-header)", color: f.failure ? "var(--ws-warn-ink)" : "var(--ws-ink)" }}>
+                      <span className={cx(s.mono, s.tabular)} style={{ flex: "none", fontSize: 10, padding: "4px 6px", borderRadius: "var(--ws-radius-sm)", height: "fit-content", background: f.failure ? "var(--ws-warn)" : "var(--ws-surface-header)", color: f.failure ? "var(--ws-warn-ink)" : "var(--ws-ink)" }}>
                         {formatTime(f.t)}
                       </span>
                       <span style={{ display: "flex", flexDirection: "column", gap: 3 }}>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useToast } from "@/components/ws-toast";
-import { Card, Chip, Mono, appStyles as s, cx } from "@/components/app/ui";
+import { Card, Chip, Mono, StatusBadge, appStyles as s, cx } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
 import { PLATFORM_LABEL, type Beat, type Format, type Platform } from "../../data";
 import { formatClock } from "../../format";
@@ -88,17 +88,26 @@ export function TabPanel({ id, active, children }: { id: TabId; active: TabId; c
 // Overview: category bars
 // ---------------------------------------------------------------------
 
+// Stacked so it reads in a narrow column: the label and score on one line, the
+// bar under it. The colour follows the score (green, amber, red) and the number
+// is always shown, so the colour is never the only signal.
+function barColour(score: number) {
+  return score >= 70 ? "var(--ws-success)" : score >= 50 ? "var(--ws-amber)" : "var(--ws-error)";
+}
+
 function Bar({ label, score, note }: { label: string; score: number; note?: string }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-      <span style={{ width: 190, flex: "none", fontSize: 13, fontWeight: 600 }}>{label}</span>
-      <div style={{ flex: 1, height: 8, borderRadius: 4, background: "var(--ws-surface-header)", overflow: "hidden" }} aria-hidden="true">
-        <div style={{ width: `${score}%`, height: "100%", borderRadius: 4, background: score >= 70 ? "var(--ws-paper)" : "var(--ws-warn)" }} />
+    <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
+        <span style={{ fontSize: 14, fontWeight: 600 }}>{label}</span>
+        <span className={cx(s.tabular)} style={{ fontSize: 14, fontWeight: 700 }}>
+          {score}
+          {note ? <span style={{ fontWeight: 400, fontSize: 12, color: "var(--ws-ink-45)" }}> · {note}</span> : null}
+        </span>
       </div>
-      <span className={cx(s.mono, s.tabular)} style={{ width: 90, flex: "none", fontSize: 12, textAlign: "right" }}>
-        {score}
-        {note ? <span style={{ color: "var(--ws-ink-45)" }}> · {note}</span> : null}
-      </span>
+      <div style={{ height: 6, borderRadius: 3, background: "var(--ws-surface-header)", overflow: "hidden" }} aria-hidden="true">
+        <div style={{ width: `${score}%`, height: "100%", borderRadius: 3, background: barColour(score) }} />
+      </div>
     </div>
   );
 }
@@ -112,10 +121,8 @@ export function CategoryOverview({ beats, assessment, onSeek }: { beats: Beat[];
       : categoryScores(assessment).map((c) => ({ key: c.category, label: c.label, score: c.score, note: `${c.strong}/${c.total}`, seek: undefined as number | undefined }));
   if (rows.length === 0) return null;
   return (
-    <Card style={{ padding: 22, gap: 12 }}>
-      <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
-        {beats.length > 0 ? "How each part of the ad is doing" : "How each area is doing"}
-      </Mono>
+    <Card style={{ padding: 20, gap: 12 }}>
+      <span style={{ fontSize: 16, fontWeight: 700 }}>{beats.length > 0 ? "How each part of the ad is doing" : "How each area is doing"}</span>
       {rows.map((r) => (
         <button
           key={r.key}
@@ -157,7 +164,7 @@ function RecommendationCard({
       <div style={{ display: "flex", gap: 18, alignItems: "flex-start", flexWrap: "wrap" }}>
         {frameUrl && (
           // eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL
-          <img src={frameUrl} alt="" style={{ width: 120, height: "auto", borderRadius: 10, flex: "none" }} />
+          <img src={frameUrl} alt="" style={{ width: 120, height: "auto", borderRadius: "var(--ws-radius-sm)", flex: "none" }} />
         )}
         <div style={{ flex: "1 1 360px", minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
@@ -265,7 +272,6 @@ export function RecommendationsTab({
   }
 
   const open = recs.filter((r) => statusOf(r.id) === "outstanding" || statusOf(r.id) === "in_progress");
-  const resolved = recs.filter((r) => statusOf(r.id) === "resolved").length;
   const estimate = estimateAfter(assessment, open, readiness);
   const frameUrl = (t: number | null) => (t === null ? null : (frames.find((f) => f.t === t)?.url ?? null));
   const showCta = showCtaSuggestions(objective) && ctaLines.length > 0;
@@ -279,27 +285,54 @@ export function RecommendationsTab({
     );
   }
 
+  const count = (st: RecStatus) => recs.filter((r) => statusOf(r.id) === st).length;
+  const finished = count("resolved") + count("dismissed");
+  const priorities = (["high", "medium", "low"] as const).map((p) => ({ p, n: open.filter((r) => r.priority === p).length })).filter((x) => x.n > 0);
+
   return (
     <>
-      <Card style={{ padding: 22, gap: 8 }}>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "baseline", justifyContent: "space-between" }}>
+      <Card style={{ padding: 22, gap: 14 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start", justifyContent: "space-between" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
-              Revision brief
-            </Mono>
-            <span style={{ fontSize: 15 }}>
-              {resolved} of {recs.length} resolved · {open.length} still open
+            <span style={{ fontSize: 18, fontWeight: 700 }}>Revision brief</span>
+            <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>
+              {recs.length} task{recs.length === 1 ? "" : "s"} for the creative team
+              {priorities.length > 0 ? ` · ${priorities.map((x) => `${x.n} ${x.p}`).join(", ")} priority` : ""}
             </span>
           </div>
-          {estimate && (
-            <span style={{ fontSize: 13, color: "var(--ws-ink-60)", maxWidth: 420, lineHeight: 1.45 }}>
-              <b style={{ color: "var(--ws-ink)" }}>
-                Estimated readiness {readiness} → about {estimate.estimate}
-              </b>{" "}
-              if the open recommendations are completed. An estimate from the same scoring, not a revised score or a prediction of results.
-            </span>
-          )}
+          <div style={{ display: "flex", gap: 22, flexWrap: "wrap" }}>
+            {(
+              [
+                ["Outstanding", count("outstanding")],
+                ["In progress", count("in_progress")],
+                ["Resolved", count("resolved")],
+                ["Dismissed", count("dismissed")],
+              ] as const
+            ).map(([label, n]) => (
+              <div key={label} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                <span className={cx(s.tabular)} style={{ fontSize: 22, fontWeight: 800, lineHeight: 1 }}>
+                  {n}
+                </span>
+                <span style={{ fontSize: 12, color: "var(--ws-ink-60)" }}>{label}</span>
+              </div>
+            ))}
+          </div>
         </div>
+        <div role="progressbar" aria-valuemin={0} aria-valuemax={recs.length} aria-valuenow={finished} aria-label="Tasks resolved or dismissed" style={{ height: 6, borderRadius: 3, background: "var(--ws-surface-header)", overflow: "hidden" }}>
+          <div style={{ width: `${recs.length ? Math.round((finished / recs.length) * 100) : 0}%`, height: "100%", background: "var(--ws-success)" }} />
+        </div>
+        <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
+          “Resolved” means someone marked it done. It isn&rsquo;t checked until a revised creative is uploaded and analysed.
+        </span>
+        {estimate && (
+          <details style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
+            <summary style={{ cursor: "pointer" }}>Hypothetical effect on readiness</summary>
+            <p style={{ margin: "8px 0 0", lineHeight: 1.5 }}>
+              If every open task were done and the creative were analysed again, readiness would be around <b style={{ color: "var(--ws-ink)" }}>{estimate.estimate}</b> rather than {readiness}. This is an estimate from the same
+              scoring, with each criterion counted once. It is not a revised score, and it says nothing about advertising performance.
+            </p>
+          </details>
+        )}
       </Card>
 
       {recs.map((rec, i) => (
@@ -340,13 +373,6 @@ export function RecommendationsTab({
 // Assessment: matrix across placements
 // ---------------------------------------------------------------------
 
-const TONE_STYLE = {
-  good: { color: "var(--ws-ink)", background: "var(--ws-surface-header)" },
-  warn: { color: "var(--ws-warn)", background: "transparent" },
-  bad: { color: "var(--ws-warn-ink)", background: "var(--ws-warn)" },
-  neutral: { color: "var(--ws-ink-45)", background: "transparent" },
-} as const;
-
 export function PlacementMatrix({ assessments }: { assessments: Assessment[] }) {
   const [onlyDifferences, setOnlyDifferences] = useState(false);
   if (assessments.length < 2) return null;
@@ -384,7 +410,9 @@ export function PlacementMatrix({ assessments }: { assessments: Assessment[] }) 
                 </td>
                 {r.cells.map((c) => (
                   <td key={c.platform} style={{ padding: "9px 8px" }}>
-                    <span style={{ ...TONE_STYLE[c.tone], padding: "2px 9px", borderRadius: 999, fontSize: 12, fontWeight: 600, display: "inline-block" }}>{c.word}</span>
+                    <StatusBadge tone={c.tone === "warn" ? "amber" : c.tone} unverified={c.word === "Unable to verify"}>
+                      {c.word}
+                    </StatusBadge>
                   </td>
                 ))}
               </tr>
@@ -496,7 +524,7 @@ export function FindingsList({
                 width: "100%",
                 textAlign: "left",
                 padding: 12,
-                borderRadius: 14,
+                borderRadius: "var(--ws-radius)",
                 border: `1px solid ${active ? "var(--ws-accent)" : "var(--ws-hairline)"}`,
                 background: "var(--ws-surface)",
                 color: "var(--ws-ink)",
@@ -506,7 +534,7 @@ export function FindingsList({
             >
               <span
                 className={cx(s.mono, s.tabular)}
-                style={{ flex: "none", fontSize: 10, padding: "4px 6px", borderRadius: 6, height: "fit-content", background: f.failure ? "var(--ws-warn)" : "var(--ws-surface-header)", color: f.failure ? "var(--ws-warn-ink)" : "var(--ws-ink)" }}
+                style={{ flex: "none", fontSize: 10, padding: "4px 6px", borderRadius: "var(--ws-radius-sm)", height: "fit-content", background: f.failure ? "var(--ws-warn)" : "var(--ws-surface-header)", color: f.failure ? "var(--ws-warn-ink)" : "var(--ws-ink)" }}
               >
                 {f.t !== null ? formatClock(Math.floor(f.t)) : f.marker}
               </span>

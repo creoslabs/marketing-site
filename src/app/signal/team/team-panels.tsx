@@ -127,7 +127,7 @@ export function WorkspaceCard({
             Logo · used on PDFs and shared reports
           </Mono>
           <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ width: 120, height: 44, borderRadius: 10, background: "var(--ws-surface-header)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+            <span style={{ width: 120, height: 44, borderRadius: "var(--ws-radius-sm)", background: "var(--ws-surface-header)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
               {logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a signed Storage URL or local preview, not a static asset next/image can optimize
                 <img src={logoUrl} alt="Workspace logo" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
