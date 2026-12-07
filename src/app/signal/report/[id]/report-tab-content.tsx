@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { UpgradeCard } from "../../upgrade-card";
+import { PRODUCTION_ROLES, ROLE_LABEL, roleView, type ProductionRole, type RoleView } from "@/lib/signal/role-views";
 import { useToast } from "@/components/ws-toast";
 import { Card, Chip, Mono, StatusBadge, appStyles as s, cx } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
@@ -41,11 +42,11 @@ const muted = { fontSize: 13, color: "var(--ws-ink-45)", lineHeight: 1.45 } as c
 // Tabs
 // ---------------------------------------------------------------------
 
-export type TabId = "overview" | "recommendations" | "assessment" | "timeline" | "methodology";
+export type TabId = "overview" | "recommendations" | "assessment" | "timeline" | "methodology" | "review" | "brand";
 
 export function TabBar({ tabs, active, onChange }: { tabs: { id: TabId; label: string }[]; active: TabId; onChange: (id: TabId) => void }) {
   return (
-    <div role="tablist" aria-label="Report sections" style={{ display: "flex", gap: 4, borderBottom: "1px solid var(--ws-hairline)", overflowX: "auto" }}>
+    <div role="tablist" aria-label="Report sections" style={{ display: "flex", gap: 4, borderBottom: "1px solid var(--ws-hairline)", overflowX: "auto", position: "sticky", top: 56, zIndex: 15, background: "var(--ws-ground)" }}>
       {tabs.map((t) => (
         <button
           key={t.id}
@@ -144,6 +145,31 @@ export function CategoryOverview({ beats, assessment, onSeek }: { beats: Beat[];
 
 const PRIORITY_TONE = { high: "fail", medium: "outline", low: "soft" } as const;
 
+function RoleBlock({ view }: { view: RoleView }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 14, lineHeight: 1.5 }}>
+      <div>
+        <b>For the {ROLE_LABEL[view.role].toLowerCase()}.</b>
+        {view.lines.length === 0 ? (
+          <span style={{ color: "var(--ws-ink-60)" }}> Nothing in this task is yours; see the full recommendation.</span>
+        ) : (
+          <ol style={{ margin: "4px 0 0", paddingLeft: 20, display: "flex", flexDirection: "column", gap: 3 }}>
+            {view.lines.map((l) => (
+              <li key={l.text}>{l.text}</li>
+            ))}
+          </ol>
+        )}
+      </div>
+      {view.context.map((c) => (
+        <p key={c.label} style={{ margin: 0, color: "var(--ws-ink-60)" }}>
+          <b style={{ color: "var(--ws-ink)" }}>{c.label}.</b> {c.text}
+        </p>
+      ))}
+      {view.elsewhere > 0 && <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>{view.elsewhere} other action{view.elsewhere === 1 ? "" : "s"} in this task {view.elsewhere === 1 ? "is" : "are"} for other roles. Choose “Everyone” to see the whole task.</span>}
+    </div>
+  );
+}
+
 function RecommendationCard({
   rec,
   index,
@@ -151,6 +177,7 @@ function RecommendationCard({
   onStatus,
   frameUrl,
   canEdit,
+  view = null,
 }: {
   rec: Recommendation;
   index: number;
@@ -158,6 +185,8 @@ function RecommendationCard({
   onStatus: (s: RecStatus) => void;
   frameUrl: string | null;
   canEdit: boolean;
+  // When a production role is chosen, the same recommendation shown for that role.
+  view?: RoleView | null;
 }) {
   const done = status === "resolved" || status === "dismissed";
   return (
@@ -179,6 +208,10 @@ function RecommendationCard({
             {rec.timestamps.length > 0 && <Chip variant="outline">{timestampLabel(rec.timestamps)}</Chip>}
             {rec.kind === "technical" && <Chip variant="fail">Technical requirement</Chip>}
           </div>
+          {view ? (
+            <RoleBlock view={view} />
+          ) : (
+            <>
           {rec.issue && (
             <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: "var(--ws-ink-60)" }}>
               <b style={{ color: "var(--ws-ink)" }}>Issue.</b> {rec.issue}
@@ -238,6 +271,8 @@ function RecommendationCard({
               ))}
             </div>
           )}
+            </>
+          )}
           {status === "resolved" && (
             <span style={{ ...muted, fontSize: 12 }}>Marked resolved by your team. It is verified only when a revision is analysed and the check now passes.</span>
           )}
@@ -296,6 +331,8 @@ export function RecommendationsTab({
     return out;
   });
   const statusOf = (id: string): RecStatus => status[id] ?? "outstanding";
+  // The same brief, shown for whoever will act on it.
+  const [role, setRole] = useState<ProductionRole | "all">("all");
 
   async function change(id: string, next: RecStatus) {
     const before = status[id];
@@ -359,6 +396,18 @@ export function RecommendationsTab({
             ))}
           </div>
         </div>
+        <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: "var(--ws-ink-60)" }}>
+          View for
+          <select className={s.input} value={role} onChange={(e) => setRole(e.target.value as ProductionRole | "all")} aria-label="View the brief for a role" style={{ width: "auto" }}>
+            <option value="all">Everyone (full detail)</option>
+            {PRODUCTION_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {ROLE_LABEL[r]}
+              </option>
+            ))}
+          </select>
+          <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>Same recommendations, different emphasis.</span>
+        </label>
         <div role="progressbar" aria-valuemin={0} aria-valuemax={recs.length} aria-valuenow={finished} aria-label="Tasks resolved or dismissed" style={{ height: 6, borderRadius: 3, background: "var(--ws-surface-header)", overflow: "hidden" }}>
           <div style={{ width: `${recs.length ? Math.round((finished / recs.length) * 100) : 0}%`, height: "100%", background: "var(--ws-success)" }} />
         </div>
@@ -377,7 +426,7 @@ export function RecommendationsTab({
       </Card>
 
       {recs.map((rec, i) => (
-        <RecommendationCard key={rec.id} rec={rec} index={i} status={statusOf(rec.id)} onStatus={(next) => change(rec.id, next)} frameUrl={frameUrl(rec.frameT)} canEdit={canEdit} />
+        <RecommendationCard key={rec.id} rec={rec} index={i} status={statusOf(rec.id)} onStatus={(next) => change(rec.id, next)} frameUrl={frameUrl(rec.frameT)} canEdit={canEdit} view={role === "all" ? null : roleView(rec, role)} />
       ))}
 
       {(showHooks || showCta) && (

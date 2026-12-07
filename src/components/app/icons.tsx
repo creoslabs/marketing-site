@@ -35,11 +35,19 @@ const PATHS = {
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-4 4-6 8-6s8 2 8 6",
   layers: "M12 4l9 5-9 5-9-5zM3 14l9 5 9-5",
   copy: "M8 8h11v12H8zM5 16V4h11",
+  // Navigation
+  home: "M4 11l8-7 8 7v9H4zM10 20v-6h4v6",
+  chart: "M5 20V11M12 20V4M19 20v-6",
+  sliders: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M7 14v6",
+  card: "M3 6h18v12H3zM3 10h18M7 15h3",
+  users: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5.5a3 3 0 0 1 0 5.5M18 15c2 .6 3 2.2 3 5",
+  logout: "M10 5H5v14h5M15 8l4 4-4 4M19 12H9",
+  panel: "M4 5h16v14H4zM9 5v14",
 } as const;
 
 export type IconName = keyof typeof PATHS | "bell" | "searchGlass";
 
-export function Icon({ name, size = 15, style }: { name: IconName; size?: number; style?: CSSProperties }) {
+export function Icon({ name, size = 15, style, className }: { name: IconName; size?: number; style?: CSSProperties; className?: string }) {
   return (
     <svg
       width={size}
@@ -51,6 +59,7 @@ export function Icon({ name, size = 15, style }: { name: IconName; size?: number
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
+      className={className}
       style={{ flex: "none", ...style }}
     >
       {name === "bell" ? (

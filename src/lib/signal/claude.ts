@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { describeAudioEvidence, type AudioEvidence } from "./criteria";
 import { CONTEXT_SCHEMA, sanitiseContext, type CreativeContext } from "./applicability";
+import { CLASSIFICATION_SCHEMA, sanitiseClassification, type Classification } from "./taxonomy";
 import { requireServerKey } from "@/lib/server-keys";
 import { formatClock } from "@/app/signal/format";
 import { BEAT_NAMES, type Beat, type Criterion, type FixPlan, type MomentumPoint, type StaticFinding, type VideoFinding } from "@/app/signal/data";
@@ -79,7 +80,7 @@ const STATIC_TIER: Record<string, 1 | 2> = {
 
 // Bump when the prompt or tool schema changes in a way that alters results:
 // it invalidates cached analyses so a changed prompt is never served stale.
-export const PROMPT_VERSION = "5";
+export const PROMPT_VERSION = "6";
 export const AI_VERSION = `${MODEL}/p${PROMPT_VERSION}`;
 
 export type TopFixResult = {
@@ -385,6 +386,8 @@ export type JudgedVideo = {
   hookMeasurements: HookMeasurements;
   // What the creative was read as. Null when the model's answer was not usable.
   creativeContext: CreativeContext | null;
+  // The creative described with the controlled taxonomy. Only the labels the frames support; null when none.
+  classification: Classification | null;
   beats: Beat[];
   momentum: MomentumPoint[];
   fixPlan: FixPlan;
@@ -399,6 +402,7 @@ export type JudgedStatic = {
   assessment: string;
   safeZoneMeasurement: SafeZoneMeasurement;
   creativeContext: CreativeContext | null;
+  classification: Classification | null;
   fixPlan: FixPlan;
   tokens?: ModelTokens;
 };
@@ -496,6 +500,7 @@ export async function judgeVideoCriteria({
             criteria: { type: "array", items: criterionSchema(VIDEO_JUDGED_CRITERIA), minItems: VIDEO_JUDGED_CRITERIA.length },
             safeZoneFrames: safeZoneFramesSchema,
             creativeContext: CONTEXT_SCHEMA,
+            classification: CLASSIFICATION_SCHEMA,
             hookMeasurements: hookMeasurementsSchema,
             assessment: assessmentSchema,
             findings: {
@@ -517,7 +522,7 @@ export async function judgeVideoCriteria({
             topFix: topFixSchema(ALL_VIDEO_CRITERIA),
             fixPlan: fixPlanSchema("video"),
           },
-          required: ["criteria", "safeZoneFrames", "creativeContext", "hookMeasurements", "assessment", "findings", "beats", "momentum", "topFix", "fixPlan"],
+          required: ["criteria", "safeZoneFrames", "creativeContext", "classification", "hookMeasurements", "assessment", "findings", "beats", "momentum", "topFix", "fixPlan"],
         },
       },
     ],
@@ -545,6 +550,7 @@ export async function judgeVideoCriteria({
     assessment?: string;
     hookMeasurements: HookMeasurements;
     creativeContext?: unknown;
+    classification?: unknown;
     findings: { t: number; criterion: string; failure: boolean; body: string }[];
     beats?: { name: string; startSeconds: number; endSeconds: number; score: number; summary: string }[];
     momentum?: { t: number; momentum: number }[];
@@ -588,6 +594,7 @@ export async function judgeVideoCriteria({
     safeZoneFrames,
     hookMeasurements: result.hookMeasurements,
     creativeContext: sanitiseContext(result.creativeContext),
+    classification: sanitiseClassification(result.classification),
     beats,
     momentum,
     fixPlan: cleanFixPlan(result.fixPlan),
@@ -655,10 +662,11 @@ export async function judgeStaticCriteria({
               },
             },
             creativeContext: CONTEXT_SCHEMA,
+            classification: CLASSIFICATION_SCHEMA,
             topFix: topFixSchema(ALL_STATIC_CRITERIA),
             fixPlan: fixPlanSchema("static"),
           },
-          required: ["criteria", "safeZoneMeasurement", "creativeContext", "assessment", "findings", "topFix", "fixPlan"],
+          required: ["criteria", "safeZoneMeasurement", "creativeContext", "classification", "assessment", "findings", "topFix", "fixPlan"],
         },
       },
     ],
@@ -684,6 +692,7 @@ export async function judgeStaticCriteria({
     criteria: { name: string; verdict: Criterion["verdict"]; evidence: string }[];
     safeZoneMeasurement: SafeZoneMeasurement;
     creativeContext?: unknown;
+    classification?: unknown;
     assessment?: string;
     findings: {
       marker: "A" | "B" | "check";
@@ -718,6 +727,7 @@ export async function judgeStaticCriteria({
     assessment: typeof result.assessment === "string" ? result.assessment.trim() : "",
     safeZoneMeasurement: result.safeZoneMeasurement,
     creativeContext: sanitiseContext(result.creativeContext),
+    classification: sanitiseClassification(result.classification),
     fixPlan: cleanFixPlan(result.fixPlan),
     tokens: tokensOf(message),
   };

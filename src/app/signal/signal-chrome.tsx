@@ -1,20 +1,35 @@
 "use client";
 
-import { AppHeader, type AppTab } from "@/components/app/AppHeader";
+import { AppShell, type SidebarGroup, type SidebarUsage } from "@/components/app/AppSidebar";
 import { ScopeSwitcher } from "./scope-switcher";
 import type { Role } from "@/lib/signal/roles";
 
-// Analyse comes first: it is the thing you do most. It is a plain nav item like
-// the others, not a button.
-// Analyse is first and always there. Overview appears only for accounts that include
-// the portfolio overview; Insights is for everyone (an account without it sees what it adds).
-function tabsFor(showOverview: boolean): AppTab[] {
+// Only what exists and what this person can use. Workspace pages first, then the organisation. Every destination here is a real
+// page; there are no placeholders for features that are not built.
+function groupsFor(showOverview: boolean): SidebarGroup[] {
   return [
-    { href: "/signal/analyze", label: "Analyse" },
-    ...(showOverview ? [{ href: "/signal/overview", label: "Overview" }] : []),
-    { href: "/signal", label: "Library", exact: true },
-    { href: "/signal/insights", label: "Insights" },
-    { href: "/signal/team", label: "Settings" },
+    {
+      label: "Workspace",
+      items: [
+        { href: "/signal/dashboard", label: "Overview", icon: "home" },
+        { href: "/signal/analyze", label: "Analyse", icon: "upload" },
+        { href: "/signal", label: "Creative library", icon: "grid", exact: true, alsoActiveOn: ["/signal/report"] },
+        { href: "/signal/compare", label: "Comparisons", icon: "copy" },
+        { href: "/signal/insights", label: "Insights", icon: "chart" },
+        { href: "/signal/brand", label: "Brand profile", icon: "file" },
+      ],
+    },
+    {
+      label: "Intelligence",
+      items: [{ href: "/signal/opportunities", label: "Creative opportunities", icon: "layers" as const }],
+    },
+    {
+      label: "Organisation",
+      items: [
+        ...(showOverview ? [{ href: "/signal/overview", label: "All workspaces", icon: "folder" as const }] : []),
+        { href: "/signal/integrations", label: "Integrations", icon: "external" as const },
+      ],
+    },
   ];
 }
 
@@ -27,15 +42,43 @@ export type ScopeData = {
   scope: string;
 };
 
-export function SignalChrome({ name, email, initials, scope, showOutlier, showOverview = false }: { name: string; email: string; initials: string; scope: ScopeData | null; showOutlier?: boolean; showOverview?: boolean }) {
+export function SignalChrome({
+  name,
+  email,
+  initials,
+  scope,
+  showOutlier,
+  showOverview = false,
+  usage,
+  initialCollapsed,
+  canAnalyse,
+  newAnalysisHref,
+  children,
+}: {
+  name: string;
+  email: string;
+  initials: string;
+  scope: ScopeData | null;
+  showOutlier?: boolean;
+  showOverview?: boolean;
+  usage: SidebarUsage | null;
+  initialCollapsed: boolean;
+  canAnalyse: boolean;
+  newAnalysisHref: string;
+  children: React.ReactNode;
+}) {
   return (
-    <AppHeader
-      product="signal"
-      tabs={tabsFor(showOverview)}
+    <AppShell
+      groups={groupsFor(showOverview)}
+      scope={scope ? <ScopeSwitcher {...scope} /> : null}
+      usage={usage}
       user={{ name, email, initials }}
-      showOutlier={showOutlier}
-      workspace={scope ? <ScopeSwitcher {...scope} /> : undefined}
-      context={scope ? <ScopeSwitcher {...scope} /> : undefined}
-    />
+      showOutlier={Boolean(showOutlier)}
+      initialCollapsed={initialCollapsed}
+      canAnalyse={canAnalyse}
+      newAnalysisHref={newAnalysisHref}
+    >
+      {children}
+    </AppShell>
   );
 }

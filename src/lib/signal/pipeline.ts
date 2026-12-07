@@ -1,6 +1,7 @@
 import { planFrameTimes } from "./hook-evidence";
 import { analyseShots, CUT_DETECTOR_VALIDATED } from "./shots";
 import type { CreativeContext } from "./applicability";
+import type { Classification } from "./taxonomy";
 import { describesSpeech, reconcileAudio, type SpeechEvidence } from "./audio-evidence";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
@@ -27,6 +28,9 @@ export type PlatformResult = {
   // Critical issues: technical requirements that fail plus strategic areas rated Weak.
   failedChecks: number;
   criteria: Criterion[];
+  // The two parts of the readiness score. Technical is null when no requirement could be verified.
+  strategicScore: number;
+  technicalScore: number | null;
 };
 
 // Facts about how an analysis was produced, kept with it so a result can be
@@ -56,6 +60,8 @@ export type AnalysisMeta = {
   unverifiedChecks?: Partial<Record<Platform, UnverifiedCheck[]>>;
   // What the creative was read as (what it promotes, how it is made), so applicability can be re-derived on every read.
   creativeContext?: CreativeContext | null;
+  // The creative described with the controlled taxonomy (taxonomy.ts), as inferred. People's corrections are stored separately.
+  classification?: Classification | null;
   // The seconds the frames were taken at, so a time the model reports can be read against what it saw.
   frameTimes?: number[];
   cutDetection?: "frames" | "unavailable";
@@ -74,6 +80,8 @@ export type PipelineResult = {
   // full result, primary included, is also in platformResults.
   score: number;
   failedChecks: number;
+  strategicScore: number;
+  technicalScore: number | null;
   width: number;
   height: number;
   durationSeconds?: number;
@@ -124,7 +132,7 @@ function toPlatformResult(
 ): PlatformResult {
   const a: Assessment = assess({ platform, format, objective, criteria, width: m.width, height: m.height, durationSeconds: m.durationSeconds, unverified, context });
   const critical = a.technical.filter((t) => t.status === "fail").length + a.strategic.filter((s) => s.status === "weak").length;
-  return { platform, score: a.readiness, failedChecks: critical, criteria };
+  return { platform, score: a.readiness, failedChecks: critical, criteria, strategicScore: a.strategicScore, technicalScore: a.technicalPassRate };
 }
 
 function shapeTopFix(t: TopFixResult): PipelineResult["topFix"] {
@@ -218,6 +226,8 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
   return {
     score: primary.score,
     failedChecks: primary.failedChecks,
+    strategicScore: primary.strategicScore,
+    technicalScore: primary.technicalScore,
     width: metadata.width,
     height: metadata.height,
     durationSeconds: metadata.durationSeconds,
@@ -253,6 +263,7 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
       cutsAreMinimum: !CUT_DETECTOR_VALIDATED,
       motionOnsetSeconds: shots ? shots.motionOnsetSeconds : undefined,
       creativeContext: judged.creativeContext,
+      classification: judged.classification,
       objective,
     },
   };
@@ -281,6 +292,8 @@ export async function runStaticPipeline(filePath: string, platforms: Platform[],
   return {
     score: primary.score,
     failedChecks: primary.failedChecks,
+    strategicScore: primary.strategicScore,
+    technicalScore: primary.technicalScore,
     width: metadata.width,
     height: metadata.height,
     criteria: primary.criteria,
@@ -290,6 +303,6 @@ export async function runStaticPipeline(filePath: string, platforms: Platform[],
     assessment: judged.assessment,
     fixPlan: judged.fixPlan,
     contentHash,
-    meta: { methodologyVersion: METHODOLOGY_VERSION, aiVersion: AI_VERSION, cached: fromCache, tokens: fromCache ? { input: 0, output: 0 } : judged.tokens, creativeContext: judged.creativeContext, objective },
+    meta: { methodologyVersion: METHODOLOGY_VERSION, aiVersion: AI_VERSION, cached: fromCache, tokens: fromCache ? { input: 0, output: 0 } : judged.tokens, creativeContext: judged.creativeContext, classification: judged.classification, objective },
   };
 }

@@ -26,7 +26,7 @@ export default async function TeamPage() {
   if (!active || !user) {
     return (
       <AppMain>
-        <PageHeader eyebrow="05 / Team" line1="Settings" sub="Your agency account, its client workspaces and its team." />
+        <PageHeader eyebrow="Organisation" line1="Settings" sub="Your organisation, its client workspaces and its team." />
         <Card style={{ maxWidth: 560, padding: 24, gap: 8 }}>
           <span style={{ fontSize: 16, fontWeight: 700 }}>Teams aren’t switched on yet</span>
           <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>Run the latest database migration (0024) and this page will fill in.</span>
@@ -60,7 +60,7 @@ export default async function TeamPage() {
 
   return (
     <AppMain>
-      <PageHeader eyebrow="05 / Team" line1="Settings" line2={org.name} sub="The agency account: its client workspaces, team, report branding and usage." />
+      <PageHeader eyebrow="Organisation" line1="Settings" line2={org.name} sub="The organisation: its client workspaces, team, report branding and usage." />
 
       <nav aria-label="Settings sections" style={{ display: "flex", gap: 8, flexWrap: "wrap", maxWidth: 900 }}>
         {[

@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import styles from "@/components/app/app.module.css";
 import { Icon } from "@/components/app/icons";
 import { cx } from "@/components/app/ui";
+import { useOutside } from "@/components/app/AppHeader";
+import { menuPosition } from "@/components/app/anchored-menu";
 import { useToast } from "@/components/ws-toast";
 import { ROLE_LABEL, can, type Role } from "@/lib/signal/roles";
 
@@ -13,7 +15,7 @@ type Account = { id: string; name: string; role: Role };
 
 const initialOf = (name: string) => (name.trim()[0] ?? "?").toUpperCase();
 
-function Avatar({ name, size = 22 }: { name: string; size?: number }) {
+function Mark({ name, size = 24 }: { name: string; size?: number }) {
   return (
     <span aria-hidden="true" style={{ width: size, height: size, flex: "none", borderRadius: "var(--ws-radius-sm)", background: "var(--ws-surface-header)", border: "1px solid var(--ws-hairline-strong)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.5, fontWeight: 700, color: "var(--ws-ink)" }}>
       {initialOf(name)}
@@ -21,70 +23,83 @@ function Avatar({ name, size = 22 }: { name: string; size?: number }) {
   );
 }
 
-// The one switcher. Each client is a workspace, and this is how you move between
-// them. Which agency account you're in is shown as plain context beside it, and
-// switching account (for the few people who belong to more than one) lives in
-// the menu's footer rather than as a second level of choosing.
-function WorkspaceMenu({
-  label,
-  orgName,
-  hasWorkspaces,
-  scope,
-  options,
-  accounts,
-  accountId,
-  role,
-  onPickWorkspace,
-  onPickAccount,
-  disabled,
-}: {
-  label: string;
-  orgName: string;
-  hasWorkspaces: boolean;
-  scope: string;
-  options: { key: string; label: string; count: number }[];
-  accounts: Account[];
-  accountId: string | null;
-  role: Role;
-  onPickWorkspace: (key: string) => void;
-  onPickAccount: (id: string) => void;
-  disabled?: boolean;
-}) {
+// A selector in the sidebar: a kicker saying what is being chosen, and the current choice.
+function Selector({ kicker, value, open, onToggle, tip }: { kicker: string; value: string; open: boolean; onToggle: () => void; tip: string }) {
+  return (
+    <button type="button" className={cx(styles.sbSelect, styles.sbTip)} data-tip={tip} aria-haspopup="menu" aria-expanded={open} aria-label={`${kicker}: ${value}. Open ${kicker.toLowerCase()} menu`} onClick={onToggle}>
+      <Mark name={value} />
+      <span className={styles.sbSelectText}>
+        <span className={styles.sbSelectKicker}>{kicker}</span>
+        <span className={styles.sbSelectValue}>{value}</span>
+      </span>
+      <Icon name="chevronDown" size={14} className={styles.sbChevron} style={{ color: "var(--ws-ink-45)" }} />
+    </button>
+  );
+}
+
+// The organisation is the paying account: its team, plan, shared allowance and report branding. Most people belong to one, so
+// this is context; the few who belong to several switch here.
+function OrganisationMenu({ orgName, accounts, accountId, role, onPick }: { orgName: string; accounts: Account[]; accountId: string | null; role: Role; onPick: (id: string) => void }) {
   const [open, setOpen] = useState(false);
-  const [filter, setFilter] = useState("");
+  const [pos, setPos] = useState<React.CSSProperties>({});
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", down);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("mousedown", down);
-      document.removeEventListener("keydown", key);
-    };
-  }, [open]);
-
-  const many = options.length > 7;
-  const shown = options.filter((o) => o.label.toLowerCase().includes(filter.trim().toLowerCase()));
-  const others = accounts.filter((a) => a.id !== accountId);
+  useOutside(ref, () => setOpen(false), open);
   const close = () => setOpen(false);
-
+  const many = accounts.length > 1;
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <button type="button" className={cx(styles.btn, styles.btnSm, styles.btnGhost)} aria-haspopup="menu" aria-expanded={open} aria-label={`Workspace: ${label}. Open workspace menu`} disabled={disabled} onClick={() => { setOpen((v) => !v); setFilter(""); }}>
-        <Avatar name={label} size={20} />
-        <span style={{ fontWeight: 700, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
-        <Icon name="chevronDown" />
-      </button>
+      <Selector kicker="Organisation" value={orgName} open={open} onToggle={() => { setPos(menuPosition(ref.current)); setOpen((v) => !v); }} tip={`Organisation: ${orgName}`} />
       {open && (
-        <div className={cx(styles.menu, styles.menuLeft)} role="menu" aria-label="Workspaces" style={{ minWidth: 290, maxWidth: 350 }}>
-          <span className={styles.menuLabel} style={{ textTransform: "none", letterSpacing: 0, fontSize: 12 }} title="Agency account">
-            {orgName}
+        <div className={styles.sbMenu} style={pos} role="menu" aria-label="Organisation">
+          {many && (
+            <>
+              <span className={styles.menuLabel} style={{ textTransform: "none", letterSpacing: 0, fontSize: 12 }}>
+                Switch organisation
+              </span>
+              {accounts.map((a) => (
+                <button key={a.id} type="button" role="menuitemradio" aria-checked={a.id === accountId} className={styles.menuItem} onClick={() => { close(); if (a.id !== accountId) onPick(a.id); }}>
+                  <span style={{ flex: 1, textAlign: "left", fontWeight: 600 }}>{a.name}</span>
+                  <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>{ROLE_LABEL[a.role]}</span>
+                  {a.id === accountId && <Icon name="check" size={14} style={{ color: "var(--ws-accent)" }} />}
+                </button>
+              ))}
+              <div className={styles.menuRule} />
+            </>
+          )}
+          <span className={styles.menuLabel} style={{ textTransform: "none", letterSpacing: 0, fontSize: 12 }}>
+            Your role: {ROLE_LABEL[role]}
           </span>
+          <Link role="menuitem" href="/signal/team" className={styles.menuItem} onClick={close}>
+            Organisation settings
+          </Link>
+          <Link role="menuitem" href="/signal/team#workspaces" className={styles.menuItem} onClick={close}>
+            All workspaces
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// A workspace is one client's: its creative, reports and history. Switching it changes what every workspace page shows, and
+// the server re-checks that the person may see it.
+function WorkspaceMenu({ label, hasWorkspaces, scope, options, role, onPick, disabled }: { label: string; hasWorkspaces: boolean; scope: string; options: { key: string; label: string; count: number }[]; role: Role; onPick: (key: string) => void; disabled?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState("");
+  const [pos, setPos] = useState<React.CSSProperties>({});
+  const ref = useRef<HTMLDivElement>(null);
+  useOutside(ref, () => setOpen(false), open);
+  const many = options.length > 7;
+  const shown = options.filter((o) => o.label.toLowerCase().includes(filter.trim().toLowerCase()));
+  const close = () => setOpen(false);
+  return (
+    <div ref={ref} style={{ position: "relative", opacity: disabled ? 0.6 : 1 }}>
+      <Selector kicker="Workspace" value={hasWorkspaces ? label : "No workspace yet"} open={open} onToggle={() => { if (!disabled) { setPos(menuPosition(ref.current)); setOpen((v) => !v); setFilter(""); } }} tip={`Workspace: ${hasWorkspaces ? label : "none yet"}`} />
+      {open && (
+        <div className={styles.sbMenu} style={pos} role="menu" aria-label="Workspaces">
           {!hasWorkspaces && (
             <p style={{ margin: 0, padding: "4px 12px 8px", fontSize: 13, lineHeight: 1.45, color: "var(--ws-ink-60)" }}>
-              No client workspaces yet. Add one for each client to keep their creative, reports and history separate.
+              Add a workspace for each client to keep their creative, reports and history separate.
             </p>
           )}
           {hasWorkspaces && many && <input className={styles.input} placeholder="Find a workspace" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Find a workspace" style={{ margin: "4px 8px 6px", width: "calc(100% - 16px)" }} autoFocus />}
@@ -93,8 +108,8 @@ function WorkspaceMenu({
               <span style={{ display: "block", padding: "8px 12px", fontSize: 13, color: "var(--ws-ink-45)" }}>No workspace matches.</span>
             ) : (
               shown.map((o) => (
-                <button key={o.key} type="button" role="menuitemradio" aria-checked={o.key === scope} className={styles.menuItem} onClick={() => { close(); onPickWorkspace(o.key); }}>
-                  <Avatar name={o.label} size={24} />
+                <button key={o.key} type="button" role="menuitemradio" aria-checked={o.key === scope} className={styles.menuItem} onClick={() => { close(); onPick(o.key); }}>
+                  <Mark name={o.label} size={24} />
                   <span style={{ flex: 1, minWidth: 0, textAlign: "left", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.label}</span>
                   <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>{o.count}</span>
                   {o.key === scope && <Icon name="check" size={14} style={{ color: "var(--ws-accent)" }} />}
@@ -102,7 +117,7 @@ function WorkspaceMenu({
               ))
             )}
           </div>
-          {hasWorkspaces && <div className={styles.menuRule} />}
+          {(hasWorkspaces || can.manageClients(role)) && <div className={styles.menuRule} />}
           {can.manageClients(role) && (
             <Link role="menuitem" href="/signal/team#workspaces" className={styles.menuItem} onClick={close}>
               <Icon name="plus" size={14} />
@@ -114,33 +129,14 @@ function WorkspaceMenu({
               Manage workspaces
             </Link>
           )}
-          {others.length > 0 && (
-            <>
-              <div className={styles.menuRule} />
-              <span className={styles.menuLabel} style={{ textTransform: "none", letterSpacing: 0, fontSize: 12 }}>
-                Switch agency account
-              </span>
-              {others.map((a) => (
-                <button key={a.id} type="button" role="menuitem" className={styles.menuItem} onClick={() => { close(); onPickAccount(a.id); }}>
-                  <span style={{ flex: 1, textAlign: "left", fontWeight: 600 }}>{a.name}</span>
-                  <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>{ROLE_LABEL[a.role]}</span>
-                </button>
-              ))}
-            </>
-          )}
-          <div className={styles.menuRule} />
-          <Link role="menuitem" href="/signal/team" className={styles.menuItem} onClick={close}>
-            Account settings
-          </Link>
         </div>
       )}
     </div>
   );
 }
 
-// Where the person is working, on every Signal page: the agency account as
-// context, and the workspace (a client) as the one thing to switch. Changing workspace scopes the library and the
-// analysis defaults; switching account changes whose data is shown entirely.
+// Where the person is working, on every Signal page: the organisation and, inside it, the client workspace. Changing workspace
+// scopes the library and the analysis defaults; changing organisation changes whose data is shown entirely, so it resets the workspace.
 export function ScopeSwitcher({
   orgId,
   orgName,
@@ -184,31 +180,20 @@ export function ScopeSwitcher({
 
   async function pickAccount(id: string) {
     if (id === orgId) return;
-    // A workspace belongs to one account, so the choice resets with it.
-    if (!(await post("/api/signal/team/switch", { orgId: id }, "Couldn’t switch account."))) return;
+    // A workspace belongs to one organisation, so the choice resets with it.
+    if (!(await post("/api/signal/team/switch", { orgId: id }, "Couldn’t switch organisation."))) return;
     await post("/api/signal/scope", { client: "all" }, "");
     router.replace("/signal");
     router.refresh();
   }
 
-  const options = [
-    ...clients.map((c) => ({ key: c.id, label: c.name, count: c.assetCount })),
-  ];
+  const options = clients.map((c) => ({ key: c.id, label: c.name, count: c.assetCount }));
   const current = options.find((o) => o.key === scope) ?? options[0];
 
   return (
-    <WorkspaceMenu
-      label={clients.length > 0 ? current.label : orgName}
-      orgName={orgName}
-      hasWorkspaces={clients.length > 0}
-      scope={scope}
-      options={options}
-      accounts={accounts}
-      accountId={orgId}
-      role={role}
-      onPickWorkspace={pickWorkspace}
-      onPickAccount={pickAccount}
-      disabled={busy}
-    />
+    <>
+      <OrganisationMenu orgName={orgName} accounts={accounts} accountId={orgId} role={role} onPick={pickAccount} />
+      <WorkspaceMenu label={current?.label ?? ""} hasWorkspaces={clients.length > 0} scope={scope} options={options} role={role} onPick={pickWorkspace} disabled={busy} />
+    </>
   );
 }

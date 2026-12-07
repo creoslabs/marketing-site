@@ -21,7 +21,7 @@ function isActive(tab: AppTab, pathname: string) {
   return tab.exact ? pathname === tab.href : pathname === tab.href || pathname.startsWith(`${tab.href}/`);
 }
 
-function useOutside(ref: React.RefObject<HTMLElement | null>, onOutside: () => void, active: boolean) {
+export function useOutside(ref: React.RefObject<HTMLElement | null>, onOutside: () => void, active: boolean) {
   useEffect(() => {
     if (!active) return;
     function onDown(e: MouseEvent) {
@@ -42,19 +42,23 @@ function useOutside(ref: React.RefObject<HTMLElement | null>, onOutside: () => v
 // "/ [Product ▾]" — switches between Workspace, Outlier and Signal. Each
 // entry lands on that product's app (the signed-in dashboard), never its
 // public landing page.
-function ProductSwitcher({ current, showOutlier }: { current: Exclude<AppProduct, "workspace">; showOutlier: boolean }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useOutside(ref, () => setOpen(false), open);
-
+// The apps a person can go to. One list, used by the header switcher and the sidebar switcher.
+export function useProductEntries(showOutlier: boolean) {
   const workspaceHref = useProductHref("root", "/workspace");
   const outlierHref = useDashboardHref("outlier");
   const signalHref = useDashboardHref("signal");
-  const entries = [
+  return [
     { key: "workspace", label: "Creos Labs home", href: workspaceHref },
     ...(showOutlier ? [{ key: "outlier", label: "Outlier", href: outlierHref }] : []),
     { key: "signal", label: "Signal", href: signalHref },
   ];
+}
+
+function ProductSwitcher({ current, showOutlier }: { current: Exclude<AppProduct, "workspace">; showOutlier: boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useOutside(ref, () => setOpen(false), open);
+  const entries = useProductEntries(showOutlier);
 
   return (
     <div ref={ref} style={{ position: "relative", display: "flex", alignItems: "center", gap: 12 }}>

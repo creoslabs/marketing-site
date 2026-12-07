@@ -1,0 +1,48 @@
+import { createClient } from "@/lib/supabase/server";
+import { listMembers } from "./team";
+import { isReviewStatus, type ReviewStatus } from "./review";
+import { resolveClassification, sanitiseClassification, type Resolved } from "./taxonomy";
+import type { Role } from "./roles";
+
+// What the report's Review tab shows for one creative: its human review status, who is reviewing, the history of changes and
+// approvals, internal notes, tags, and how the creative was classified (inferred, and any correction). Reads go through the
+// person's own session (row-level security limits them to their organisation); every table is read as "none yet" when
+// migration 0032 has not been run, so a report never fails because of it.
+
+export type ReviewData = {
+  status: ReviewStatus;
+  reviewerId: string | null;
+  members: { userId: string; name: string; role: Role }[];
+  events: { id: string; kind: "status" | "reviewer" | "approval"; from: string | null; to: string | null; note: string | null; actor: string; at: string }[];
+  notes: { id: string; body: string; internal: boolean; author: string; at: string }[];
+  tags: string[];
+  classification: Partial<Record<string, Resolved>>;
+  // Whether anything has been inferred at all (older analyses have no classification).
+  classified: boolean;
+};
+
+export async function getReviewData(assetId: string, orgId: string | null): Promise<ReviewData> {
+  const supabase = await createClient();
+  const [asset, events, notes, tags, overrides, members] = await Promise.all([
+    supabase.from("signal_assets").select("review_status, reviewer_id, classification:analysis_meta->classification").eq("id", assetId).maybeSingle(),
+    supabase.from("signal_review_events").select("id, kind, from_value, to_value, note, actor_id, created_at").eq("asset_id", assetId).order("created_at", { ascending: false }).limit(50),
+    supabase.from("signal_asset_notes").select("id, body, internal, author_id, created_at").eq("asset_id", assetId).order("created_at", { ascending: false }).limit(50),
+    supabase.from("signal_asset_tags").select("tag").eq("asset_id", assetId),
+    supabase.from("signal_classification_overrides").select("dimension, value").eq("asset_id", assetId),
+    orgId ? listMembers(orgId).catch(() => []) : Promise.resolve([]),
+  ]);
+  const name = (id: string | null) => members.find((m) => m.userId === id)?.name ?? "Someone";
+  const stored = sanitiseClassification((asset.data as { classification?: unknown } | null)?.classification);
+  const over: Record<string, string | null> = {};
+  for (const o of overrides.data ?? []) over[o.dimension] = o.value;
+  return {
+    status: isReviewStatus(asset.data?.review_status) ? asset.data.review_status : "assessment_complete",
+    reviewerId: asset.data?.reviewer_id ?? null,
+    members: members.map((m) => ({ userId: m.userId, name: m.name, role: m.role })),
+    events: (events.data ?? []).map((e) => ({ id: e.id, kind: e.kind, from: e.from_value, to: e.to_value, note: e.note, actor: name(e.actor_id), at: e.created_at })),
+    notes: (notes.data ?? []).map((n) => ({ id: n.id, body: n.body, internal: n.internal, author: name(n.author_id), at: n.created_at })),
+    tags: (tags.data ?? []).map((t) => t.tag).sort(),
+    classification: resolveClassification(stored, over),
+    classified: Boolean(stored),
+  };
+}

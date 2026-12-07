@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { getUser } from "@/lib/supabase/data";
 import { track } from "@/lib/analytics";
 import { notFound } from "next/navigation";
+import { getReviewData } from "@/lib/signal/review-server";
+import { brandForReport } from "@/lib/signal/brand-server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { reviewCan } from "@/lib/signal/review";
 import { getAssetDetail, getClients, getFormatScores, medianOf, peersOf, percentileWithin } from "../../live-data";
 import { getActiveOrg } from "@/lib/signal/org";
 import { can } from "@/lib/signal/roles";
@@ -26,6 +30,10 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
 
   // Independent of each other — run together rather than waterfalling.
   const [live, scores, org, clients, share] = await Promise.all([getAssetDetail(id), getFormatScores(), getActiveOrg(), getClients(), getActiveShare(id)]);
+  const review = live ? await getReviewData(id, org?.org.id ?? null).catch(() => null) : null;
+  const brand = live ? await brandForReport(createAdminClient(), live.asset.clientId, id).catch(() => null) : null;
+  const canReview = org ? reviewCan.review(org.role) : true;
+  const canApprove = org ? reviewCan.approve(org.role) : true;
   if (!live) notFound();
   const viewer = await getUser();
   if (viewer) track({ event: "report_viewed", userId: viewer.id, orgId: org?.org.id ?? null, email: viewer.email ?? null, properties: { format: live.asset.format, surface: "report" }, dedupe: [viewer.id, id, new Date().toISOString().slice(0, 10)] });
@@ -81,6 +89,10 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
         recStatus={live.recStatus}
         recommendations={live.recommendations}
         canEdit={org ? can.share(org.role) : true}
+        review={review}
+        brand={brand}
+        canReview={canReview}
+        canApprove={canApprove}
       />
     );
   }
@@ -108,6 +120,10 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
       recStatus={live.recStatus}
         recommendations={live.recommendations}
       canEdit={org ? can.share(org.role) : true}
+      review={review}
+        brand={brand}
+      canReview={canReview}
+      canApprove={canApprove}
     />
   );
 }

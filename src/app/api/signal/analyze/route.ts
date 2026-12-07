@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Missing path, filename, or format." }, { status: 400 });
   }
   if (!storagePath.startsWith(`${user.id}/`)) {
-    return NextResponse.json({ error: "That asset doesn't belong to this account." }, { status: 403 });
+    return NextResponse.json({ error: "That asset doesn't belong to this organisation." }, { status: 403 });
   }
 
   let admin;
@@ -193,6 +193,8 @@ export async function POST(request: Request) {
         })
         .eq("id", assetId)
     );
+    // Migration 0032: the two parts of the score, kept so the library can show and sort them. Skipped until the migration is run.
+    await softWrite("score parts", () => admin.from("signal_assets").update({ strategic_score: result.strategicScore, technical_score: result.technicalScore }).eq("id", assetId));
     if (format === "video" && result.beats && result.beats.length > 0) {
       await softWrite("beats", () =>
         admin.from("signal_beats").insert(

@@ -10,7 +10,8 @@ import { AppMain, Button, Card, PageHeader } from "@/components/app/ui";
 import { Icon } from "@/components/app/icons";
 import { getActiveOrg } from "@/lib/signal/org";
 import { getClientScope } from "@/lib/signal/scope";
-import { can } from "@/lib/signal/roles";
+import { atLeast, can } from "@/lib/signal/roles";
+import { isReviewStatus, reviewCan, type ReviewStatus } from "@/lib/signal/review";
 import { checklistItems, getOnboarding, redirectToWelcomeIfNew } from "@/lib/signal/onboarding";
 import { SetupChecklist } from "./setup-checklist";
 
@@ -24,7 +25,12 @@ export const metadata: Metadata = {
 const NOT_A_WEAKNESS = new Set(["Aspect ratio", "Resolution"]);
 
 export default async function LibraryPage(props: PageProps<"/signal">) {
-  const { client: clientParam, issue: issueParam } = await props.searchParams;
+  const { client: clientParam, issue: issueParam, readiness: readinessParam, review: reviewParam } = await props.searchParams;
+  // A dashboard tile links here already filtered.
+  const initial = {
+    readiness: readinessParam === "ready" || readinessParam === "minor" || readinessParam === "revise" ? readinessParam : undefined,
+    review: reviewParam === "open" || (typeof reviewParam === "string" && isReviewStatus(reviewParam)) ? (reviewParam as ReviewStatus | "open") : undefined,
+  } as const;
   const filter = await getClientScope(clientParam);
   await redirectToWelcomeIfNew();
   const issue = typeof issueParam === "string" && issueParam.length < 80 ? issueParam : null;
@@ -34,7 +40,9 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
   const allAssets = live.assets;
   const canUpload = org ? can.upload(org.role) : true;
   const canExport = org ? can.share(org.role) : true;
-  const inScope = filterByClient(allAssets, filter.clientId);
+  // Archived creative stays in the library (behind Show archived) but is not counted in its summaries.
+  const inScopeAll = filterByClient(allAssets, filter.clientId);
+  const inScope = inScopeAll.filter((a) => !a.archivedAt);
 
   // One insight, not a headline and a sidebar saying the same thing: the most
   // common weakness, out of the assets it applies to. "View them" filters the
@@ -42,7 +50,7 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
   const topTheme = themes.find((t) => !NOT_A_WEAKNESS.has(t.name)) ?? null;
   const coverage = topTheme ? await getCriterionCoverage(topTheme.name, filter.clientId) : null;
   const affected = issue ? await getCriterionCoverage(issue, filter.clientId) : null;
-  const assets: Asset[] = affected ? inScope.filter((a) => affected.weakIds.includes(a.id)) : inScope;
+  const assets: Asset[] = affected ? inScopeAll.filter((a) => affected.weakIds.includes(a.id)) : inScopeAll;
 
   const byId = new Map(allAssets.map((a) => [a.id, a]));
   const childCount = new Map<string, number>();
@@ -154,7 +162,7 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
 
       <IntegrationPrompt product="signal" />
 
-      <LibraryGrid rows={rows} clientNames={clientNames} campaigns={campaigns} canExport={canExport} canUpload={canUpload} />
+      <LibraryGrid rows={rows} clientNames={clientNames} campaigns={campaigns} canExport={canExport} canUpload={canUpload} canEdit={org ? atLeast(org.role, "member") : true} canApprove={org ? reviewCan.approve(org.role) : true} initial={initial} />
     </AppMain>
   );
 }

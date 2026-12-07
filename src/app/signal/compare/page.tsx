@@ -1,7 +1,8 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { CompareView } from "./compare-view";
 
-// Hidden for now: the page is kept in compare-view.tsx and nothing links here.
-// Anyone who opens the address (an old bookmark, say) goes to the library.
-export default function ComparePage() {
-  redirect("/signal");
+export const metadata: Metadata = { title: "Compare creative — Signal", robots: { index: false, follow: false } };
+
+export default function ComparePage(props: PageProps<"/signal/compare">) {
+  return <CompareView {...props} />;
 }

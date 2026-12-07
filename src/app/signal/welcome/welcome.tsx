@@ -99,7 +99,7 @@ export function Welcome({ firstName, agencyName, existingClient }: { firstName: 
           <>
             <div>
               <div style={{ fontSize: 17, fontWeight: 700 }}>What should we call your agency?</div>
-              <div style={{ fontSize: 14, color: "var(--ws-ink-60)", marginTop: 4, lineHeight: 1.45 }}>This is your account. It appears on exported reports unless you choose otherwise.</div>
+              <div style={{ fontSize: 14, color: "var(--ws-ink-60)", marginTop: 4, lineHeight: 1.45 }}>This is your organisation. It appears on exported reports unless you choose otherwise.</div>
             </div>
             <label style={field}>
               Agency or company name

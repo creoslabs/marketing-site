@@ -6,7 +6,7 @@ import { resolveShare } from "@/lib/signal/shares";
 import { signedLogoUrl } from "@/lib/signal/org";
 import { unbrand } from "@/app/signal/report-branding";
 import { brandForOrg } from "@/lib/signal/branding";
-import { DEFAULT_WORKSPACE_NAME } from "@/lib/signal/roles";
+import { isDefaultOrgName } from "@/lib/signal/roles";
 import { BrandLockup } from "@/components/brand";
 import type { StaticFinding, VideoFinding } from "@/app/signal/data";
 import { SharedReport } from "./shared-report";
@@ -60,7 +60,7 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
     requested: null,
     client: { name: client?.name ?? null, logoDataUrl: null },
   });
-  const named = org?.name && org.name !== DEFAULT_WORKSPACE_NAME ? org.name : null;
+  const named = org?.name && !isDefaultOrgName(org.name) ? org.name : null;
   const agencyName = branded.mode === "signal" ? (named ?? "Signal") : branded.displayName;
   // Signal-branded pages show the workspace's logo too, as before.
   const logoUrl = branded.mode === "signal" || branded.logoDataUrl ? await signedLogoUrl(org?.logo_path ?? null) : null;

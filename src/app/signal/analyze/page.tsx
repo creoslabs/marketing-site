@@ -51,14 +51,14 @@ export default async function AnalyzePage(props: PageProps<"/signal/analyze">) {
           />
         ) : canUpload ? (
           <Card style={{ padding: 24, gap: 8 }}>
-            <span style={{ fontSize: 16, fontWeight: 700 }}>This account has used its analyses for the month</span>
+            <span style={{ fontSize: 16, fontWeight: 700 }}>This organisation has used its analyses for the month</span>
             <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
               Your existing reports are still available. The allowance resets at the start of next month, or <a href="mailto:hello@creos-labs.com?subject=Signal%20usage%20limit" style={{ fontWeight: 600 }}>contact us</a> to raise it.
             </span>
           </Card>
         ) : (
           <Card style={{ padding: 24, gap: 8 }}>
-            <span style={{ fontSize: 16, fontWeight: 700 }}>You have view-only access to this account</span>
+            <span style={{ fontSize: 16, fontWeight: 700 }}>You have view-only access to this organisation</span>
             <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>Ask an admin to make you a member if you need to upload and analyse creative here.</span>
           </Card>
         )}

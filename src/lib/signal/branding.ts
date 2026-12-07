@@ -2,7 +2,7 @@ import { allowedReportModes } from "@/lib/signal/entitlements";
 import { getOrgEntitlements } from "@/lib/signal/entitlements-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { clampMode, parsePrefs, POWERED_BY_FOOTER, SIGNAL_ACCENT, SIGNAL_FOOTER, isHexColour, type OrgPlan, type ReportMode, type ReportPrefs, type ResolvedBrand } from "@/app/signal/report-branding";
-import { DEFAULT_WORKSPACE_NAME } from "./roles";
+import { isDefaultOrgName } from "./roles";
 import type { OrgSummary } from "./org";
 
 const MAX_LOGO_BYTES = 1_500_000;
@@ -74,7 +74,7 @@ export async function brandForOrg(args: {
   const mode = clampMode(args.requested ?? prefs.mode, allowedModes);
   if (mode === "signal") return base;
 
-  const unnamed = org.name === DEFAULT_WORKSPACE_NAME;
+  const unnamed = isDefaultOrgName(org.name);
   const accent = isHexColour(prefs.accent) ? prefs.accent : SIGNAL_ACCENT;
   const logo = await logoDataUrl(org.logoPath);
   if (mode === "co_branded") {

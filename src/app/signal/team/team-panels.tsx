@@ -105,7 +105,7 @@ export function WorkspaceCard({
 
   return (
     <Card style={{ gap: 18 }}>
-      <CardHead label="Agency account" right={<Chip variant="soft">{ROLE_LABEL[role]}</Chip>} />
+      <CardHead label="Organisation" right={<Chip variant="soft">{ROLE_LABEL[role]}</Chip>} />
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-end" }}>
         <label style={{ display: "flex", flexDirection: "column", gap: 6, flex: "1 1 260px" }}>
@@ -155,9 +155,9 @@ export function WorkspaceCard({
       {workspaces.length > 1 && (
         <label style={{ display: "flex", flexDirection: "column", gap: 6, maxWidth: 320 }}>
           <Mono className={s.cardLabel} style={{ fontSize: 9 }}>
-            You’re in {workspaces.length} agency accounts
+            You’re in {workspaces.length} organisations
           </Mono>
-          <select className={s.input} value={orgId} onChange={(e) => switchTo(e.target.value)} aria-label="Switch agency account">
+          <select className={s.input} value={orgId} onChange={(e) => switchTo(e.target.value)} aria-label="Switch organisation">
             {workspaces.map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name}
@@ -192,7 +192,7 @@ export function MembersCard({ members, myId, myRole }: { members: Member[]; myId
   async function remove(member: Member) {
     const self = member.userId === myId;
     const ok = await confirm({
-      title: self ? "Leave this account?" : `Remove ${member.name}?`,
+      title: self ? "Leave this organisation?" : `Remove ${member.name}?`,
       description: self
         ? "You’ll lose access to its creative and reports. Your uploads stay with the account."
         : "They’ll lose access straight away. Their uploads stay with the account.",

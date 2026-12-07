@@ -28,7 +28,7 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
   if (!format || ids.length < 2) {
     return (
       <AppMain>
-        <PageHeader eyebrow="04 / Compare" line1="Compare two assets." line2="Same format only." sub="Only criteria both assets were scored on are shown." />
+        <PageHeader eyebrow="Workspace" line1="Compare two assets." line2="Same format only." sub="Only criteria both assets were scored on are shown." />
         <EmptyState
           size="large"
           emoji="⚖️"
@@ -48,7 +48,7 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
   if (details.length < 2) {
     return (
       <AppMain>
-        <PageHeader eyebrow="04 / Compare" line1="Compare two assets." line2="Same format only." />
+        <PageHeader eyebrow="Workspace" line1="Compare two assets." line2="Same format only." />
         <EmptyState size="large" emoji="⚖️" title="Couldn’t load those assets" description="Pick two from the Library to compare." action={<Button variant="primary" href="/signal">Go to Library</Button>} />
       </AppMain>
     );

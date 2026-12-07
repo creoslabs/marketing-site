@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getActiveOrg } from "@/lib/signal/org";
 import type { AudioStatus } from "@/lib/signal/audio-evidence";
 import { sanitiseContext } from "@/lib/signal/applicability";
+import { isReviewStatus } from "@/lib/signal/review";
+import { resolveClassification, sanitiseClassification } from "@/lib/signal/taxonomy";
 import { validateRecommendations, validateReportConsistency, type IntegrityReport } from "@/lib/signal/integrity";
 import { buildRecommendations, reportCounts, topFixView, type Recommendation } from "./presentation";
 import { FULL_ACCESS, gateAssetDetail, type AccessFlags } from "@/lib/signal/entitlements";
@@ -94,6 +96,15 @@ type LibraryRow = {
   methodology_version?: string | null;
   revision_of?: string | null;
   content_hash?: string | null;
+  // Migration 0032.
+  review_status?: string | null;
+  reviewer_id?: string | null;
+  strategic_score?: number | null;
+  technical_score?: number | null;
+  archived_at?: string | null;
+  concept_id?: string | null;
+  version_label?: string | null;
+  classification?: unknown;
 };
 
 // Which workspace and (optionally) client a query is limited to. `orgId` is
@@ -109,6 +120,9 @@ async function activeOrgId(): Promise<string | null> {
 // still fully demonstrable before the pipeline is wired up.
 // cache() dedupes repeat calls within one request (e.g. if a future caller
 // needs the full library more than once), same reasoning as getUser().
+// A stored classification is read through the same checks as a fresh one, so an old taxonomy value is shown as it was.
+const sanitiseStoredClassification = sanitiseClassification;
+
 export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boolean }> => {
   if (!isSupabaseConfigured()) return { assets: [], isLive: false };
 
@@ -124,7 +138,8 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
   };
   // Newer columns arrive with later migrations; each query falls back to the
   // ones before it, so an older database still loads.
-  let { data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash`);
+  let { data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash, review_status, reviewer_id, strategic_score, technical_score, archived_at, concept_id, version_label, classification:analysis_meta->classification`);
+  if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash`));
   if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version`));
   if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of`));
   if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign`));
@@ -182,6 +197,19 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
     previewFrames.map((p, i) => [p.assetId, signedPreviewUrls[i]?.data?.signedUrl ?? null])
   );
 
+  // Tags and people's corrections to the inferred classification (migration 0032). Missing tables read as none.
+  const doneIds = doneRows.map((r) => r.id);
+  const [tagRows, overrideRows] = doneIds.length
+    ? await Promise.all([
+        supabase.from("signal_asset_tags").select("asset_id, tag").in("asset_id", doneIds).returns<{ asset_id: string; tag: string }[]>(),
+        supabase.from("signal_classification_overrides").select("asset_id, dimension, value").in("asset_id", doneIds).returns<{ asset_id: string; dimension: string; value: string | null }[]>(),
+      ])
+    : [null, null];
+  const tagsByAsset = new Map<string, string[]>();
+  for (const t of tagRows?.data ?? []) tagsByAsset.set(t.asset_id, [...(tagsByAsset.get(t.asset_id) ?? []), t.tag]);
+  const overridesByAsset = new Map<string, Record<string, string | null>>();
+  for (const o of overrideRows?.data ?? []) overridesByAsset.set(o.asset_id, { ...(overridesByAsset.get(o.asset_id) ?? {}), [o.dimension]: o.value });
+
   const assets: Asset[] = doneRows.map((row) => ({
     id: row.id,
     filename: row.filename,
@@ -201,6 +229,15 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
     methodologyVersion: row.methodology_version ?? LEGACY_METHODOLOGY_VERSION,
     revisionOf: row.revision_of ?? null,
     contentHash: row.content_hash ?? null,
+    strategicScore: typeof row.strategic_score === "number" ? row.strategic_score : null,
+    technicalScore: typeof row.technical_score === "number" ? row.technical_score : null,
+    reviewStatus: isReviewStatus(row.review_status) ? row.review_status : "assessment_complete",
+    reviewerId: row.reviewer_id ?? null,
+    archivedAt: row.archived_at ?? null,
+    tags: tagsByAsset.get(row.id) ?? [],
+    classification: resolveClassification(sanitiseStoredClassification(row.classification), overridesByAsset.get(row.id)),
+    conceptId: row.concept_id ?? null,
+    versionLabel: row.version_label ?? null,
     criteria: [],
     assetUrl:
       row.format === "video" ? previewUrlByAssetId.get(row.id) ?? null : urlByStaticPath.get(row.storage_path) ?? null,
@@ -847,4 +884,17 @@ export const getArchivedClients = cache(async (): Promise<SignalClient[]> => {
   const counts = new Map<string, number>();
   for (const row of assetRows ?? []) counts.set(row.client_id, (counts.get(row.client_id) ?? 0) + 1);
   return data.map((c) => ({ id: c.id, name: c.name, assetCount: counts.get(c.id) ?? 0 }));
+});
+
+// Analyses that are running now (a "processing" row older than ten minutes is a crashed run, not a running one).
+export const getPendingCount = cache(async (clientId?: string | null): Promise<number> => {
+  if (!isSupabaseConfigured()) return 0;
+  const supabase = await createClient();
+  const orgId = await activeOrgId();
+  const since = new Date(Date.now() - 10 * 60_000).toISOString();
+  let q = supabase.from("signal_assets").select("id", { count: "exact", head: true }).eq("status", "processing").gte("created_at", since);
+  if (orgId) q = q.eq("org_id", orgId);
+  if (clientId) q = q.eq("client_id", clientId);
+  const { count } = await q;
+  return count ?? 0;
 });

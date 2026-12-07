@@ -13,6 +13,12 @@ import type { AccessFlags } from "@/lib/signal/entitlements";
 import { UpgradeCard } from "../../upgrade-card";
 import { ReportHeader, ScoreCard, TopFixCard, formatTime, type TopFix, type VersionLink } from "./report-parts";
 import { ExecutiveSummary, PlatformOverview, StrategicSection, TechnicalSection } from "./report-assessment";
+import { ReviewTab } from "./report-review";
+import { BrandTab } from "./report-brand";
+import type { BrandReportData } from "@/lib/signal/brand-server";
+import { ReportAnswersCard } from "./report-answers";
+import { reportAnswers } from "@/lib/signal/report-answers";
+import type { ReviewData } from "@/lib/signal/review-server";
 import { CategoryOverview, FindingsList, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, type FindingRow, type TabId } from "./report-tab-content";
 import { countChips, reportCounts, type Recommendation } from "../../presentation";
 import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
@@ -39,6 +45,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "assessment", label: "Assessment" },
   { id: "timeline", label: "Timeline" },
   { id: "methodology", label: "Methodology" },
+  { id: "review", label: "Review" },
 ];
 
 export function VideoReport({
@@ -66,10 +73,20 @@ export function VideoReport({
   recStatus,
   recommendations,
   canEdit,
+  review,
+  brand = null,
+  canReview = false,
+  canApprove = false,
 }: {
   recStatus: Record<string, string>;
   recommendations: Recommendation[];
   canEdit: boolean;
+  // The human review of this creative (status, notes, history, tags, classification). Null before migration 0032.
+  review?: ReviewData | null;
+  // The workspace's approved brand profile and the latest alignment against it. Null when there is no approved profile, and then there is no brand section.
+  brand?: BrandReportData | null;
+  canReview?: boolean;
+  canApprove?: boolean;
   pdf: PdfOptions;
   access: AccessFlags;
   assessments: Assessment[];
@@ -317,9 +334,10 @@ export function VideoReport({
     <AppMain>
       <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} />
       <VersionTrail steps={versionTrail} />
-      <TabBar tabs={TABS.map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Recommendations · ${openRecs}` } : x))} active={tab} onChange={setTab} />
+      <TabBar tabs={[...TABS.filter((x) => x.id !== "review"), ...(brand ? [{ id: "brand" as TabId, label: "Brand" }] : []), ...TABS.filter((x) => x.id === "review")].map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Recommendations · ${openRecs}` } : x))} active={tab} onChange={setTab} />
 
       <TabPanel id="overview" active={tab}>
+        <ReportAnswersCard answers={reportAnswers({ exec, assessment: assessments[0], recs })} onOpenRecommendations={() => setTab("recommendations")} />
         <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
           <div style={{ flex: `0 1 ${playerWidth}px`, width: playerWidth, minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
             {player}
@@ -373,7 +391,7 @@ export function VideoReport({
 
       <TabPanel id="timeline" active={tab}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
-          <div style={{ position: "sticky", top: 16, flex: `0 1 ${playerWidth}px`, width: playerWidth, minWidth: 0 }}>{player}</div>
+          <div style={{ position: "sticky", top: 72, flex: `0 1 ${playerWidth}px`, width: playerWidth, minWidth: 0 }}>{player}</div>
           <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
             {access.beatByBeat ? <BeatTimeline beats={beats} momentum={momentum} duration={duration} t={t} onSeek={seekTo} /> : <UpgradeCard upgradeTo={access.upgradeTo} />}
             <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
@@ -419,6 +437,18 @@ export function VideoReport({
           durationSeconds={durationSeconds}
         />
       </TabPanel>
+
+      {review && (
+        <TabPanel id="review" active={tab}>
+          <ReviewTab assetId={asset.id} data={review} canReview={canReview} canApprove={canApprove} />
+        </TabPanel>
+      )}
+
+      {brand && (
+        <TabPanel id="brand" active={tab}>
+          <BrandTab assetId={asset.id} data={brand} canCheck={canReview} />
+        </TabPanel>
+      )}
     </AppMain>
   );
 }

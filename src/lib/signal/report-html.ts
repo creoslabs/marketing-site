@@ -1,4 +1,5 @@
 import { CATEGORIES, PROVENANCE_LABEL, OBJECTIVE_WEIGHTS, type Objective, type StrategicStatus } from "@/app/signal/methodology";
+import { reportAnswers } from "./report-answers";
 import { countChips } from "@/app/signal/presentation";
 import { categoryLabel, displayName, STRAT_WORD, timestampLabel } from "@/app/signal/presentation";
 import { PRACTICES_READ_ON, practicesFor } from "@/app/signal/practices";
@@ -94,6 +95,9 @@ function cover(m: ReportModel): string {
   const list = (items: { name: string; detail: string }[], empty: string) =>
     items.length === 0 ? `<p class="muted small">${esc(empty)}</p>` : items.map((i) => `<div class="li avoid"><b>${esc(i.name)}</b><span class="muted">${esc(i.detail)}</span></div>`).join("");
   const top = m.recs.find((r) => r.kind === "top") ?? m.recs[0];
+  // The first of the three questions a report answers, from the same stored results as the app.
+  const primary = m.platforms[0]?.assessment;
+  const answers = primary ? reportAnswers({ exec: e, assessment: primary, recs: m.recs }) : null;
   const prepared = m.brand.clientName
     ? `<div class="prepared">${m.brand.clientLogoDataUrl ? `<img class="logo small-logo" src="${esc(m.brand.clientLogoDataUrl)}" alt="">` : ""}<span><span class="muted tiny">Prepared for</span><br><b>${esc(m.brand.clientName)}</b></span></div>`
     : "";
@@ -106,6 +110,7 @@ function cover(m: ReportModel): string {
     <div class="top-main">
       <div class="score-row">${ring(e.readiness)}<div><div class="tier">${esc(e.provisional ? `Provisional · ${e.tier}` : e.tier)}</div><div class="muted small">Creative readiness · out of 100</div></div></div>
       <p class="assessment">${esc(e.assessment)}</p>
+      ${answers ? `<p class="small avoid"><b>Is it ready to test?</b> ${esc(answers.ready.headline)} <span class="muted">${esc(answers.ready.detail[0] ?? "")}</span></p>` : ""}
       ${e.evidenceNote ? `<p class="small"><b>Limited evidence.</b> <span class="muted">${esc(e.evidenceNote)}</span></p>` : ""}
       <div class="counts">${countChips(m.counts).map((c) => pill(c.text, c.tone === "fail" ? "bad" : c.text.includes("editing task") ? "warn" : "neutral")).join("")}</div>
     </div>

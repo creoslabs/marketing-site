@@ -85,12 +85,12 @@ export async function checkAllowance(admin: Db, orgId: string, now = new Date())
   const allowance = await getAllowance(admin, orgId, now);
   if (allowance.state === "exhausted") {
     const resets = new Date(allowance.resetsOn).toLocaleDateString("en-US", { month: "long", day: "numeric" });
-    return { ok: false, allowance, reason: `This account has used all ${allowance.limit.toLocaleString("en-AU")} analyses for the month. The allowance resets on ${resets}. Contact us to raise it.` };
+    return { ok: false, allowance, reason: `This organisation has used all ${allowance.limit.toLocaleString("en-AU")} analyses for the month. The allowance resets on ${resets}. Contact us to raise it.` };
   }
   const since = new Date(now.getTime() - STALE_MINUTES * 60_000).toISOString();
   const { count } = await admin.from("signal_assets").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "processing").gte("created_at", since);
   if ((count ?? 0) >= MAX_CONCURRENT) {
-    return { ok: false, allowance, reason: "Several analyses are already running for this account. Wait for a few to finish, then try again." };
+    return { ok: false, allowance, reason: "Several analyses are already running for this organisation. Wait for a few to finish, then try again." };
   }
   return { ok: true, allowance };
 }

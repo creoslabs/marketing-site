@@ -1525,3 +1525,474 @@ textarea.input {
   outline: 2px solid var(--ws-accent);
   outline-offset: 2px;
 }
+
+/* ---------- application shell: persistent sidebar ---------- */
+
+.shell {
+  display: flex;
+  min-height: 100vh;
+  --sb-w: 232px;
+}
+
+.shell[data-collapsed="true"] {
+  --sb-w: 64px;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: 100vh;
+  width: var(--sb-w);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--ws-ground);
+  border-right: 1px solid var(--ws-hairline);
+  z-index: 35;
+  transition: width 0.16s ease;
+}
+
+.sbScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 14px 10px 10px;
+  scrollbar-width: thin;
+}
+
+.sbTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sbProduct {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+}
+
+.sbProductBtn,
+.sbCollapseBtn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--ws-radius-sm);
+  background: transparent;
+  color: var(--ws-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sbProductBtn {
+  width: 100%;
+}
+
+.sbProductBtn:hover,
+.sbCollapseBtn:hover {
+  background: var(--ws-surface-header);
+}
+
+.sbCollapseBtn {
+  width: 36px;
+  height: 36px;
+  justify-content: center;
+  padding: 0;
+  color: var(--ws-ink-45);
+  flex: none;
+}
+
+.sbName {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.sbLabel {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.sbGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sbGroupLabel {
+  padding: 0 10px 6px;
+  font-size: 12px;
+  color: var(--ws-ink-45);
+  font-weight: 500;
+}
+
+.sbItem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 38px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--ws-radius-sm);
+  background: transparent;
+  color: var(--ws-ink-60);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.sbItem:hover {
+  background: var(--ws-surface-header);
+  color: var(--ws-ink);
+}
+
+.sbItem:focus-visible,
+.sbProductBtn:focus-visible,
+.sbCollapseBtn:focus-visible,
+.sbSelect:focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: -2px;
+}
+
+.sbItemActive {
+  background: var(--ws-surface-header);
+  color: var(--ws-ink);
+}
+
+.sbItemActive::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ws-accent);
+}
+
+.sbNew {
+  width: 100%;
+  justify-content: center;
+}
+
+.sbSelect {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 44px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-surface);
+  color: var(--ws-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.sbSelect:hover {
+  background: var(--ws-surface-header);
+}
+
+.sbSelectText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.sbSelectKicker {
+  font-size: 11px;
+  color: var(--ws-ink-45);
+}
+
+.sbSelectValue {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sbScope {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sbFoot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  border-top: 1px solid var(--ws-hairline);
+}
+
+.sbUsage {
+  display: block;
+  padding: 10px;
+  margin-bottom: 6px;
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-surface);
+  color: var(--ws-ink);
+}
+
+.sbUsage:hover {
+  background: var(--ws-surface-header);
+}
+
+.sbUsageRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ws-ink-60);
+}
+
+.sbUsageNum {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ws-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.sbBar {
+  height: 4px;
+  margin: 8px 0 6px;
+  border-radius: 2px;
+  background: var(--ws-hairline-strong);
+  overflow: hidden;
+}
+
+.sbBarFill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--ws-accent);
+}
+
+.sbBarWarn {
+  background: var(--ws-warn);
+}
+
+.sbUsageNote {
+  font-size: 11px;
+  color: var(--ws-ink-45);
+}
+
+.sbUsageMini {
+  display: none;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.shell[data-collapsed="true"] .sbUsageMini {
+  display: block;
+}
+
+.shell[data-collapsed="true"] .sbChevron {
+  display: none;
+}
+
+.sbMenu {
+  position: fixed;
+  z-index: 60;
+  min-width: 220px;
+  max-width: 340px;
+  background: var(--ws-surface);
+  border: 1px solid var(--ws-hairline);
+  border-radius: var(--ws-radius);
+  padding: 8px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+/* Collapsed: icons only. Labels give way to tooltips. */
+.shell[data-collapsed="true"] .sbLabel,
+.shell[data-collapsed="true"] .sbName,
+.shell[data-collapsed="true"] .sbGroupLabel,
+.shell[data-collapsed="true"] .sbSelectText,
+.shell[data-collapsed="true"] .sbUsageFull,
+.shell[data-collapsed="true"] .sbNewText {
+  display: none;
+}
+
+.shell[data-collapsed="true"] .sbTop {
+  flex-direction: column;
+}
+
+.shell[data-collapsed="true"] .sbItem,
+.shell[data-collapsed="true"] .sbProductBtn,
+.shell[data-collapsed="true"] .sbSelect {
+  justify-content: center;
+  padding: 0;
+}
+
+.shell[data-collapsed="true"] .sbItemActive::before {
+  left: -10px;
+}
+
+.shell[data-collapsed="true"] .sbUsage {
+  padding: 8px 6px;
+}
+
+.sbTip {
+  position: relative;
+}
+
+.sbTooltip {
+  position: fixed;
+  z-index: 90;
+  transform: translateY(-50%);
+  padding: 6px 10px;
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-paper);
+  color: var(--ws-paper-ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.shellMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The slim bar above the page: search, notifications, and (on phones) the menu. */
+.appbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  height: 56px;
+  padding: 0 32px;
+  background: rgba(11, 11, 10, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--ws-hairline);
+}
+
+.appbarMenu {
+  display: none;
+  margin-right: auto;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Wide screens give the page room: the sidebar already takes the left edge. */
+.shellMain .main {
+  width: 100%;
+  box-sizing: border-box;
+  max-width: 1560px;
+  padding-top: 32px;
+}
+
+.sbBackdrop {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 280px;
+    transform: translateX(-100%);
+    /* Closed, it is hidden from keyboard and screen readers as well as from view. */
+    visibility: hidden;
+    transition: transform 0.18s ease, visibility 0s linear 0.18s;
+    box-shadow: 0 0 60px rgba(0, 0, 0, 0.6);
+  }
+  .sidebar[data-open="true"] {
+    transform: translateX(0);
+    visibility: visible;
+    transition: transform 0.18s ease, visibility 0s;
+  }
+  .sbBackdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 34;
+    background: rgba(0, 0, 0, 0.55);
+  }
+  .appbar {
+    padding: 0 16px;
+    height: 54px;
+  }
+  .appbarMenu {
+    display: flex;
+  }
+  .sbCollapseBtn {
+    display: none;
+  }
+  .shellMain .main {
+    padding: 24px 16px 64px;
+  }
+  /* The drawer is always full width; "collapsed" only applies to the desktop rail. */
+  .shell[data-collapsed="true"] .sbLabel,
+  .shell[data-collapsed="true"] .sbName,
+  .shell[data-collapsed="true"] .sbNewText {
+    display: inline;
+  }
+  .shell[data-collapsed="true"] .sbGroupLabel {
+    display: block;
+  }
+  .shell[data-collapsed="true"] .sbSelectText {
+    display: flex;
+  }
+  .shell[data-collapsed="true"] .sbUsageFull {
+    display: block;
+  }
+  .shell[data-collapsed="true"] .sbUsageRow.sbUsageFull {
+    display: flex;
+  }
+  .shell[data-collapsed="true"] .sbItem,
+  .shell[data-collapsed="true"] .sbProductBtn,
+  .shell[data-collapsed="true"] .sbSelect {
+    justify-content: flex-start;
+    padding: 0 10px;
+  }
+  .shell[data-collapsed="true"] .sbTop {
+    flex-direction: row;
+  }
+  .shell[data-collapsed="true"] .sbUsageMini {
+    display: none;
+  }
+  .shell[data-collapsed="true"] .sbChevron {
+    display: revert;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
+}

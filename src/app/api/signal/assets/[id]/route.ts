@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOrg } from "@/lib/signal/org";
 import { can } from "@/lib/signal/roles";
+import { applyAssetAction, parseAction } from "@/lib/signal/asset-actions";
 
 // Anyone can delete what they uploaded; deleting a teammate's work takes an
 // admin. Runs with the service role (a teammate's files aren't theirs as far as
@@ -45,5 +46,22 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/signal/a
     return NextResponse.json({ error: deleteError.message }, { status: 500 });
   }
 
+  return NextResponse.json({ ok: true });
+}
+
+// One action on one creative from its report: a review status, a reviewer, a note, a tag, a correction to the classification, a
+// campaign, archive or restore. Checked exactly as the bulk route is.
+export async function PATCH(request: Request, ctx: RouteContext<"/api/signal/assets/[id]">) {
+  const auth = await requireOrg("member");
+  if (!auth.ok) return auth.response;
+  if (!auth.org) return NextResponse.json({ error: "Set up your organisation first." }, { status: 409 });
+  const { id } = await ctx.params;
+  const parsed = parseAction(await request.json().catch(() => null));
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+  const result = await applyAssetAction({ admin: createAdminClient(), orgId: auth.org.id, userId: auth.user.id, role: auth.role, clientId: undefined }, [id], parsed.action);
+  if (result.updated === 0) {
+    const reason = result.skipped[0]?.reason ?? "Couldn't save.";
+    return NextResponse.json({ error: reason }, { status: reason === "Not found." ? 404 : 403 });
+  }
   return NextResponse.json({ ok: true });
 }

@@ -1,7 +1,7 @@
 import { Chip } from "./ui";
 import type { Allowance } from "@/lib/signal/usage";
 
-// How much of this month's analysis allowance an agency account has used, shared by all its client workspaces. Used on the
+// How much of this month's analysis allowance an organisation has used, shared by all its client workspaces. Used on the
 // analyse page (where the limit bites) and on the billing page.
 export function UsageMeter({ allowance, compact }: { allowance: Allowance; compact?: boolean }) {
   const resets = new Date(allowance.resetsOn).toLocaleDateString("en-US", { month: "long", day: "numeric" });

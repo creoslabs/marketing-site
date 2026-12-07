@@ -131,7 +131,7 @@ export async function requireOrg(minimum: Role): Promise<ApiOrgResult> {
   if (!active) return { ok: false, response: NextResponse.json({ error: "Couldn't find your workspace." }, { status: 500 }) };
 
   if (!atLeast(active.role, minimum)) {
-    return { ok: false, response: NextResponse.json({ error: "You don't have permission to do that in this workspace." }, { status: 403 }) };
+    return { ok: false, response: NextResponse.json({ error: "You don't have permission to do that in this organisation." }, { status: 403 }) };
   }
   return { ok: true, user, org: active.org, role: active.role };
 }

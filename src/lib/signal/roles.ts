@@ -1,9 +1,11 @@
 // Who can do what inside a workspace. Pure and client-safe, so the API routes
 // that enforce these rules and the UI that hides buttons use one definition.
 
-// What a workspace is called until someone renames it. Reports ignore it
-// rather than printing "My workspace" at the top of a client's PDF.
-export const DEFAULT_WORKSPACE_NAME = "My workspace";
+// What an organisation is called until someone renames it. Reports ignore it rather than printing it at the top of a client's
+// PDF. Organisations created before the wording changed are still called "My workspace", so both count as unnamed.
+export const DEFAULT_WORKSPACE_NAME = "My organisation";
+export const LEGACY_DEFAULT_WORKSPACE_NAME = "My workspace";
+export const isDefaultOrgName = (name: string | null | undefined) => name === DEFAULT_WORKSPACE_NAME || name === LEGACY_DEFAULT_WORKSPACE_NAME;
 
 export type Role = "owner" | "admin" | "member" | "viewer";
 

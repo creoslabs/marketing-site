@@ -157,6 +157,18 @@ export type Asset = {
   issuePill?: string;
   criteria: Criterion[];
   assetUrl?: string | null;
+  // The two parts of the readiness score. Null for analyses made before they were kept: shown as unavailable, never recomputed.
+  strategicScore?: number | null;
+  technicalScore?: number | null;
+  // Where the creative stands in a human review (separate from the AI assessment), who is reviewing it, and tags.
+  reviewStatus?: import("@/lib/signal/review").ReviewStatus;
+  reviewerId?: string | null;
+  archivedAt?: string | null;
+  tags?: string[];
+  // The creative described with the controlled taxonomy, with a person's corrections applied (see lib/signal/taxonomy.ts).
+  classification?: Partial<Record<string, import("@/lib/signal/taxonomy").Resolved>>;
+  conceptId?: string | null;
+  versionLabel?: string | null;
 };
 
 // A placement beyond the primary one this asset was scored against — its
