@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { AccessFlags } from "@/lib/signal/entitlements";
 import { ToastProvider } from "@/components/ws-toast";
 import { Card, Chip, Mono, appStyles as s, cx } from "@/components/app/ui";
 import type { Asset, Beat, Criterion, FixPlan, MomentumPoint, PlatformScore, StaticFinding, VideoFinding } from "@/app/signal/data";
@@ -41,6 +42,7 @@ export function SharedReport({
   beats,
   momentum,
   fixPlan,
+  access,
   assessments,
   exec,
 }: {
@@ -58,6 +60,7 @@ export function SharedReport({
   beats: Beat[];
   momentum: MomentumPoint[];
   fixPlan: FixPlan | null;
+  access: AccessFlags;
 }) {
   const isVideo = asset.format === "video";
   const duration = Math.max(1, Math.round(durationSeconds ?? 18));
@@ -158,7 +161,7 @@ export function SharedReport({
           <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
             <div style={{ flex: "1 1 340px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
               <TopFixCard topFix={topFix} />
-              <FixPlanCard fixPlan={fixPlan} topFix={topFix} criteria={displayCriteria} format={asset.format} />
+              <FixPlanCard fixPlan={fixPlan} topFix={topFix} criteria={displayCriteria} format={asset.format} withheld={!access.detailedBriefs} />
             </div>
             <div style={{ flex: "1 1 420px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
               <TechnicalSection results={active.technical} platform={active.platform} />

@@ -79,6 +79,7 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
       beats={detail.beats}
       momentum={detail.momentum}
       fixPlan={detail.fixPlan}
+      access={detail.access}
       assessments={
         branded.showSignal
           ? detail.assessments

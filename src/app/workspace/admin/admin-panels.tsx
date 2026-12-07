@@ -7,9 +7,10 @@ import { useConfirm } from "@/components/ws-confirm";
 import { Button, Card, CardHead, Chip, Mono, appStyles as s } from "@/components/app/ui";
 import { ORG_PLANS, PLAN_LABEL, type OrgPlan } from "@/app/signal/report-branding";
 import { PLAN_ANALYSIS_LIMIT, PLAN_WORKSPACE_LIMIT } from "@/lib/signal/plans";
+import { OVERRIDE_PRESETS, validateOverrides, type EntitlementOverrides } from "@/lib/signal/entitlements";
 
 export type InviteRow = { id: string; email: string; plan: OrgPlan; workspaceName: string | null; status: "pending" | "used" | "expired"; expiresAt: string; createdAt: string; link: string | null };
-export type WorkspaceRow = { id: string; name: string; plan: OrgPlan; limitOverride: number | null; workspaceOverride: number | null; workspaces: number; workspaceLimit: number | null; used: number; limit: number; members: number; createdAt: string };
+export type WorkspaceRow = { id: string; name: string; plan: OrgPlan; limitOverride: number | null; workspaceOverride: number | null; overrides: EntitlementOverrides; workspaces: number; workspaceLimit: number | null; used: number; limit: number; members: number; createdAt: string };
 
 const PLANS: OrgPlan[] = ORG_PLANS;
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -180,7 +181,9 @@ function WorkspaceLine({ w }: { w: WorkspaceRow }) {
   const [limit, setLimit] = useState(w.limitOverride === null ? "" : String(w.limitOverride));
   const [busy, setBusy] = useState(false);
   const [cap, setCap] = useState(w.workspaceOverride === null ? "" : String(w.workspaceOverride));
-  const dirty = plan !== w.plan || limit !== (w.limitOverride === null ? "" : String(w.limitOverride)) || cap !== (w.workspaceOverride === null ? "" : String(w.workspaceOverride));
+  const initialJson = JSON.stringify(w.overrides, null, 2);
+  const [json, setJson] = useState(Object.keys(w.overrides).length ? initialJson : "{}");
+  const dirty = plan !== w.plan || limit !== (w.limitOverride === null ? "" : String(w.limitOverride)) || cap !== (w.workspaceOverride === null ? "" : String(w.workspaceOverride)) || json.trim() !== (Object.keys(w.overrides).length ? initialJson : "{}");
 
   async function save() {
     const trimmed = limit.trim();
@@ -189,8 +192,16 @@ function WorkspaceLine({ w }: { w: WorkspaceRow }) {
     const capTrimmed = cap.trim();
     const maxWorkspaces = capTrimmed === "" ? null : Number(capTrimmed);
     if (maxWorkspaces !== null && !Number.isInteger(maxWorkspaces)) return toast("The workspace cap must be a whole number, or empty for the plan default.", "error");
+    let entitlements: unknown;
+    try {
+      entitlements = JSON.parse(json.trim() || "{}");
+    } catch {
+      return toast("The overrides aren’t valid JSON.", "error");
+    }
+    const checked = validateOverrides(entitlements);
+    if (!checked.ok) return toast(checked.error, "error");
     setBusy(true);
-    const { ok, data } = await call(`/api/admin/workspaces/${w.id}`, "PATCH", { plan, monthlyLimit, maxWorkspaces });
+    const { ok, data } = await call(`/api/admin/workspaces/${w.id}`, "PATCH", { plan, monthlyLimit, maxWorkspaces, entitlements: checked.value });
     setBusy(false);
     if (!ok) return toast(errorText(data, "Couldn’t save."), "error");
     toast("Saved.", "success");
@@ -222,6 +233,24 @@ function WorkspaceLine({ w }: { w: WorkspaceRow }) {
       <Button variant={dirty ? "primary" : "ghost"} onClick={save} disabled={!dirty || busy}>
         {busy ? "Saving…" : "Save"}
       </Button>
+      <details style={{ flexBasis: "100%" }}>
+        <summary style={{ cursor: "pointer", fontSize: 12, color: "var(--ws-ink-60)" }}>
+          Entitlement overrides{Object.keys(w.overrides).length ? ` · ${Object.keys(w.overrides).length} set` : ""}
+        </summary>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 8 }}>
+          <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
+            Keys here win over the plan. <code>workspaces</code> and <code>monthlyAnalyses</code> take a number, or <code>null</code> for unlimited. The rest are <code>true</code> or <code>false</code>. Saved with the row above.
+          </span>
+          <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {OVERRIDE_PRESETS.map((p) => (
+              <Button key={p.id} variant="ghost" size="sm" onClick={() => setJson(JSON.stringify(p.overrides, null, 2))}>
+                {p.label}
+              </Button>
+            ))}
+          </span>
+          <textarea className={s.input} value={json} onChange={(e) => setJson(e.target.value)} rows={8} spellCheck={false} aria-label={`Entitlement overrides for ${w.name}`} style={{ fontFamily: "ui-monospace, monospace", fontSize: 12 }} />
+        </div>
+      </details>
     </div>
   );
 }
@@ -234,7 +263,7 @@ export function WorkspacesCard({ workspaces }: { workspaces: WorkspaceRow[] }) {
         Each account is one agency, covering all its client workspaces. Leave the analyses or workspaces box empty to use the plan’s own numbers: {ORG_PLANS.map((p) => `${PLAN_LABEL[p]} ${PLAN_ANALYSIS_LIMIT[p]} analyses / ${PLAN_WORKSPACE_LIMIT[p] ?? "no cap"} workspaces`).join(" · ")}.
       </Mono>
       {workspaces.map((w) => (
-        <WorkspaceLine key={`${w.id}:${w.plan}:${w.limitOverride}:${w.workspaceOverride}`} w={w} />
+        <WorkspaceLine key={`${w.id}:${w.plan}:${w.limitOverride}:${w.workspaceOverride}:${JSON.stringify(w.overrides)}`} w={w} />
       ))}
     </Card>
   );

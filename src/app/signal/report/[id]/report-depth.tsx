@@ -207,16 +207,20 @@ export function FixPlanCard({
   topFix,
   criteria,
   format,
+  withheld = false,
 }: {
   fixPlan: FixPlan | null;
   topFix: TopFix;
   criteria: Criterion[];
   format: "video" | "static";
+  // The account's plan doesn't include the detailed fix plan, so an empty plan isn't a gap in the analysis.
+  withheld?: boolean;
 }) {
   const projection = topFix.criteria.length > 0 ? projectScore(criteria, topFix.criteria) : null;
   const hasPlan = fixPlan && (fixPlan.changes.length > 0 || fixPlan.hookLines.length > 0 || fixPlan.ctaLines.length > 0);
 
   if (!projection && !hasPlan) {
+    if (withheld) return null;
     return (
       <Card style={{ gap: 8 }}>
         <CardHead label="Fix plan" />

@@ -19,15 +19,6 @@ export const REPORT_MODES: { id: ReportMode; label: string; blurb: string }[] = 
 
 export const PLAN_LABEL: Record<OrgPlan, string> = { trial: "Trial", brand: "Brand", agency: "Agency", agency_pro: "Agency Pro", enterprise: "Enterprise" };
 
-// Which treatments a plan includes. Full white-labelling is for agency
-// customers; a workspace on a trial exports Signal-branded reports.
-export function allowedModes(plan: OrgPlan): ReportMode[] {
-  // Full white-labelling is for the agency plans; Brand gets co-branded reports.
-  if (plan === "agency" || plan === "agency_pro" || plan === "enterprise") return ["signal", "co_branded", "white_label"];
-  if (plan === "brand") return ["signal", "co_branded"];
-  return ["signal"];
-}
-
 export function isReportMode(value: unknown): value is ReportMode {
   return value === "signal" || value === "co_branded" || value === "white_label";
 }
@@ -39,8 +30,7 @@ export function isOrgPlan(value: unknown): value is OrgPlan {
 // A request for a mode the plan doesn't include falls back to the best one it
 // does, so the entitlement is enforced where the file is produced, not just
 // in the dialog.
-export function clampMode(requested: ReportMode, plan: OrgPlan): ReportMode {
-  const allowed = allowedModes(plan);
+export function clampMode(requested: ReportMode, allowed: ReportMode[]): ReportMode {
   if (allowed.includes(requested)) return requested;
   return allowed.includes("co_branded") ? "co_branded" : "signal";
 }

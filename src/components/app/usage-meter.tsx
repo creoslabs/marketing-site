@@ -11,11 +11,11 @@ export function UsageMeter({ allowance, compact }: { allowance: Allowance; compa
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
         <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }} title="Shared by all your client workspaces">Analyses this month</span>
         <span style={{ fontSize: compact ? 13 : 15, fontWeight: 700 }}>
-          {allowance.used} of {allowance.limit}
+          {allowance.unlimited ? `${allowance.used} · Unlimited` : `${allowance.used} of ${allowance.limit.toLocaleString("en-AU")}`}
         </span>
       </div>
       <div style={{ height: 8, borderRadius: 4, background: "var(--ws-surface-header)", overflow: "hidden" }} role="progressbar" aria-valuemin={0} aria-valuemax={allowance.limit} aria-valuenow={allowance.used} aria-label="Analyses used this month">
-        <div style={{ width: `${Math.round(allowance.fraction * 100)}%`, height: "100%", background: tone, borderRadius: 4 }} />
+        <div style={{ width: allowance.unlimited ? "100%" : `${Math.round(allowance.fraction * 100)}%`, height: "100%", background: allowance.unlimited ? "var(--ws-hairline-strong)" : tone, borderRadius: 4 }} />
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", fontSize: 12, color: "var(--ws-ink-45)" }}>
         <span>Resets {resets}. Re-analysing a file you&rsquo;ve already analysed is free.</span>

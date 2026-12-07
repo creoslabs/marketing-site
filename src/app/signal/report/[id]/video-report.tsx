@@ -9,6 +9,8 @@ import type { ShareState } from "@/lib/signal/shares";
 import { BeatTimeline, PlacementCard, VersionTrail } from "./report-depth";
 import { useCountUp, useRevealed } from "./score-reveal";
 import type { PdfOptions } from "./report-pdf";
+import type { AccessFlags } from "@/lib/signal/entitlements";
+import { UpgradeCard } from "../../upgrade-card";
 import { ReportHeader, ScoreCard, TopFixCard, formatTime, type TopFix, type VersionLink } from "./report-parts";
 import { ExecutiveSummary, PlatformOverview, StrategicSection, TechnicalSection } from "./report-assessment";
 import { CategoryOverview, FindingsList, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, type FindingRow, type TabId } from "./report-tab-content";
@@ -60,12 +62,14 @@ export function VideoReport({
   exec,
   safeZoneFrames,
   pdf,
+  access,
   recStatus,
   canEdit,
 }: {
   recStatus: Record<string, string>;
   canEdit: boolean;
   pdf: PdfOptions;
+  access: AccessFlags;
   assessments: Assessment[];
   exec: ExecSummary;
   // Per-frame clearance the safe-zone result was computed from.
@@ -153,8 +157,12 @@ export function VideoReport({
   }));
 
   const recs = useMemo(
-    () => buildRecommendations({ assessment: assessments[0], topFix, fixPlan, format: "video", frameTimes: (frames ?? []).map((f) => f.t), durationSeconds }),
-    [assessments, topFix, fixPlan, frames, durationSeconds]
+    () => {
+      const all = buildRecommendations({ assessment: assessments[0], topFix, fixPlan, format: "video", frameTimes: (frames ?? []).map((f) => f.t), durationSeconds });
+      // Brand sees the highest-impact recommendation, in full; the detailed brief is Agency.
+      return access.detailedBriefs ? all : all.slice(0, 1);
+    },
+    [assessments, topFix, fixPlan, frames, durationSeconds, access.detailedBriefs]
   );
   const openRecs = recs.filter((r) => (recStatus[r.id] ?? "outstanding") === "outstanding" || recStatus[r.id] === "in_progress").length;
 
@@ -289,11 +297,12 @@ export function VideoReport({
           hookLines={fixPlan?.hookLines ?? []}
           ctaLines={fixPlan?.ctaLines ?? []}
           canEdit={canEdit}
+          upgrade={!access.detailedBriefs || !access.messagingRecommendations ? access.upgradeTo : null}
         />
       </TabPanel>
 
       <TabPanel id="assessment" active={tab}>
-        <PlacementMatrix assessments={assessments} />
+        {access.crossPlacementComparison ? <PlacementMatrix assessments={assessments} /> : asset.platforms.length > 1 ? <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} /> : null}
         {platformPicker}
         <PlacementCard placements={placements} />
         <TechnicalSection results={active.technical} platform={active.platform} />
@@ -304,7 +313,7 @@ export function VideoReport({
         <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
           <div style={{ position: "sticky", top: 16, flex: `0 1 ${playerWidth}px`, width: playerWidth, minWidth: 0 }}>{player}</div>
           <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
-            <BeatTimeline beats={beats} momentum={momentum} duration={duration} t={t} onSeek={seekTo} />
+            {access.beatByBeat ? <BeatTimeline beats={beats} momentum={momentum} duration={duration} t={t} onSeek={seekTo} /> : <UpgradeCard upgradeTo={access.upgradeTo} />}
             <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
               Findings · click to jump
             </Mono>

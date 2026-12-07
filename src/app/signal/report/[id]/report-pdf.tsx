@@ -9,7 +9,7 @@ import { REPORT_MODES, type ReportMode } from "@/app/signal/report-branding";
 
 // What the export dialog needs to know, decided on the server: which branding
 // treatments this workspace's plan includes, and the one it last used.
-export type PdfOptions = { allowed: ReportMode[]; defaultMode: ReportMode; plan: string };
+export type PdfOptions = { allowed: ReportMode[]; defaultMode: ReportMode; plan: string; technical: boolean; upgradeTo: string | null };
 
 const MAX_NOTES = 2000;
 
@@ -90,20 +90,27 @@ export function ExportPdfButton({ assetId, filename, options }: { assetId: strin
               <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
                 Report
               </Mono>
-              <Segmented
-                label="Report type"
-                value={reportType}
-                onChange={setReportType}
-                options={[
-                  { value: "client", label: "Client report" },
-                  { value: "technical", label: "Technical report" },
-                ]}
-              />
+              {options.technical ? (
+                <Segmented
+                  label="Report type"
+                  value={reportType}
+                  onChange={setReportType}
+                  options={[
+                    { value: "client", label: "Client report" },
+                    { value: "technical", label: "Technical report" },
+                  ]}
+                />
+              ) : (
+                <span style={{ fontSize: 14, fontWeight: 600 }}>Assessment report</span>
+              )}
               <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
                 {reportType === "client"
-                  ? "A concise report to forward to a client or creative team: summary, revision plan and placement comparison."
+                  ? "A concise report to forward to a client or creative team: summary and revision plan."
                   : "The complete analysis for strategists: every criterion, per-placement detail, platform guidance and methodology."}
               </span>
+              {!options.technical && options.upgradeTo && (
+                <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>Detailed technical reports are included with Signal {options.upgradeTo}.</span>
+              )}
               <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
                 <Segmented
                   label="Theme"

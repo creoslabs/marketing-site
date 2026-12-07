@@ -181,7 +181,9 @@ export async function buildReportModel(args: {
   // The revision brief. Resolved and dismissed items drop out of the client
   // report; the count says how many were done.
   const status = detail.recStatus;
-  const allRecs = buildRecommendations({ assessment: primary, topFix: detail.topFix, fixPlan: detail.fixPlan, format: asset.format, frameTimes: frames.map((f) => f.t), durationSeconds: asset.durationSeconds });
+  // Brand's report carries the highest-impact recommendation; the detailed brief is Agency.
+  const builtRecs = buildRecommendations({ assessment: primary, topFix: detail.topFix, fixPlan: detail.fixPlan, format: asset.format, frameTimes: frames.map((f) => f.t), durationSeconds: asset.durationSeconds });
+  const allRecs = detail.access.detailedBriefs ? builtRecs : builtRecs.slice(0, 1);
   const isOpen = (r: Recommendation) => (status[r.id] ?? "outstanding") === "outstanding" || status[r.id] === "in_progress";
   const openRecs = allRecs.filter(isOpen);
   const recs: ReportRec[] = openRecs.map((r) => ({ ...r, frame: r.frameT === null ? undefined : frames.find((f) => f.t === r.frameT) }));
@@ -224,7 +226,7 @@ export async function buildReportModel(args: {
     resolvedCount: allRecs.length - openRecs.length,
     estimate: est ? { from: exec.readiness, to: est.estimate } : null,
     bars,
-    matrix: assessments.length > 1 ? placementMatrix(assessments, (p) => PLATFORM_LABEL[p]) : [],
+    matrix: assessments.length > 1 && detail.access.crossPlacementComparison ? placementMatrix(assessments, (p) => PLATFORM_LABEL[p]) : [],
     techByPlatform,
     showCta: showCtaSuggestions(asset.objective),
     objectiveId: asset.objective ?? "general",

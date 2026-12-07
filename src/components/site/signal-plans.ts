@@ -2,10 +2,13 @@
 // allowance changes once. Prices are in AUD.
 //
 // Only list what exists. Everything under "What's included" is in the product
-// today, and the workspace and analysis numbers come from the same constants the
-// app enforces. Anything built but not yet switched on for customers is said once,
+// today. The allowances come from the constants the app enforces, and every row of
+// the comparison table that maps to an entitlement is computed from the same table
+// the server uses (PLAN_ENTITLEMENTS), so this page can't promise a feature the
+// backend doesn't gate on. Anything built but not yet switched on is said once,
 // separately (COMING_SOON), never listed as included.
 import { PLAN_ANALYSIS_LIMIT, PLAN_WORKSPACE_LIMIT } from "@/lib/signal/plans";
+import { PLAN_ENTITLEMENTS, type FeatureKey } from "@/lib/signal/entitlements";
 
 export const PRICE_BASIS = "All prices are in Australian dollars (AUD) per month, excluding GST.";
 
@@ -14,6 +17,9 @@ export type PlanFeature = { text: string };
 export type PlanCard = {
   id: "brand" | "agency" | "agency-pro";
   name: string;
+  // What the plan is, in two words, and what you do with it.
+  tagline: string;
+  headline: string;
   // Who it is for, then the one-line business case.
   audience: string;
   value: string;
@@ -33,6 +39,8 @@ export const SIGNAL_PLANS: PlanCard[] = [
   {
     id: "brand",
     name: "Brand",
+    tagline: "Creative assurance.",
+    headline: "Score, assess and improve.",
     audience: "For in-house marketing teams.",
     value: "Launch better creative with greater confidence.",
     price: 79,
@@ -41,35 +49,38 @@ export const SIGNAL_PLANS: PlanCard[] = [
     pooled: false,
     included: [
       { text: "Static and video creative assessments" },
+      { text: "All supported advertising platforms" },
       { text: "Platform and placement-specific scoring" },
       { text: "Campaign objective-based analysis" },
       { text: "Technical and strategic quality checks" },
-      { text: "Beat-by-beat video analysis" },
       { text: "Timestamped visual feedback" },
-      { text: "Prioritised creative revision briefs" },
-      { text: "Creative library and analysis history" },
-      { text: "Downloadable PDF assessment reports" },
+      { text: "Highest-impact creative recommendation" },
+      { text: "Creative library and revision history" },
+      { text: "Standard PDF assessment reports" },
       { text: "Unlimited team members" },
     ],
   },
   {
     id: "agency",
     name: "Agency",
+    tagline: "Advanced creative intelligence.",
+    headline: "Analyse, strategise and deliver.",
     audience: "For performance and creative agencies.",
-    value: "Deliver creative intelligence as part of your client services.",
+    value: "Deliver deeper creative insights as part of your client services.",
     price: 249,
     workspaces: PLAN_WORKSPACE_LIMIT.agency ?? 0,
     analyses: fmt(PLAN_ANALYSIS_LIMIT.agency),
     pooled: true,
     included: [
       { text: "Everything in Brand" },
-      { text: "Dedicated client workspaces" },
-      { text: "Independent client creative histories" },
-      { text: "Client-specific strategic insights" },
-      { text: "Centralised client management" },
-      { text: "Fully white-labelled PDF reports" },
-      { text: "Custom agency report branding" },
-      { text: "Shareable creative revision briefs" },
+      { text: "Beat-by-beat video analysis" },
+      { text: "Detailed creative revision briefs" },
+      { text: "Alternative hooks and CTA recommendations" },
+      { text: "Cross-placement creative comparisons" },
+      { text: "Benchmarking against each brand’s own history" },
+      { text: "Independent client workspaces and libraries" },
+      { text: "Detailed technical PDF reports" },
+      { text: "Fully white-labelled reports and custom agency branding" },
       { text: "Unlimited team members" },
     ],
     featured: true,
@@ -77,8 +88,10 @@ export const SIGNAL_PLANS: PlanCard[] = [
   {
     id: "agency-pro",
     name: "Agency Pro",
+    tagline: "Creative intelligence at scale.",
+    headline: "Standardise, manage and scale.",
     audience: "For established agencies managing larger client portfolios.",
-    value: "Standardise creative quality across your client portfolio.",
+    value: "Standardise creative quality across your entire client portfolio.",
     price: 499,
     workspaces: PLAN_WORKSPACE_LIMIT.agency_pro ?? 0,
     analyses: fmt(PLAN_ANALYSIS_LIMIT.agency_pro),
@@ -86,9 +99,9 @@ export const SIGNAL_PLANS: PlanCard[] = [
     included: [
       { text: "Everything in Agency" },
       { text: "Expanded multi-client capacity" },
+      { text: "Higher pooled analysis allowance" },
       { text: "Independent creative intelligence for every brand" },
-      { text: "Flexible analysis allocation across clients" },
-      { text: "White-label assessments across every workspace" },
+      { text: "White-label reporting across all workspaces" },
       { text: "Additional workspaces on request" },
       { text: "Unlimited team members" },
     ],
@@ -101,9 +114,9 @@ export const ENTERPRISE = {
   points: [
     "Custom brand workspace capacity",
     "Custom shared analysis allowances",
+    "Configurable feature entitlements",
     "Volume-based pricing",
     "Unlimited team members",
-    "White-label reporting",
     "Tailored onboarding",
     "Flexible commercial arrangements",
   ],
@@ -118,65 +131,72 @@ export const PLAN_ASSURANCES = [
 ];
 
 // Built, but not yet switched on for customers.
-export const COMING_SOON = ["creative comparisons", "creative benchmarking"];
+export const COMING_SOON = ["side-by-side creative comparisons", "a benchmarking dashboard"];
 
 // The comparison. A cell is `true` (included), `false` (not included), or a
-// short string (a limit or a qualifier). Every row follows what the product
-// actually enforces: shareable briefs, co-branded reports and roles are on every
-// plan; white-labelling and client management are not.
+// short string (a limit or a qualifier).
 export type Cell = boolean | string;
 export type CompareRow = { label: string; cells: [Cell, Cell, Cell] };
 export type CompareGroup = { title: string; rows: CompareRow[] };
 
 const YES: [Cell, Cell, Cell] = [true, true, true];
+const PLANS_IN_ORDER = [PLAN_ENTITLEMENTS.brand, PLAN_ENTITLEMENTS.agency, PLAN_ENTITLEMENTS.agency_pro] as const;
+
+// A row that follows an entitlement: its cells come from the table the server
+// enforces, so the page and the backend can't disagree.
+const gated = (label: string, key: FeatureKey): CompareRow => ({ label, cells: [PLANS_IN_ORDER[0][key], PLANS_IN_ORDER[1][key], PLANS_IN_ORDER[2][key]] });
 
 export const COMPARE: CompareGroup[] = [
   {
-    title: "Creative analysis",
+    title: "Creative assessment",
     rows: [
       { label: "Static and video assessments", cells: YES },
+      { label: "All supported advertising platforms", cells: YES },
       { label: "Platform and placement-specific scoring", cells: YES },
-      { label: "Campaign objective-based analysis", cells: YES },
-      { label: "Technical and strategic quality checks", cells: YES },
-      { label: "Beat-by-beat video analysis", cells: YES },
+      { label: "Technical quality checks", cells: YES },
+      { label: "Strategic quality checks", cells: YES },
+      { label: "Campaign objective-based scoring", cells: YES },
       { label: "Timestamped visual feedback", cells: YES },
+      { label: "Highest-impact recommendation", cells: YES },
     ],
   },
   {
-    title: "Strategic insights",
+    title: "Advanced creative intelligence",
     rows: [
-      { label: "Prioritised creative revision briefs", cells: YES },
-      { label: "Shareable revision briefs", cells: YES },
-      { label: "Recurring-weakness insights for each brand", cells: YES },
+      gated("Beat-by-beat video analysis", "beatByBeat"),
+      gated("Detailed creative revision briefs", "detailedBriefs"),
+      gated("Alternative hooks and messaging", "messagingRecommendations"),
+      gated("CTA recommendations", "messagingRecommendations"),
+      gated("Cross-placement comparison matrix", "crossPlacementComparison"),
+      gated("Benchmarking against each brand’s own history", "advancedBenchmarking"),
     ],
   },
   {
-    title: "Creative library and history",
+    title: "Creative management",
     rows: [
       { label: "Creative library and analysis history", cells: YES },
-      { label: "Revision history", cells: YES },
-      { label: "A separate creative history for every brand", cells: YES },
+      { label: "Creative revision tracking", cells: YES },
     ],
   },
   {
     title: "Reporting and white-labelling",
     rows: [
-      { label: "Downloadable PDF assessment reports", cells: YES },
-      { label: "Your logo, colour and contact line on reports", cells: YES },
-      { label: "Fully white-labelled reports, no Signal branding", cells: [false, true, true] },
-      { label: "Custom report footer", cells: [false, true, true] },
+      { label: "Standard PDF reports", cells: YES },
+      gated("Detailed technical PDF reports", "technicalPdf"),
+      gated("White-label PDF reporting", "whiteLabel"),
+      gated("Custom report branding", "customBranding"),
     ],
   },
   {
-    title: "Workspace management",
+    title: "Client workspace management",
     rows: [
       { label: "Dedicated brand workspaces", cells: [String(PLAN_WORKSPACE_LIMIT.brand), String(PLAN_WORKSPACE_LIMIT.agency), String(PLAN_WORKSPACE_LIMIT.agency_pro)] },
-      { label: "Centralised client management", cells: [false, true, true] },
+      { label: "Multi-client management", cells: [PLAN_WORKSPACE_LIMIT.brand === 1 ? false : true, true, true] },
       { label: "Additional workspaces", cells: [false, false, "On request"] },
     ],
   },
   {
-    title: "Collaboration",
+    title: "Team collaboration",
     rows: [
       { label: "Team members", cells: ["Unlimited", "Unlimited", "Unlimited"] },
       { label: "Roles and permissions", cells: YES },

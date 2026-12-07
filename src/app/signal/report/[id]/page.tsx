@@ -5,7 +5,7 @@ import { getActiveOrg } from "@/lib/signal/org";
 import { can } from "@/lib/signal/roles";
 import { getActiveShare } from "@/lib/signal/shares";
 import { hasEnoughPeers } from "../../methodology";
-import { allowedModes, clampMode, PLAN_LABEL } from "../../report-branding";
+import { clampMode, PLAN_LABEL } from "../../report-branding";
 import { getReportSettings } from "@/lib/signal/branding";
 import { VideoReport } from "./video-report";
 import { StaticReport } from "./static-report";
@@ -36,14 +36,17 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
   // The list includes this asset, so its peers are the rest. With fewer than
   // three the "median" would just be this asset's own score.
   const sameFormat = peers.filter((a) => a.format === live.asset.format);
-  const median = hasEnoughPeers(sameFormat.length - 1) ? medianOf(sameFormat.map((a) => a.score)) : null;
-  const percentile = percentileWithin(live.asset.score, live.asset.format, peers);
+  const benchmarks = live.access.advancedBenchmarking;
+  const median = benchmarks && hasEnoughPeers(sameFormat.length - 1) ? medianOf(sameFormat.map((a) => a.score)) : null;
+  const percentile = benchmarks ? percentileWithin(live.asset.score, live.asset.format, peers) : null;
 
   // Which branding treatments the export dialog offers: what the workspace's
   // plan includes, starting from the one it last chose.
   const settings = org ? await getReportSettings(org.org.id) : null;
   const plan = settings?.plan ?? "brand";
-  const pdf = { allowed: allowedModes(plan), defaultMode: clampMode(settings?.prefs.mode ?? "signal", plan), plan: PLAN_LABEL[plan] };
+  const allowedModes = settings?.allowedModes ?? ["signal" as const];
+  const access = live.access;
+  const pdf = { allowed: allowedModes, defaultMode: clampMode(settings?.prefs.mode ?? "signal", allowedModes), plan: PLAN_LABEL[plan], technical: access.technicalPdf, upgradeTo: access.upgradeTo };
 
   if (live.asset.format === "video") {
     return (
@@ -70,6 +73,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
         exec={live.exec}
         safeZoneFrames={live.safeZoneFrames}
         pdf={pdf}
+        access={access}
         recStatus={live.recStatus}
         canEdit={org ? can.share(org.role) : true}
       />
@@ -95,6 +99,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
       assessments={live.assessments}
       exec={live.exec}
       pdf={pdf}
+      access={access}
       recStatus={live.recStatus}
       canEdit={org ? can.share(org.role) : true}
     />

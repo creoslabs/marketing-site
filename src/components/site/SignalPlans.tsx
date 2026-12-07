@@ -77,8 +77,11 @@ export function SignalPlans({ salesHref }: { salesHref: string }) {
                   <span className={cx(styles.disp, styles.planName)}>{p.name}</span>
                   {p.featured && <Mono className={styles.planTag}>Recommended</Mono>}
                 </div>
-                <p className={styles.planBlurb}>{p.audience}</p>
-                <p className={styles.planValue}>{p.value}</p>
+                <Mono className={styles.planTagline}>{p.tagline}</Mono>
+                <p className={styles.planValue}>{p.headline}</p>
+                <p className={styles.planBlurb}>
+                  {p.audience} {p.value}
+                </p>
 
                 <div className={styles.planPrice}>
                   <span className={styles.disp}>A${p.price}</span>

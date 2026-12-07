@@ -9,6 +9,8 @@ import type { ShareState } from "@/lib/signal/shares";
 import { PlacementCard, VersionTrail } from "./report-depth";
 import { useCountUp, useRevealed } from "./score-reveal";
 import type { PdfOptions } from "./report-pdf";
+import type { AccessFlags } from "@/lib/signal/entitlements";
+import { UpgradeCard } from "../../upgrade-card";
 import { ReportHeader, ScoreCard, TopFixCard, type TopFix, type VersionLink } from "./report-parts";
 import { ExecutiveSummary, PlatformOverview, StrategicSection, TechnicalSection } from "./report-assessment";
 import { CategoryOverview, FindingsList, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, type FindingRow, type TabId } from "./report-tab-content";
@@ -49,12 +51,14 @@ export function StaticReport({
   assessments,
   exec,
   pdf,
+  access,
   recStatus,
   canEdit,
 }: {
   recStatus: Record<string, string>;
   canEdit: boolean;
   pdf: PdfOptions;
+  access: AccessFlags;
   assessments: Assessment[];
   exec: ExecSummary;
   asset: Asset;
@@ -103,7 +107,11 @@ export function StaticReport({
   const displayScore = useCountUp(activeScore);
   const revealed = useRevealed();
   const active = assessments.find((a) => a.platform === (isStalePlatform ? asset.platforms[0] : selectedPlatform)) ?? assessments[0];
-  const recs = useMemo(() => buildRecommendations({ assessment: assessments[0], topFix, fixPlan, format: "static" }), [assessments, topFix, fixPlan]);
+  const recs = useMemo(() => {
+    const all = buildRecommendations({ assessment: assessments[0], topFix, fixPlan, format: "static" });
+    // Brand sees the highest-impact recommendation, in full; the detailed brief is Agency.
+    return access.detailedBriefs ? all : all.slice(0, 1);
+  }, [assessments, topFix, fixPlan, access.detailedBriefs]);
   const openRecs = recs.filter((r) => (recStatus[r.id] ?? "outstanding") === "outstanding" || recStatus[r.id] === "in_progress").length;
   const tech = technicalSummary(active);
   const chips = [
@@ -257,12 +265,13 @@ export function StaticReport({
           objective={asset.objective}
           hookLines={fixPlan?.hookLines ?? []}
           ctaLines={fixPlan?.ctaLines ?? []}
+          upgrade={!access.detailedBriefs || !access.messagingRecommendations ? access.upgradeTo : null}
           canEdit={canEdit}
         />
       </TabPanel>
 
       <TabPanel id="assessment" active={tab}>
-        <PlacementMatrix assessments={assessments} />
+        {access.crossPlacementComparison ? <PlacementMatrix assessments={assessments} /> : asset.platforms.length > 1 ? <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} /> : null}
         {platformPicker}
         <PlacementCard placements={placements} />
         <TechnicalSection results={active.technical} platform={active.platform} />

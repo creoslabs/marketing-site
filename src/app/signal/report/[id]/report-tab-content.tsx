@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { UpgradeCard } from "../../upgrade-card";
 import { useToast } from "@/components/ws-toast";
 import { Card, Chip, Mono, StatusBadge, appStyles as s, cx } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
@@ -235,6 +236,7 @@ export function RecommendationsTab({
   hookLines,
   ctaLines,
   canEdit,
+  upgrade = null,
 }: {
   assetId: string;
   recs: Recommendation[];
@@ -247,6 +249,8 @@ export function RecommendationsTab({
   hookLines: string[];
   ctaLines: string[];
   canEdit: boolean;
+  // The plan to point at when the detailed brief or the messaging options aren't included.
+  upgrade?: string | null;
 }) {
   const toast = useToast();
   const [status, setStatus] = useState<Record<string, RecStatus>>(() => {
@@ -364,6 +368,13 @@ export function RecommendationsTab({
           </div>
           {!showCta && ctaLines.length > 0 && <span style={{ ...muted, fontSize: 12 }}>Call-to-action suggestions appear when the campaign objective is Traffic, Lead generation, Sales or Retargeting.</span>}
         </Card>
+      )}
+      {upgrade && (
+        <UpgradeCard
+          upgradeTo={upgrade}
+          title="Go beyond the highest-impact fix."
+          body={`Signal ${upgrade} adds detailed creative revision briefs, alternative hooks and messaging, and call-to-action recommendations for every analysis you have already run.`}
+        />
       )}
     </>
   );

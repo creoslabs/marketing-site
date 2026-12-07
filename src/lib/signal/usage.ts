@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isOrgPlan, type OrgPlan } from "@/app/signal/report-branding";
-import { PLAN_ANALYSIS_LIMIT, workspaceLimitFor } from "./plans";
+import type { OrgPlan } from "@/app/signal/report-branding";
+import { PLAN_ANALYSIS_LIMIT } from "./plans";
+import { loadOrgEntitlements } from "./entitlements-server";
 
 // How much an agency account may use, across all of its client workspaces. Every analysis spends real money (a model call
 // per file), so the limit is enforced on the server before any work starts, and
@@ -18,6 +19,10 @@ export const MAX_CONCURRENT = 5;
 // A "processing" row older than this is a crashed run, not a running one.
 const STALE_MINUTES = 10;
 
+// The number standing in for "unlimited" so arithmetic and serialisation still work.
+export const UNLIMITED = 1_000_000;
+
+// The limit an account has this month, from its resolved entitlements. Null means unlimited.
 export function limitFor(plan: OrgPlan, override: number | null | undefined): number {
   return typeof override === "number" && override >= 0 ? override : PLAN_ANALYSIS_LIMIT[plan];
 }
@@ -33,6 +38,8 @@ export function nextMonthStartUtc(now: Date): Date {
 export type Allowance = {
   plan: OrgPlan;
   limit: number;
+  // True when the account has no monthly cap (an arrangement set by the operator).
+  unlimited: boolean;
   used: number;
   remaining: number;
   resetsOn: string;
@@ -41,18 +48,21 @@ export type Allowance = {
   state: "ok" | "warning" | "exhausted";
 };
 
-export function allowanceOf(plan: OrgPlan, override: number | null | undefined, used: number, now: Date): Allowance {
-  const limit = limitFor(plan, override);
+// `monthly` is the account's resolved allowance: a number, or null for unlimited.
+export function allowanceOf(plan: OrgPlan, monthly: number | null, used: number, now: Date): Allowance {
+  const unlimited = monthly === null;
+  const limit = unlimited ? UNLIMITED : monthly;
   const remaining = Math.max(0, limit - used);
-  const fraction = limit === 0 ? 1 : Math.min(1, used / limit);
+  const fraction = unlimited ? 0 : limit === 0 ? 1 : Math.min(1, used / limit);
   return {
     plan,
     limit,
+    unlimited,
     used,
     remaining,
     resetsOn: nextMonthStartUtc(now).toISOString(),
     fraction,
-    state: used >= limit ? "exhausted" : fraction >= 0.8 ? "warning" : "ok",
+    state: unlimited ? "ok" : used >= limit ? "exhausted" : fraction >= 0.8 ? "warning" : "ok",
   };
 }
 
@@ -63,12 +73,11 @@ type Db = SupabaseClient<any>;
 // are free. Read errors (a database without the latest migration) count as zero
 // rather than blocking people.
 export async function getAllowance(admin: Db, orgId: string, now = new Date()): Promise<Allowance> {
-  const { data: org } = await admin.from("organisations").select("plan, monthly_analysis_limit").eq("id", orgId).maybeSingle();
-  const plan: OrgPlan = isOrgPlan(org?.plan) ? org.plan : "brand";
+  const { plan, entitlements } = await loadOrgEntitlements(admin, orgId);
   const since = monthStartUtc(now).toISOString();
   const base = () => admin.from("signal_assets").select("id", { count: "exact", head: true }).eq("org_id", orgId).gte("created_at", since).neq("status", "failed");
   const [{ count: total }, { count: reused }] = await Promise.all([base(), base().eq("analysis_meta->>cached", "true")]);
-  return allowanceOf(plan, org?.monthly_analysis_limit, Math.max(0, (total ?? 0) - (reused ?? 0)), now);
+  return allowanceOf(plan, entitlements.monthlyAnalyses, Math.max(0, (total ?? 0) - (reused ?? 0)), now);
 }
 
 // Whether one more analysis may start right now, and if not, a plain-words reason.
@@ -76,7 +85,7 @@ export async function checkAllowance(admin: Db, orgId: string, now = new Date())
   const allowance = await getAllowance(admin, orgId, now);
   if (allowance.state === "exhausted") {
     const resets = new Date(allowance.resetsOn).toLocaleDateString("en-US", { month: "long", day: "numeric" });
-    return { ok: false, allowance, reason: `This account has used all ${allowance.limit} analyses for the month. The allowance resets on ${resets}. Contact us to raise it.` };
+    return { ok: false, allowance, reason: `This account has used all ${allowance.limit.toLocaleString("en-AU")} analyses for the month. The allowance resets on ${resets}. Contact us to raise it.` };
   }
   const since = new Date(now.getTime() - STALE_MINUTES * 60_000).toISOString();
   const { count } = await admin.from("signal_assets").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "processing").gte("created_at", since);
@@ -88,17 +97,16 @@ export async function checkAllowance(admin: Db, orgId: string, now = new Date())
 
 export type WorkspaceAllowance = { plan: OrgPlan; used: number; limit: number | null; canAdd: boolean };
 
-// How many client workspaces the account has against its plan's cap. A read
-// error (a database without migration 0029) means no cap is applied, rather
-// than blocking people from adding a client.
+// How many client workspaces the account has against what it is entitled to
+// (null: no cap). A read error means no cap is applied, rather than blocking
+// people from adding a client.
 export async function getWorkspaceAllowance(admin: Db, orgId: string): Promise<WorkspaceAllowance> {
-  const [{ data: org, error }, { count }] = await Promise.all([
-    admin.from("organisations").select("plan, max_workspaces").eq("id", orgId).maybeSingle(),
+  const [{ plan, entitlements }, { count, error }] = await Promise.all([
+    loadOrgEntitlements(admin, orgId),
     admin.from("signal_clients").select("id", { count: "exact", head: true }).eq("org_id", orgId),
   ]);
-  const plan: OrgPlan = isOrgPlan(org?.plan) ? org.plan : "brand";
   const used = count ?? 0;
-  if (error || !org) return { plan, used, limit: null, canAdd: true };
-  const limit = workspaceLimitFor(plan, org.max_workspaces);
+  if (error) return { plan, used, limit: null, canAdd: true };
+  const limit = entitlements.workspaces;
   return { plan, used, limit, canAdd: limit === null || used < limit };
 }

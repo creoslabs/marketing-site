@@ -5,9 +5,10 @@ import { AddPaymentButton, EditBillingButton } from "../billing-actions";
 import { getActiveOrg } from "@/lib/signal/org";
 import { getAllowance } from "@/lib/signal/usage";
 import { PLAN_ANALYSIS_LIMIT, PLAN_WORKSPACE_LIMIT } from "@/lib/signal/plans";
+import { allowedReportModes, PLAN_ENTITLEMENTS } from "@/lib/signal/entitlements";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { UsageMeter } from "@/components/app/usage-meter";
-import { allowedModes, ORG_PLANS, PLAN_LABEL, REPORT_MODES } from "@/app/signal/report-branding";
+import { ORG_PLANS, PLAN_LABEL, REPORT_MODES } from "@/app/signal/report-branding";
 
 export const metadata: Metadata = {
   title: "Billing — Creos Labs",
@@ -52,7 +53,7 @@ export default async function BillingPage() {
                       {PLAN_LABEL[allowance.plan]}
                     </span>
                   </div>
-                  <Chip variant="white">{allowance.limit} analyses a month</Chip>
+                  <Chip variant="white">{allowance.unlimited ? "Unlimited analyses" : `${allowance.limit} analyses a month`}</Chip>
                 </div>
                 <p style={{ margin: 0, fontSize: 15, color: "#46443f" }}>
                   Your plan is set by Creos Labs. Self-serve payment isn’t switched on yet, and nothing is charged. <a href="mailto:hello@creos-labs.com?subject=Signal%20plan" style={{ fontWeight: 600 }}>Talk to us</a> to change plan or raise a limit.
@@ -65,7 +66,7 @@ export default async function BillingPage() {
                           {PLAN_LABEL[plan]}
                         </span>
                         <span style={{ fontSize: 13, color: "#55534d" }}>
-                          {plan === "enterprise" ? "Set per customer" : `${PLAN_WORKSPACE_LIMIT[plan]} brand workspace${PLAN_WORKSPACE_LIMIT[plan] === 1 ? "" : "s"} · ${PLAN_ANALYSIS_LIMIT[plan]} analyses a month`} · reports: {allowedModes(plan).map((m) => REPORT_MODES.find((r) => r.id === m)?.label).join(", ")}
+                          {plan === "enterprise" ? "Set per customer" : `${PLAN_WORKSPACE_LIMIT[plan]} brand workspace${PLAN_WORKSPACE_LIMIT[plan] === 1 ? "" : "s"} · ${PLAN_ANALYSIS_LIMIT[plan]} analyses a month`} · reports: {allowedReportModes(PLAN_ENTITLEMENTS[plan]).map((m) => REPORT_MODES.find((r) => r.id === m)?.label).join(", ")}
                         </span>
                       </div>
                       {plan === allowance.plan && <Chip variant="ink">Your plan</Chip>}

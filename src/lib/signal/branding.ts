@@ -1,5 +1,7 @@
+import { allowedReportModes } from "@/lib/signal/entitlements";
+import { getOrgEntitlements } from "@/lib/signal/entitlements-server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { clampMode, isOrgPlan, parsePrefs, POWERED_BY_FOOTER, SIGNAL_ACCENT, SIGNAL_FOOTER, isHexColour, type OrgPlan, type ReportMode, type ReportPrefs, type ResolvedBrand } from "@/app/signal/report-branding";
+import { clampMode, parsePrefs, POWERED_BY_FOOTER, SIGNAL_ACCENT, SIGNAL_FOOTER, isHexColour, type OrgPlan, type ReportMode, type ReportPrefs, type ResolvedBrand } from "@/app/signal/report-branding";
 import { DEFAULT_WORKSPACE_NAME } from "./roles";
 import type { OrgSummary } from "./org";
 
@@ -27,14 +29,18 @@ export async function logoDataUrl(logoPath: string | null): Promise<string | nul
 // The workspace's plan and saved report preferences. Read separately from the
 // workspace itself so a database that hasn't had migration 0025 yet just gets
 // the defaults (Team plan, Signal branding) instead of an error.
-export async function getReportSettings(orgId: string): Promise<{ plan: OrgPlan; prefs: ReportPrefs }> {
+export async function getReportSettings(orgId: string): Promise<{ plan: OrgPlan; prefs: ReportPrefs; allowedModes: ReportMode[] }> {
   try {
     const admin = createAdminClient();
-    const { data, error } = await admin.from("organisations").select("plan, report_branding").eq("id", orgId).maybeSingle();
-    if (error || !data) return { plan: "brand", prefs: parsePrefs(null) };
-    return { plan: isOrgPlan(data.plan) ? data.plan : "brand", prefs: parsePrefs(data.report_branding) };
+    const [{ plan, entitlements }, { data, error }] = await Promise.all([
+      getOrgEntitlements(orgId),
+      admin.from("organisations").select("report_branding").eq("id", orgId).maybeSingle(),
+    ]);
+    const allowedModes = allowedReportModes(entitlements);
+    if (error || !data) return { plan, prefs: parsePrefs(null), allowedModes };
+    return { plan, prefs: parsePrefs(data.report_branding), allowedModes };
   } catch {
-    return { plan: "brand", prefs: parsePrefs(null) };
+    return { plan: "brand", prefs: parsePrefs(null), allowedModes: ["signal"] };
   }
 }
 
@@ -63,9 +69,9 @@ export async function brandForOrg(args: {
   const { org, client } = args;
   const base = { ...SIGNAL_ONLY, clientName: client.name, clientLogoDataUrl: client.logoDataUrl };
   if (!org) return base;
-  const { plan, prefs } = await getReportSettings(org.id);
+  const { prefs, allowedModes } = await getReportSettings(org.id);
   // No explicit request: use whatever the workspace saved.
-  const mode = clampMode(args.requested ?? prefs.mode, plan);
+  const mode = clampMode(args.requested ?? prefs.mode, allowedModes);
   if (mode === "signal") return base;
 
   const unnamed = org.name === DEFAULT_WORKSPACE_NAME;

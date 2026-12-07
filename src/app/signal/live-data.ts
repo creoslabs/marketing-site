@@ -2,6 +2,8 @@ import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveOrg } from "@/lib/signal/org";
+import { FULL_ACCESS, gateAssetDetail, type AccessFlags } from "@/lib/signal/entitlements";
+import { getOrgEntitlements } from "@/lib/signal/entitlements-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatClock } from "./format";
 import { assess, buildExecSummary, hasEnoughPeers, isObjective, LEGACY_METHODOLOGY_VERSION, type Assessment, type ExecSummary, type Objective } from "./methodology";
@@ -291,6 +293,9 @@ export type AssetDetail = {
   beats: Beat[];
   momentum: MomentumPoint[];
   fixPlan: FixPlan | null;
+  // What this account's plan includes. The deeper outputs it doesn't include have
+  // already been withheld from this object, on the server.
+  access: AccessFlags;
 };
 
 // cache() dedupes this across generateMetadata and the page component,
@@ -306,6 +311,19 @@ type DbClient = SupabaseClient<any>;
 // trail and neighbouring versions: useful to the team, not something to show a
 // client.
 async function loadAssetDetail(supabase: DbClient, id: string, options: { history: boolean }): Promise<AssetDetail | null> {
+  const detail = await loadRawAssetDetail(supabase, id, options);
+  if (!detail) return null;
+  // Every route to a report comes through here: the signed-in page, the PDF and
+  // the public share link. Gating once, at the source, means none of them can
+  // hand out more than the owning account's plan includes.
+  const { data: owner } = await supabase.from("signal_assets").select("org_id").eq("id", id).maybeSingle();
+  const orgId = (owner?.org_id as string | null | undefined) ?? null;
+  if (!orgId) return gateAssetDetail(detail, FULL_ACCESS);
+  const { plan, entitlements } = await getOrgEntitlements(orgId);
+  return gateAssetDetail(detail, entitlements, plan);
+}
+
+async function loadRawAssetDetail(supabase: DbClient, id: string, options: { history: boolean }): Promise<Omit<AssetDetail, "access"> | null> {
   const { data: assetRow } = await supabase.from("signal_assets").select("*").eq("id", id).eq("status", "done").single();
   if (!assetRow) return null;
 

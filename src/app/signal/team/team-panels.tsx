@@ -10,7 +10,7 @@ import { Button, Card, CardHead, Chip, Mono, appStyles as s } from "@/components
 import { cleanName, MAX_CLIENT_NAME, type SignalClient } from "../data";
 import { ROLES, ROLE_BLURB, ROLE_LABEL, can, canChangeRole, canRemoveMember, invitableRoles, type Role } from "@/lib/signal/roles";
 import type { Member, PendingInvite } from "@/lib/signal/team";
-import { REPORT_MODES, PLAN_LABEL, MAX_CONTACT, MAX_FOOTER, SIGNAL_ACCENT, allowedModes, type OrgPlan, type ReportPrefs } from "../report-branding";
+import { REPORT_MODES, PLAN_LABEL, MAX_CONTACT, MAX_FOOTER, SIGNAL_ACCENT, type OrgPlan, type ReportMode, type ReportPrefs } from "../report-branding";
 
 const MAX_LOGO_BYTES = 1_000_000;
 const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
@@ -523,12 +523,11 @@ export function ClientsCard({ clients: initial, role, limit }: { clients: Signal
 // ---------------------------------------------------------------------
 // Reports: how exported PDFs and shared pages are branded
 // ---------------------------------------------------------------------
-export function ReportBrandingCard({ initial, plan, canEdit }: { initial: ReportPrefs; plan: OrgPlan; canEdit: boolean }) {
+export function ReportBrandingCard({ initial, plan, allowed, canEdit }: { initial: ReportPrefs; plan: OrgPlan; allowed: ReportMode[]; canEdit: boolean }) {
   const toast = useToast();
   const router = useRouter();
   const [prefs, setPrefs] = useState<ReportPrefs>(initial);
   const [busy, setBusy] = useState(false);
-  const allowed = allowedModes(plan);
 
   async function save() {
     setBusy(true);

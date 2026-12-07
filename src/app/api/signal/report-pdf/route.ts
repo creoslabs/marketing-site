@@ -50,9 +50,16 @@ export async function POST(request: Request) {
     const detail = await getAssetDetail(assetId);
     if (!detail) return NextResponse.json({ error: "That report isn't available." }, { status: 404 });
 
+    // The detailed technical report is part of Agency and above. The dialog hides
+    // it for other accounts, and this refuses it for anyone who asks directly.
+    if (options.reportType === "technical" && !detail.access.technicalPdf) {
+      return NextResponse.json({ error: `The detailed technical report is included with Signal ${detail.access.upgradeTo ?? "Agency"}.` }, { status: 403 });
+    }
+
     const scores = await getFormatScores();
     const same = peersOf(scores, detail.asset.clientId).filter((a) => a.format === detail.asset.format);
-    const comparison = hasEnoughPeers(same.length - 1)
+    // Benchmarking against peers is part of the advanced benchmarking entitlement.
+    const comparison = detail.access.advancedBenchmarking && hasEnoughPeers(same.length - 1)
       ? { median: medianOf(same.map((a) => a.score)), percentile: percentileWithin(detail.asset.score, detail.asset.format, same), peers: same.length - 1 }
       : null;
 

@@ -7,6 +7,7 @@ import { Faq, type FaqItem } from "./Faq";
 import { Journey, type JourneyStage } from "./Journey";
 import { PricingSection, ProductClose } from "./ProductSections";
 import { SignalPlans } from "./SignalPlans";
+import { PlatformSection } from "./SignalPlatforms";
 import { IntegrationsLine } from "./IntegrationsBand";
 import { Accent, Asterisk, Avatar, Emoji, Eyebrow, Grey, Mono, PillLinks, ProductBadge, TEAMS_HREF, cx } from "./ui";
 import { serverProductHref, serverDashboardHref } from "@/lib/product-links";
@@ -288,6 +289,8 @@ export async function SignalPage() {
             </div>
           </div>
         </section>
+
+        <PlatformSection />
 
         <section id="how" className={cx(styles.stepsSec, styles.secLight)}>
           <div className={styles.wrap}>

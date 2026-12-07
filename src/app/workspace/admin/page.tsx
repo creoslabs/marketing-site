@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requirePlatformAdmin } from "@/lib/platform-admin";
 import { customerInviteLink } from "@/lib/auth-signup";
 import { getAllowance, getWorkspaceAllowance } from "@/lib/signal/usage";
+import { sanitiseOverrides } from "@/lib/signal/entitlements";
 import { isOrgPlan, type OrgPlan } from "@/app/signal/report-branding";
 import { AppMain, PageHeader } from "@/components/app/ui";
 import { InviteCustomerCard, InvitesCard, WorkspacesCard, type InviteRow, type WorkspaceRow } from "./admin-panels";
@@ -23,11 +24,14 @@ export default async function AdminPage() {
   if (!auth.ok) notFound();
 
   const admin = createAdminClient();
-  const [{ data: inviteRows }, { data: orgRows }, { data: memberRows }] = await Promise.all([
+  const orgSelect = (columns: string) => admin.from("organisations").select(columns).order("created_at", { ascending: false }).limit(100).returns<Record<string, any>[]>(); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [{ data: inviteRows }, withOverrides, { data: memberRows }] = await Promise.all([
     admin.from("customer_invites").select("id, token, email, plan, workspace_name, expires_at, accepted_at, created_at").order("created_at", { ascending: false }).limit(60),
-    admin.from("organisations").select("id, name, plan, monthly_analysis_limit, max_workspaces, created_at").order("created_at", { ascending: false }).limit(100),
+    orgSelect("id, name, plan, monthly_analysis_limit, max_workspaces, entitlements, created_at"),
     admin.from("organisation_members").select("org_id"),
   ]);
+  // Before migration 0030 there is no overrides column; the page still works without it.
+  const orgRows = withOverrides.error ? (await orgSelect("id, name, plan, monthly_analysis_limit, max_workspaces, created_at")).data : withOverrides.data;
 
   const now = nowMs();
   const invites: InviteRow[] = (inviteRows ?? []).map((r) => ({
@@ -52,6 +56,7 @@ export default async function AdminPage() {
         plan: (isOrgPlan(o.plan) ? o.plan : "brand") as OrgPlan,
         limitOverride: o.monthly_analysis_limit ?? null,
         workspaceOverride: o.max_workspaces ?? null,
+        overrides: sanitiseOverrides(o.entitlements),
         workspaces: ws?.used ?? 0,
         workspaceLimit: ws?.limit ?? null,
         used: allowance?.used ?? 0,
