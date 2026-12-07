@@ -145,32 +145,6 @@ export function isRecStatus(v: unknown): v is RecStatus {
 export type EvidenceSource = Provenance | "requirement";
 export const EVIDENCE_LABEL: Record<EvidenceSource, string> = { ...PROVENANCE_LABEL, requirement: "Published platform requirement" };
 
-type RecommendationBase = Omit<Recommendation, "evidence" | "placements">;
-
-export type Recommendation = {
-  // Stable across re-renders so a status can be stored against it.
-  id: string;
-  kind: "top" | "edit" | "technical" | "category";
-  title: string;
-  priority: "high" | "medium" | "low";
-  timestamps: number[];
-  // The sampled frame nearest the first timestamp, when there is one.
-  frameT: number | null;
-  issue: string;
-  edit: string;
-  benefit: string;
-  // Display names of the assessment criteria this one change addresses.
-  criteria: string[];
-  // Internal names, for estimating the effect.
-  criteriaRaw: string[];
-  // Where the supporting evidence comes from, in the report's own vocabulary:
-  // a measurement of the file, sampled frames, an AI judgement or best practice.
-  evidence: EvidenceSource[];
-  // The placements this task matters for (those whose assessment flags the same
-  // criteria). Empty when there is a single placement.
-  placements: Platform[];
-};
-
 const WORDS = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 3));
 function overlap(a: string, b: string): number {
   const x = WORDS(a);
@@ -189,7 +163,8 @@ function timestampsIn(text: string): number[] {
 // shortened at a natural break (a comma or "and"), never cut mid-phrase and never
 // ended with an ellipsis: a title that trails off is worse than a longer one.
 function actionTitle(instruction: string): string {
-  let first = instruction.split(/(?<=[.;])\s|\s[–—-]\s/)[0].replace(/[.;]+$/, "").trim();
+  // Examples in brackets ("e.g. …") are detail, not part of the headline, and their full stops are not sentence ends.
+  let first = instruction.replace(/\s*\([^)]*\)/g, "").split(/(?<=[.;])\s|\s[–—-]\s/)[0].replace(/[.;]+$/, "").trim();
   const words = first.split(/\s+/);
   if (words.length > 14) {
     const upto = words.slice(0, 18).join(" ");
@@ -217,12 +192,15 @@ const FIXES: Record<string, RegExp> = {
   // Introducing the product sooner. An end card or a closing logo is the opposite
   // end of the ad and says nothing about when the product first appears.
   "Product first appearance": /\b(introduc\w*|earlier|sooner|first (?:\d+|few|couple of) seconds?|open(?:ing)? (?:with|on) the product|show (?:the )?product (?:first|early|from the start)|bring (?:the )?product (?:in|forward))\b/i,
-  "Product visible duration": /\b(product|brand|logo|pack\s?shot|keep .* (?:in view|on screen|visible)|longer|throughout)\b/i,
+  // How long the product stays on screen. Moving a logo or a product earlier is about when it
+  // first appears, not how long it stays, so naming the product is not enough: the advice has to
+  // be about keeping it in view for longer.
+  "Product visible duration": /\b(keep (?:the )?(?:product|brand|logo|offer) (?:in view|on screen|visible)|(?:product|brand|logo|footage|scenes?)[^.]*\b(?:longer|throughout|for more of)\b|for more of the (?:runtime|video|ad)|stay(?:s)? (?:in view|on screen)|(?:show|keep|feature)\b[^.]*\b(?:product|brand|logo)\b[^.]*\b(?:from|between)\s+\d{1,2}:\d{2}\s+(?:to|and)\s+\d{1,2}:\d{2})\b/i,
   // Pace means how often the picture changes, not just that something is removed.
   "Cut frequency vs platform pacing": /\b(pace|pacing|cut (?:more|every|faster|rate)|shorter shots?|shot length|quick(?:er)? cuts?|more cuts|edit (?:faster|tighter)|tighten (?:the )?(?:edit|cuts?|pacing))\b/i,
   // Only advice about the total running time. Trimming a section is not the same
   // as shortening the creative, so "trim" alone doesn't count.
-  "Duration": /\b(overall length|total length|running time|duration|shorter (?:version|cut)|\d+\s?s(?:ec\w*)? (?:version|cut)|\d+[- ]second (?:version|cut))\b/i,
+  "Duration": /\b(overall length|recommended length|shorter ads|total length|running time|duration|shorter (?:version|cut)|\d+\s?s(?:ec\w*)? (?:version|cut)|\d+[- ]second (?:version|cut))\b/i,
   "Safe-zone overlap across full runtime": /\b(safe|margin|crop\w*|reposition|layout|ui|interface|overlay|keep .* (?:clear|inside))\b/i,
   "Safe-zone overlap": /\b(safe|margin|crop\w*|reposition|layout|ui|interface|overlay|keep .* (?:clear|inside))\b/i,
   "Native feel vs polished ad": /\b(native|ugc|authentic|polish\w*|organic|handheld|creator)\b/i,
@@ -257,6 +235,121 @@ const TECH_EDIT: Record<string, string> = {
   "Video length limits": "Trim or extend the video to fit the placement's length limits.",
 };
 
+// ---------------------------------------------------------------------
+// The recommendation: one structured object
+// ---------------------------------------------------------------------
+
+// One thing to do. A recommendation can contain several, and each is kept as its own action so a
+// summary of the work can never replace the detail of it. `source` says where the words came from:
+// the model's own fix plan, a clause of the model's own title (kept verbatim so nothing the title
+// promises is left without an instruction), or Signal's standard guidance.
+export type RecommendationAction = {
+  id: string;
+  text: string;
+  timestamps: number[];
+  // The criteria this action addresses: only ones its own wording can fix.
+  criteria: string[];
+  source: "model" | "title" | "standard";
+  // True when the wording was made conditional because the campaign's purpose isn't known.
+  conditional?: boolean;
+};
+
+// Where a claim in a recommendation can be checked: the criterion and what the analysis recorded.
+export type EvidenceRef = { criterion: string; label: string; evidence: string };
+
+export type Recommendation = {
+  // Stable across re-renders so a status can be stored against it.
+  id: string;
+  kind: "top" | "edit" | "technical" | "category";
+  title: string;
+  priority: "high" | "medium" | "low";
+  // Every moment any of its actions refers to, in order.
+  timestamps: number[];
+  // The sampled frame nearest the first timestamp, when there is one.
+  frameT: number | null;
+  // One sentence: what is wrong and what putting it right achieves.
+  summary: string;
+  issue: string;
+  // The detailed instructions, one per action. Always the complete set for this recommendation.
+  actions: RecommendationAction[];
+  // The actions as a single paragraph, derived from `actions` and never written separately.
+  edit: string;
+  benefit: string;
+  // Display names of the assessment criteria this recommendation addresses. Derived from criteriaRaw.
+  criteria: string[];
+  // The criteria it addresses, by name: validated, distinct, and what every count is taken from.
+  criteriaRaw: string[];
+  // Where the supporting evidence comes from, in the report's own vocabulary.
+  evidence: EvidenceSource[];
+  // The recorded evidence behind each criterion it addresses.
+  evidenceRefs: EvidenceRef[];
+  // The placements this matters for (those whose assessment flags the same criteria). Empty with one placement.
+  placements: Platform[];
+  // The campaign objective the advice was written for, or null when none was given.
+  objective: string | null;
+  // Things a person should check before relying on it. Empty when the recommendation validates cleanly.
+  review: string[];
+};
+
+type RecommendationBase = Omit<Recommendation, "evidence" | "evidenceRefs" | "placements" | "objective" | "review" | "edit" | "summary"> & { review?: string[] };
+
+// Words that carry the meaning of a phrase, lightly stemmed, for comparing two phrases.
+const STOP = new Set(["the", "and", "into", "with", "that", "this", "for", "from", "your", "its", "are", "you", "can", "not", "all", "one", "any", "than", "then", "when", "have", "has", "was", "will", "such", "each", "every", "more", "less"]);
+function contentWords(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const raw of text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/)) {
+    if (raw.length < 3 || STOP.has(raw) || /^\d+$/.test(raw)) continue;
+    out.add(raw.length > 3 && raw.endsWith("s") ? raw.slice(0, -1) : raw);
+  }
+  return out;
+}
+
+// Whether any of the given instructions is about the same thing as a phrase.
+export function coversPhrase(instructions: string[], phrase: string): boolean {
+  const want = contentWords(phrase);
+  if (want.size === 0) return true;
+  return instructions.some((t) => {
+    const have = contentWords(t);
+    let shared = 0;
+    for (const w of want) if (have.has(w)) shared++;
+    return shared / want.size >= 0.5;
+  });
+}
+
+// The separate things a title promises: "Add captions throughout and move the logo into the
+// first 3 seconds" promises two. Fragments too short to be an instruction are not counted.
+export function titleClauses(title: string): string[] {
+  const parts = title
+    .replace(/[.]+$/, "")
+    .split(/\s*(?:,|;|&|\band\b|\bthen\b)\s*/i)
+    .map((p) => p.trim())
+    .filter((p) => p.split(/\s+/).length >= 3);
+  return parts.length > 0 ? parts : [title.replace(/[.]+$/, "")];
+}
+
+const sentence = (t: string) => {
+  const s = t.trim().replace(/[.]+$/, "");
+  return `${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
+};
+
+// When the campaign's purpose is unknown, advice that assumes one is made conditional rather
+// than stated as fact. A testimonial is not a recruitment ad unless the ad says it is.
+const RESPONSE_COPY = /\b(apply|book now|buy|shop now|sign up|subscribe|enquire|enquiry|get a quote|learn more|join (?:us|our)|call us|order now)\b/i;
+const lowerFirst = (t: string) => (/^[A-Z][a-z]/.test(t) ? `${t.charAt(0).toLowerCase()}${t.slice(1)}` : t);
+function conditionalise(text: string, objective: string | null | undefined): { text: string; conditional: boolean } {
+  const unknown = !objective || objective === "general";
+  if (!unknown || !RESPONSE_COPY.test(text) || /^if this creative/i.test(text)) return { text, conditional: false };
+  return { text: `If this creative is intended to prompt a response, ${lowerFirst(text)}`, conditional: true };
+}
+
+const firstSentence = (t: string, max = 170) => {
+  const m = t.trim().match(/^(.+?[.!?])(\s|$)/);
+  return (m ? m[1] : t.trim()).slice(0, max);
+};
+
+const LEGIBILITY = ["Text legibility & hold time", "On-screen text legibility"];
+const LEGIBILITY_ACTION = "Set any new text at a legible size and contrast, and keep each line on screen long enough to read.";
+
 export function buildRecommendations(args: {
   assessment: Assessment;
   topFix: { title: string; body: string; criteria: string[]; timestamps?: number[]; benefit?: string; priority?: "high" | "medium" | "low" | null };
@@ -264,67 +357,118 @@ export function buildRecommendations(args: {
   format: Format;
   frameTimes?: number[];
   durationSeconds?: number | null;
-  // Every placement's assessment, the primary first, so a task can say which
-  // placements it matters for. Optional: with one placement there is nothing to say.
+  // Every placement's assessment, the primary first, so a task can say which placements it matters for.
   assessments?: Assessment[];
+  // The campaign objective, when one was chosen. "general" and null both mean it wasn't.
+  objective?: string | null;
 }): Recommendation[] {
   const { assessment: a, topFix, fixPlan, frameTimes = [], durationSeconds } = args;
-  const out: RecommendationBase[] = [];
   const nearestFrame = (t: number | undefined) => (t === undefined || frameTimes.length === 0 ? null : frameTimes.reduce((c, f) => (Math.abs(f - t) < Math.abs(c - t) ? f : c)));
   const gaps = a.strategic.filter((r) => r.status === "weak" || r.status === "opportunity").sort((x, y) => (x.status === y.status ? y.weight - x.weight : x.status === "weak" ? -1 : 1));
-  const gapByName = new Map(gaps.map((g) => [g.name, g]));
-  const covered = new Set<string>();
-  const cover = (names: string[]) => names.forEach((n) => covered.add(n.toLowerCase()));
+  const gapNames = new Set(gaps.map((g) => g.name));
+  const techFails = a.technical.filter((t) => t.status === "fail");
+  const claimable = (name: string) => gapNames.has(name) || techFails.some((t) => t.name === name);
+  const claimed = new Set<string>();
+  const rank = { high: 0, medium: 1, low: 2 } as const;
+  const times = (text: string) => normaliseTimes(timestampsIn(text), durationSeconds);
+  const mk = (id: string, text: string, source: RecommendationAction["source"], extraTimes: number[] = []): RecommendationAction => {
+    const cond = conditionalise(text, args.objective);
+    return { id, text: cond.text, timestamps: normaliseTimes([...times(text), ...extraTimes], durationSeconds), criteria: [], source, ...(cond.conditional ? { conditional: true } : {}) };
+  };
+
+  // 1. The model's own words, as actions. Nothing is rewritten, merged away or replaced.
+  // The same instruction given twice is one action; its moments are never lost because the first copy keeps its own.
+  const seenInstr = new Set<string>();
+  const planActions = (fixPlan?.changes ?? []).filter((c) => { const k = c.instruction.toLowerCase().replace(/\s+/g, " ").trim(); if (seenInstr.has(k)) return false; seenInstr.add(k); return true; }).map((c, i) => ({ index: i, target: c.target, raw: c.instruction, action: mk(`edit-${i}`, c.instruction, "model", timestampsIn(c.target)) }));
+
+  // 2. Which actions are part of the top fix: the same work as its title and reasoning.
+  const titleText = topFix.title ? `${topFix.title} ${firstSentence(topFix.body)}` : "";
+  const titleGroups = new Set(groupsFromText(titleText));
+  const inTop = (p: (typeof planActions)[number]) =>
+    !!topFix.title && (overlap(`${p.target} ${p.action.text}`, `${topFix.title} ${topFix.body}`) >= 0.5 || groupsFromText(p.action.text).some((g) => titleGroups.has(g)));
+  const topActions = planActions.filter(inTop).map((p) => p.action);
+  const rest = planActions.filter((p) => !inTop(p));
+
+  const tasks: (RecommendationBase & { actions: RecommendationAction[] })[] = [];
 
   if (topFix.title) {
-    // The fix plan usually carries the concrete edit for the top fix; use it
-    // rather than repeating the title as the instruction.
-    const merged = (fixPlan?.changes ?? []).find((c) => overlap(`${c.target} ${c.instruction}`, `${topFix.title} ${topFix.body}`) >= 0.5);
-    const text = `${topFix.title} ${topFix.body} ${merged?.instruction ?? ""}`;
-    // Only the criteria the change can actually address, from what the model claimed.
-    const raw = topFix.criteria.filter((c) => canAddress(text, c));
-    const times = normaliseTimes(topFix.timestamps ?? [], durationSeconds);
-    out.push({
+    // Every clause of the title that no action covers becomes an action, using the title's own words.
+    const actions = [...topActions];
+    titleClauses(topFix.title).forEach((clause, i) => {
+      if (!coversPhrase(actions.map((x) => x.text), clause)) actions.push(mk(`top-title-${i}`, sentence(clause), "title", topFix.timestamps ?? []));
+    });
+    tasks.push({
       id: "top",
       kind: "top",
       title: topFix.title.replace(/[.]+$/, ""),
       priority: topFix.priority ?? "high",
-      timestamps: times,
-      frameT: nearestFrame(times[0]),
+      timestamps: [],
+      frameT: null,
       issue: topFix.body,
-      edit: merged?.instruction ?? "",
       benefit: topFix.benefit ?? "",
-      criteria: raw.map(displayName),
-      criteriaRaw: raw,
+      criteria: [],
+      criteriaRaw: [],
+      actions,
     });
-    cover(raw);
   }
 
-  // Edits from the fix plan, merged into the top fix when they say the same thing.
-  (fixPlan?.changes ?? []).forEach((c, i) => {
-    if (topFix.title && overlap(`${c.target} ${c.instruction}`, `${topFix.title} ${topFix.body}`) >= 0.5) return;
-    const text = `${c.target} ${c.instruction}`;
-    const linked = gaps.filter((g) => canAddress(text, g.name) && !covered.has(g.name.toLowerCase())).slice(0, 4);
-    const ts = normaliseTimes(timestampsIn(c.instruction), durationSeconds);
-    out.push({
-      id: `edit-${i}`,
+  // 3. The remaining model actions: one task each, folded together only when they are the same piece of work.
+  const clusters: { first: number; actions: RecommendationAction[]; targets: string[]; raw: string }[] = [];
+  for (const p of rest) {
+    const g = new Set(groupsFromText(p.action.text));
+    const hit = clusters.findIndex((c) => c.actions.some((x) => groupsFromText(x.text).some((id) => g.has(id)) || overlap(x.text, p.action.text) >= 0.6));
+    if (hit < 0) clusters.push({ first: p.index, actions: [p.action], targets: [p.target], raw: p.raw });
+    else clusters[hit].actions.push(p.action);
+  }
+  for (const c of clusters) {
+    tasks.push({
+      id: `edit-${c.first}`,
       kind: "edit",
-      title: actionTitle(c.instruction),
-      priority: linked.some((l) => l.status === "weak") ? "high" : i >= 2 ? "low" : "medium",
-      timestamps: ts,
-      frameT: nearestFrame(ts[0]),
-      issue: linked[0] ? linked[0].evidence : "",
-      edit: c.instruction,
+      title: actionTitle(c.raw),
+      priority: c.first >= 2 ? "low" : "medium",
+      timestamps: [],
+      frameT: null,
+      issue: "",
       benefit: "",
-      criteria: linked.map((l) => displayName(l.name)),
-      criteriaRaw: linked.map((l) => l.name),
+      criteria: [],
+      criteriaRaw: [],
+      actions: c.actions,
     });
-    cover(linked.map((l) => l.name));
-  });
+  }
 
-  // A confirmed technical failure is always its own task.
-  for (const t of a.technical.filter((x) => x.status === "fail")) {
-    out.push({
+  // 4. Link each task to the criteria its own actions can address, and only those. A criterion
+  //    belongs to the first task that validly addresses it, so none is counted twice.
+  for (const t of tasks) {
+    const texts = t.actions.map((x) => x.text);
+    const addressed = (name: string) => texts.some((x) => canAddress(x, name));
+    const candidates = t.kind === "top" ? topFix.criteria.filter(claimable) : [];
+    const linked = [...candidates, ...gaps.map((g) => g.name)].filter((n, i, all) => all.indexOf(n) === i);
+    const raw = linked.filter((n) => claimable(n) && !claimed.has(n.toLowerCase()) && addressed(n)).slice(0, t.kind === "top" ? 8 : 4);
+    raw.forEach((n) => claimed.add(n.toLowerCase()));
+    t.criteriaRaw = raw;
+    t.criteria = raw.map(displayName);
+    for (const x of t.actions) x.criteria = raw.filter((n) => canAddress(x.text, n));
+    const linkedGap = raw.map((n) => gaps.find((g) => g.name === n)).find(Boolean);
+    if (t.kind === "edit") {
+      t.issue = linkedGap ? linkedGap.evidence : "";
+      if (raw.some((n) => gaps.find((g) => g.name === n)?.status === "weak")) t.priority = "high";
+    }
+  }
+
+  // 5. If text is being added and legibility is a gap nothing else addresses, say how the new text
+  //    should be set. It is a step of that task, in conditional terms, not a separate boilerplate task.
+  const textTask = tasks.find((t) => t.actions.some((x) => groupsFromText(x.text).includes("captions")));
+  const legibilityGap = LEGIBILITY.find((n) => gapNames.has(n) && !claimed.has(n.toLowerCase()));
+  if (textTask && legibilityGap) {
+    claimed.add(legibilityGap.toLowerCase());
+    textTask.criteriaRaw = [...textTask.criteriaRaw, legibilityGap];
+    textTask.criteria = textTask.criteriaRaw.map(displayName);
+    textTask.actions.push({ id: `${textTask.id}-legibility`, text: LEGIBILITY_ACTION, timestamps: [], criteria: [legibilityGap], source: "standard" });
+  }
+
+  // 6. A confirmed technical failure is always its own task.
+  for (const t of techFails) {
+    tasks.push({
       id: `tech-${t.name}`,
       kind: "technical",
       title: `Resolve: ${displayName(t.name)}`,
@@ -332,23 +476,27 @@ export function buildRecommendations(args: {
       timestamps: [],
       frameT: null,
       issue: t.evidence,
-      edit: TECH_EDIT[t.name] ?? "Re-export so the requirement is met.",
       benefit: "",
       criteria: [displayName(t.name)],
       criteriaRaw: [t.name],
+      actions: [{ id: `tech-${t.name}-a`, text: TECH_EDIT[t.name] ?? "Re-export so the requirement is met.", timestamps: [], criteria: [t.name], source: "standard" }],
     });
+    claimed.add(t.name.toLowerCase());
   }
 
-  // Anything still unaddressed becomes one standard task per kind of gap. The
-  // wording of each task is about exactly the criteria it lists, so a task never
-  // claims something it can't fix.
+  // 7. Whatever is still unaddressed becomes one standard task per kind of gap, worded about exactly
+  //    the criteria it lists, so it never claims something it can't fix.
   const placed = new Set<string>();
   for (const g of GROUPS) {
-    const rest = g.criteria.filter((n) => gapByName.has(n) && !covered.has(n.toLowerCase()));
-    if (rest.length === 0) continue;
-    rest.forEach((n) => placed.add(n));
-    const items = rest.map((n) => gapByName.get(n)!);
-    out.push({
+    if (g.id === "legibility" && textTask) continue;
+    const left = g.criteria.filter((n) => gapNames.has(n) && !claimed.has(n.toLowerCase()));
+    if (left.length === 0) continue;
+    left.forEach((n) => {
+      placed.add(n);
+      claimed.add(n.toLowerCase());
+    });
+    const items = left.map((n) => gaps.find((x) => x.name === n)!);
+    tasks.push({
       id: `group-${g.id}`,
       kind: "category",
       title: g.title,
@@ -356,42 +504,61 @@ export function buildRecommendations(args: {
       timestamps: [],
       frameT: null,
       issue: items[0].evidence,
-      edit: g.edit,
       benefit: "",
-      criteria: rest.map(displayName),
-      criteriaRaw: rest,
+      criteria: left.map(displayName),
+      criteriaRaw: left,
+      actions: [{ id: `group-${g.id}-a`, text: g.edit, timestamps: [], criteria: left, source: "standard" }],
     });
   }
-  // A criterion no group knows about is still listed, on its own.
   for (const g of gaps) {
-    if (covered.has(g.name.toLowerCase()) || placed.has(g.name)) continue;
-    out.push({ id: `other-${g.name}`, kind: "category", title: `Improve ${displayName(g.name).toLowerCase()}`, priority: g.status === "weak" ? "medium" : "low", timestamps: [], frameT: null, issue: g.evidence, edit: "", benefit: "", criteria: [displayName(g.name)], criteriaRaw: [g.name] });
+    if (claimed.has(g.name.toLowerCase()) || placed.has(g.name) || (textTask && LEGIBILITY.includes(g.name))) continue;
+    tasks.push({
+      id: `other-${g.name}`,
+      kind: "category",
+      title: `Improve ${displayName(g.name).toLowerCase()}`,
+      priority: g.status === "weak" ? "medium" : "low",
+      timestamps: [],
+      frameT: null,
+      issue: g.evidence,
+      benefit: "",
+      criteria: [displayName(g.name)],
+      criteriaRaw: [g.name],
+      actions: [],
+    });
   }
 
-  const merged = consolidate(out);
-  const rank = { high: 0, medium: 1, low: 2 } as const;
-  return merged
-    .map((r) => ({ ...r, evidence: evidenceFor(r, a), placements: placementsFor(r, args.assessments ?? [a]) }))
+  const assessments = args.assessments ?? [a];
+  const evidenceRef = (name: string): EvidenceRef | null => {
+    const s = a.strategic.find((x) => x.name === name);
+    if (s) return { criterion: name, label: displayName(name), evidence: s.evidence };
+    const t = a.technical.find((x) => x.name === name);
+    return t ? { criterion: name, label: displayName(name), evidence: t.evidence } : null;
+  };
+
+  return tasks
+    .map((t): Recommendation => {
+      const stamps = [...new Set([...(t.kind === "top" ? normaliseTimes(topFix.timestamps ?? [], durationSeconds) : []), ...t.actions.flatMap((x) => x.timestamps)])].sort((x, y) => x - y).slice(0, 6);
+      const base: RecommendationBase = { ...t, timestamps: stamps, frameT: nearestFrame(stamps[0]) };
+      return {
+        ...base,
+        summary: firstSentence(t.issue || t.title),
+        edit: t.actions.map((x) => x.text).join(" "),
+        evidence: evidenceFor(base, a),
+        evidenceRefs: t.criteriaRaw.map(evidenceRef).filter((x): x is EvidenceRef => !!x),
+        placements: placementsFor(base, assessments),
+        objective: args.objective && args.objective !== "general" ? args.objective : null,
+        review: [],
+      };
+    })
     .sort((x, y) => (x.kind === "top" ? -1 : y.kind === "top" ? 1 : rank[x.priority] - rank[y.priority]));
 }
 
-// Which standard group of work each criterion belongs to. Two tasks about criteria
-// in the same group are one piece of editing, however the model happened to phrase
-// them ("add captions", "make it work with the sound off", "put text in the opening").
-const GROUP_OF = new Map<string, string>(GROUPS.flatMap((g) => g.criteria.map((c) => [c, g.id] as const)));
-
-// Folds tasks that ask for the same change into one, so the revision brief is a
-// short list of distinct edits and not several rewordings of one. The top fix
-// leads: anything in its group merges into it rather than appearing again beneath it.
-// The groups a piece of advice is about, from its own words as well as the criteria it
-// was linked to. A fix-plan edit often links to no criterion (the top fix already
-// claimed it), but "add captions" is still the same edit as the top fix's captions.
-//
-// These patterns are deliberately stricter than the relevance rules above. Those ask
-// "could this advice fix that criterion?", and a bare word like "text" is enough; this
-// asks "is this the same piece of editing?", where moving an end card's text out of the
-// bottom margin must not be folded into adding captions. The opening group is left out:
-// its wording ("clear", "open", "message") is too common to say two edits are one.
+// The groups a piece of advice is about, from its own words. Used to tell whether two actions are
+// the same piece of editing. These patterns are deliberately stricter than the relevance rules
+// above: those ask "could this advice fix that criterion?", where a bare word like "text" is enough;
+// this asks "is this the same piece of editing?", where moving an end card's text out of the bottom
+// margin must not be folded into adding captions. The opening group is left out: its wording
+// ("clear", "open", "message") is too common to say two edits are one.
 const GROUP_TEXT: Record<string, RegExp> = {
   audio: /\b(voice\s?over|voiceover|music|narrat\w*|sound effects?|sfx|soundtrack|start(?:s|ing)? the (?:audio|sound)|bring in (?:audio|sound))\b/i,
   captions: /\b(caption\w*|subtitle\w*|burned[- ]in|sound[- ]off|muted|on[- ]?screen|text on screen)\b/i,
@@ -407,37 +574,6 @@ function groupsFromText(text: string): string[] {
   return Object.entries(GROUP_TEXT)
     .filter(([, re]) => re.test(text))
     .map(([id]) => id);
-}
-
-function consolidate(tasks: RecommendationBase[]): RecommendationBase[] {
-  const groupsOf = (t: RecommendationBase) =>
-    new Set([...t.criteriaRaw.map((c) => GROUP_OF.get(c)), ...(t.kind === "technical" ? [] : groupsFromText(`${t.title} ${t.edit}`))].filter((g): g is string => !!g));
-  const out: RecommendationBase[] = [];
-  const keys: Set<string>[] = [];
-  for (const t of tasks) {
-    // A confirmed technical failure is always its own task.
-    if (t.kind === "technical") { out.push(t); keys.push(new Set()); continue; }
-    const g = groupsOf(t);
-    const hit = out.findIndex((o, i) => o.kind !== "technical" && (overlap(`${o.title} ${o.edit}`, `${t.title} ${t.edit}`) >= 0.6 || [...g].some((x) => keys[i].has(x))));
-    if (hit < 0) { out.push(t); keys.push(g); continue; }
-    const base = out[hit];
-    const rank = { high: 0, medium: 1, low: 2 } as const;
-    // Add this task's edit as a further step, unless it only repeats what's there.
-    const extra = t.edit && overlap(base.edit, t.edit) < 0.6 ? t.edit : "";
-    out[hit] = {
-      ...base,
-      edit: [base.edit, extra].filter(Boolean).join(" "),
-      issue: base.issue || t.issue,
-      benefit: base.benefit || t.benefit,
-      priority: rank[t.priority] < rank[base.priority] ? t.priority : base.priority,
-      timestamps: [...new Set([...base.timestamps, ...t.timestamps])].sort((x, y) => x - y).slice(0, 4),
-      frameT: base.frameT ?? t.frameT,
-      criteria: [...new Set([...base.criteria, ...t.criteria])],
-      criteriaRaw: [...new Set([...base.criteriaRaw, ...t.criteriaRaw])],
-    };
-    g.forEach((x) => keys[hit].add(x));
-  }
-  return out;
 }
 
 // The kinds of evidence behind a task, read from the criteria it addresses.
@@ -458,6 +594,15 @@ function placementsFor(r: RecommendationBase, assessments: Assessment[]): Platfo
   return assessments
     .filter((x) => r.criteriaRaw.some((name) => x.strategic.some((s) => s.name === name && (s.status === "weak" || s.status === "opportunity")) || x.technical.some((t) => t.name === name && t.status === "fail")))
     .map((x) => x.platform);
+}
+
+// The Highest-impact card and the revision brief must say the same thing. This is the stored top
+// fix with its title, reasoning, moments and criteria replaced by the validated top recommendation,
+// so the number of checks it claims to address is the number it actually does.
+export function topFixView<T extends { title: string; body: string; criteria: string[]; clears?: number; timestamps?: number[] }>(topFix: T, recs: Recommendation[]): T {
+  const top = recs.find((r) => r.kind === "top");
+  if (!top) return topFix;
+  return { ...topFix, title: top.title, body: top.issue || topFix.body, criteria: top.criteriaRaw, clears: top.criteriaRaw.length, timestamps: top.timestamps };
 }
 
 // Estimated readiness if every open recommendation were done. Labelled as an

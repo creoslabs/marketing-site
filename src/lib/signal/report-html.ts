@@ -125,7 +125,7 @@ function recBlock(r: ReportModel["recs"][number], i: number): string {
     <div class="rec-title">${esc(r.title)}</div>
     <div class="chips">${pill(`${r.priority} priority`, r.priority === "high" ? "bad" : r.priority === "medium" ? "warn" : "neutral")}${r.timestamps.length ? pill(timestampLabel(r.timestamps), "neutral") : ""}${r.kind === "technical" ? pill("Technical requirement", "bad") : ""}</div>
     ${r.issue ? `<p><b>Issue.</b> <span class="muted">${esc(r.issue)}</span></p>` : ""}
-    ${r.edit ? `<p><b>Recommended edit.</b> ${esc(r.edit)}</p>` : ""}
+    ${r.actions.length > 1 ? `<p><b>Recommended edits.</b></p><ol class="acts">${r.actions.map((a) => `<li>${esc(a.text)}${a.source === "standard" ? ` <span class="muted small">(standard guidance)</span>` : ""}</li>`).join("")}</ol>` : r.edit ? `<p><b>Recommended edit.</b> ${esc(r.edit)}</p>` : ""}
     ${r.benefit ? `<p><b>Why it helps.</b> <span class="muted">${esc(r.benefit)}</span></p>` : ""}
     ${r.criteria.length ? `<p class="small muted">Addresses: ${r.criteria.map((c) => esc(c)).join(", ")}</p>` : ""}
   </div></div>`;
@@ -336,6 +336,8 @@ function render(m: ReportModel): string {
   .rec-num { flex: none; width: 26mm; font-size: 22px; font-weight: 800; color: ${P.muted}; letter-spacing: -0.02em; }
   .rec-body { min-width: 0; flex: 1; }
   .rec-title { font-size: 13px; font-weight: 700; line-height: 1.3; }
+  .acts { margin: 2px 0 4px; padding-left: 18px; font-size: 11px; line-height: 1.4; }
+  .acts li { margin: 1px 0; }
   .bar { display: flex; align-items: center; gap: 12px; margin: 6px 0; }
   .bar-l { width: 36mm; font-weight: 600; flex: none; } .bar-t { flex: 1; height: 7px; border-radius: 4px; background: ${P.track}; overflow: hidden; display: block; }
   .bar-t span { display: block; height: 100%; border-radius: 4px; } .bar-v { width: 30mm; text-align: right; flex: none; font-variant-numeric: tabular-nums; font-weight: 700; }

@@ -25,6 +25,7 @@
 // runs on both the server and the client, and re-derives results for assets
 // analysed before this version existed.
 
+import { unverifiedAudioText, type AudioStatus } from "@/lib/signal/audio-evidence";
 import {
   ASPECT_TARGETS,
   PLATFORM_LABEL,
@@ -140,7 +141,7 @@ export type Assessment = {
 // Technical requirements
 // ---------------------------------------------------------------------
 
-type Measured = { width?: number | null; height?: number | null; durationSeconds?: number | null; audio?: "detected" | "silent" | "no_track" | "unavailable" | null };
+type Measured = { width?: number | null; height?: number | null; durationSeconds?: number | null; audio?: AudioStatus | null; audioReason?: string | null; audioPeakDb?: number | null };
 
 function techResult(name: string, status: TechnicalStatus, evidence: string, platform: Platform): TechnicalResult {
   const spec = PLATFORM_SPECS[platform];
@@ -349,7 +350,31 @@ export function assessStrategic(
     // was, so a result that passed is still sound; one that did not is flagged.
     // The stored result is kept (scores are never rewritten), but it says so, and
     // how to re-measure it.
-    const legacyAudio = c.name === "Hook window audio onset" && format === "video" && (m.audio === undefined || m.audio === null) && c.verdict !== "pass";
+    const noRecord = c.name === "Hook window audio onset" && format === "video" && (m.audio === undefined || m.audio === null);
+    // An earlier method could read the end of a silent tail as the start of the sound. A stored
+    // onset that lands at the very end of the file can't be a real start, so it is not presented
+    // as an observation: it is shown as unable to verify, with the reason. The stored record
+    // itself is untouched (and so is the stored headline score).
+    if (noRecord && m.durationSeconds) {
+      const clock = c.evidence.match(/^(\d+):([0-5]\d)\b/);
+      const at = clock ? Number(clock[1]) * 60 + Number(clock[2]) : null;
+      if (at !== null && at >= m.durationSeconds - 1) {
+        const cat = CATALOG["Hook window audio onset"];
+        out.push({
+          kind: "strategic",
+          name: c.name,
+          status: "unverified",
+          category: cat.category,
+          evidence: `This analysis recorded the start of the sound as ${clock![0]}, which is the very end of the ${formatClock(m.durationSeconds)} file and not a possible start. It came from an earlier measurement method that could read a silent tail as the start of the sound. Nothing is claimed about the opening audio here. Re-analyse the file to measure it.`,
+          source: cat.source,
+          tier: cat.tier,
+          weight: weights[cat.category],
+        });
+        seen.add(c.name);
+        continue;
+      }
+    }
+    const legacyAudio = noRecord && c.verdict !== "pass";
     out.push({
       kind: "strategic",
       name: c.name,
@@ -366,16 +391,19 @@ export function assessStrategic(
     if (seen.has(f.name)) continue;
     out.push({ ...f, weight: weights[f.category] });
   }
-  // The sound could not be measured: say so, rather than leave the check out or
-  // fail it. Unverified results carry no weight in the score.
-  if (format === "video" && m.audio === "unavailable" && !seen.has("Hook window audio onset")) {
+  // The sound could not be placed: say so, rather than leave the check out or fail it.
+  // Unverified results carry no weight in the score.
+  const unplaced = m.audio === "too_quiet" || m.audio === "failed" || m.audio === "unavailable";
+  if (format === "video" && unplaced && !seen.has("Hook window audio onset")) {
     const cat = CATALOG["Hook window audio onset"];
     out.push({
       kind: "strategic",
       name: "Hook window audio onset",
       status: "unverified",
       category: cat.category,
-      evidence: "The audio could not be measured for this file, so nothing is claimed about when the sound begins. Re-analyse the file to try again.",
+      evidence: unverifiedAudioText(
+        m.audio === "too_quiet" ? { status: "too_quiet", peakDb: m.audioPeakDb ?? Number.NaN } : m.audio === "failed" ? { status: "failed" } : { status: "unavailable", reason: m.audioReason ?? "The measurement could not be trusted." }
+      ),
       source: cat.source,
       tier: cat.tier,
       weight: weights[cat.category],
@@ -422,10 +450,12 @@ export function assess(input: {
   height?: number | null;
   durationSeconds?: number | null;
   // How the sound was measured, when the analysis recorded it.
-  audio?: "detected" | "silent" | "no_track" | "unavailable" | null;
+  audio?: AudioStatus | null;
+  audioReason?: string | null;
+  audioPeakDb?: number | null;
 }): Assessment {
   const objective = input.objective ?? "general";
-  const measured: Measured = { width: input.width, height: input.height, durationSeconds: input.durationSeconds, audio: input.audio };
+  const measured: Measured = { width: input.width, height: input.height, durationSeconds: input.durationSeconds, audio: input.audio, audioReason: input.audioReason, audioPeakDb: input.audioPeakDb };
   const technical = assessTechnical(input.platform, input.format, measured);
   const strategic = assessStrategic(input.platform, input.format, objective, input.criteria, measured);
   const strategicScore = strategicScoreOf(strategic);

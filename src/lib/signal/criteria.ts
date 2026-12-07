@@ -2,6 +2,9 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import ffmpegPath from "@ffmpeg-installer/ffmpeg";
 import { formatClock } from "@/app/signal/format";
+import { formatPeak, parseAudioEvidence, SILENCE_FLOOR_DB, validateAudioOnset, type AudioEvidence } from "./audio-evidence";
+
+export type { AudioEvidence, AudioStatus } from "./audio-evidence";
 import {
   CUT_PACE_THRESHOLDS,
   DURATION_THRESHOLDS,
@@ -89,72 +92,45 @@ export function safeZoneCriterion(
   };
 }
 
-// What was measured about a file's sound. Four distinct outcomes, so the report
-// never has to guess which one it is looking at:
-//   detected     there is sound, and it first becomes audible at onsetSeconds
-//   silent       there is an audio track, and it never makes a sound
-//   no_track     the file has no audio track at all
-//   unavailable  the measurement could not be made (the tool failed or the file
-//                could not be read); nothing is known about the sound
-// Only `detected` and the two silent outcomes are findings. `unavailable` is
-// "unable to verify", never a failure and never a guessed time.
-export type AudioEvidence = { status: "detected"; onsetSeconds: number } | { status: "silent" } | { status: "no_track" } | { status: "unavailable" };
-
-export type AudioStatus = AudioEvidence["status"];
-
-// Reads ffmpeg's silencedetect output into one of the four outcomes. Pure, so it
-// can be tested against recorded output.
-export function parseAudioEvidence(stderr: string): AudioEvidence {
-  // ffmpeg prints the input description first. Without it the file was never read.
-  if (!/Input #0/.test(stderr)) return { status: "unavailable" };
-  if (!/Stream #\d+:\d+[^\n]*Audio:/.test(stderr)) return { status: "no_track" };
-  const starts = [...stderr.matchAll(/silence_start: (-?[\d.]+)/g)].map((m) => parseFloat(m[1]));
-  const ends = [...stderr.matchAll(/silence_end: ([\d.]+)/g)].map((m) => parseFloat(m[1]));
-  // Sound from the very start. Only a silence that begins at the start delays the
-  // onset; a pause later in the file says nothing about when the sound began.
-  if (starts.length === 0 || starts[0] > 0.1) return { status: "detected", onsetSeconds: 0 };
-  // Silent from the start: the onset is where that silence ends. ffmpeg closes a
-  // trailing silence at the end of the file, so a silence that ends where the file
-  // does means the track never made a sound.
-  const dm = stderr.match(/Duration: (\d+):(\d+):([\d.]+)/);
-  const total = dm ? Number(dm[1]) * 3600 + Number(dm[2]) * 60 + parseFloat(dm[3]) : null;
-  if (ends.length === 0 || (total !== null && ends[0] >= total - 0.15)) return { status: "silent" };
-  return { status: "detected", onsetSeconds: ends[0] };
-}
-
-// Measures the audio from the file itself with ffmpeg's silencedetect filter. A
-// real (if approximate) signal, and deliberately never a default: when it cannot
-// be measured the result is `unavailable`, not zero and not the end of the file.
-export async function detectAudioEvidence(filePath: string): Promise<AudioEvidence> {
+// Measures the sound of a file. The rules for reading the result, and for what is
+// trusted, are in audio-evidence.ts. This only runs the tool.
+//
+// One pass reads two things: where silence starts and ends (silencedetect), and how loud
+// the track is at its peak (volumedetect), so a quietly recorded track is not mistaken for
+// a silent one. Whatever comes back is checked for plausibility before it is returned.
+export async function detectAudioEvidence(filePath: string, durationSeconds?: number | null, noiseDb: number = SILENCE_FLOOR_DB): Promise<AudioEvidence> {
   try {
-    const { stderr } = await run(ffmpegPath.path, ["-i", filePath, "-af", "silencedetect=noise=-30dB:d=0.2", "-f", "null", "-"]);
-    return parseAudioEvidence(stderr);
+    const { stderr } = await run(ffmpegPath.path, ["-i", filePath, "-af", `silencedetect=noise=${noiseDb}dB:d=0.2,volumedetect`, "-f", "null", "-"], { maxBuffer: 16 * 1024 * 1024 });
+    return validateAudioOnset(parseAudioEvidence(stderr), durationSeconds);
   } catch (err) {
-    // ffmpeg exits non-zero for a file it cannot decode, but still prints what it
-    // read before failing; a file that has no audio stream also ends here on some builds.
-    const stderr = typeof (err as { stderr?: unknown })?.stderr === "string" ? ((err as { stderr: string }).stderr) : "";
+    // ffmpeg exits non-zero for a file it cannot decode, but still prints what it read before
+    // failing. A file with no audio stream can also end up here on some builds.
+    const stderr = typeof (err as { stderr?: unknown })?.stderr === "string" ? (err as { stderr: string }).stderr : "";
     if (stderr && /Input #0/.test(stderr) && !/Stream #\d+:\d+[^\n]*Audio:/.test(stderr)) return { status: "no_track" };
-    return { status: "unavailable" };
+    return { status: "failed" };
   }
 }
 
-// The onset as a number, or null when there isn't one to report. Kept for callers
-// that only want the time; it does not distinguish the reasons for null.
+// The onset as a number, or null when there isn't one to report. Kept for callers that
+// only want the time; it does not distinguish the reasons for null.
 export async function detectAudioOnsetSeconds(filePath: string): Promise<number | null> {
   const e = await detectAudioEvidence(filePath);
   return e.status === "detected" ? e.onsetSeconds : null;
 }
 
-// How the sound is described to the model: exactly what was measured, with no
-// invention. "Not measured" is said as such, never as "no audio track".
+// How the sound is described to the model: exactly what was measured, with no invention.
+// "Not measured" is said as such, never as "no audio track".
 export function describeAudioEvidence(e: AudioEvidence): string {
   switch (e.status) {
     case "detected":
-      return `first audible at ${formatClock(e.onsetSeconds)}`;
+      return `first audible at ${formatClock(e.onsetSeconds)} (this is when any sound starts; whether anyone is speaking is a separate question that was not measured)`;
     case "silent":
       return "the audio track is silent throughout";
+    case "too_quiet":
+      return `the audio track has sound but is recorded very quietly${formatPeak(e.peakDb)}, so its start could not be placed; make no statement about when the sound starts or whether there is speech`;
     case "no_track":
       return "the file has no audio track";
+    case "failed":
     case "unavailable":
       return "not measured, so make no statement about the sound";
   }
@@ -184,16 +160,23 @@ export function avgSecondsPerShot(durationSeconds: number, cutTimes: number[]): 
   return durationSeconds / (cutTimes.length + 1);
 }
 
-// The opening-audio check. Null when the audio could not be measured: the check is
-// then reported as "unable to verify", not failed and not given a made-up time.
-export function audioOnsetCriterion(audio: AudioEvidence, platform: Platform): Criterion | null {
+// The opening-audio check. Null when the sound could not be placed (too quiet, unreadable,
+// or an implausible result): the check is then "unable to verify", not failed, and never
+// given a time that was not observed. `note` carries any qualification from reconciling the
+// measurement with other evidence.
+export function audioOnsetCriterion(audio: AudioEvidence, platform: Platform, note?: string): Criterion | null {
+  const withNote = (evidence: string) => (note ? `${evidence} ${note}` : evidence);
   switch (audio.status) {
-    case "detected":
-      return hookMomentCriterion("Hook window audio onset", 1, audio.onsetSeconds, platform, "");
+    case "detected": {
+      const c = hookMomentCriterion("Hook window audio onset", 1, audio.onsetSeconds, platform, "");
+      return note ? { ...c, evidence: withNote(c.evidence) } : c;
+    }
     case "silent":
-      return { name: "Hook window audio onset", tier: 1, evidence: "The audio track is silent throughout (measured from the whole file).", verdict: "fail" };
+      return { name: "Hook window audio onset", tier: 1, evidence: withNote("The audio track is silent throughout (measured from the whole file)."), verdict: "fail" };
     case "no_track":
-      return { name: "Hook window audio onset", tier: 1, evidence: "The file has no audio track (measured from the file).", verdict: "fail" };
+      return { name: "Hook window audio onset", tier: 1, evidence: withNote("The file has no audio track (measured from the file)."), verdict: "fail" };
+    case "too_quiet":
+    case "failed":
     case "unavailable":
       return null;
   }

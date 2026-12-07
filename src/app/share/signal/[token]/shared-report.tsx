@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { buildRecommendations, countChips, reportCounts } from "@/app/signal/presentation";
+import { countChips, reportCounts, type Recommendation } from "@/app/signal/presentation";
 import type { AccessFlags } from "@/lib/signal/entitlements";
 import { ToastProvider } from "@/components/ws-toast";
 import { Card, Chip, Mono, appStyles as s, cx } from "@/components/app/ui";
@@ -44,6 +44,7 @@ export function SharedReport({
   momentum,
   fixPlan,
   access,
+  recommendations,
   assessments,
   exec,
 }: {
@@ -62,6 +63,7 @@ export function SharedReport({
   momentum: MomentumPoint[];
   fixPlan: FixPlan | null;
   access: AccessFlags;
+  recommendations: Recommendation[];
 }) {
   const isVideo = asset.format === "video";
   const duration = Math.max(1, Math.round(durationSeconds ?? 18));
@@ -76,8 +78,7 @@ export function SharedReport({
   const active = assessments.find((a) => a.platform === (alt ? platform : asset.platforms[0])) ?? assessments[0];
   // The same revision brief and counts as the signed-in report. The brief is
   // trimmed to what the owning account's plan includes, exactly as it is there.
-  const allRecs = buildRecommendations({ assessment: assessments[0], assessments, topFix, fixPlan, format: asset.format, frameTimes: (frames ?? []).map((f) => f.t), durationSeconds });
-  const sharedRecs = access.detailedBriefs ? allRecs : allRecs.slice(0, 1);
+  const sharedRecs = recommendations;
   const counts = reportCounts(assessments[0], sharedRecs);
   const chips = countChips(counts);
   const placements = placementReadiness(

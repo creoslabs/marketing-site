@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Asset, Beat, Criterion, FixPlan, MomentumPoint, Platform, PlatformScore, VideoFinding } from "../../data";
 import { PLATFORM_LABEL, SAFE_ZONE_THRESHOLDS, placementReadiness } from "../../data";
@@ -14,7 +14,7 @@ import { UpgradeCard } from "../../upgrade-card";
 import { ReportHeader, ScoreCard, TopFixCard, formatTime, type TopFix, type VersionLink } from "./report-parts";
 import { ExecutiveSummary, PlatformOverview, StrategicSection, TechnicalSection } from "./report-assessment";
 import { CategoryOverview, FindingsList, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, type FindingRow, type TabId } from "./report-tab-content";
-import { buildRecommendations, countChips, reportCounts } from "../../presentation";
+import { countChips, reportCounts, type Recommendation } from "../../presentation";
 import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
 import { Button, AppMain, Card, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { Icon } from "@/components/app/icons";
@@ -64,9 +64,11 @@ export function VideoReport({
   pdf,
   access,
   recStatus,
+  recommendations,
   canEdit,
 }: {
   recStatus: Record<string, string>;
+  recommendations: Recommendation[];
   canEdit: boolean;
   pdf: PdfOptions;
   access: AccessFlags;
@@ -156,14 +158,8 @@ export function VideoReport({
     failure: reconcileFailure(f.criterion, f.failure, active),
   }));
 
-  const recs = useMemo(
-    () => {
-      const all = buildRecommendations({ assessment: assessments[0], assessments, topFix, fixPlan, format: "video", frameTimes: (frames ?? []).map((f) => f.t), durationSeconds });
-      // Brand sees the highest-impact recommendation, in full; the detailed brief is Agency.
-      return access.detailedBriefs ? all : all.slice(0, 1);
-    },
-    [assessments, topFix, fixPlan, frames, durationSeconds, access.detailedBriefs]
-  );
+  // Server-built, validated and plan-limited: the one brief every surface reads.
+  const recs = recommendations;
   const openRecs = recs.filter((r) => (recStatus[r.id] ?? "outstanding") === "outstanding" || recStatus[r.id] === "in_progress").length;
 
   const displayScore = useCountUp(activeScore);

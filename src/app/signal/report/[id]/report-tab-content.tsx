@@ -184,10 +184,24 @@ function RecommendationCard({
               <b style={{ color: "var(--ws-ink)" }}>Issue.</b> {rec.issue}
             </p>
           )}
-          {rec.edit && (
-            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
-              <b>Recommended edit.</b> {rec.edit}
-            </p>
+          {rec.actions.length > 1 ? (
+            <div style={{ fontSize: 14, lineHeight: 1.5 }}>
+              <b>Recommended edits.</b>
+              <ol style={{ margin: "4px 0 0", paddingLeft: 20, display: "flex", flexDirection: "column", gap: 3 }}>
+                {rec.actions.map((a) => (
+                  <li key={a.id}>
+                    {a.text}
+                    {a.source === "standard" && <span style={{ ...muted, fontSize: 12 }}> (standard guidance)</span>}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : (
+            rec.edit && (
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
+                <b>Recommended edit.</b> {rec.edit}
+              </p>
+            )
           )}
           {rec.benefit && (
             <p style={{ margin: 0, fontSize: 13, lineHeight: 1.45, color: "var(--ws-ink-60)" }}>

@@ -38,7 +38,11 @@ export function SiteHeader({ product, isLoggedIn = false, fromRoot = false }: { 
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const rootHref = useProductHref("root", "/");
-  const loginHref = useProductHref("root", "/login");
+  const rootLoginHref = useProductHref("root", "/login");
+  // Signing in from a product's page returns to that product, not the Creos Labs home.
+  // Login is a page on the shared root site; the session it creates is the one the
+  // products already use.
+  const loginHref = product ? `${rootLoginHref}?next=${encodeURIComponent(`/${product}`)}` : rootLoginHref;
   const dashboardHref = useDashboardHref(product ?? "outlier");
 
   useEffect(() => {
@@ -54,7 +58,7 @@ export function SiteHeader({ product, isLoggedIn = false, fromRoot = false }: { 
   const label = product === "outlier" ? "Outlier" : "Signal";
   // Pages other than the homepage (legal, etc.) point the section links back at "/".
   const nav = product ? PRODUCT_NAV[product] : fromRoot ? HOME_NAV.map((n) => ({ ...n, href: `/${n.href}` })) : HOME_NAV;
-  const cta = product ? { href: "#access", label: "Request access" } : { href: ENQUIRE_HREF, label: "Start a project" };
+  const cta = product ? { href: "#access", label: "Request early access" } : { href: ENQUIRE_HREF, label: "Start a project" };
 
   return (
     <>
@@ -89,13 +93,13 @@ export function SiteHeader({ product, isLoggedIn = false, fromRoot = false }: { 
             </nav>
             <div className={styles.actions}>
               {isLoggedIn ? (
-                // Signed in: the dashboard is the only action.
+                // Signed in: straight into the product.
                 <Link href={dashboardHref} className={styles.navCta}>
-                  Dashboard
+                  Open {label}
                 </Link>
               ) : (
                 <>
-                  {product !== "signal" && <Link href={loginHref}>Log in</Link>}
+                  {product && <Link href={loginHref}>Log in</Link>}
                   <a href={cta.href} className={styles.navCta}>
                     {cta.label}
                   </a>
@@ -148,11 +152,11 @@ export function SiteHeader({ product, isLoggedIn = false, fromRoot = false }: { 
           ))}
           {product && isLoggedIn ? (
             <Link href={dashboardHref} className={styles.menuCta} onClick={close}>
-              Dashboard
+              Open {label}
             </Link>
           ) : (
             <>
-              {product && product !== "signal" && (
+              {product && (
                 <Link href={loginHref} onClick={close}>
                   Log in
                 </Link>

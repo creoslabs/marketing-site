@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Asset, Criterion, FixPlan, Platform, PlatformScore, StaticFinding } from "../../data";
 import { PLATFORM_LABEL, SAFE_ZONE_THRESHOLDS, placementReadiness } from "../../data";
@@ -14,7 +14,7 @@ import { UpgradeCard } from "../../upgrade-card";
 import { ReportHeader, ScoreCard, TopFixCard, type TopFix, type VersionLink } from "./report-parts";
 import { ExecutiveSummary, PlatformOverview, StrategicSection, TechnicalSection } from "./report-assessment";
 import { CategoryOverview, FindingsList, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, type FindingRow, type TabId } from "./report-tab-content";
-import { buildRecommendations, countChips, reportCounts } from "../../presentation";
+import { countChips, reportCounts, type Recommendation } from "../../presentation";
 import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
 import { AppMain, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
@@ -53,9 +53,11 @@ export function StaticReport({
   pdf,
   access,
   recStatus,
+  recommendations,
   canEdit,
 }: {
   recStatus: Record<string, string>;
+  recommendations: Recommendation[];
   canEdit: boolean;
   pdf: PdfOptions;
   access: AccessFlags;
@@ -107,11 +109,7 @@ export function StaticReport({
   const displayScore = useCountUp(activeScore);
   const revealed = useRevealed();
   const active = assessments.find((a) => a.platform === (isStalePlatform ? asset.platforms[0] : selectedPlatform)) ?? assessments[0];
-  const recs = useMemo(() => {
-    const all = buildRecommendations({ assessment: assessments[0], assessments, topFix, fixPlan, format: "static" });
-    // Brand sees the highest-impact recommendation, in full; the detailed brief is Agency.
-    return access.detailedBriefs ? all : all.slice(0, 1);
-  }, [assessments, topFix, fixPlan, access.detailedBriefs]);
+  const recs = recommendations;
   const openRecs = recs.filter((r) => (recStatus[r.id] ?? "outstanding") === "outstanding" || recStatus[r.id] === "in_progress").length;
   // One set of counts, from the primary placement's assessment and the revision brief.
   const chips = countChips(reportCounts(assessments[0], recs, recStatus));

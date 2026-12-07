@@ -1,3 +1,4 @@
+import { describesSpeech, reconcileAudio, type SpeechEvidence } from "./audio-evidence";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { probeVideo, extractFrames, probeImage, imageToDataUrl } from "./media";
@@ -36,7 +37,16 @@ export type AnalysisMeta = {
   // What was measured about the sound, so the result can be explained later.
   // Model tokens this run used. Zero when the judgement was reused from the cache.
   tokens?: { input: number; output: number };
-  audio?: { status: "detected" | "silent" | "no_track" | "unavailable"; onsetSeconds?: number };
+  audio?: {
+    status: "detected" | "silent" | "too_quiet" | "no_track" | "failed" | "unavailable";
+    onsetSeconds?: number;
+    peakDb?: number;
+    // Why a result was withheld, and any qualification from checking it against other evidence.
+    reason?: string;
+    notes?: string[];
+  };
+  // Speech onset is a separate measurement from audio onset. Signal does not transcribe, so it is not measured.
+  speech?: { status: "detected" | "not_measured"; onsetSeconds?: number; reason?: string };
   cutDetection?: "scene" | "unavailable";
   cutsCounted?: number;
   objective: Objective;
@@ -115,7 +125,9 @@ function shapeTopFix(t: TopFixResult): PipelineResult["topFix"] {
 export async function runVideoPipeline(filePath: string, platforms: Platform[], options: PipelineOptions = {}): Promise<PipelineResult> {
   const objective = options.objective ?? "general";
   const metadata = await probeVideo(filePath);
-  const [audio, cutTimes, contentHash] = await Promise.all([detectAudioEvidence(filePath), detectCutTimes(filePath), hashFile(filePath)]);
+  const [measuredAudio, cutTimes, contentHash] = await Promise.all([detectAudioEvidence(filePath, metadata.durationSeconds), detectCutTimes(filePath), hashFile(filePath)]);
+  // Speech is a different measurement from sound, and Signal has no transcription step, so it is not measured.
+  const speech: SpeechEvidence = { status: "not_measured", reason: "Signal does not transcribe audio." };
 
   // Sample evenly across the clip, capped at 12 frames to bound cost/latency.
   // The last sample is clamped a little short of the real duration — a fast
@@ -131,12 +143,27 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
   const judged: JudgedVideo =
     cached && Array.isArray(cached.criteria) && "safeZoneFrames" in cached
       ? cached
-      : await judgeVideoCriteria({ frames, durationSeconds: metadata.durationSeconds, audio });
+      : await judgeVideoCriteria({ frames, durationSeconds: metadata.durationSeconds, audio: measuredAudio });
   const fromCache = judged === cached;
   if (!fromCache) await options.cache?.set(contentHash, judged).catch(() => {});
 
+  // Check the measurement against everything else known about the sound before it is used.
+  // A visible speaker in the model's description is never proof of audible speech, so it
+  // only adds a note; a contradiction with measured speech sets the result aside.
+  const aiTexts = [judged.assessment, judged.topFix.title, judged.topFix.body, ...judged.findings.map((f) => f.body)].join(" ");
+  const aiDescribesSpeech = describesSpeech(aiTexts);
+  let reconciled = reconcileAudio({ audio: measuredAudio, speech, aiDescribesSpeech });
+  if (reconciled.contradiction) {
+    // Measure once more with a different silence floor. If that agrees with the other evidence it
+    // is used; if not, the contradiction stands and the result stays "unable to verify". Never loops.
+    const second = reconcileAudio({ audio: await detectAudioEvidence(filePath, metadata.durationSeconds, -40), speech, aiDescribesSpeech });
+    if (!second.contradiction) reconciled = second;
+  }
+  const audio = reconciled.audio;
+  const audioNote = reconciled.notes.join(" ") || undefined;
+
   const safeZone = aggregateSafeZone(judged.safeZoneFrames);
-  const measured = { width: metadata.width, height: metadata.height, durationSeconds: metadata.durationSeconds, audio: audio.status };
+  const measured = { width: metadata.width, height: metadata.height, durationSeconds: metadata.durationSeconds, audio: audio.status, audioReason: audio.status === "unavailable" ? audio.reason : null, audioPeakDb: "peakDb" in audio ? (audio.peakDb ?? null) : null };
 
   // Edit pace is counted from the file. If scene detection could not run, the
   // criterion is left out rather than filled with a guess.
@@ -145,7 +172,7 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
   const platformResults = platforms.map((platform) => {
     const platformVarying: Criterion[] = [
       durationCriterion(metadata.durationSeconds, platform),
-      ...(audioOnsetCriterion(audio, platform) ? [audioOnsetCriterion(audio, platform) as Criterion] : []),
+      ...(audioOnsetCriterion(audio, platform, audioNote) ? [audioOnsetCriterion(audio, platform, audioNote) as Criterion] : []),
       safeZoneCriterion(safeZone.measurement.topClearancePct, safeZone.measurement.bottomClearancePct, platform, "video", { topT: safeZone.topT, bottomT: safeZone.bottomT }),
       ...(avgShot !== null && cutTimes ? [cutPaceCriterion(avgShot, platform, cutTimes.length)] : []),
       hookMomentCriterion("Hook window motion detected", 1, judged.hookMeasurements.motionTimestampSeconds, platform, "No motion detected"),
@@ -189,7 +216,14 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
       tokens: fromCache ? { input: 0, output: 0 } : judged.tokens,
       sampledFrames: frames.length,
       safeZoneFrames: judged.safeZoneFrames,
-      audio: audio.status === "detected" ? { status: "detected", onsetSeconds: audio.onsetSeconds } : { status: audio.status },
+      audio: {
+        status: audio.status,
+        ...(audio.status === "detected" ? { onsetSeconds: audio.onsetSeconds } : {}),
+        ...("peakDb" in audio && audio.peakDb !== undefined && Number.isFinite(audio.peakDb) ? { peakDb: audio.peakDb } : {}),
+        ...(audio.status === "unavailable" ? { reason: audio.reason } : {}),
+        ...(reconciled.notes.length ? { notes: reconciled.notes } : {}),
+      },
+      speech: { status: speech.status, ...(speech.status === "not_measured" ? { reason: speech.reason } : {}) },
       cutDetection: cutTimes ? "scene" : "unavailable",
       cutsCounted: cutTimes?.length,
       objective,

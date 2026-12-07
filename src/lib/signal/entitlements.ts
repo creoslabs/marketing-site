@@ -181,14 +181,14 @@ export function accessFlags(e: Entitlements, plan?: unknown): AccessFlags {
 
 // The loosest shape the gate needs from a loaded report.
 type FixPlanLike = { changes: unknown[]; hookLines: string[]; ctaLines: string[] };
-export type Gateable = { beats: unknown[]; momentum: unknown[]; fixPlan: FixPlanLike | null };
+export type Gateable = { beats: unknown[]; momentum: unknown[]; fixPlan: FixPlanLike | null; recommendations: unknown[] };
 
 // Withholds, on the server and before anything reaches a page, a PDF or a share
 // link, the deeper outputs an account isn't entitled to. They stay in the
 // database, so an upgrade shows them on existing analyses straight away.
 //
 //   beat-by-beat      beats and the momentum curve
-//   detailed briefs   the concrete edits in the fix plan
+//   detailed briefs   the concrete edits in the fix plan, and every recommendation after the first
 //   messaging         the alternative hook and CTA lines
 //
 // Views built from data the account can already see (the cross-placement matrix,
@@ -208,6 +208,11 @@ export function gateAssetDetail<T extends Gateable>(detail: T, e: Entitlements, 
     beats: e.beatByBeat ? detail.beats : [],
     momentum: e.beatByBeat ? detail.momentum : [],
     fixPlan,
+    // The revision brief is built whole from everything the analysis found, and only then limited:
+    // an account without detailed briefs gets the highest-impact recommendation, complete with every
+    // action that belongs to it. It never gets a partial recommendation, and what an upgrade adds is
+    // further recommendations, never a change to the meaning of the one already shown.
+    recommendations: e.detailedBriefs ? detail.recommendations : detail.recommendations.slice(0, 1),
     access: accessFlags(e, plan),
   };
 }

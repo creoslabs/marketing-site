@@ -2,6 +2,9 @@ import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveOrg } from "@/lib/signal/org";
+import type { AudioStatus } from "@/lib/signal/audio-evidence";
+import { validateRecommendations, validateReportConsistency, type IntegrityReport } from "@/lib/signal/integrity";
+import { buildRecommendations, reportCounts, topFixView, type Recommendation } from "./presentation";
 import { FULL_ACCESS, gateAssetDetail, type AccessFlags } from "@/lib/signal/entitlements";
 import { getOrgEntitlements, type OrgEntitlements } from "@/lib/signal/entitlements-server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -296,6 +299,12 @@ export type AssetDetail = {
   beats: Beat[];
   momentum: MomentumPoint[];
   fixPlan: FixPlan | null;
+  // The revision brief: built once, here, from the analysis, validated, and then limited to what the
+  // account's plan includes. The report, the PDF and the share link all read this and nothing else,
+  // so they cannot disagree about what the recommendations are.
+  recommendations: Recommendation[];
+  // What validation found (before any plan limit). Errors are also on the recommendation's `review`.
+  integrity: IntegrityReport;
   // What this account's plan includes. The deeper outputs it doesn't include have
   // already been withheld from this object, on the server.
   access: AccessFlags;
@@ -321,15 +330,45 @@ async function loadAssetDetail(supabase: DbClient, id: string, options: { histor
     if (orgId) entitlements = getOrgEntitlements(orgId);
   });
   if (!detail) return null;
+  const withBrief = withRecommendations(detail);
   // Every route to a report comes through here: the signed-in page, the PDF and
   // the public share link. Gating once, at the source, means none of them can
   // hand out more than the owning account's plan includes.
-  if (!entitlements) return gateAssetDetail(detail, FULL_ACCESS);
+  if (!entitlements) return gateAssetDetail(withBrief, FULL_ACCESS);
   const resolved = await (entitlements as Promise<OrgEntitlements>);
-  return gateAssetDetail(detail, resolved.entitlements, resolved.plan);
+  return gateAssetDetail(withBrief, resolved.entitlements, resolved.plan);
 }
 
-async function loadRawAssetDetail(supabase: DbClient, id: string, options: { history: boolean }, onOwner?: (orgId: string | null) => void): Promise<Omit<AssetDetail, "access"> | null> {
+// Builds and validates the revision brief from a loaded analysis. Pure: no model call, no query.
+function withRecommendations(detail: Omit<AssetDetail, "access" | "recommendations" | "integrity">): Omit<AssetDetail, "access"> {
+  const primary = detail.assessments[0];
+  const objective = detail.asset.objective ?? null;
+  const built = buildRecommendations({
+    assessment: primary,
+    assessments: detail.assessments,
+    topFix: detail.topFix,
+    fixPlan: detail.fixPlan,
+    format: detail.asset.format,
+    frameTimes: (detail.frames ?? []).map((f) => f.t),
+    durationSeconds: detail.durationSeconds,
+    objective,
+  });
+  const ctx = { assessment: primary, durationSeconds: detail.durationSeconds, platforms: detail.asset.platforms, objective };
+  const { recs, report } = validateRecommendations(built, ctx);
+  const topCard = topFixView(detail.topFix, recs);
+  const consistency = validateReportConsistency({ recs, summaryHighestImpact: detail.exec.highestImpact, topCardTitle: topCard.title, topCardClears: topCard.clears, counts: reportCounts(primary, recs) });
+  const top = recs.find((r) => r.kind === "top");
+  return {
+    ...detail,
+    // The highest-impact card and the summary both say what the first recommendation says.
+    topFix: topCard,
+    exec: { ...detail.exec, highestImpact: top?.title ?? detail.exec.highestImpact },
+    recommendations: recs,
+    integrity: { issues: [...report.issues, ...consistency], errors: report.errors + consistency.filter((i) => i.severity === "error").length, warnings: report.warnings + consistency.filter((i) => i.severity === "warning").length },
+  };
+}
+
+async function loadRawAssetDetail(supabase: DbClient, id: string, options: { history: boolean }, onOwner?: (orgId: string | null) => void): Promise<Omit<AssetDetail, "access" | "recommendations" | "integrity"> | null> {
   const { data: assetRow } = await supabase.from("signal_assets").select("*").eq("id", id).eq("status", "done").single();
   if (!assetRow) return null;
   onOwner?.((assetRow.org_id as string | null | undefined) ?? null);
@@ -446,12 +485,15 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
   // analysed under earlier rules get the same separation as new ones.
   const objective: Objective = asset.objective ?? "general";
   // How the sound was measured, when the analysis recorded it (newer analyses do).
-  const audioStatus = assetRow.analysis_meta?.audio?.status;
+  const audioMeta = assetRow.analysis_meta?.audio;
+  const audioStatus = audioMeta?.status;
   const measured = {
     width: asset.width,
     height: asset.height,
     durationSeconds: asset.durationSeconds,
-    audio: audioStatus === "detected" || audioStatus === "silent" || audioStatus === "no_track" || audioStatus === "unavailable" ? (audioStatus as "detected" | "silent" | "no_track" | "unavailable") : null,
+    audio: (["detected", "silent", "too_quiet", "no_track", "failed", "unavailable"] as const).includes(audioStatus) ? (audioStatus as AudioStatus) : null,
+    audioReason: typeof audioMeta?.reason === "string" ? audioMeta.reason : null,
+    audioPeakDb: typeof audioMeta?.peakDb === "number" ? audioMeta.peakDb : null,
   };
   const assessments: Assessment[] = [
     assess({ platform: asset.platforms[0], format: asset.format, objective, criteria, ...measured }),

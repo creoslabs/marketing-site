@@ -4,14 +4,14 @@ import Link from "next/link";
 import styles from "./site.module.css";
 import { BrandLockup } from "@/components/brand";
 import { ENQUIRE_HREF, cx } from "./ui";
-import { useProductHref, useLandingHref } from "@/lib/use-product-href";
+import { useProductHref, useLandingHref, useDashboardHref } from "@/lib/use-product-href";
 
 const YEAR = 2026;
 
 // Homepage footer: oversized wordmark and the three in-page anchors.
 // Product footer: brand block plus Products / Company columns, whose links
 // leave the current subdomain and so need cross-origin resolution.
-export function SiteFooter({ variant }: { variant: "home" | "product" }) {
+export function SiteFooter({ variant, product, isLoggedIn = false }: { variant: "home" | "product"; product?: "outlier" | "signal"; isLoggedIn?: boolean }) {
   const rootHref = useProductHref("root", "/");
   const servicesHref = useProductHref("root", "/#services");
   const aboutHref = useProductHref("root", "/about");
@@ -21,6 +21,12 @@ export function SiteFooter({ variant }: { variant: "home" | "product" }) {
   const cookiesHref = useProductHref("root", "/cookies");
   const outlierHref = useLandingHref("outlier");
   const signalHref = useLandingHref("signal");
+  // One entry for returning customers: the login page (back to this product afterwards),
+  // or straight into the product when already signed in.
+  const rootLoginHref = useProductHref("root", "/login");
+  const loginHref = product ? `${rootLoginHref}?next=${encodeURIComponent(`/${product}`)}` : rootLoginHref;
+  const dashboardHref = useDashboardHref(product ?? "signal");
+  const accountLink = isLoggedIn ? <a href={dashboardHref}>Open {product === "outlier" ? "Outlier" : "Signal"}</a> : <Link href={loginHref}>Log in</Link>;
 
   if (variant === "home") {
     return (
@@ -34,6 +40,7 @@ export function SiteFooter({ variant }: { variant: "home" | "product" }) {
               <a href="#products">Products</a>
               <a href="#services">Services</a>
               <a href={ENQUIRE_HREF}>Contact</a>
+              {accountLink}
             </nav>
           </div>
           <div className={styles.footMeta}>
@@ -66,6 +73,7 @@ export function SiteFooter({ variant }: { variant: "home" | "product" }) {
               <a href={outlierHref}>Outlier</a>
               <a href={signalHref}>Signal</a>
               <Link href={servicesHref}>Custom</Link>
+              {accountLink}
             </div>
             <div className={styles.footCol}>
               <span className={styles.mono}>Company</span>

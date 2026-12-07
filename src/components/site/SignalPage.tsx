@@ -373,7 +373,7 @@ export async function SignalPage() {
           <Accent>Then ship it.</Accent>
         </ProductClose>
       </main>
-      <SiteFooter variant="product" />
+      <SiteFooter variant="product" product="signal" isLoggedIn={isLoggedIn} />
     </div>
   );
 }

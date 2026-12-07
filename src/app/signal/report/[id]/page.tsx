@@ -79,6 +79,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
         pdf={pdf}
         access={access}
         recStatus={live.recStatus}
+        recommendations={live.recommendations}
         canEdit={org ? can.share(org.role) : true}
       />
     );
@@ -105,6 +106,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
       pdf={pdf}
       access={access}
       recStatus={live.recStatus}
+        recommendations={live.recommendations}
       canEdit={org ? can.share(org.role) : true}
     />
   );

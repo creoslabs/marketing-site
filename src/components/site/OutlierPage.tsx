@@ -425,7 +425,7 @@ export async function OutlierPage() {
           <Accent>Start tracking.</Accent>
         </ProductClose>
       </main>
-      <SiteFooter variant="product" />
+      <SiteFooter variant="product" product="outlier" isLoggedIn={isLoggedIn} />
     </div>
   );
 }
