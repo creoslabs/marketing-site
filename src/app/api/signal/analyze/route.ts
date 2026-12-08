@@ -15,6 +15,7 @@ import { shouldNotify } from "@/lib/notification-prefs";
 import { emitSafe, kickDelivery } from "@/lib/integrations/deliver";
 import { buildScorecardPayload } from "@/lib/integrations/messages";
 import { track } from "@/lib/analytics";
+import { logEvent, flushLogs } from "@/lib/posthog-logs";
 
 // Video analysis (ffmpeg + a Claude vision call per frame batch) can run
 // well past Vercel's default 10s function timeout — this needs at least a
@@ -27,6 +28,8 @@ export async function POST(request: Request) {
   const auth = await requireOrg("member");
   if (!auth.ok) return auth.response;
   const { user, org } = auth;
+  // Deliver any PostHog log lines queued by this request once the response is out.
+  after(() => flushLogs());
 
   const body = await request.json().catch(() => null);
   const storagePath = typeof body?.path === "string" ? body.path : null;
@@ -117,6 +120,7 @@ export async function POST(request: Request) {
   const startedAt = Date.now();
   const analytics = { userId: user.id, orgId: org?.id ?? null, email: user.email ?? null };
   track({ ...analytics, event: "analysis_started", properties: { format, placements: platforms.length, is_revision: Boolean(revisionOf) }, dedupe: [assetId] });
+  logEvent("info", "signal analysis started", { posthogDistinctId: user.id, asset_id: assetId, format, placements: platforms.length, is_revision: Boolean(revisionOf) });
   const tempPath = path.join(tmpdir(), `signal-${randomUUID()}${path.extname(filename)}`);
 
   try {
@@ -154,7 +158,7 @@ export async function POST(request: Request) {
       const { data: parent } = await admin.from("signal_assets").select("analysis_meta").eq("id", revisionOf).maybeSingle();
       contextCorrection = sanitiseStored(parent?.analysis_meta?.contextCorrection)?.current ?? null;
     }
-    const pipelineOptions = { objective: objective ?? "general", cache, contextCorrection };
+    const pipelineOptions = { objective: objective ?? "general", cache, contextCorrection, ai: { distinctId: user.id, sessionId: assetId } };
     const result =
       format === "video"
         ? await runVideoPipeline(tempPath, platforms, pipelineOptions)
@@ -355,6 +359,7 @@ export async function POST(request: Request) {
       },
       dedupe: [assetId],
     });
+    logEvent("info", "signal analysis completed", { posthogDistinctId: user.id, asset_id: assetId, format, cached: result.meta.cached, duration_ms: Date.now() - startedAt, score: result.score });
     if (revisionOf) track({ ...analytics, event: "revision_uploaded", properties: { format }, dedupe: [assetId] });
     // Counts use the same words as the report: Strong, Opportunity, Weak. The
     // stored verdicts are pass / partial / fail underneath.
@@ -372,6 +377,7 @@ export async function POST(request: Request) {
     await admin.from("signal_assets").update({ status: "failed", error: message }).eq("id", assetId);
     // Only a coarse class of failure leaves the server, never the message (it can name a file).
     const errorClass = /download/i.test(message) ? "download" : /keyframe|persist/i.test(message) ? "persist" : /timeout|timed out/i.test(message) ? "timeout" : "analysis";
+    logEvent("error", "signal analysis failed", { posthogDistinctId: user.id, asset_id: assetId, format, error_class: errorClass, duration_ms: Date.now() - startedAt });
     track({ ...analytics, event: "analysis_failed", properties: { format, error_class: errorClass, duration_ms: Date.now() - startedAt }, dedupe: [assetId] });
     if (await shouldNotify(admin, user.id, "analysis_failed")) {
       await admin.from("notifications").insert({

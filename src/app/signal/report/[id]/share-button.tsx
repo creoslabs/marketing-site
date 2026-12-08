@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import posthog from "posthog-js";
 import { useToast } from "@/components/ws-toast";
 import { useConfirm } from "@/components/ws-confirm";
 import { Button, Mono, appStyles as s } from "@/components/app/ui";
@@ -44,12 +45,14 @@ export function ShareButton({ assetId, initial, size }: { assetId: string; initi
       return;
     }
     setShare(data.share as ShareState);
+    posthog.capture("report_share_link_created", { expires_in_days: expiry ? Number(expiry) : null });
   }
 
   async function copy() {
     if (!share) return;
     try {
       await navigator.clipboard.writeText(share.url);
+      posthog.capture("report_share_link_copied");
       toast("Link copied.", "success");
     } catch {
       toast("Couldn't copy — select the link and copy it instead.", "error");
@@ -73,6 +76,7 @@ export function ShareButton({ assetId, initial, size }: { assetId: string; initi
       return;
     }
     setShare(null);
+    posthog.capture("report_share_link_disabled");
     toast("Link turned off.", "success");
   }
 

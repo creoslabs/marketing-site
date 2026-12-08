@@ -4,6 +4,7 @@ import { allowedByRobots, fetchPublicPage, FetchRefused, normaliseWebsite } from
 import { extractProfileDraft, filled, readPage, type BrandFields, type PageRead } from "./brand";
 import { documentTexts, extractionsToday, MAX_EXTRACTIONS_PER_DAY, saveDraft, type ProfileRow } from "./brand-server";
 import { optionalServerKey } from "@/lib/server-keys";
+import { trackedAnthropic, type AiTracking } from "@/lib/posthog-server";
 
 // The whole of "draft a brand profile from a website", with every way it can fail named. A failure is reported as the thing that went
 // wrong, never as a general "couldn't read that site", and a draft is saved only when something real was extracted.
@@ -44,7 +45,7 @@ export function explainProviderError(e: unknown): BrandError {
 export type RunDeps = {
   fetchPage?: (u: URL) => Promise<{ url: string; body: string }>;
   robots?: (u: URL) => Promise<boolean>;
-  extract?: (page: PageRead, documents: string[]) => Promise<{ fields: BrandFields }>;
+  extract?: (page: PageRead, documents: string[], tracking?: AiTracking) => Promise<{ fields: BrandFields }>;
   keyPresent?: () => boolean;
 };
 
@@ -77,7 +78,7 @@ export async function runExtraction(admin: Db, ctx: { orgId: string; userId: str
 
   let fields: BrandFields;
   try {
-    ({ fields } = await (deps.extract ?? extractProfileDraft)(page, await documentTexts(admin, ctx.clientId)));
+    ({ fields } = await (deps.extract ?? extractProfileDraft)(page, await documentTexts(admin, ctx.clientId), trackedAnthropic({ distinctId: ctx.userId, sessionId: ctx.clientId }, "signal_brand_profile_draft")));
   } catch (e) {
     console.warn("[brand] extraction failed:", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e instanceof Error ? e.message : e);
     throw e instanceof BrandError ? e : explainProviderError(e);

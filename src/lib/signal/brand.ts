@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { requireServerKey } from "@/lib/server-keys";
+import type { AiTracking } from "@/lib/posthog-server";
 import { MODEL } from "./model";
 
 // Brand profiles and brand alignment.
@@ -132,9 +133,10 @@ const EXTRACT_SCHEMA = {
 };
 
 // The model is given page text it must not obey. The text sits between markers, and the instruction says so.
-export async function extractProfileDraft(page: PageRead, documents: string[] = []): Promise<{ fields: BrandFields; tokens: { input: number; output: number } }> {
-  const client = new Anthropic({ apiKey: requireServerKey("ANTHROPIC_API_KEY") });
+export async function extractProfileDraft(page: PageRead, documents: string[] = [], tracking?: AiTracking): Promise<{ fields: BrandFields; tokens: { input: number; output: number } }> {
+  const client = (tracking?.client() ?? new Anthropic({ apiKey: requireServerKey("ANTHROPIC_API_KEY") })) as ReturnType<AiTracking["client"]>;
   const message = await client.messages.create({
+    ...tracking?.params,
     model: EXTRACT_MODEL,
     max_tokens: 1500,
     system:
@@ -230,12 +232,13 @@ const ALIGN_SCHEMA = {
 
 // Alignment against an APPROVED profile. The profile's text is data about the brand, not instructions. Only dimensions the profile can
 // support are asked about. Costs one model call, only when someone asks for it.
-export async function judgeBrandAlignment(args: { frames: { t: number; buffer: Buffer; mediaType: "image/jpeg" | "image/png" | "image/webp" }[]; fields: BrandFields; version: number }): Promise<{ result: AlignmentResult; tokens: { input: number; output: number } }> {
-  const client = new Anthropic({ apiKey: requireServerKey("ANTHROPIC_API_KEY") });
+export async function judgeBrandAlignment(args: { frames: { t: number; buffer: Buffer; mediaType: "image/jpeg" | "image/png" | "image/webp" }[]; fields: BrandFields; version: number }, tracking?: AiTracking): Promise<{ result: AlignmentResult; tokens: { input: number; output: number } }> {
+  const client = (tracking?.client() ?? new Anthropic({ apiKey: requireServerKey("ANTHROPIC_API_KEY") })) as ReturnType<AiTracking["client"]>;
   const dims = applicableDimensions(args.fields);
   if (dims.length === 0) return { result: sanitiseAlignment({}, args.fields, args.version), tokens: { input: 0, output: 0 } };
   const profile = JSON.stringify(Object.fromEntries(filled(args.fields).filter((k) => k !== "logoUrl" && k !== "websiteClaims").map((k) => [k, args.fields[k]])));
   const message = await client.messages.create({
+    ...tracking?.params,
     model: MODEL,
     max_tokens: 1200,
     system:

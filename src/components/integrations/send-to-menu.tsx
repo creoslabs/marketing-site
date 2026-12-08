@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import posthog from "posthog-js";
 import { Icon } from "@/components/app/icons";
 import { appStyles as s, cx } from "@/components/app/ui";
 import { useToast } from "@/components/ws-toast";
@@ -63,6 +64,7 @@ export function SendToMenu({
     try {
       const res = await fetch("/api/integrations/send", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ provider, kind, id }) });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (res.ok) posthog.capture("integration_send_completed", { provider, kind, product });
       if (res.ok) toast(`Sent to ${PROVIDER_META[provider].name}.`, "success");
       else toast(data.error ?? `Couldn’t send to ${PROVIDER_META[provider].name}.`, "error");
     } catch {

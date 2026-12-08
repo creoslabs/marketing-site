@@ -192,6 +192,7 @@ export async function pullHandle(
       const result = await analyzeOutlierPost({
         admin,
         post: { ...bestNew, platform: handle.platform },
+        userId: handle.user_id,
       });
       if (result.ok) autoAnalyzed = bestNew.id;
     }

@@ -14,10 +14,13 @@ type PostForAnalysis = {
 export async function analyzeOutlierPost({
   admin,
   post,
+  userId,
 }: {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- this project doesn't generate a Database type for the Supabase client.
   admin: SupabaseClient<any>;
   post: PostForAnalysis;
+  // The person the analysis is for, so the Claude call is attributed to them in PostHog.
+  userId?: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   await admin.from("outlier_posts").update({ analysis_status: "analyzing", analysis_error: null }).eq("id", post.id);
 
@@ -48,6 +51,7 @@ export async function analyzeOutlierPost({
       videoUrl,
       caption: post.caption ?? "",
       durationSeconds: post.duration_seconds ?? 0,
+      ai: { distinctId: userId, sessionId: post.id },
     });
 
     await admin

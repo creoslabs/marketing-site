@@ -61,6 +61,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/outlier/pos
       hookTags: post.hook_tags ?? [],
       caption: post.caption ?? "",
       topic,
+      ai: { distinctId: user.id, sessionId: post.id },
     });
 
     const { data: inserted, error } = await admin

@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import posthog from "posthog-js";
 import { createClient } from "@/lib/supabase/client";
 import { productHref, navigateTo, type ProductTarget } from "@/lib/product-links";
 
@@ -102,6 +103,7 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
         run: async () => {
           const supabase = createClient();
           await supabase.auth.signOut();
+          posthog.reset();
           navigateTo(router, productHref("root", "/login"));
           router.refresh();
         },

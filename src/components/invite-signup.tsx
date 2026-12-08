@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import posthog from "posthog-js";
 import { createClient } from "@/lib/supabase/client";
 import { Button, appStyles as s } from "@/components/app/ui";
 import { useDashboardHref } from "@/lib/use-product-href";
@@ -51,10 +52,14 @@ export function InviteSignup({
       setBusy(false);
       return setError(data?.error ?? "Couldn't create the account.");
     }
-    const { error: signInError } = await createClient().auth.signInWithPassword({ email, password });
+    const { data: signInData, error: signInError } = await createClient().auth.signInWithPassword({ email, password });
     if (signInError) {
       setBusy(false);
       return setError("Your account was created, but signing in failed. Try signing in from the login page.");
+    }
+    // Supabase user id is the stable distinct id; email/name are person properties.
+    if (signInData.user?.id) {
+      posthog.identify(signInData.user.id, { email, name: fullName.trim() });
     }
     if (kind === "team") {
       const accept = await fetch(`/api/invites/${token}/accept`, { method: "POST" });

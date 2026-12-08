@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOrg } from "@/lib/signal/org";
 import { judgeBrandAlignment } from "@/lib/signal/brand";
 import { approvedProfile } from "@/lib/signal/brand-server";
+import { trackedAnthropic } from "@/lib/posthog-server";
 
 // Check one creative against its workspace's APPROVED brand profile. One model call, only when asked. The result is stored with the
 // profile version it was made against and is kept apart from the readiness score.
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
   if (frames.length === 0) return NextResponse.json({ error: "There's no frame left to check this against." }, { status: 409 });
 
   try {
-    const { result } = await judgeBrandAlignment({ frames, fields: profile.fields, version: profile.version });
+    const { result } = await judgeBrandAlignment({ frames, fields: profile.fields, version: profile.version }, trackedAnthropic({ distinctId: auth.user.id, sessionId: assetId }, "signal_brand_alignment"));
     await admin.from("signal_brand_alignments").insert({ asset_id: assetId, org_id: auth.org.id, profile_id: profile.id, result, created_by: auth.user.id });
     return NextResponse.json({ result, at: new Date().toISOString(), reused: false });
   } catch (e) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import posthog from "posthog-js";
 import styles from "@/components/site/site.module.css";
 
 type Status = "idle" | "loading" | "success" | "error";
@@ -32,6 +33,7 @@ export function GetCreosForm() {
         return;
       }
 
+      posthog.capture("waitlist_requested");
       setStatus("success");
       setEmail("");
     } catch {

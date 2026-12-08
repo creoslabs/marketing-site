@@ -1,10 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { requireServerKey } from "@/lib/server-keys";
+import { aiParams, createAnthropicClient, type AiContext } from "@/lib/posthog-server";
 import type { TranscriptLine, Beat } from "@/app/outlier/data";
 
 // The key is the server's own (ANTHROPIC_API_KEY): every account uses it.
 function getAnthropicClient() {
-  return new Anthropic({ apiKey: requireServerKey("ANTHROPIC_API_KEY") });
+  return createAnthropicClient(requireServerKey("ANTHROPIC_API_KEY"));
 }
 
 export type RepurposedScript = { title: string; hook: string; beats: { name: string; script: string }[] };
@@ -20,12 +21,14 @@ export async function generateRepurpose({
   hookTags,
   caption,
   topic,
+  ai,
 }: {
   transcript: TranscriptLine[];
   beats: Beat[];
   hookTags: string[];
   caption: string;
   topic: string;
+  ai?: AiContext;
 }): Promise<RepurposedScript> {
   const client = getAnthropicClient();
 
@@ -34,6 +37,7 @@ export async function generateRepurpose({
     beats.map((b) => `${b.name} (${b.timecode}): ${b.analysis}`).join("\n") || "(no beat breakdown)";
 
   const message = await client.messages.create({
+    ...aiParams(ai, "outlier_repurpose"),
     model: "claude-sonnet-5",
     max_tokens: 1500,
     system:
