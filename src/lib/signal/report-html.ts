@@ -1,3 +1,4 @@
+import { documentTitle, preparedBy } from "@/lib/signal/report-meta";
 import { CATEGORIES, PROVENANCE_LABEL, OBJECTIVE_WEIGHTS, type Objective, type StrategicStatus } from "@/app/signal/methodology";
 import { reportAnswers } from "./report-answers";
 import { countChips } from "@/app/signal/presentation";
@@ -98,8 +99,9 @@ function cover(m: ReportModel): string {
   // The first of the three questions a report answers, from the same stored results as the app.
   const primary = m.platforms[0]?.assessment;
   const answers = primary ? reportAnswers({ exec: e, assessment: primary, recs: m.recs }) : null;
+  const by = preparedBy({ agencyName: m.brand.displayName || null, showSignal: m.brand.showSignal });
   const prepared = m.brand.clientName
-    ? `<div class="prepared">${m.brand.clientLogoDataUrl ? `<img class="logo small-logo" src="${esc(m.brand.clientLogoDataUrl)}" alt="">` : ""}<span><span class="muted tiny">Prepared for</span><br><b>${esc(m.brand.clientName)}</b></span></div>`
+    ? `<div class="prepared">${m.brand.clientLogoDataUrl ? `<img class="logo small-logo" src="${esc(m.brand.clientLogoDataUrl)}" alt="">` : ""}<span><span class="muted tiny">Prepared for</span><br><b>${esc(m.brand.clientName)}</b>${by ? `<br><span class="muted tiny">Prepared by ${esc(by)}</span>` : ""}</span></div>`
     : "";
   return `<header><div class="brandrow">${brandMark(m)}${prepared}</div>
   <div class="kicker">Creative assessment</div>
@@ -299,7 +301,7 @@ function render(m: ReportModel): string {
   const accentText = contrast(ACCENT, P.bg) >= 3 ? ACCENT : P.ink;
   const technical = m.options.reportType === "technical";
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>${esc(m.title)}</title>
+<html lang="en"><head><meta charset="utf-8"><title>${esc(documentTitle({ clientName: m.brand.clientName, creativeName: m.title, agencyName: m.brand.displayName || null, showSignal: m.brand.showSignal, kind: m.options.reportType }))}</title>
 <style>
   ${pageRule(m)}
   * { box-sizing: border-box; }

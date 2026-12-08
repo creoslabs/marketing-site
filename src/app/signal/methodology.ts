@@ -38,7 +38,12 @@ import { ASPECT_TOLERANCE, PLATFORM_SPECS, SPECS_VERIFIED_ON, type SpecSource } 
 import { dimensionsLabel, formatClock, orientationOf, ratioLabel } from "./format";
 import { displayName } from "./labels";
 
-export const METHODOLOGY_VERSION = "2.1.0";
+export const METHODOLOGY_VERSION = "2.2.0";
+// 2.2.0 reads the creative's context (what it is and how it is made) before deciding which techniques are expected: optional
+// techniques and alternative ways of capturing attention carry no penalty, silent creative is not asked for opening audio, and a
+// deliberate style (animation, a measured edit) is not scored as a lack of the expected one. Analyses made under 2.1.0 and
+// earlier keep being read exactly as before. Documented in docs/signal-methodology-2.2.md.
+export const CONTEXTUAL_SINCE = "2.2.0";
 // The version before criterion applicability, weighting groups and evidence-aware hook checks. Analyses made under it
 // (and under 1.0.0) keep being read under its rules: nothing stored is reinterpreted.
 export const PREVIOUS_METHODOLOGY_VERSION = "2.0.0";
@@ -137,6 +142,9 @@ export type StrategicResult = {
   weight: number;
   // The weighting group it shares a bounded weight with, from 2.1.0.
   group?: WeightGroup;
+  // Set when the check is set aside because it is one technique among several for the same outcome (from 2.2.0). Scored like
+  // "not applicable" (no weight, no required change) but named for what it is.
+  applicability?: "optional";
 };
 
 export type Assessment = {
@@ -150,6 +158,9 @@ export type Assessment = {
   strategicScore: number;
   technicalPassRate: number | null;
   readiness: number;
+  // Set when `readiness` is a stored score that differs from what today's reading of the same stored evidence gives. The stored score is
+  // what is shown (scores are never silently recalculated); this is kept so the difference can be explained.
+  derivedReadiness?: number;
   // How much of the picture the score rests on. The score says how the assessed checks went; this says how
   // many were assessed. Never folded into the score itself.
   evidence: EvidenceCompleteness;
@@ -301,7 +312,7 @@ export function assessTechnical(platform: Platform, format: Format, m: Measured)
 // `group`: criteria that largely measure the same visible thing share a bounded weight (see WEIGHT_GROUPS).
 // `capSince`: from that methodology version the criterion can only reach Opportunity, never Weak.
 // `legacySource`: how analyses made before 2.1.0 obtained it.
-type CatalogEntry = { category: Category; source: Provenance; tier: 1 | 2; capAtOpportunity?: boolean; capSince?: string; group?: WeightGroup; legacySource?: Provenance };
+type CatalogEntry = { category: Category; source: Provenance; tier: 1 | 2; capAtOpportunity?: boolean; capSince?: string; group?: WeightGroup; legacySource?: Provenance; groupSince?: { group: WeightGroup; since: string } };
 
 // Every criterion Signal produces, with what it measures and where the answer
 // comes from. Names are stable identifiers: stored analyses refer to them.
@@ -312,7 +323,7 @@ type CatalogEntry = { category: Category; source: Provenance; tier: 1 | 2; capAt
 // where n is the number of members actually assessed. ρ = 0.6 is a stated assumption (the members largely track one
 // property: is the content readable without sound), set between the plausible 0.4 and 0.8 and shown with its
 // sensitivity in docs/signal-methodology.md. It should be re-estimated from human-rated data.
-export type WeightGroup = "communication";
+export type WeightGroup = "communication" | "attention";
 export const GROUP_CORRELATION = 0.6;
 export function groupScale(assessedMembers: number, rho: number = GROUP_CORRELATION): number {
   return assessedMembers <= 1 ? 1 : 1 / (1 + (assessedMembers - 1) * rho);
@@ -331,8 +342,8 @@ const CATALOG: Record<string, CatalogEntry> = {
   // the sampling interval, not the frame.
   // From 2.1.0 movement is measured between consecutive frames, and none of the three can be Weak: a face, movement or text
   // in the first seconds is a good habit, not a requirement, and its absence is a prompt to look, not a verdict.
-  "Hook window motion detected": { category: "Hook", source: "measured", legacySource: "sampled", tier: 1, capSince: "2.1.0" },
-  "Hook window face detected": { category: "Hook", source: "sampled", tier: 1, capSince: "2.1.0" },
+  "Hook window motion detected": { category: "Hook", source: "measured", legacySource: "sampled", tier: 1, capSince: "2.1.0", groupSince: { group: "attention", since: "2.2.0" } },
+  "Hook window face detected": { category: "Hook", source: "sampled", tier: 1, capSince: "2.1.0", groupSince: { group: "attention", since: "2.2.0" } },
   "Hook window text on screen": { category: "Hook", source: "sampled", tier: 1, capSince: "2.1.0", group: "communication" },
   // Read from the audio track by code.
   "Hook window audio onset": { category: "Hook", source: "measured", tier: 1 },
@@ -354,6 +365,9 @@ const CATALOG: Record<string, CatalogEntry> = {
 
 // Names whose stored rows are replaced by the technical section or by a
 // strategic criterion computed from the file's own measurements.
+// The opening techniques that serve one outcome: stopping the scroll.
+const ATTENTION_TECHNIQUES = ["Hook window motion detected", "Hook window face detected", "Hook window text on screen", "Hook window audio onset"];
+
 const SUPERSEDED = new Set(["Aspect ratio", "Resolution"]);
 
 export function catalogEntry(name: string): CatalogEntry | null {
@@ -465,24 +479,26 @@ export function assessStrategic(
     const legacyAudio = noRecord && c.verdict !== "pass";
     // Does this criterion apply to what the creative is? If not, it is set aside with the reason, and if it applies in an
     // equivalent form (a service in place of a product) it is kept and read as that.
-    const fit = applicabilityOf(c.name, context);
+    // From 2.2.0 the rules also read the file's own facts (a file with no sound) and the fuller context.
+    const contextualRules = versionAtLeast(rules.version, CONTEXTUAL_SINCE);
+    const fit = applicabilityOf(c.name, contextualRules ? rules.context ?? null : context, { audio: m.audio }, contextualRules);
     if (!fit.applicable) {
-      out.push({ kind: "strategic", name: c.name, status: "na", category, evidence: fit.rationale, source: entry?.source ?? "ai", tier: c.tier, weight: weights[category] });
+      out.push({ kind: "strategic", name: c.name, status: "na", category, evidence: fit.rationale, source: entry?.source ?? "ai", tier: c.tier, weight: weights[category], ...(fit.optional ? { applicability: "optional" as const } : {}) });
       seen.add(c.name);
       continue;
     }
-    const capped = entry?.capAtOpportunity || (entry?.capSince ? versionAtLeast(rules.version, entry.capSince) : false);
-    const baseEvidence = legacyAudio ? `${c.evidence.replace(/[.\s]+$/, "")}. Measured with an earlier method that could read a pause mid-file as the start of the sound. Re-analyse the file to confirm.` : c.evidence;
+    const capped = entry?.capAtOpportunity || (entry?.capSince ? versionAtLeast(rules.version, entry.capSince) : false) || ("cap" in fit && !!fit.cap);
+    const baseEvidence0 = legacyAudio ? `${c.evidence.replace(/[.\s]+$/, "")}. Measured with an earlier method that could read a pause mid-file as the start of the sound. Re-analyse the file to confirm.` : c.evidence;
     out.push({
       kind: "strategic",
       name: c.name,
       status: strategicStatus(c.verdict, capped),
       category,
-      evidence: fit.assessedAs ? `Read as ${fit.assessedAs}. ${baseEvidence}` : baseEvidence,
+      evidence: fit.assessedAs ? `Read as ${fit.assessedAs}. ${baseEvidence0}` : baseEvidence0,
       source: modern ? (entry?.source ?? "ai") : (entry?.legacySource ?? entry?.source ?? "ai"),
       tier: c.tier,
       weight: weights[category],
-      ...(modern && entry?.group ? { group: entry.group } : {}),
+      ...(modern && entry?.group ? { group: entry.group } : contextualRules && entry?.groupSince ? { group: entry.groupSince.group } : {}),
     });
     seen.add(c.name);
   }
@@ -515,8 +531,24 @@ export function assessStrategic(
     out.push({ kind: "strategic", name: u.name, status: "unverified", category, evidence: u.evidence, source: cat?.source ?? "sampled", tier: cat?.tier ?? 1, weight: weights[category] });
     seen.add(u.name);
   }
+  // 2.2.0: one outcome, several techniques. If the opening already captures attention by one valid technique (movement, a
+  // face, text, sound), the others are optional techniques for it rather than separate requirements, so a single creative
+  // decision is not scored down several times. If none of them captures attention, every one stays scored: classifying a
+  // creative never turns the outcome itself off.
+  if (versionAtLeast(rules.version, CONTEXTUAL_SINCE)) {
+    const members = out.filter((r) => ATTENTION_TECHNIQUES.includes(r.name));
+    const winner = members.find((r) => r.status === "strong");
+    if (winner) {
+      for (const r of members) {
+        if (r === winner || r.status === "strong" || r.status === "na" || r.status === "unverified") continue;
+        r.status = "na";
+        r.applicability = "optional";
+        r.evidence = `Attention is already captured by ${displayName(winner.name).toLowerCase()}. ${displayName(r.name)} is one of several valid techniques, so it is not required as well. ${r.evidence}`;
+      }
+    }
+  }
   if (modern) {
-    for (const g of ["communication"] as WeightGroup[]) {
+    for (const g of ["communication", "attention"] as WeightGroup[]) {
       const assessed = out.filter((r) => r.group === g && STRATEGIC_POINTS[r.status] !== null);
       const scale = groupScale(assessed.length);
       for (const r of assessed) r.weight = Math.round(r.weight * scale * 1000) / 1000;
@@ -590,6 +622,18 @@ export function assess(input: {
     readiness: readinessOf(strategicScore, technicalPassRate),
     evidence: evidenceOf(strategic, input.format, versionAtLeast(version, "2.1.0")),
   };
+}
+
+// Make every displayed readiness the stored one. `storedFor` gives the score saved with the analysis for a placement. Where today's reading of
+// the same stored evidence differs, the stored number is shown and the other kept in `derivedReadiness`.
+export function applyStoredScores(assessments: Assessment[], storedFor: (platform: Assessment["platform"]) => number | null | undefined): void {
+  for (const a of assessments) {
+    const stored = storedFor(a.platform);
+    if (typeof stored === "number" && Number.isFinite(stored) && Math.round(stored) !== a.readiness) {
+      a.derivedReadiness = a.readiness;
+      a.readiness = Math.round(stored);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------

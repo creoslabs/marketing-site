@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { PLATFORM_LABEL, type Asset } from "./data";
 import { objectiveLabel, readinessTier } from "./methodology";
-import { assetShapeLabel, readableTitle, readinessTone } from "./presentation";
+import { assetShapeLabel, assetTitle, readinessTone } from "./presentation";
 import { REVIEW_LABEL } from "@/lib/signal/review";
 import { DIMENSIONS, labelFor } from "@/lib/signal/taxonomy";
 import { Tag, appStyles as s, cx } from "@/components/app/ui";
@@ -81,6 +81,7 @@ export const COLUMNS: Column[] = [
   { key: "objective", label: "Objective", defaultOn: false, sort: (a) => a.objective ?? "", render: ({ row }) => (row.asset.objective ? <span>{objectiveLabel(row.asset.objective)}</span> : dash) },
   { key: "placement", label: "Placements", defaultOn: true, sort: (a) => a.platforms[0], render: ({ row }) => <span style={{ whiteSpace: "nowrap" }}>{PLATFORM_LABEL[row.asset.platforms[0]]}{row.asset.platforms.length > 1 ? ` +${row.asset.platforms.length - 1}` : ""}</span> },
   { key: "campaign", label: "Campaign", defaultOn: false, sort: (a) => a.campaign ?? "~", render: ({ row }) => (row.asset.campaign ? <span>{row.asset.campaign}</span> : dash) },
+  { key: "classified", label: "Classification", defaultOn: false, sort: (a) => (a.classification && Object.keys(a.classification).length > 0 ? 1 : 0), render: ({ row }) => { const n = Object.keys(row.asset.classification ?? {}).length; return n > 0 ? <span>{n} label{n === 1 ? "" : "s"}</span> : <span title="Not classified yet. Classify it from the Creative opportunities page, or re-analyse it." style={{ color: "var(--ws-ink-45)" }}>Not classified</span>; } },
   { key: "tags", label: "Tags", defaultOn: false, render: ({ row }) => (row.asset.tags?.length ? <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>{row.asset.tags.map((t) => <Tag key={t}>{t}</Tag>)}</span> : dash) },
   { key: "version", label: "Version", defaultOn: false, sort: (a) => a.versionLabel ?? "", render: ({ row }) => <span>{row.asset.versionLabel ?? (row.revisionOf ? `Revision (${row.revisionOf.scoreDelta >= 0 ? "+" : ""}${row.revisionOf.scoreDelta})` : row.revisionCount > 0 ? `${row.revisionCount} revision${row.revisionCount === 1 ? "" : "s"}` : "Original")}</span> },
   { key: "date", label: "Assessed", defaultOn: true, sort: (a) => new Date(a.createdAtIso).getTime(), render: ({ row }) => <span style={{ whiteSpace: "nowrap" }}>{row.asset.postedAt}</span> },
@@ -194,7 +195,7 @@ export function LibraryTable({
         <tbody>
           {sorted.map((g) => {
             const { asset } = g.row;
-            const title = readableTitle(asset.filename);
+            const title = assetTitle(asset);
             const on = selected.has(asset.id);
             return (
               <tr key={asset.id} style={on ? { background: "var(--ws-surface-header)" } : undefined}>

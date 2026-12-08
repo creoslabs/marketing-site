@@ -83,14 +83,15 @@ export type ResolvedShare = { assetId: string; orgId: string | null };
 // Looks a token up for the public page. Null for anything unknown, switched
 // off, or expired — the caller shows the same page for all three, so a visitor
 // can't tell which tokens ever existed. A successful lookup counts as a view.
-export async function resolveShare(token: string): Promise<ResolvedShare | null> {
+export async function resolveShare(token: string, opts: { count?: boolean } = {}): Promise<ResolvedShare | null> {
   if (!isShareToken(token)) return null;
   try {
     const admin = createAdminClient();
     const { data } = await admin.from("signal_shares").select("id, asset_id, org_id, expires_at, revoked_at, views").eq("token", token).maybeSingle();
     if (!data || data.revoked_at || !isLive(data)) return null;
-    // Best effort: a failed counter update must never hide the report.
-    await admin
+    // Best effort: a failed counter update must never hide the report. Only the
+    // page itself counts a view; metadata and icon requests just look.
+    if (opts.count !== false) await admin
       .from("signal_shares")
       .update({ views: (data.views ?? 0) + 1, last_viewed_at: new Date().toISOString() })
       .eq("id", data.id);

@@ -11,6 +11,7 @@ import { useCountUp, useRevealed } from "./score-reveal";
 import type { PdfOptions } from "./report-pdf";
 import type { AccessFlags } from "@/lib/signal/entitlements";
 import { UpgradeCard } from "../../upgrade-card";
+import { technicalBasis } from "../../presentation";
 import { ReportHeader, ScoreCard, TopFixCard, formatTime, type TopFix, type VersionLink } from "./report-parts";
 import { ExecutiveSummary, PlatformOverview, StrategicSection, TechnicalSection } from "./report-assessment";
 import { ReviewTab } from "./report-review";
@@ -19,6 +20,10 @@ import type { BrandReportData } from "@/lib/signal/brand-server";
 import { ReportAnswersCard } from "./report-answers";
 import { reportAnswers } from "@/lib/signal/report-answers";
 import type { ReviewData } from "@/lib/signal/review-server";
+import type { CreativeContext } from "@/lib/signal/applicability";
+import { CreativeContextCard, SetAsideCriteria, TestIdeasCard } from "./report-context";
+import { objectiveLabel } from "../../methodology";
+import { PRIMARY_TABS, useReportTab } from "./report-nav";
 import { CategoryOverview, FindingsList, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, type FindingRow, type TabId } from "./report-tab-content";
 import { countChips, reportCounts, type Recommendation } from "../../presentation";
 import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
@@ -39,14 +44,6 @@ function tickState(second: number, findings: { t: number; failure: boolean }[]):
 
 const TICK_COLOR: Record<Tick, string> = { fail: "var(--ws-warn)", good: "var(--ws-grey)", neutral: "var(--ws-hairline)" };
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: "overview", label: "Overview" },
-  { id: "recommendations", label: "Recommendations" },
-  { id: "assessment", label: "Assessment" },
-  { id: "timeline", label: "Timeline" },
-  { id: "methodology", label: "Methodology" },
-  { id: "review", label: "Review" },
-];
 
 export function VideoReport({
   asset,
@@ -65,6 +62,8 @@ export function VideoReport({
   beats,
   momentum,
   fixPlan,
+  creativeContext = null,
+  testIdeas = [],
   assessments,
   exec,
   safeZoneFrames,
@@ -111,6 +110,9 @@ export function VideoReport({
   beats: Beat[];
   momentum: MomentumPoint[];
   fixPlan: FixPlan | null;
+  // How Signal read the creative, and different concepts worth testing (never scored). Both absent on analyses made before 2.2.0.
+  creativeContext?: CreativeContext | null;
+  testIdeas?: string[];
 }) {
   const duration = Math.max(1, Math.round(durationSeconds ?? 18));
   const [t, setT] = useState(0);
@@ -120,15 +122,8 @@ export function VideoReport({
   // is kept in sync with history.replaceState (no server round trip) so a link
   // still opens on the right tab.
   const params = useSearchParams();
-  const initialTab = params.get("tab");
-  const [tab, setTabState] = useState<TabId>(TABS.some((x) => x.id === initialTab) ? (initialTab as TabId) : "overview");
-  function setTab(next: TabId) {
-    setTabState(next);
-    const url = new URL(window.location.href);
-    if (next === "overview") url.searchParams.delete("tab");
-    else url.searchParams.set("tab", next);
-    window.history.replaceState(null, "", url);
-  }
+  const allowedTabs: TabId[] = ["overview", "recommendations", "assessment", "timeline", "methodology", "review", ...(brand ? (["brand"] as TabId[]) : [])];
+  const [tab, setTab] = useReportTab(params.get("tab"), allowedTabs);
 
   // Claude only ever analyzed the sampled frames, never continuous video, so
   // there's no real playback to sync to — the clock is a ±1s-step interval that
@@ -156,7 +151,8 @@ export function VideoReport({
   const placements = placementReadiness(
     [{ platform: asset.platforms[0], score: asset.score, criteria }, ...platformScores.map((p) => ({ platform: p.platform, score: p.score, criteria: p.criteria }))],
     "video",
-    durationSeconds
+    durationSeconds,
+    assessments
   );
   const zone = SAFE_ZONE_THRESHOLDS[selectedPlatform];
 
@@ -224,6 +220,9 @@ export function VideoReport({
           <Icon name={playing ? "pause" : "play"} size={22} />
         </button>
       </div>
+      <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
+        This is a timeline of {frames?.length ?? 0} sampled frames, not the original video: Signal doesn’t keep the video, so what plays between frames isn’t shown.
+      </span>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         {/* One keyboard-operable slider for the whole strip. The marks are decoration:
             they were once a button each, which made a 60-second video 61 tab stops. */}
@@ -332,9 +331,9 @@ export function VideoReport({
 
   return (
     <AppMain>
-      <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} />
+      <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} canRename={canEdit} />
       <VersionTrail steps={versionTrail} />
-      <TabBar tabs={[...TABS.filter((x) => x.id !== "review"), ...(brand ? [{ id: "brand" as TabId, label: "Brand" }] : []), ...TABS.filter((x) => x.id === "review")].map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Recommendations · ${openRecs}` } : x))} active={tab} onChange={setTab} />
+      <TabBar tabs={[...PRIMARY_TABS.filter((x) => x.id !== "review"), ...(brand ? [{ id: "brand" as TabId, label: "Brand" }] : []), ...PRIMARY_TABS.filter((x) => x.id === "review")].map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Action plan · ${openRecs}` } : x))} active={tab} onChange={setTab} scoringActive={tab === "methodology"} onOpenScoring={() => setTab("methodology")} />
 
       <TabPanel id="overview" active={tab}>
         <ReportAnswersCard answers={reportAnswers({ exec, assessment: assessments[0], recs })} onOpenRecommendations={() => setTab("recommendations")} />
@@ -350,7 +349,7 @@ export function VideoReport({
               chips={chips}
               caption={`Creative readiness · ${PLATFORM_LABEL[active.platform]}${asset.platforms.length > 1 ? (active.platform === asset.platforms[0] ? " (primary placement)" : " (this placement)") : ""}`}
               note={exec.tier}
-              footnote="Rates this creative against the criteria for the selected placements. It does not guarantee advertising performance."
+              footnote={[technicalBasis(active).note, "Rates this creative against the criteria for the selected placements. It does not guarantee advertising performance."].filter(Boolean).join(" ")}
               platforms={asset.platforms}
               selectedPlatform={selectedPlatform}
               onSelectPlatform={setSelectedPlatform}
@@ -358,6 +357,7 @@ export function VideoReport({
               stale={isStalePlatform ? `${PLATFORM_LABEL[selectedPlatform]} hasn’t been scored with the current criteria yet — showing ${PLATFORM_LABEL[asset.platforms[0]]}’s result instead. Upload a revision to refresh it.` : null}
             />
             <TopFixCard topFix={topFix} onViewDetails={() => setTab("recommendations")} />
+            <CreativeContextCard context={creativeContext} objective={asset.objective ? objectiveLabel(asset.objective) : null} strategic={active.strategic} />
             <ExecutiveSummary exec={exec} compact />
           </div>
         </div>
@@ -379,6 +379,7 @@ export function VideoReport({
           canEdit={canEdit}
           upgrade={!access.detailedBriefs || !access.messagingRecommendations ? access.upgradeTo : null}
         />
+        <TestIdeasCard ideas={testIdeas} />
       </TabPanel>
 
       <TabPanel id="assessment" active={tab}>
@@ -387,6 +388,7 @@ export function VideoReport({
         <PlacementCard placements={placements} />
         <TechnicalSection results={active.technical} platform={active.platform} />
         <StrategicSection results={active.strategic} />
+        <SetAsideCriteria strategic={active.strategic} />
       </TabPanel>
 
       <TabPanel id="timeline" active={tab}>

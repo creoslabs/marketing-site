@@ -1,5 +1,5 @@
 import type { Assessment, ExecSummary } from "@/app/signal/methodology";
-import type { Recommendation } from "@/app/signal/presentation";
+import { displayName, technicalBasis, type Recommendation } from "@/app/signal/presentation";
 
 // The three questions a report has to answer first, worked out from the stored assessment and the validated recommendations
 // and from nothing else. Nothing here is written by a model: it restates results that are already on the other tabs, in the order
@@ -18,9 +18,12 @@ export function reportAnswers(args: { exec: ExecSummary; assessment: Assessment;
   const detail: string[] = [];
 
   // A confirmed technical failure is the only thing that can block a creative. A weak strategic area is something to improve.
-  if (blockers.length > 0) detail.push(`${blockers.length} confirmed technical requirement${blockers.length === 1 ? "" : "s"} not met: ${blockers.map((b) => b.name.toLowerCase()).join(", ")}.`);
-  else detail.push("No confirmed technical blockers.");
-  if (unverified > 0) detail.push(`${unverified} check${unverified === 1 ? "" : "s"} could not be verified and ${unverified === 1 ? "is" : "are"} not counted.`);
+  const basis = technicalBasis(a);
+  if (blockers.length > 0) detail.push(`${blockers.length} confirmed technical requirement${blockers.length === 1 ? "" : "s"} not met: ${blockers.map((b) => displayName(b.name).toLowerCase()).join(", ")}.`);
+  else if (basis.note) detail.push(basis.note);
+  else detail.push(basis.line);
+  // The technical note above already says what could not be verified; this counts the rest.
+  if (unverified > 0 && !basis.note) detail.push(`${unverified} check${unverified === 1 ? "" : "s"} could not be verified and ${unverified === 1 ? "is" : "are"} not counted.`);
   if (exec.evidenceNote) detail.push(exec.evidenceNote);
   detail.push("Readiness rates the creative against best practice. It does not predict advertising results.");
 

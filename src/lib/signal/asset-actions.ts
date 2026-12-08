@@ -15,6 +15,8 @@ export type AssetAction =
   | { type: "status"; status: ReviewStatus; note?: string }
   | { type: "reviewer"; reviewerId: string | null }
   | { type: "campaign"; campaign: string | null }
+  // A name for the team's use. Null clears it, so the file name shows again. The file name itself is never changed.
+  | { type: "rename"; name: string | null }
   | { type: "tag_add"; tag: string }
   | { type: "tag_remove"; tag: string }
   | { type: "archive" }
@@ -24,6 +26,8 @@ export type AssetAction =
   | { type: "classification"; dimension: string; value: string | null; reset: boolean };
 
 export const MAX_BULK = 100;
+
+const isMissingColumn = (e: { code?: string; message?: string }) => ["42703", "PGRST204"].includes(String(e.code)) || /column .* does not exist|schema cache/i.test(e.message ?? "");
 
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
 
@@ -42,6 +46,10 @@ export function parseAction(raw: unknown): { ok: true; action: AssetAction } | {
     case "campaign": {
       const campaign = clean(r.campaign, 80);
       return { ok: true, action: { type: "campaign", campaign: campaign || null } };
+    }
+    case "rename": {
+      const name = clean(r.name, 120);
+      return { ok: true, action: { type: "rename", name: name || null } };
     }
     case "tag_add":
     case "tag_remove": {
@@ -159,6 +167,13 @@ export async function applyAssetAction(ctx: ActionContext, ids: string[], action
       const { error: e } = await ctx.admin.from("signal_assets").update({ campaign: action.campaign }).in("id", targetIds);
       if (e) fail("Couldn't save.");
       else updated = targetIds.length;
+      break;
+    }
+    case "rename": {
+      if (targets.length !== 1) return { updated: 0, skipped: [...skipped, ...targetIds.map((id) => ({ id, reason: "Rename one creative at a time." }))] };
+      const { error: e } = await ctx.admin.from("signal_assets").update({ display_name: action.name }).eq("id", targets[0].id);
+      if (e) fail(isMissingColumn(e) ? "This needs the latest database update." : "Couldn't save.");
+      else updated = 1;
       break;
     }
     case "archive":

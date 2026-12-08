@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PLATFORMS, PLATFORM_LABEL, type Asset, type Format, type Platform } from "./data";
 import { readinessTier } from "./methodology";
-import { assetShapeLabel, readableTitle, readinessTone } from "./presentation";
+import { assetShapeLabel, assetTitle, readinessTone } from "./presentation";
 import { groupByCreative } from "./grouping";
 import { objectiveLabel } from "./methodology";
 import { useDeleteAsset } from "./delete-asset-button";
@@ -14,6 +14,7 @@ import { Icon, type IconName } from "@/components/app/icons";
 import { Segmented } from "@/components/app/controls";
 import { EmptyState } from "@/components/ws-empty-state";
 import { useToast } from "@/components/ws-toast";
+import { RenameDialog } from "./rename-asset";
 import { LibraryTable, ColumnChooser, COLUMNS, DEFAULT_COLUMNS, ReviewTag } from "./library-table";
 import { MANUAL_STATUSES, REVIEW_LABEL, REVIEW_STATUSES, type ReviewStatus } from "@/lib/signal/review";
 import { labelFor } from "@/lib/signal/taxonomy";
@@ -66,7 +67,7 @@ function useDismiss(ref: React.RefObject<HTMLElement | null>, open: boolean, clo
 
 // The creative at its own shape, never stretched or cropped, on a neutral
 // ground so a 16:9 video and a 9:16 one sit side by side.
-function Thumb({ asset, frame }: { asset: Asset; frame: React.CSSProperties }) {
+export function Thumb({ asset, frame }: { asset: Asset; frame: React.CSSProperties }) {
   const [failed, setFailed] = useState(false);
   const icon: IconName = asset.format === "video" ? "video" : "image";
   return (
@@ -81,8 +82,9 @@ function Thumb({ asset, frame }: { asset: Asset; frame: React.CSSProperties }) {
   );
 }
 
-function CardMenu({ asset, title, onDark }: { asset: Asset; title: string; onDark?: boolean }) {
+function CardMenu({ asset, title, onDark, canRename }: { asset: Asset; title: string; onDark?: boolean; canRename?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { remove, pending } = useDeleteAsset(asset.id, title);
   useDismiss(ref, open, () => setOpen(false));
@@ -96,6 +98,11 @@ function CardMenu({ asset, title, onDark }: { asset: Asset; title: string; onDar
           <Link role="menuitem" className={s.menuItem} href={`/signal/report/${asset.id}`}>
             Open report
           </Link>
+          {canRename && (
+            <button type="button" role="menuitem" className={s.menuItem} onClick={() => { setOpen(false); setRenaming(true); }}>
+              Rename
+            </button>
+          )}
           <div className={s.menuRule} />
           <button
             type="button"
@@ -112,6 +119,7 @@ function CardMenu({ asset, title, onDark }: { asset: Asset; title: string; onDar
           </button>
         </div>
       )}
+      {renaming && <RenameDialog assetId={asset.id} current={asset.displayName ?? null} filename={asset.filename} onClose={() => setRenaming(false)} />}
     </div>
   );
 }
@@ -156,9 +164,9 @@ function OtherAnalyses({ others }: { others: LibraryRow[] }) {
   );
 }
 
-function GridCard({ row, others, workspace, selected, onToggle }: { row: LibraryRow; others: LibraryRow[]; workspace: string | null; selected: boolean; onToggle?: () => void }) {
+function GridCard({ row, others, workspace, selected, onToggle, canRename }: { row: LibraryRow; others: LibraryRow[]; workspace: string | null; selected: boolean; onToggle?: () => void; canRename?: boolean }) {
   const { asset } = row;
-  const title = readableTitle(asset.filename);
+  const title = assetTitle(asset);
   const score = Math.round(asset.score);
   const extra = asset.platforms.length - 1;
   return (
@@ -175,7 +183,7 @@ function GridCard({ row, others, workspace, selected, onToggle }: { row: Library
           <span style={{ position: "absolute", right: 10, bottom: 10, padding: "2px 8px", borderRadius: 999, background: "rgba(11,11,10,0.82)", fontSize: 12, fontWeight: 600, pointerEvents: "none" }}>{asset.duration}</span>
         )}
         <div style={{ position: "absolute", right: 8, top: 8 }}>
-          <CardMenu asset={asset} title={title} onDark />
+          <CardMenu asset={asset} title={title} onDark canRename={canRename} />
         </div>
         {onToggle && (
           <label style={{ position: "absolute", left: 8, top: 8, padding: 6, borderRadius: 999, background: "rgba(11,11,10,0.72)", display: "flex", cursor: "pointer" }}>
@@ -317,7 +325,7 @@ function BulkBar({ ids, canEdit, canApprove, canExport, viewingArchived, onDone,
           </button>
         </>
       )}
-      {n >= 2 && n <= 4 && (
+      {n === 2 && (
         <Link className={cx(s.btn, s.btnSm, s.btnGhost)} href={`/signal/compare?ids=${ids.join(",")}`}>
           Compare
         </Link>
@@ -354,7 +362,7 @@ export function LibraryGrid({
   canEdit?: boolean;
   canApprove?: boolean;
   // Filters set by a link (a dashboard tile opens the library already filtered).
-  initial?: { readiness?: ReadinessFilter; review?: ReviewStatus | "open" };
+  initial?: { readiness?: ReadinessFilter; review?: ReviewStatus | "open"; unclassified?: boolean };
 }) {
   const [query, setQuery] = useState("");
   const [format, setFormat] = useState<Format | "all">("all");
@@ -370,6 +378,7 @@ export function LibraryGrid({
   const [scoreMin, setScoreMin] = useState("");
   const [scoreMax, setScoreMax] = useState("");
   const [archived, setArchived] = useState(false);
+  const [unclassified, setUnclassified] = useState(initial?.unclassified ?? false);
   const [sort, setSort] = useState<SortValue>("recent");
   const [tableSort, setTableSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
   const [view, setView] = useState<View>("grid");
@@ -419,7 +428,7 @@ export function LibraryGrid({
   const present = (dimension: string) => [...new Set(pool.map((r) => r.asset.classification?.[dimension]?.value).filter((x): x is string => Boolean(x)))].sort();
   const tagsPresent = [...new Set(pool.flatMap((r) => r.asset.tags ?? []))].sort();
   const statusesPresent = REVIEW_STATUSES.filter((st) => pool.some((r) => (r.asset.reviewStatus ?? "assessment_complete") === st));
-  const secondary = [platform, campaign, readiness, dates, review, angle, hook, stage, tag].filter((v) => v !== "all").length + (scoreMin || scoreMax ? 1 : 0);
+  const secondary = [platform, campaign, readiness, dates, review, angle, hook, stage, tag].filter((v) => v !== "all").length + (scoreMin || scoreMax ? 1 : 0) + (unclassified ? 1 : 0);
   const filtering = query !== "" || format !== "all" || secondary > 0;
   const workspaceOf = (a: Asset) => (a.clientId ? (clientNames[a.clientId] ?? null) : null);
 
@@ -437,13 +446,14 @@ export function LibraryGrid({
       if (hook !== "all" && a.classification?.hookTactic?.value !== hook) return false;
       if (stage !== "all" && a.classification?.funnelStage?.value !== stage) return false;
       if (tag !== "all" && !(a.tags ?? []).includes(tag)) return false;
+      if (unclassified && a.classification && Object.keys(a.classification).length > 0) return false;
       if (cutoff && new Date(a.createdAtIso).getTime() < cutoff) return false;
       const score = Math.round(a.score);
       if (score < lo || score > hi) return false;
       if (readiness === "ready" && score < 85) return false;
       if (readiness === "minor" && (score < 70 || score >= 85)) return false;
       if (readiness === "revise" && score >= 70) return false;
-      if (q && !`${a.filename} ${readableTitle(a.filename)} ${a.campaign ?? ""} ${(a.tags ?? []).join(" ")}`.toLowerCase().includes(q)) return false;
+      if (q && !`${a.filename} ${assetTitle(a)} ${a.campaign ?? ""} ${(a.tags ?? []).join(" ")}`.toLowerCase().includes(q)) return false;
       return true;
     });
     out.sort((x, y) => {
@@ -459,7 +469,7 @@ export function LibraryGrid({
       }
     });
     return out;
-  }, [pool, query, format, platform, campaign, readiness, dates, review, angle, hook, stage, tag, scoreMin, scoreMax, sort]);
+  }, [pool, query, format, platform, campaign, readiness, dates, review, angle, hook, stage, tag, unclassified, scoreMin, scoreMax, sort]);
 
   // Analyses of the same file shown together, by content hash.
   const grouped = useMemo(() => groupByCreative(visible), [visible]);
@@ -482,6 +492,7 @@ export function LibraryGrid({
     setTag("all");
     setScoreMin("");
     setScoreMax("");
+    setUnclassified(false);
   };
   // Workspace names only help when the library spans several.
   const showWorkspace = new Set(rows.map((r) => r.asset.clientId)).size > 1;
@@ -554,6 +565,10 @@ export function LibraryGrid({
                   { value: "90", label: "Last 90 days" },
                 ]}
               />
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14 }}>
+                <input type="checkbox" checked={unclassified} onChange={(e) => setUnclassified(e.target.checked)} />
+                Not classified yet
+              </label>
               {archivedCount > 0 && (
                 <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14 }}>
                   <input type="checkbox" checked={archived} onChange={(e) => { setArchived(e.target.checked); setSelected(new Set()); }} />
@@ -630,7 +645,7 @@ export function LibraryGrid({
       ) : view === "grid" ? (
         <div style={{ display: "grid", gap: "26px 20px", gridTemplateColumns: "repeat(auto-fill, minmax(270px, 1fr))" }}>
           {page.map(({ row, others }) => (
-            <GridCard key={row.asset.id} row={row} others={others} workspace={showWorkspace ? workspaceOf(row.asset) : null} selected={selected.has(row.asset.id)} onToggle={canEdit || canExport ? () => toggle(row.asset.id) : undefined} />
+            <GridCard key={row.asset.id} row={row} others={others} workspace={showWorkspace ? workspaceOf(row.asset) : null} selected={selected.has(row.asset.id)} onToggle={canEdit || canExport ? () => toggle(row.asset.id) : undefined} canRename={canEdit} />
           ))}
         </div>
       ) : (
@@ -643,7 +658,7 @@ export function LibraryGrid({
           onToggleAll={toggleAll}
           sort={tableSort}
           onSort={(key) => setTableSort((cur) => (cur?.key === key ? (cur.dir === "asc" ? { key, dir: "desc" } : null) : { key, dir: key === "date" || key === "score" ? "desc" : "asc" }))}
-          menu={(asset, title) => <CardMenu asset={asset} title={title} />}
+          menu={(asset, title) => <CardMenu asset={asset} title={title} canRename={canEdit} />}
         />
       )}
 

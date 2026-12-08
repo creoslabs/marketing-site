@@ -1,7 +1,7 @@
 "use client";
 
 import { AppShell, type SidebarGroup, type SidebarUsage } from "@/components/app/AppSidebar";
-import { ScopeSwitcher } from "./scope-switcher";
+import { ScopeSwitcher, type WorkspaceLimits } from "./scope-switcher";
 import type { Role } from "@/lib/signal/roles";
 
 // Only what exists and what this person can use. Workspace pages first, then the organisation. Every destination here is a real
@@ -12,7 +12,6 @@ function groupsFor(showOverview: boolean): SidebarGroup[] {
       label: "Workspace",
       items: [
         { href: "/signal/dashboard", label: "Overview", icon: "home" },
-        { href: "/signal/analyze", label: "Analyse", icon: "upload" },
         { href: "/signal", label: "Creative library", icon: "grid", exact: true, alsoActiveOn: ["/signal/report"] },
         { href: "/signal/compare", label: "Comparisons", icon: "copy" },
         { href: "/signal/insights", label: "Insights", icon: "chart" },
@@ -53,6 +52,7 @@ export function SignalChrome({
   initialCollapsed,
   canAnalyse,
   newAnalysisHref,
+  limits = null,
   children,
 }: {
   name: string;
@@ -65,18 +65,21 @@ export function SignalChrome({
   initialCollapsed: boolean;
   canAnalyse: boolean;
   newAnalysisHref: string;
+  // Workspaces in use against what the plan includes.
+  limits?: WorkspaceLimits | null;
   children: React.ReactNode;
 }) {
   return (
     <AppShell
       groups={groupsFor(showOverview)}
-      scope={scope ? <ScopeSwitcher {...scope} /> : null}
+      scope={scope ? <ScopeSwitcher {...scope} limits={limits} /> : null}
       usage={usage}
       user={{ name, email, initials }}
       showOutlier={Boolean(showOutlier)}
       initialCollapsed={initialCollapsed}
       canAnalyse={canAnalyse}
       newAnalysisHref={newAnalysisHref}
+      scopeKey={`${scope?.orgId ?? "none"}:${scope?.scope ?? "none"}`}
     >
       {children}
     </AppShell>

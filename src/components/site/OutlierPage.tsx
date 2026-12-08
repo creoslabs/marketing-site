@@ -228,7 +228,7 @@ export async function OutlierPage() {
           <Journey title="One competitor reel, start to finish" stages={JOURNEY} />
         </section>
 
-        <IntegrationsLine>Get outlier alerts in Slack or your inbox the moment a tracked creator breaks out.</IntegrationsLine>
+        <IntegrationsLine needs={["slack", "email"]}>Get outlier alerts in Slack or your inbox the moment a tracked creator breaks out.</IntegrationsLine>
 
         <section id="demo" className={cx(styles.sec, styles.secRule)}>
           <div className={styles.wrap}>

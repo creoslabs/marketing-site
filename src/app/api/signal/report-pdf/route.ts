@@ -7,6 +7,8 @@ import { renderReportHtml } from "@/lib/signal/report-html";
 import { htmlToPdf } from "@/lib/signal/report-pdf-render";
 import { getAssetDetail, getFormatScores, medianOf, peersOf, percentileWithin } from "@/app/signal/live-data";
 import { hasEnoughPeers } from "@/app/signal/methodology";
+import { pdfFilename } from "@/lib/signal/report-meta";
+import { isDefaultOrgName } from "@/lib/signal/roles";
 import { isReportMode } from "@/app/signal/report-branding";
 import type { ReportOptions } from "@/lib/signal/report-data";
 
@@ -15,10 +17,6 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_NOTES = 2000;
-
-function slugify(name: string) {
-  return name.replace(/\.[^/.]+$/, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "report";
-}
 
 // Builds the report PDF for one asset. Everything in it comes from the stored
 // analysis, read with the caller's own access, plus two things the caller
@@ -70,7 +68,8 @@ export async function POST(request: Request) {
 
     track({ event: "pdf_exported", userId: auth.user.id, orgId: auth.org?.id ?? null, email: auth.user.email ?? null, properties: { report_type: options.reportType, theme: options.theme, branding_mode: brand.mode, format: detail.asset.format } });
     // A white-labelled file shouldn't carry Signal's name even in its filename.
-    const filename = `${slugify(detail.asset.filename)}${brand.showSignal ? "-signal" : ""}-${options.reportType}-report.pdf`;
+    // Named for the client, not the upload: the original filename is internal.
+    const filename = pdfFilename({ clientName: brand.clientName, creativeName: detail.asset.displayName ?? null, agencyName: isDefaultOrgName(auth.org?.name ?? "") ? null : (auth.org?.name ?? null), showSignal: brand.showSignal, kind: options.reportType, filename: detail.asset.filename });
     return new NextResponse(new Uint8Array(pdf), {
       headers: {
         "Content-Type": "application/pdf",

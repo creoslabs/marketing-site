@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OrgPlan } from "@/app/signal/report-branding";
 import { PLAN_ANALYSIS_LIMIT } from "./plans";
-import { loadOrgEntitlements } from "./entitlements-server";
+import { loadOrgEntitlements, type OrgEntitlements } from "./entitlements-server";
 
 // How much an agency account may use, across all of its client workspaces. Every analysis spends real money (a model call
 // per file), so the limit is enforced on the server before any work starts, and
@@ -72,8 +72,9 @@ type Db = SupabaseClient<any>;
 // This month's counted analyses for an account (every client workspace together). Failed runs and reused answers
 // are free. Read errors (a database without the latest migration) count as zero
 // rather than blocking people.
-export async function getAllowance(admin: Db, orgId: string, now = new Date()): Promise<Allowance> {
-  const { plan, entitlements } = await loadOrgEntitlements(admin, orgId);
+// `loaded` lets a caller that has already read the organisation's entitlements pass them in, so one request doesn't read them again.
+export async function getAllowance(admin: Db, orgId: string, now = new Date(), loaded?: OrgEntitlements): Promise<Allowance> {
+  const { plan, entitlements } = loaded ?? (await loadOrgEntitlements(admin, orgId));
   const since = monthStartUtc(now).toISOString();
   const base = () => admin.from("signal_assets").select("id", { count: "exact", head: true }).eq("org_id", orgId).gte("created_at", since).neq("status", "failed");
   const [{ count: total }, { count: reused }] = await Promise.all([base(), base().eq("analysis_meta->>cached", "true")]);
@@ -100,9 +101,9 @@ export type WorkspaceAllowance = { plan: OrgPlan; used: number; limit: number | 
 // How many client workspaces the account has against what it is entitled to
 // (null: no cap). A read error means no cap is applied, rather than blocking
 // people from adding a client.
-export async function getWorkspaceAllowance(admin: Db, orgId: string): Promise<WorkspaceAllowance> {
+export async function getWorkspaceAllowance(admin: Db, orgId: string, loaded?: OrgEntitlements): Promise<WorkspaceAllowance> {
   const [{ plan, entitlements }, { count, error }] = await Promise.all([
-    loadOrgEntitlements(admin, orgId),
+    loaded ?? loadOrgEntitlements(admin, orgId),
     activeWorkspaceCount(admin, orgId),
   ]);
   const used = count ?? 0;

@@ -49,22 +49,28 @@ export async function approvedProfile(admin: Db, clientId: string): Promise<Prof
   return data ? toRow(data) : null;
 }
 
+// How many website retrievals this workspace has had in the last day. Refreshing updates the open draft rather than adding a row, so
+// the count comes from the retrievals recorded in the profiles' sources, not from the number of profiles.
 export async function extractionsToday(admin: Db, clientId: string): Promise<number> {
-  const since = new Date(Date.now() - 86_400_000).toISOString();
-  const { count } = await admin.from("signal_brand_profiles").select("id", { count: "exact", head: true }).eq("client_id", clientId).gte("created_at", since).contains("sources", [{ kind: "website" }]);
-  return count ?? 0;
+  const since = Date.now() - 86_400_000;
+  const { data } = await admin.from("signal_brand_profiles").select("sources").eq("client_id", clientId).order("version", { ascending: false }).limit(20);
+  let n = 0;
+  for (const row of data ?? []) for (const s of (Array.isArray(row.sources) ? row.sources : []) as { kind?: string; retrieved_at?: string }[]) if (s.kind === "website" && s.retrieved_at && Date.parse(s.retrieved_at) >= since) n++;
+  return n;
 }
 
 // Save a draft: update the open draft if there is one, otherwise start the next version. `inferred` lists the fields that came from a
 // website or document rather than from a person; a field a person has changed is no longer inferred.
-export async function saveDraft(admin: Db, args: { orgId: string; userId: string; clientId: string; website: string | null; fields: unknown; inferred: string[]; sources: ProfileRow["sources"] }): Promise<ProfileRow | null> {
+export async function saveDraft(admin: Db, args: { orgId: string; userId: string; clientId: string; website: string | null; fields: unknown; inferred: string[]; sources: ProfileRow["sources"]; appendSources?: boolean }): Promise<ProfileRow | null> {
   const fields = sanitiseFields(args.fields);
   const have = new Set<string>(filled(fields));
   // Requirements and prohibitions are only ever a person's; whatever the caller says, they are never marked inferred.
   const inferred = [...new Set(args.inferred)].filter((k) => (INFERABLE as string[]).includes(k) && have.has(k));
   const existing = await listProfiles(admin, args.clientId);
   const draft = existing.find((p) => p.status === "draft");
-  const payload = { website: args.website, fields, inferred, sources: args.sources };
+  // When a draft is refreshed from a website, the earlier retrievals stay on record (the daily limit counts them).
+  const sources = args.appendSources && draft ? [...draft.sources, ...args.sources].slice(-30) : args.sources;
+  const payload = { website: args.website, fields, inferred, sources };
   if (draft) {
     const { data } = await admin.from("signal_brand_profiles").update(payload).eq("id", draft.id).select("id, version, status, website, fields, inferred, sources, approved_at, created_at").maybeSingle();
     return data ? toRow(data) : null;

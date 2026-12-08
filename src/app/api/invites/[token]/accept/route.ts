@@ -6,7 +6,7 @@ import { isInviteToken } from "@/lib/signal/team";
 
 // Accepts an invitation. The person must be signed in with the very address the
 // invitation was sent to, so a forwarded link can't be used by someone else.
-export async function POST(_request: Request, ctx: RouteContext<"/api/invites/[token]/accept">) {
+export async function POST(request: Request, ctx: RouteContext<"/api/invites/[token]/accept">) {
   const user = await getVerifiedUser();
   if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
 
@@ -31,6 +31,6 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/invites/[t
   await admin.from("organisation_invites").update({ accepted_at: new Date().toISOString() }).eq("id", invite.id);
 
   const response = NextResponse.json({ ok: true });
-  setOrgCookie(response, invite.org_id);
+  setOrgCookie(response, invite.org_id, request.headers.get("host"));
   return response;
 }

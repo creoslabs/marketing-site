@@ -19,7 +19,7 @@ import {
   type ReportCounts,
   estimateAfter,
   placementMatrix,
-  readableTitle,
+  assetTitle,
   showCtaSuggestions,
   technicalSummary,
   TECH_WORD,
@@ -222,7 +222,7 @@ export async function buildReportModel(args: {
 
   return {
     options,
-    title: readableTitle(asset.filename),
+    title: assetTitle(asset),
     cover,
     recs,
     counts: reportCounts(primary, allRecs, status),

@@ -11,7 +11,9 @@ function getClient() {
   return new Anthropic({ apiKey: requireServerKey("ANTHROPIC_API_KEY") });
 }
 
-const MODEL = "claude-sonnet-5";
+// The model every Signal analysis uses. Other features that call a model use the same one, so they work wherever analysis does.
+import { MODEL } from "./model";
+export { MODEL };
 
 // Safe-zone overlap, cut pacing, and every "does X happen in the hook
 // window" criterion (motion/face/text detected, message clarity, audio
@@ -80,7 +82,7 @@ const STATIC_TIER: Record<string, 1 | 2> = {
 
 // Bump when the prompt or tool schema changes in a way that alters results:
 // it invalidates cached analyses so a changed prompt is never served stale.
-export const PROMPT_VERSION = "6";
+export const PROMPT_VERSION = "7";
 export const AI_VERSION = `${MODEL}/p${PROMPT_VERSION}`;
 
 export type TopFixResult = {
@@ -268,6 +270,13 @@ const fixPlanSchema = (kind: "video" | "static") => ({
       items: { type: "string" },
       description: "Three alternative call-to-action lines, each 6 words or fewer. One clear action per line.",
     },
+    testIdeas: {
+      type: "array",
+      maxItems: 3,
+      items: { type: "string" },
+      description:
+        "Up to three DIFFERENT concepts worth testing as separate versions (for example a UGC cut of an animated ad, or a founder-led version). Each a complete sentence beginning 'Test'. These are hypotheses, not fixes: never put a change of production approach in `changes`. Leave empty if none is warranted.",
+    },
   },
   required: ["changes", "hookLines", "ctaLines"],
 });
@@ -350,6 +359,7 @@ function cleanFixPlan(plan: FixPlan | undefined): FixPlan {
       : [],
     hookLines: lines(plan?.hookLines),
     ctaLines: lines(plan?.ctaLines),
+    testIdeas: lines((plan as { testIdeas?: unknown } | undefined)?.testIdeas),
   };
 }
 
@@ -438,7 +448,13 @@ const CONTEXT_RULES =
   "Do not mark a weakness as acceptable because of the genre; report what you see. A person speaking to camera is not " +
   "evidence of a clear message, and the absence of captions is not evidence that the message is unclear: judge " +
   "message clarity from what the picture and any on-screen text convey, and set messageMayBeSpoken when the message " +
-  "seems to be carried by speech you cannot hear. ";
+  "seems to be carried by speech you cannot hear. " +
+  "Judge the creative as the kind of creative it is, against the outcome it is trying to achieve, not against a template. " +
+  "A person on screen, spoken dialogue, UGC styling and fast cuts are techniques, not requirements: attention can be won by " +
+  "a transformation, animation, typography or striking imagery instead. Make every edit in `changes` improve THIS creative " +
+  "within its own production approach (an animated ad stays animated, a testimonial stays a testimonial, a luxury film stays " +
+  "unhurried). Never ask for a presenter, a face, dialogue or captions of speech the creative does not have. Anything that " +
+  "would change the approach belongs in `testIdeas`, written as a test, not as a correction. ";
 
 const SAMPLING_RULES =
   "You see a sample of frames, not continuous video. When you cite how often or how long something appears, say " +

@@ -6,7 +6,7 @@ import { Card, Mono, appStyles as s } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
 import { labelFor } from "@/lib/signal/taxonomy";
 import { MIN_CLASSIFIED, opportunityMap, type CellState } from "@/lib/signal/opportunity";
-import { readableTitle } from "../presentation";
+import { assetTitle } from "../presentation";
 import type { Asset } from "../data";
 
 const STATE_LABEL: Record<CellState, string> = { frequent: "Frequently observed", infrequent: "Infrequently observed", unobserved: "Not observed", insufficient: "Insufficient data" };
@@ -115,7 +115,7 @@ export function OpportunityView({ assets }: { assets: Asset[] }) {
                 return a ? (
                   <li key={id}>
                     <Link href={`/signal/report/${id}`} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 14 }}>
-                      <span>{readableTitle(a.filename)}</span>
+                      <span>{assetTitle(a)}</span>
                       <span style={{ color: "var(--ws-ink-60)" }}>{Math.round(a.score)} · {a.postedAt}</span>
                     </Link>
                   </li>

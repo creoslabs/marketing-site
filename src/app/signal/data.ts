@@ -1,3 +1,4 @@
+import { displayName } from "./labels";
 // Signal's data shapes. Real data comes from the analysis pipeline — see
 // live-data.ts. There are no fixtures here: every screen reads live data and
 // has its own empty state for the case where nothing has been analyzed yet.
@@ -158,6 +159,8 @@ export type Asset = {
   criteria: Criterion[];
   assetUrl?: string | null;
   // The two parts of the readiness score. Null for analyses made before they were kept: shown as unavailable, never recomputed.
+  // What the team has called it. The file name (filename) is never changed.
+  displayName?: string | null;
   strategicScore?: number | null;
   technicalScore?: number | null;
   // Where the creative stands in a human review (separate from the AI assessment), who is reviewing it, and tags.
@@ -294,6 +297,9 @@ export type FixPlan = {
   changes: FixChange[];
   hookLines: string[];
   ctaLines: string[];
+  // Different concepts worth testing (a UGC cut, a founder-led version). Hypotheses to try, never deficiencies in this creative,
+  // and never counted against its readiness. Absent on analyses made before methodology 2.2.0.
+  testIdeas?: string[];
 };
 
 const VERDICT_WEIGHT: Record<Verdict, number> = { pass: 1, partial: 0.5, fail: 0 };
@@ -415,17 +421,25 @@ function actionFor(criterion: string, verdict: "partial" | "fail", platform: Pla
 export function placementReadiness(
   results: { platform: Platform; score: number; criteria: Criterion[] }[],
   format: Format,
-  durationSeconds?: number
+  durationSeconds?: number,
+  // The authoritative per-placement assessment. A criterion it sets aside (not applicable) or could not verify is
+  // never listed as a change: the raw verdict says "fail" for a check that does not apply, and a placement must
+  // not ask for what the assessment has already ruled out.
+  states?: { platform: Platform; strategic: { name: string; status: string }[]; technical: { name: string; status: string }[] }[]
 ): PlacementReadiness[] {
+  const setAside = (platform: Platform): Set<string> => {
+    const s = states?.find((x) => x.platform === platform);
+    return new Set(s ? [...s.strategic, ...s.technical].filter((r) => r.status === "na" || r.status === "unverified").map((r) => r.name) : []);
+  };
   return results
     .filter((r) => r.criteria.length > 0)
     .map((r) => ({
       platform: r.platform,
       score: r.score,
       issues: r.criteria
-        .filter((c) => PLACEMENT_CRITERIA.has(c.name) && c.verdict !== "pass")
+        .filter((c) => PLACEMENT_CRITERIA.has(c.name) && c.verdict !== "pass" && !setAside(r.platform).has(c.name))
         .map((c) => ({
-          criterion: c.name === "Safe-zone overlap across full runtime" ? "Safe zone" : c.name === "Safe-zone overlap" ? "Safe zone" : c.name,
+          criterion: c.name === "Safe-zone overlap across full runtime" ? "Safe zone" : c.name === "Safe-zone overlap" ? "Safe zone" : displayName(c.name),
           verdict: c.verdict as "partial" | "fail",
           action: actionFor(c.name, c.verdict as "partial" | "fail", r.platform, format, durationSeconds),
         }))

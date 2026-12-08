@@ -3,16 +3,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveOrg } from "@/lib/signal/org";
 import type { AudioStatus } from "@/lib/signal/audio-evidence";
-import { sanitiseContext } from "@/lib/signal/applicability";
+import { sanitiseContext, type CreativeContext } from "@/lib/signal/applicability";
 import { isReviewStatus } from "@/lib/signal/review";
 import { resolveClassification, sanitiseClassification } from "@/lib/signal/taxonomy";
 import { validateRecommendations, validateReportConsistency, type IntegrityReport } from "@/lib/signal/integrity";
-import { buildRecommendations, reportCounts, topFixView, type Recommendation } from "./presentation";
+import { buildRecommendations, reportCounts, testIdeasOf, topFixView, type Recommendation } from "./presentation";
 import { FULL_ACCESS, gateAssetDetail, type AccessFlags } from "@/lib/signal/entitlements";
 import { getOrgEntitlements, type OrgEntitlements } from "@/lib/signal/entitlements-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatClock } from "./format";
-import { assess, buildExecSummary, hasEnoughPeers, isObjective, LEGACY_METHODOLOGY_VERSION, MIN_PEERS_FOR_COMPARISON, versionAtLeast, type Assessment, type ExecSummary, type Objective, type UnverifiedCheck } from "./methodology";
+import { applyStoredScores, assess, buildExecSummary, hasEnoughPeers, isObjective, LEGACY_METHODOLOGY_VERSION, MIN_PEERS_FOR_COMPARISON, versionAtLeast, type Assessment, type ExecSummary, type Objective, type UnverifiedCheck } from "./methodology";
 import type { SignalClient, Asset, Beat, Criterion, FailureStreak, FailureTheme, FixPlan, Format, MomentumPoint, Platform, PlatformScore, StaticFinding, VideoFinding } from "./data";
 
 // Links to stored previews are signed with the service role rather than the
@@ -96,6 +96,7 @@ type LibraryRow = {
   methodology_version?: string | null;
   revision_of?: string | null;
   content_hash?: string | null;
+  display_name?: string | null;
   // Migration 0032.
   review_status?: string | null;
   reviewer_id?: string | null;
@@ -123,7 +124,9 @@ async function activeOrgId(): Promise<string | null> {
 // A stored classification is read through the same checks as a fresh one, so an old taxonomy value is shown as it was.
 const sanitiseStoredClassification = sanitiseClassification;
 
-export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boolean }> => {
+// `signFor` decides whose thumbnails are prepared, because each is a request to storage: "all" (every creative), "none" (a page that shows few or
+// no thumbnails and signs those itself with signPreviews), or a client workspace id (only that workspace's, which is all a page for one workspace needs).
+export const getLibrary = cache(async (signFor: string = "all"): Promise<{ assets: Asset[]; isLive: boolean }> => {
   if (!isSupabaseConfigured()) return { assets: [], isLive: false };
 
   const supabase = await createClient();
@@ -138,7 +141,9 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
   };
   // Newer columns arrive with later migrations; each query falls back to the
   // ones before it, so an older database still loads.
-  let { data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash, review_status, reviewer_id, strategic_score, technical_score, archived_at, concept_id, version_label, classification:analysis_meta->classification`);
+  let { data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash, display_name, review_status, reviewer_id, strategic_score, technical_score, archived_at, concept_id, version_label, classification:analysis_meta->classification`);
+  // Without migration 0034 there is no display_name: the same columns without it.
+  if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash, review_status, reviewer_id, strategic_score, technical_score, archived_at, concept_id, version_label, classification:analysis_meta->classification`));
   if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash`));
   if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version`));
   if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of`));
@@ -148,8 +153,9 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
   if (error || !data) return { assets: [], isLive: false };
 
   const doneRows = data.filter((row) => row.status === "done");
-  const staticRows = doneRows.filter((row) => row.format === "static");
-  const videoRows = doneRows.filter((row) => row.format === "video");
+  const toSign = doneRows.filter((row) => signFor === "all" || (signFor !== "none" && row.client_id === signFor));
+  const staticRows = toSign.filter((row) => row.format === "static");
+  const videoRows = toSign.filter((row) => row.format === "video");
 
   // Statics keep their original file as the preview. Videos no longer have
   // one (the source is deleted after analysis) — one of the persisted
@@ -199,12 +205,15 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
 
   // Tags and people's corrections to the inferred classification (migration 0032). Missing tables read as none.
   const doneIds = doneRows.map((r) => r.id);
-  const [tagRows, overrideRows] = doneIds.length
+  const [tagRows, overrideRows, backfillRows] = doneIds.length
     ? await Promise.all([
         supabase.from("signal_asset_tags").select("asset_id, tag").in("asset_id", doneIds).returns<{ asset_id: string; tag: string }[]>(),
         supabase.from("signal_classification_overrides").select("asset_id, dimension, value").in("asset_id", doneIds).returns<{ asset_id: string; dimension: string; value: string | null }[]>(),
+        // Creative classified after the fact (migration 0034). Used only where the analysis itself has no classification.
+        supabase.from("signal_asset_classifications").select("asset_id, classification").in("asset_id", doneIds).returns<{ asset_id: string; classification: unknown }[]>(),
       ])
-    : [null, null];
+    : [null, null, null];
+  const backfillByAsset = new Map((backfillRows?.data ?? []).map((r) => [r.asset_id, r.classification]));
   const tagsByAsset = new Map<string, string[]>();
   for (const t of tagRows?.data ?? []) tagsByAsset.set(t.asset_id, [...(tagsByAsset.get(t.asset_id) ?? []), t.tag]);
   const overridesByAsset = new Map<string, Record<string, string | null>>();
@@ -229,13 +238,14 @@ export const getLibrary = cache(async (): Promise<{ assets: Asset[]; isLive: boo
     methodologyVersion: row.methodology_version ?? LEGACY_METHODOLOGY_VERSION,
     revisionOf: row.revision_of ?? null,
     contentHash: row.content_hash ?? null,
+    displayName: row.display_name ?? null,
     strategicScore: typeof row.strategic_score === "number" ? row.strategic_score : null,
     technicalScore: typeof row.technical_score === "number" ? row.technical_score : null,
     reviewStatus: isReviewStatus(row.review_status) ? row.review_status : "assessment_complete",
     reviewerId: row.reviewer_id ?? null,
     archivedAt: row.archived_at ?? null,
     tags: tagsByAsset.get(row.id) ?? [],
-    classification: resolveClassification(sanitiseStoredClassification(row.classification), overridesByAsset.get(row.id)),
+    classification: resolveClassification(sanitiseStoredClassification(row.classification) ?? sanitiseStoredClassification(backfillByAsset.get(row.id)), overridesByAsset.get(row.id)),
     conceptId: row.concept_id ?? null,
     versionLabel: row.version_label ?? null,
     criteria: [],
@@ -356,6 +366,10 @@ export type AssetDetail = {
   // account's plan includes. The report, the PDF and the share link all read this and nothing else,
   // so they cannot disagree about what the recommendations are.
   recommendations: Recommendation[];
+  // What the creative was read as (production style, archetype, audio intent...). Null on analyses that recorded none.
+  creativeContext: CreativeContext | null;
+  // Alternative concepts to test: hypotheses, never deficiencies, never counted in the score.
+  testIdeas: string[];
   // What validation found (before any plan limit). Errors are also on the recommendation's `review`.
   integrity: IntegrityReport;
   // What this account's plan includes. The deeper outputs it doesn't include have
@@ -393,7 +407,7 @@ async function loadAssetDetail(supabase: DbClient, id: string, options: { histor
 }
 
 // Builds and validates the revision brief from a loaded analysis. Pure: no model call, no query.
-function withRecommendations(detail: Omit<AssetDetail, "access" | "recommendations" | "integrity">): Omit<AssetDetail, "access"> {
+function withRecommendations(detail: Omit<AssetDetail, "access" | "recommendations" | "integrity" | "testIdeas">): Omit<AssetDetail, "access"> {
   const primary = detail.assessments[0];
   const objective = detail.asset.objective ?? null;
   const built = buildRecommendations({
@@ -405,6 +419,7 @@ function withRecommendations(detail: Omit<AssetDetail, "access" | "recommendatio
     frameTimes: (detail.frames ?? []).map((f) => f.t),
     durationSeconds: detail.durationSeconds,
     objective,
+    context: detail.creativeContext,
   });
   const ctx = { assessment: primary, durationSeconds: detail.durationSeconds, platforms: detail.asset.platforms, objective };
   const { recs, report } = validateRecommendations(built, ctx);
@@ -417,11 +432,13 @@ function withRecommendations(detail: Omit<AssetDetail, "access" | "recommendatio
     topFix: topCard,
     exec: { ...detail.exec, highestImpact: top?.title ?? detail.exec.highestImpact },
     recommendations: recs,
+    // Different concepts to try, kept apart from the revision brief and never scored.
+    testIdeas: testIdeasOf(detail.fixPlan, detail.creativeContext),
     integrity: { issues: [...report.issues, ...consistency], errors: report.errors + consistency.filter((i) => i.severity === "error").length, warnings: report.warnings + consistency.filter((i) => i.severity === "warning").length },
   };
 }
 
-async function loadRawAssetDetail(supabase: DbClient, id: string, options: { history: boolean }, onOwner?: (orgId: string | null) => void): Promise<Omit<AssetDetail, "access" | "recommendations" | "integrity"> | null> {
+async function loadRawAssetDetail(supabase: DbClient, id: string, options: { history: boolean }, onOwner?: (orgId: string | null) => void): Promise<Omit<AssetDetail, "access" | "recommendations" | "integrity" | "testIdeas"> | null> {
   const { data: assetRow } = await supabase.from("signal_assets").select("*").eq("id", id).eq("status", "done").single();
   if (!assetRow) return null;
   onOwner?.((assetRow.org_id as string | null | undefined) ?? null);
@@ -497,6 +514,7 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
     durationSeconds: assetRow.duration_seconds ?? null,
     objective: isObjective(assetRow.objective) ? assetRow.objective : null,
     methodologyVersion: assetRow.methodology_version ?? LEGACY_METHODOLOGY_VERSION,
+    displayName: assetRow.display_name ?? null,
     criteria: [],
   };
 
@@ -566,6 +584,10 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
   // assessments are grouped and labelled with today's wording, but they never
   // claim to have been scored under a method the asset wasn't.
   for (const a of assessments) a.methodologyVersion = asset.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION;
+  // Every readiness number on a report is the one stored with the analysis: the headline, the placement table and the matrix all read it.
+  // Re-reading stored evidence can differ slightly (for example an earlier audio reading is now shown as unable to verify), and then the
+  // difference is recorded on the assessment and explained on the Methodology tab, never swapped in silently.
+  applyStoredScores(assessments, (platform) => (platform === asset.platforms[0] ? asset.score : platformScores.find((p) => p.platform === platform)?.score));
   const exec = buildExecSummary({
     assessment: assessments[0],
     score: asset.score,
@@ -632,6 +654,7 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
 
   return {
     asset,
+    creativeContext: rules.context,
     criteria,
     platformScores,
     findings,
@@ -898,3 +921,28 @@ export const getPendingCount = cache(async (clientId?: string | null): Promise<n
   const { count } = await q;
   return count ?? 0;
 });
+
+
+// Thumbnails for just these creatives, as signed addresses, using the same sources as the library (a static's own file, a video's first
+// kept frame) so every page shows the same picture. For pages that show a handful of creatives and so don't sign the whole library.
+export async function signPreviews(ids: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const unique = [...new Set(ids)].slice(0, 60);
+  if (unique.length === 0 || !isSupabaseConfigured()) return out;
+  const supabase = await createClient();
+  const [{ data: rows }, { data: frames }] = await Promise.all([
+    supabase.from("signal_assets").select("id, format, storage_path").in("id", unique).returns<{ id: string; format: string; storage_path: string }[]>(),
+    supabase.from("signal_frames").select("asset_id, t, storage_path").in("asset_id", unique).order("t").returns<{ asset_id: string; t: number; storage_path: string }[]>(),
+  ]);
+  const firstFrame = new Map<string, string>();
+  for (const f of frames ?? []) if (!firstFrame.has(f.asset_id)) firstFrame.set(f.asset_id, f.storage_path);
+  await Promise.all(
+    (rows ?? []).map(async (r) => {
+      const path = r.format === "video" ? firstFrame.get(r.id) : r.storage_path;
+      if (!path) return;
+      const { data } = await signer(supabase).from("signal-assets").createSignedUrl(path, 60 * 60);
+      if (data?.signedUrl) out.set(r.id, data.signedUrl);
+    })
+  );
+  return out;
+}

@@ -113,6 +113,7 @@ export function SiteHeader({ product, isLoggedIn = false, fromRoot = false }: { 
                 {l.label}
               </a>
             ))}
+            <Link href={loginHref}>Log in</Link>
             <a href={cta.href} className={styles.navCta}>
               {cta.label}
             </a>
@@ -155,11 +156,9 @@ export function SiteHeader({ product, isLoggedIn = false, fromRoot = false }: { 
             </Link>
           ) : (
             <>
-              {product && (
-                <Link href={loginHref} onClick={close}>
-                  Log in
-                </Link>
-              )}
+              <Link href={loginHref} onClick={close}>
+                Log in
+              </Link>
               <a href={cta.href} className={styles.menuCta} onClick={close}>
                 {cta.label}
               </a>

@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getSharedAssetDetail } from "@/app/signal/live-data";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { resolveShare } from "@/lib/signal/shares";
 import { signedLogoUrl } from "@/lib/signal/org";
 import { unbrand } from "@/app/signal/report-branding";
 import { brandForOrg } from "@/lib/signal/branding";
-import { isDefaultOrgName } from "@/lib/signal/roles";
 import { BrandLockup } from "@/components/brand";
 import type { StaticFinding, VideoFinding } from "@/app/signal/data";
+import { shareContext, chosenLogoPath, previewFor } from "@/lib/signal/share-context";
+import { readableTitle } from "@/app/signal/presentation";
+import { documentTitle, preparedBy, reportSubtitle } from "@/lib/signal/report-meta";
 import { SharedReport } from "./shared-report";
 
 // Public: not under /signal, so the sign-in proxy never touches it, and the
@@ -17,10 +18,34 @@ import { SharedReport } from "./shared-report";
 // once.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Creative report",
-  robots: { index: false, follow: false, nocache: true },
-};
+const ROBOTS = { index: false, follow: false, nocache: true };
+
+// The tab title, icon and link preview come from the workspace's own branding
+// and privacy settings. A link that doesn't resolve says nothing about why.
+// Previews are private unless the workspace opted in, and never carry a
+// thumbnail of the creative.
+export async function generateMetadata(props: PageProps<"/share/signal/[token]">): Promise<Metadata> {
+  const { token } = await props.params;
+  const ctx = await shareContext(token);
+  if (!ctx) return { title: "Report unavailable", robots: ROBOTS, description: "A private report.", openGraph: { title: "Creative report", description: "A private report.", images: [] }, twitter: { card: "summary", title: "Creative report", description: "A private report.", images: [] } };
+  const title = documentTitle(ctx.names);
+  const preview = previewFor(ctx);
+  const icon = `/share/signal/${token}/favicon`;
+  // White-label never falls back to Creos Labs' icon: the route serves a neutral monogram instead.
+  const useIcon = chosenLogoPath(ctx) !== null || ctx.mode === "white_label";
+  const image = preview.image === "logo" ? [{ url: icon }] : [];
+  return {
+    title: { absolute: title },
+    // Replaces the site-wide description, which names Creos Labs products.
+    description: preview.description,
+    robots: ROBOTS,
+    ...(useIcon ? { icons: { icon, apple: icon, shortcut: icon } } : {}),
+    // Replaces the site-wide card: no Creos Labs name, image or description.
+    openGraph: { type: "website", title: preview.title, description: preview.description, siteName: ctx.mode === "white_label" ? (ctx.names.agencyName ?? undefined) : undefined, images: image },
+    twitter: { card: "summary", title: preview.title, description: preview.description, images: image },
+    alternates: { canonical: null },
+  };
+}
 
 // The same page for a link that never existed, was switched off, or has
 // expired — a visitor can't tell which tokens were ever real.
@@ -40,34 +65,33 @@ function Unavailable() {
 
 export default async function SharedReportPage(props: PageProps<"/share/signal/[token]">) {
   const { token } = await props.params;
-  const resolved = await resolveShare(token);
-  if (!resolved) return <Unavailable />;
+  const ctx = await shareContext(token);
+  if (!ctx) return <Unavailable />;
 
-  const detail = await getSharedAssetDetail(resolved.assetId);
+  const detail = await getSharedAssetDetail(ctx.assetId);
   if (!detail) return <Unavailable />;
 
   // Whose report this is: the workspace's name and logo, and the client it was
-  // made for. Read here, on the server, so only these few fields leave it.
+  // made for, already read once for the tab title and link preview.
   const admin = createAdminClient();
-  const [{ data: org }, { data: client }] = await Promise.all([
-    resolved.orgId ? admin.from("organisations").select("name, logo_path").eq("id", resolved.orgId).maybeSingle() : Promise.resolve({ data: null }),
-    detail.asset.clientId ? admin.from("signal_clients").select("name").eq("id", detail.asset.clientId).maybeSingle() : Promise.resolve({ data: null }),
-  ]);
+  const { data: org } = ctx.orgId ? await admin.from("organisations").select("name, logo_path").eq("id", ctx.orgId).maybeSingle() : { data: null };
   // The workspace's own report branding decides what the page says about who
   // made it: white-label carries no Signal or Creos Labs text at all.
   const branded = await brandForOrg({
-    org: resolved.orgId && org ? { id: resolved.orgId, name: org.name, logoPath: org.logo_path ?? null } : null,
+    org: ctx.orgId && org ? { id: ctx.orgId, name: org.name, logoPath: org.logo_path ?? null } : null,
     requested: null,
-    client: { name: client?.name ?? null, logoDataUrl: null },
+    client: { name: ctx.names.clientName, logoDataUrl: null },
   });
-  const named = org?.name && !isDefaultOrgName(org.name) ? org.name : null;
+  const named = ctx.names.agencyName;
   const agencyName = branded.mode === "signal" ? (named ?? "Signal") : branded.displayName;
-  // Signal-branded pages show the workspace's logo too, as before.
-  const logoUrl = branded.mode === "signal" || branded.logoDataUrl ? await signedLogoUrl(org?.logo_path ?? null) : null;
+  // Signal-branded pages show the workspace's logo too, as before. A white-label
+  // page shows the client's logo before the agency's.
+  const logoUrl = branded.mode === "signal" || branded.logoDataUrl ? await signedLogoUrl(chosenLogoPath(ctx) ?? org?.logo_path ?? null) : null;
+  const names = { ...ctx.names, creativeName: detail.asset.displayName ?? ctx.names.creativeName };
 
   return (
     <SharedReport
-      brand={{ mode: branded.mode, agencyName, logoUrl, clientName: client?.name ?? null, accent: branded.accent, footer: branded.footer, contact: branded.contact }}
+      brand={{ mode: branded.mode, agencyName, logoUrl, clientName: ctx.names.clientName, heading: documentTitle(names), subtitle: reportSubtitle(names, readableTitle(detail.asset.filename)), preparedBy: preparedBy({ agencyName: named ?? (branded.displayName || null), showSignal: branded.showSignal }), accent: branded.accent, footer: branded.footer, contact: branded.contact }}
       asset={detail.asset}
       criteria={detail.criteria}
       platformScores={detail.platformScores}

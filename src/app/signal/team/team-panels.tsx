@@ -521,7 +521,9 @@ export function ClientsCard({ clients: initial, archived: initialArchived, role,
       ))}
       {canManage && atCap && (
         <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.45, paddingTop: 10, borderTop: "1px solid var(--ws-hairline)" }}>
-          Your plan includes {limit} brand workspace{limit === 1 ? "" : "s"}, and all of them are in use.{" "}
+          {limit !== null && clients.length > limit
+            ? `This organisation has ${clients.length} workspaces and its plan includes ${limit}. Every existing workspace stays as it is and keeps working; you just can't add more until the plan changes.`
+            : `Your plan includes ${limit} brand workspace${limit === 1 ? "" : "s"}, and all of them are in use.`}{" "}
           <a href="mailto:hello@creos-labs.com?subject=More%20Signal%20workspaces" style={{ fontWeight: 600 }}>
             Talk to us
           </a>{" "}
@@ -628,6 +630,13 @@ export function ReportBrandingCard({ initial, plan, allowed, canEdit }: { initia
           <input className={s.input} placeholder="Contact line (optional), e.g. hello@agency.com" maxLength={MAX_CONTACT} value={prefs.contact ?? ""} disabled={!canEdit} onChange={(e) => set({ contact: e.target.value || null })} aria-label="Contact line" />
         </div>
       )}
+      <label style={{ display: "flex", gap: 10, alignItems: "flex-start", cursor: canEdit ? "pointer" : "default" }}>
+        <input type="checkbox" checked={prefs.linkPreview === "named"} disabled={!canEdit} onChange={(e) => set({ linkPreview: e.target.checked ? "named" : "private" })} />
+        <span style={{ display: "flex", flexDirection: "column" }}>
+          <b style={{ fontSize: 14 }}>Show the client name in link previews</b>
+          <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>Off by default. When off, chat apps and social networks that unfurl a shared link see only “Creative report”, with no names and no image. Previews never include a thumbnail of the creative.</span>
+        </span>
+      </label>
       {canEdit && (
         <div>
           <Button variant="primary" onClick={save} disabled={busy}>

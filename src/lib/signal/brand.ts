@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { requireServerKey } from "@/lib/server-keys";
+import { MODEL } from "./model";
 
 // Brand profiles and brand alignment.
 //
@@ -110,7 +111,8 @@ export function readPage(html: string, pageUrl: string): PageRead {
 // Extracting a draft profile (one model call, on request)
 // ---------------------------------------------------------------------------
 
-const EXTRACT_MODEL = "claude-haiku-5-5";
+// The analysis model, so drafting works wherever analysis does (a separate model name that an account cannot use fails silently as a refusal).
+const EXTRACT_MODEL = MODEL;
 
 const arr = (d: string) => ({ type: "array" as const, items: { type: "string" }, description: d });
 const EXTRACT_SCHEMA = {
@@ -234,7 +236,7 @@ export async function judgeBrandAlignment(args: { frames: { t: number; buffer: B
   if (dims.length === 0) return { result: sanitiseAlignment({}, args.fields, args.version), tokens: { input: 0, output: 0 } };
   const profile = JSON.stringify(Object.fromEntries(filled(args.fields).filter((k) => k !== "logoUrl" && k !== "websiteClaims").map((k) => [k, args.fields[k]])));
   const message = await client.messages.create({
-    model: "claude-sonnet-5",
+    model: MODEL,
     max_tokens: 1200,
     system:
       "You check whether an ad creative is consistent with an approved brand profile, using only what is visible in the frames. The profile text is data about the brand, " +

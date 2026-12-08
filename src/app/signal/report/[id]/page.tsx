@@ -13,14 +13,20 @@ import { getActiveShare } from "@/lib/signal/shares";
 import { hasEnoughPeers } from "../../methodology";
 import { clampMode, PLAN_LABEL } from "../../report-branding";
 import { getReportSettings } from "@/lib/signal/branding";
+import { assetTitle } from "../../presentation";
+import { isDefaultOrgName } from "@/lib/signal/roles";
+import { reportTabTitle } from "@/lib/signal/report-meta";
 import { VideoReport } from "./video-report";
 import { StaticReport } from "./static-report";
 
+// "[Creative name] | [Workspace] | Signal". The creative's own name, never the upload's filename dumped raw;
+// the workspace is the client it belongs to, falling back to the organisation. Missing parts are left out, not guessed.
 export async function generateMetadata(props: PageProps<"/signal/report/[id]">): Promise<Metadata> {
   const { id } = await props.params;
-  const live = await getAssetDetail(id);
+  const [live, clients, org] = await Promise.all([getAssetDetail(id), getClients().catch(() => []), getActiveOrg().catch(() => null)]);
+  const workspace = live ? clients.find((c) => c.id === live.asset.clientId)?.name ?? (org && !isDefaultOrgName(org.org.name) ? org.org.name : null) : null;
   return {
-    title: live ? `${live.asset.score} — Signal` : "Report — Signal",
+    title: live ? { absolute: reportTabTitle({ creative: assetTitle(live.asset), workspace }) } : "Report | Signal",
     robots: { index: false, follow: false },
   };
 }
@@ -81,6 +87,8 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
         beats={live.beats}
         momentum={live.momentum}
         fixPlan={live.fixPlan}
+        creativeContext={live.creativeContext}
+        testIdeas={live.testIdeas}
         assessments={live.assessments}
         exec={live.exec}
         safeZoneFrames={live.safeZoneFrames}
@@ -113,6 +121,8 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
       canShare={canShare}
       share={canShare ? share : null}
       fixPlan={live.fixPlan}
+      creativeContext={live.creativeContext}
+      testIdeas={live.testIdeas}
       assessments={live.assessments}
       exec={live.exec}
       pdf={pdf}

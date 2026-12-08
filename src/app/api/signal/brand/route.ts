@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOrg } from "@/lib/signal/org";
-import { allowedByRobots, fetchPublicPage, FetchRefused, normaliseWebsite } from "@/lib/signal/brand-fetch";
-import { extractProfileDraft, filled, readPage, sanitiseFields } from "@/lib/signal/brand";
-import { approveDraft, clientInOrg, documentTexts, extractionsToday, listProfiles, MAX_EXTRACTIONS_PER_DAY, saveDraft } from "@/lib/signal/brand-server";
+import { normaliseWebsite } from "@/lib/signal/brand-fetch";
+import { sanitiseFields } from "@/lib/signal/brand";
+import { BrandError, brandSchemaReady, MIGRATION_MESSAGE, runExtraction } from "@/lib/signal/brand-run";
+import { approveDraft, clientInOrg, listProfiles, saveDraft } from "@/lib/signal/brand-server";
 
 // Brand profile actions for one workspace: draft from a website, save a draft by hand, approve, add or remove guideline text.
 // Members of the organisation may do all of it; every action re-checks that the workspace is theirs.
@@ -20,24 +21,18 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   if (!/^[0-9a-f-]{36}$/i.test(clientId) || !(await clientInOrg(admin, auth.org.id, clientId))) return NextResponse.json({ error: "Workspace not found." }, { status: 404 });
   const ctx = { orgId: auth.org.id, userId: auth.user.id, clientId };
+  // Without migration 0033 nothing here can work; say so rather than failing on the first write.
+  if (!(await brandSchemaReady(admin))) return NextResponse.json({ error: MIGRATION_MESSAGE, code: "migration" }, { status: 503 });
 
   switch (body?.action) {
     case "extract": {
-      const site = normaliseWebsite(text(body.website, 300));
-      if (!site) return NextResponse.json({ error: "Enter the website address, such as example.com." }, { status: 400 });
-      if ((await extractionsToday(admin, clientId)) >= MAX_EXTRACTIONS_PER_DAY) return NextResponse.json({ error: `You've drafted ${MAX_EXTRACTIONS_PER_DAY} profiles from websites today for this workspace. Edit the draft by hand, or try again tomorrow.` }, { status: 429 });
       try {
-        if (!(await allowedByRobots(site))) return NextResponse.json({ error: "That site asks not to be read automatically. Add the profile by hand or paste the brand guidelines instead." }, { status: 422 });
-        const page = await fetchPublicPage(site);
-        const read = readPage(page.body, page.url);
-        if (read.text.length < 200) return NextResponse.json({ error: "There wasn't enough readable text on that page. Try the about page, or add the profile by hand." }, { status: 422 });
-        const { fields } = await extractProfileDraft(read, await documentTexts(admin, clientId));
-        const draft = await saveDraft(admin, { ...ctx, website: site.origin, fields, inferred: filled(fields), sources: [{ kind: "website", url: page.url, retrieved_at: new Date().toISOString() }] });
-        return draft ? NextResponse.json({ profile: draft }) : NextResponse.json({ error: "Couldn't save the draft." }, { status: 500 });
+        const { profile, filled } = await runExtraction(admin, ctx, text(body.website, 300));
+        return NextResponse.json({ profile, filled });
       } catch (e) {
-        if (e instanceof FetchRefused) return NextResponse.json({ error: e.message }, { status: 422 });
-        console.warn("[brand] extraction failed:", e instanceof Error ? e.message : e);
-        return NextResponse.json({ error: "Couldn't read that site. Add the profile by hand instead." }, { status: 502 });
+        if (e instanceof BrandError) return NextResponse.json({ error: e.message, code: e.code }, { status: e.status });
+        console.error("[brand] unexpected failure:", e);
+        return NextResponse.json({ error: "Something unexpected went wrong while drafting the profile. Nothing was saved.", code: "unexpected" }, { status: 500 });
       }
     }
     case "save": {

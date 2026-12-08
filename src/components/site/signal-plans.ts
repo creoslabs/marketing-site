@@ -131,8 +131,8 @@ export const PLAN_ASSURANCES = [
   "Monthly billing in AUD",
 ];
 
-// Built, but not yet switched on for customers.
-export const COMING_SOON = ["side-by-side creative comparisons", "a benchmarking dashboard"];
+// Not available yet. Side-by-side comparisons are, so they are listed as included below; the benchmarking dashboard is not.
+export const COMING_SOON = ["a benchmarking dashboard"];
 
 // The comparison. A cell is `true` (included), `false` (not included), or a
 // short string (a limit or a qualifier).
@@ -177,12 +177,14 @@ export const COMPARE: CompareGroup[] = [
     rows: [
       { label: "Creative library and analysis history", cells: YES },
       { label: "Creative revision tracking", cells: YES },
+      { label: "Side-by-side creative comparisons (same format and scoring method)", cells: YES },
     ],
   },
   {
     title: "Reporting and white-labelling",
     rows: [
       { label: "Standard PDF reports", cells: YES },
+      { label: "Shareable report links with expiry and revoke", cells: YES },
       gated("Detailed technical PDF reports", "technicalPdf"),
       gated("White-label PDF reporting", "whiteLabel"),
       gated("Custom report branding", "customBranding"),

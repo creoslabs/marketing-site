@@ -1,42 +1,72 @@
+import Link from "next/link";
 import { PLATFORM_LABEL } from "../data";
-import { assetShapeLabel, displayName, readableTitle } from "../presentation";
+import { assetShapeLabel, assetTitle } from "../presentation";
 import { objectiveLabel } from "../methodology";
-import { getAssetDetail, getLibrary } from "../live-data";
+import { getAssetDetail, getLibrary, signPreviews } from "../live-data";
 import { AssetPicker, ExportCompareButton, SwapButton } from "./compare-controls";
-import { AppMain, Button, Card, Chip, PageHeader, StatusBadge, appStyles as s } from "@/components/app/ui";
-import { MediaTile } from "@/components/app/media";
+import { Thumb } from "../library-grid";
+import { RenameButton } from "../rename-asset";
+import { AppMain, Button, Card, Chip, Mono, PageHeader, appStyles as s } from "@/components/app/ui";
 import { Icon } from "@/components/app/icons";
 import { EmptyState } from "@/components/ws-empty-state";
+import { getActiveOrg } from "@/lib/signal/org";
+import { atLeast } from "@/lib/signal/roles";
+import { compare, type Gap, type Side } from "@/lib/signal/compare";
 
-const MAX_COMPARE = 4;
+const MAX_LIST = 8;
+
+function GapList({ title, tone, items, empty }: { title: string; tone: "good" | "amber" | "bad" | "neutral"; items: Gap[]; empty: string }) {
+  const colour = { good: "var(--ws-success)", amber: "var(--ws-amber)", bad: "var(--ws-error)", neutral: "var(--ws-ink-60)" }[tone];
+  return (
+    <Card style={{ padding: 16, gap: 8 }}>
+      <span style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13, fontWeight: 700, color: colour }}>
+        {title}
+        <span className={s.tabular}>{items.length}</span>
+      </span>
+      {items.length === 0 ? (
+        <span style={{ fontSize: 13, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>{empty}</span>
+      ) : (
+        <ul style={{ margin: 0, paddingLeft: 16, display: "flex", flexDirection: "column", gap: 4, fontSize: 13, lineHeight: 1.4 }}>
+          {items.slice(0, MAX_LIST).map((g) => (
+            <li key={g.name}>
+              {g.label} <span style={{ color: "var(--ws-ink-45)" }}>{g.a === g.b ? `(${g.a})` : `(${g.a} → ${g.b})`}</span>
+            </li>
+          ))}
+          {items.length > MAX_LIST && <li style={{ listStyle: "none", color: "var(--ws-ink-45)" }}>and {items.length - MAX_LIST} more</li>}
+        </ul>
+      )}
+    </Card>
+  );
+}
 
 export async function CompareView(props: PageProps<"/signal/compare">) {
   const { ids: idsParam } = await props.searchParams;
-  const requested = (typeof idsParam === "string" ? idsParam.split(",") : []).filter(Boolean).slice(0, MAX_COMPARE);
+  const requested = (typeof idsParam === "string" ? idsParam.split(",") : []).filter(Boolean);
 
-  const { assets: library } = await getLibrary();
+  // The library rows carry each creative's preview, built once for the whole product: comparisons use the same thumbnails as the
+  // library, not a second way of fetching them (the detail loader has no preview for a static, which is why those were blank).
+  const [{ assets: library }, org] = await Promise.all([getLibrary("none"), getActiveOrg()]);
   const byId = new Map(library.map((a) => [a.id, a]));
+  const canEdit = org ? atLeast(org.role, "member") : true;
 
-  // Same format only: the first asset decides the format. With no (or invalid)
-  // selection, default to the two most recent assets of the newest asset's format.
-  const lead = requested.map((id) => byId.get(id)).find(Boolean) ?? library[0];
+  const lead = requested.map((id) => byId.get(id)).find(Boolean) ?? library.find((a) => !a.archivedAt);
   const format = lead?.format;
-  const sameFormat = library.filter((a) => a.format === format);
-  let ids = requested.filter((id) => byId.get(id)?.format === format);
-  if (ids.length < 2) ids = sameFormat.slice(0, 2).map((a) => a.id);
+  const sameFormat = library.filter((a) => a.format === format && !a.archivedAt);
+  let ids = [...new Set(requested)].filter((id) => byId.get(id)?.format === format).slice(0, 2);
+  if (ids.length < 2) ids = sameFormat.filter((a) => !ids.includes(a.id)).slice(0, 2 - ids.length).map((a) => a.id).concat(ids).slice(0, 2);
 
   if (!format || ids.length < 2) {
     return (
       <AppMain>
-        <PageHeader eyebrow="Workspace" line1="Compare two assets." line2="Same format only." sub="Only criteria both assets were scored on are shown." />
+        <PageHeader eyebrow="Workspace" line1="Compare creatives" sub="Two creatives side by side, or an original against its revision." />
         <EmptyState
           size="large"
           emoji="⚖️"
-          title="You need two assets of the same format"
-          description="Analyse at least two videos or two statics, then compare their results side by side."
+          title="You need two creatives of the same format"
+          description="Analyse at least two videos or two statics. You can also select two in the library and choose Compare."
           action={
-            <Button variant="primary" icon="upload" href="/signal/analyze">
-              Analyse
+            <Button variant="primary" href="/signal">
+              Open the library
             </Button>
           }
         />
@@ -44,161 +74,169 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
     );
   }
 
-  const details = (await Promise.all(ids.map((id) => getAssetDetail(id)))).filter((d): d is NonNullable<typeof d> => Boolean(d));
+  const [urls, detailsRaw] = await Promise.all([signPreviews(ids), Promise.all(ids.map((id) => getAssetDetail(id)))]);
+  const details = detailsRaw.filter((d): d is NonNullable<typeof d> => Boolean(d));
   if (details.length < 2) {
     return (
       <AppMain>
-        <PageHeader eyebrow="Workspace" line1="Compare two assets." line2="Same format only." />
-        <EmptyState size="large" emoji="⚖️" title="Couldn’t load those assets" description="Pick two from the Library to compare." action={<Button variant="primary" href="/signal">Go to Library</Button>} />
+        <PageHeader eyebrow="Workspace" line1="Compare creatives" />
+        <EmptyState size="large" emoji="⚖️" title="Couldn’t load those creatives" description="One of them may have been deleted. Pick two from the library." action={<Button variant="primary" href="/signal">Open the library</Button>} />
       </AppMain>
     );
   }
-  const shownIds = details.map((d) => d.asset.id);
 
-  // Only criteria every selected asset was scored on. The two older technical
-  // rows are left out: they are measured facts now, reported in each report's
-  // technical section, not strategic ratings to compare.
-  const shared = details[0].criteria.filter((c) => c.name !== "Aspect ratio" && c.name !== "Resolution" && details.every((d) => d.criteria.some((x) => x.name === c.name)));
-  const rows = shared.map((c) => {
-    const cells = details.map((d) => d.criteria.find((x) => x.name === c.name)!);
-    return { name: c.name, tier: c.tier, cells, differs: new Set(cells.map((x) => x.verdict)).size > 1 };
+  const toSide = (d: (typeof details)[number]): Side => ({
+    id: d.asset.id,
+    title: assetTitle(d.asset),
+    format: d.asset.format,
+    score: d.asset.score,
+    methodologyVersion: d.asset.methodologyVersion ?? "1.0.0",
+    objective: d.asset.objective ?? "general",
+    platforms: d.asset.platforms,
+    createdAtIso: d.asset.createdAtIso,
+    revisionOf: byId.get(d.asset.id)?.revisionOf ?? d.asset.revisionOf ?? null,
+    assessment: d.assessments[0],
   });
-  const differing = rows.filter((r) => r.differs).length;
-  const bothFail = rows.filter((r) => r.cells.every((x) => x.verdict === "fail")).map((r) => r.name);
-  const ranked = [...details].sort((a, b) => b.asset.score - a.asset.score);
-  const [top, runnerUp] = ranked;
-  const gap = Math.round(top.asset.score - runnerUp.asset.score);
-  // Scores are only comparable when they were produced the same way: the same
-  // scoring method, campaign objective and placements. Otherwise no overall
-  // winner is declared, and the comparison is limited to shared criteria.
-  const methods = new Set(details.map((d) => d.asset.methodologyVersion ?? "1.0.0"));
-  const objectives = new Set(details.map((d) => d.asset.objective ?? "general"));
-  const placements = new Set(details.map((d) => [...d.asset.platforms].sort().join("|")));
-  const differences = [
-    methods.size > 1 ? `scoring methods (${[...methods].map((m) => `v${m}`).join(" and ")})` : null,
-    objectives.size > 1 ? `campaign objectives (${[...objectives].map((o) => objectiveLabel(o as never)).join(" and ")})` : null,
-    placements.size > 1 ? "selected placements" : null,
-  ].filter((x): x is string => Boolean(x));
-  const comparable = differences.length === 0;
-  const name = (d: { asset: { filename: string } }) => readableTitle(d.asset.filename);
-  const summary = !comparable
-    ? null
-    : gap === 0
-      ? `${name(top)} and ${name(runnerUp)} score the same.`
-      : `${name(top)} scores ${gap} point${gap === 1 ? "" : "s"} higher than ${name(runnerUp)}.`;
-  const options = sameFormat.map((a) => ({ id: a.id, filename: a.filename, score: a.score }));
+  const cmp = compare(toSide(details[0]), toSide(details[1]));
+  const sides = [cmp.a, cmp.b];
+  const shownIds = sides.map((x) => x.id);
+  const detailOf = (id: string) => details.find((d) => d.asset.id === id)!;
+  const options = sameFormat.map((a) => ({ id: a.id, filename: assetTitle(a), score: a.score }));
+  const revision = cmp.relationship === "revision";
 
-  const csv = [
-    ["Criterion", ...details.map((d) => readableTitle(d.asset.filename))],
-    ...rows.map((r) => [displayName(r.name), ...r.cells.map((x) => (x.verdict === "pass" ? "Strong" : x.verdict === "partial" ? "Opportunity" : "Weak"))]),
-  ];
+  const summary = !cmp.compatible
+    ? null
+    : revision
+      ? cmp.delta === 0
+        ? `The revision scores the same as the original (${Math.round(cmp.a.score)}).`
+        : `The revision scores ${Math.abs(cmp.delta!)} point${Math.abs(cmp.delta!) === 1 ? "" : "s"} ${cmp.delta! > 0 ? "higher" : "lower"} than the original.`
+      : cmp.delta === 0
+        ? `${cmp.a.title} and ${cmp.b.title} score the same.`
+        : `${cmp.leader === cmp.b.id ? cmp.b.title : cmp.a.title} scores ${Math.abs(cmp.delta!)} point${Math.abs(cmp.delta!) === 1 ? "" : "s"} higher than ${cmp.leader === cmp.b.id ? cmp.a.title : cmp.b.title}.`;
+
+  const csv = cmp.compatible
+    ? [["Check", cmp.a.title, cmp.b.title], ...[...cmp.resolved, ...cmp.remaining, ...cmp.introduced, ...cmp.sharedStrengths].map((g) => [g.label, g.a, g.b])]
+    : [["Check", "Not exported: these assessments are not comparable"]];
 
   return (
     <AppMain>
       <PageHeader
+        eyebrow="Workspace"
         line1="Compare creatives"
-        sub="Only criteria every creative was assessed on are shown. A video and a static can’t be compared: their criteria don’t overlap enough to be fair."
+        sub={revision ? "An original and its revision, in that order." : "Two creatives side by side. Scores are set against each other only when they were produced the same way."}
         actions={
           <>
-            {details.length === 2 && <SwapButton ids={shownIds} />}
+            <SwapButton ids={shownIds} />
             <ExportCompareButton rows={csv} filename="signal-compare.csv" />
           </>
         }
       />
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>
-        {details.map((d, i) => {
-          const winner = comparable && d.asset.id === top.asset.id && gap > 0;
+      <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))", alignItems: "start" }}>
+        {sides.map((side, i) => {
+          const d = detailOf(side.id);
+          const lib = { ...(byId.get(side.id) ?? d.asset), assetUrl: urls.get(side.id) ?? null };
+          const cats = cmp.categories ? cmp.categories.map((c) => ({ label: c.label, value: i === 0 ? c.a : c.b })) : null;
+          const ratio = d.asset.width && d.asset.height ? d.asset.width / d.asset.height : 16 / 9;
+          const role = revision ? (i === 0 ? "Original" : "Revision") : `Creative ${i + 1}`;
           return (
-            <Card key={d.asset.id} ring={winner} style={{ flex: "1 1 360px", padding: 20 }}>
-              <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-                <div style={{ width: 90, flex: "none" }}>
-                  <MediaTile src={d.asset.assetUrl ?? d.frames?.[0]?.url} height={150} emoji={d.asset.format === "video" ? "🎬" : "🖼️"} />
-                </div>
-                <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-                  <AssetPicker current={d.asset.id} position={i} ids={shownIds} options={options} />
-                  <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-                    <span className={s.disp} style={{ fontSize: 56, letterSpacing: "-0.05em", lineHeight: 0.85, color: winner ? "var(--ws-accent)" : undefined }}>
-                      {Math.round(d.asset.score)}
-                    </span>
-                    <span style={{ color: "var(--ws-ink-45)" }}>/100</span>
-                  </div>
-                  <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>
-                    {assetShapeLabel(d.asset)} · {d.asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")}
-                  </span>
-                </div>
+            <Card key={side.id} style={{ padding: 18, gap: 14 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" }}>
+                <Mono className={s.cardLabel}>{role}</Mono>
+                <AssetPicker current={side.id} position={i} ids={shownIds} options={options} />
               </div>
+              <Link href={`/signal/report/${side.id}`} aria-label={`Open the report for ${side.title}`} style={{ display: "block" }}>
+                <Thumb asset={lib} frame={{ width: "100%", aspectRatio: String(ratio), maxHeight: 380, borderRadius: "var(--ws-radius)", border: "1px solid var(--ws-hairline)" }} />
+              </Link>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+                <Link href={`/signal/report/${side.id}`} style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.25 }}>
+                  {side.title}
+                </Link>
+                <RenameButton assetId={side.id} current={d.asset.displayName ?? null} filename={d.asset.filename} canEdit={canEdit} />
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                <Chip variant="outline">{assetShapeLabel(d.asset)}</Chip>
+                {(lib.versionLabel ?? (side.revisionOf ? "Revision" : null)) && <Chip variant="soft">{lib.versionLabel ?? "Revision"}</Chip>}
+                <Chip variant="outline">{objectiveLabel(d.asset.objective)}</Chip>
+              </div>
+              <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
+                {side.platforms.map((p) => PLATFORM_LABEL[p as keyof typeof PLATFORM_LABEL]).join(" + ")} · Assessed {d.asset.postedAt} · Scoring method v{side.methodologyVersion}
+              </span>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                <span className={s.disp} style={{ fontSize: 52, letterSpacing: "-0.04em", lineHeight: 0.9, color: cmp.leader === side.id ? "var(--ws-accent)" : undefined }}>
+                  {Math.round(side.score)}
+                </span>
+                <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>readiness, as stored with this analysis</span>
+              </div>
+              {cats && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  {cats.map((c) => (
+                    <div key={c.label} style={{ display: "grid", gridTemplateColumns: "110px 1fr 30px", gap: 10, alignItems: "center", fontSize: 12, color: "var(--ws-ink-60)" }}>
+                      <span>{c.label}</span>
+                      <span style={{ height: 6, borderRadius: 3, background: "var(--ws-surface-header)", overflow: "hidden" }}>
+                        <span style={{ display: "block", height: "100%", width: `${c.value ?? 0}%`, background: c.value === null ? "transparent" : "var(--ws-accent)" }} />
+                      </span>
+                      <b className={s.tabular} style={{ color: "var(--ws-ink)" }}>{c.value ?? "—"}</b>
+                    </div>
+                  ))}
+                </div>
+              )}
             </Card>
           );
         })}
       </div>
 
-      {!comparable && (
-        <div role="note" style={{ display: "flex", gap: 12, padding: "14px 16px", borderRadius: "var(--ws-radius)", background: "var(--ws-amber-tint)", border: "1px solid var(--ws-amber)", fontSize: 14, lineHeight: 1.5 }}>
-          <span style={{ color: "var(--ws-amber)", marginTop: 2 }}>
-            <Icon name="alert" size={18} />
+      {!cmp.compatible && (
+        <Card style={{ padding: 20, gap: 12, borderColor: "var(--ws-amber)" }}>
+          <span style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 16, fontWeight: 700 }}>
+            <Icon name="alert" size={18} style={{ color: "var(--ws-amber)" }} />
+            These two can’t be compared fairly yet
           </span>
-          <span>
-            <b>These readiness scores aren&rsquo;t directly comparable.</b> The creatives differ in {differences.join(", ")}, so no overall winner is shown. The table below is limited to criteria all of them were assessed on, and each
-            creative&rsquo;s own report has its full assessment.
-          </span>
-        </div>
+          <span style={{ fontSize: 14, lineHeight: 1.5, color: "var(--ws-ink-60)" }}>No winner, point difference or improvement is shown, because setting these scores against each other would mislead.</span>
+          <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 10, fontSize: 14, lineHeight: 1.5 }}>
+            {cmp.incompatibilities.map((i) => (
+              <li key={i.code}>
+                {i.text} <b>Next:</b> {i.next}
+              </li>
+            ))}
+          </ul>
+          <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>Each creative’s own report is unchanged and still shows its full assessment.</span>
+        </Card>
       )}
 
-      <Card paper ring={comparable} style={{ padding: 22 }}>
-        <span style={{ fontSize: 13, fontWeight: 600, color: "#55534d" }}>What separates them</span>
-        {summary && <span style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.4 }}>{summary}</span>}
-        <span style={{ fontSize: 14, color: "#46443f" }}>
-          {differing} of {rows.length} shared check{rows.length === 1 ? "" : "s"} differ.
-          {bothFail.length > 0 ? ` All are weak on ${bothFail.slice(0, 2).map((n) => displayName(n).toLowerCase()).join(" and ")}${bothFail.length > 2 ? ` and ${bothFail.length - 2} more` : ""}.` : ""}
-        </span>
-      </Card>
-
-      {rows.length === 0 ? (
-        <EmptyState size="large" emoji="⚖️" title="No shared criteria" description="These assets weren’t scored on any of the same checks." />
-      ) : (
-        <div style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", color: "var(--ws-ink)", minWidth: 520 }}>
-            <thead>
-              <tr>
-                <th scope="col" style={{ textAlign: "left", padding: "14px 18px", fontWeight: 500 }}>
-                  <span className={s.mono} style={{ fontSize: 10, color: "var(--ws-ink-45)" }}>
-                    Shared criterion
-                  </span>
-                </th>
-                {details.map((d) => (
-                  <th key={d.asset.id} scope="col" style={{ textAlign: "left", padding: "14px 18px", fontWeight: 500 }}>
-                    <span title={d.asset.filename} style={{ fontSize: 13, fontWeight: 600, color: "var(--ws-ink)" }}>
-                      {readableTitle(d.asset.filename)}
-                    </span>
-                  </th>
-                ))}
-                <th scope="col" style={{ padding: "14px 18px" }}>
-                  <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden" }}>Differs</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.name} style={{ borderTop: "1px solid var(--ws-hairline)", background: r.differs ? "var(--ws-surface-header)" : undefined }}>
-                  <td style={{ padding: "14px 18px" }}>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                      <span style={{ fontSize: 14, fontWeight: 600 }}>{displayName(r.name)}</span>
-                    </div>
-                  </td>
-                  {r.cells.map((c, i) => (
-                    <td key={i} style={{ padding: "14px 18px" }} title={c.evidence}>
-                      <StatusBadge tone={c.verdict === "pass" ? "good" : c.verdict === "partial" ? "amber" : "bad"}>
-                        {c.verdict === "pass" ? "Strong" : c.verdict === "partial" ? "Opportunity" : "Weak"}
-                      </StatusBadge>
-                    </td>
-                  ))}
-                  <td style={{ padding: "14px 18px", textAlign: "right" }}>{r.differs && <Chip variant="accent">Differs</Chip>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {cmp.compatible && (
+        <>
+          <Card paper ring style={{ padding: 22 }}>
+            <span style={{ fontSize: 13, fontWeight: 600, color: "#55534d" }}>{revision ? "What changed" : "What separates them"}</span>
+            <span style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.4 }}>{summary}</span>
+            <span style={{ fontSize: 14, color: "#46443f" }}>
+              {revision
+                ? `${cmp.resolved.length} issue${cmp.resolved.length === 1 ? "" : "s"} resolved, ${cmp.remaining.length} remaining, ${cmp.introduced.length} newly introduced.`
+                : `${cmp.differences.length} check${cmp.differences.length === 1 ? "" : "s"} differ; ${cmp.sharedStrengths.length} are strong in both and ${cmp.sharedWeaknesses.length} are weak or an opportunity in both.`}
+            </span>
+          </Card>
+          <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))" }}>
+            {revision ? (
+              <>
+                <GapList title="Resolved" tone="good" items={cmp.resolved} empty="Nothing the original struggled with is now fixed." />
+                <GapList title="Remaining" tone="amber" items={cmp.remaining} empty="Nothing carried over." />
+                <GapList title="Newly introduced" tone="bad" items={cmp.introduced} empty="No new problems." />
+                <GapList title="Strong in both" tone="neutral" items={cmp.sharedStrengths} empty="No shared strengths yet." />
+              </>
+            ) : (
+              <>
+                <GapList title="Differences" tone="amber" items={cmp.differences} empty="No check differs." />
+                <GapList title="Shared strengths" tone="good" items={cmp.sharedStrengths} empty="No shared strengths." />
+                <GapList title="Shared weaknesses" tone="bad" items={cmp.sharedWeaknesses} empty="No shared weaknesses." />
+              </>
+            )}
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.5 }}>
+            {cmp.caveats.map((c) => (
+              <span key={c}>{c}</span>
+            ))}
+          </div>
+        </>
       )}
     </AppMain>
   );

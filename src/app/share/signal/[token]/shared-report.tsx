@@ -21,6 +21,11 @@ export type SharedBrand = {
   agencyName: string;
   logoUrl: string | null;
   clientName: string | null;
+  // "[Client] — Creative report": the page heading, same as the tab title.
+  heading: string;
+  // The creative's own name, never presented as the report title.
+  subtitle: string | null;
+  preparedBy: string | null;
   accent: string;
   footer: string;
   contact: string | null;
@@ -84,7 +89,8 @@ export function SharedReport({
   const placements = placementReadiness(
     [{ platform: asset.platforms[0], score: asset.score, criteria }, ...platformScores.map((p) => ({ platform: p.platform, score: p.score, criteria: p.criteria }))],
     asset.format,
-    durationSeconds
+    durationSeconds,
+    assessments
   );
 
   return (
@@ -95,21 +101,22 @@ export function SharedReport({
           <header style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
             {brand.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
-              <img src={brand.logoUrl} alt={brand.agencyName} style={{ maxHeight: 40, maxWidth: 240, objectFit: "contain" }} />
+              <img src={brand.logoUrl} alt={brand.agencyName || brand.clientName || "Logo"} style={{ maxHeight: 40, maxWidth: 240, objectFit: "contain" }} />
             ) : (
               <span className={s.disp} style={{ fontSize: 24, letterSpacing: "-0.02em", textTransform: "none" }}>
                 {brand.agencyName}
               </span>
             )}
             <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
-              {brand.clientName ? `Prepared for ${brand.clientName}` : "Creative best-practice report"} · {asset.postedAt}
+              {[brand.clientName ? `Prepared for ${brand.clientName}` : null, brand.preparedBy ? `Prepared by ${brand.preparedBy}` : null, asset.postedAt].filter(Boolean).join(" · ")}
             </Mono>
           </header>
 
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-            <span className={s.disp} style={{ fontSize: 28, letterSpacing: "-0.02em", textTransform: "none" }}>
-              {asset.filename}
-            </span>
+            <h1 className={s.disp} style={{ margin: 0, fontSize: 28, letterSpacing: "-0.02em", textTransform: "none" }}>
+              {brand.heading}
+            </h1>
+            {brand.subtitle && <span style={{ fontSize: 15, color: "var(--ws-ink-60)" }}>{brand.subtitle}</span>}
             <Chip variant="outline">{formatChip(asset)}</Chip>
             {asset.campaign && <Chip variant="soft">{asset.campaign}</Chip>}
             <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>{asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")}</span>
@@ -133,6 +140,7 @@ export function SharedReport({
               <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
                 Frames analysed
               </Mono>
+              <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>Sampled frames from the creative, not the full video. The original video isn’t kept, so what happens between frames isn’t shown.</span>
               <div style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 4 }}>
                 {frames.map((frame) => {
                   const flagged = (findings as VideoFinding[]).some((f) => f.failure && Math.abs(f.t - frame.t) <= 1);
@@ -152,7 +160,7 @@ export function SharedReport({
 
           {!isVideo && assetUrl && (
             // eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL
-            <img src={assetUrl} alt={asset.filename} style={{ maxHeight: 520, maxWidth: "100%", width: "auto", borderRadius: "var(--ws-radius)", alignSelf: "flex-start" }} />
+            <img src={assetUrl} alt={brand.subtitle ?? "Creative"} style={{ maxHeight: 520, maxWidth: "100%", width: "auto", borderRadius: "var(--ws-radius)", alignSelf: "flex-start" }} />
           )}
 
           {isVideo && beats.length > 0 && <BeatTimeline beats={beats} momentum={momentum} duration={duration} t={t} onSeek={setT} />}

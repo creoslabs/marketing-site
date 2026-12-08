@@ -11,7 +11,7 @@ import { getOrgEntitlements } from "@/lib/signal/entitlements-server";
 import { WsUIProvider } from "@/components/ws-ui-provider";
 import type { SidebarUsage } from "@/components/app/AppSidebar";
 import { SIDEBAR_COOKIE } from "@/components/app/sidebar-pref";
-import { getAllowance } from "@/lib/signal/usage";
+import { getAllowance, getWorkspaceAllowance } from "@/lib/signal/usage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PLAN_LABEL } from "@/app/signal/report-branding";
 
@@ -51,11 +51,13 @@ export default async function SignalLayout({ children }: { children: React.React
     : null;
 
   // The portfolio overview is for owners and admins of an account that includes it.
-  const showOverview = org && can.manageTeam(org.role) ? (await getOrgEntitlements(org.org.id)).entitlements.portfolioIntelligence : false;
+  const loadedEntitlements = org ? await getOrgEntitlements(org.org.id) : null;
+  const showOverview = org && loadedEntitlements && can.manageTeam(org.role) ? loadedEntitlements.entitlements.portfolioIntelligence : false;
 
   // This month's analyses, from the same backend allowance as the billing page: shared by every workspace in the organisation.
   // A read failure hides the block rather than showing a made-up number.
-  const allowance = org ? await getAllowance(createAdminClient(), org.org.id).catch(() => null) : null;
+  const adminDb = createAdminClient();
+  const [allowance, wsAllowance] = org ? await Promise.all([getAllowance(adminDb, org.org.id, new Date(), loadedEntitlements ?? undefined).catch(() => null), getWorkspaceAllowance(adminDb, org.org.id, loadedEntitlements ?? undefined).catch(() => null)]) : [null, null];
   const usage: SidebarUsage | null = allowance
     ? { planLabel: PLAN_LABEL[allowance.plan], used: allowance.used, limit: allowance.unlimited ? null : allowance.limit, remaining: allowance.unlimited ? null : allowance.remaining, resetsOn: allowance.resetsOn, state: allowance.state }
     : null;
@@ -64,7 +66,7 @@ export default async function SignalLayout({ children }: { children: React.React
   return (
     <div className="ws">
       <WsUIProvider>
-        <SignalChrome name={name} email={email} initials={initials} scope={scopeData} showOutlier={outlierVisible(email)} showOverview={showOverview} usage={usage} initialCollapsed={initialCollapsed} canAnalyse={org ? can.upload(org.role) : true} newAnalysisHref="/signal/analyze">
+        <SignalChrome name={name} email={email} initials={initials} scope={scopeData} showOutlier={outlierVisible(email)} showOverview={showOverview} usage={usage} initialCollapsed={initialCollapsed} canAnalyse={org ? can.upload(org.role) : true} newAnalysisHref="/signal/analyze" limits={wsAllowance ? { used: wsAllowance.used, limit: wsAllowance.limit, canAdd: wsAllowance.canAdd } : null}>
           {children}
         </SignalChrome>
       </WsUIProvider>

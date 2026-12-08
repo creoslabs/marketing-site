@@ -17,7 +17,7 @@ import {
   hookMotionCriterion,
   safeZoneCriterion,
 } from "./criteria";
-import { judgeVideoCriteria, judgeStaticCriteria, aggregateSafeZone, AI_VERSION, type JudgedStatic, type JudgedVideo, type TopFixResult } from "./claude";
+import { judgeVideoCriteria, judgeStaticCriteria, aggregateSafeZone, AI_VERSION, PROMPT_VERSION, type JudgedStatic, type JudgedVideo, type TopFixResult } from "./claude";
 import { assess, fitCriteria, METHODOLOGY_VERSION, type Assessment, type Objective, type UnverifiedCheck } from "@/app/signal/methodology";
 import { HOOK_WINDOW_SECONDS } from "@/app/signal/data";
 import type { Beat, Criterion, FixPlan, MomentumPoint, Platform, StaticFinding, VideoFinding } from "@/app/signal/data";
@@ -108,6 +108,13 @@ export type JudgementCache = {
   set: (contentHash: string, judged: JudgedVideo | JudgedStatic) => Promise<void>;
 };
 
+// A saved judgement is reused only if it carries everything a current analysis records. One saved before the creative
+// context and classification existed would otherwise be "re-used" and the new analysis would come out with neither,
+// silently, for any file seen before. A judgement that tried and found nothing stores null, which still counts.
+export function isUsableJudgement(c: unknown): c is { criteria: unknown[] } {
+  return !!c && typeof c === "object" && Array.isArray((c as { criteria?: unknown }).criteria) && "creativeContext" in c && "classification" in c && (c as { promptVersion?: string }).promptVersion === PROMPT_VERSION;
+}
+
 export type PipelineOptions = { objective?: Objective; cache?: JudgementCache };
 
 export async function hashFile(filePath: string): Promise<string> {
@@ -164,11 +171,11 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
 
   const cached = (await options.cache?.get(contentHash).catch(() => null)) as JudgedVideo | null;
   const judged: JudgedVideo =
-    cached && Array.isArray(cached.criteria) && "safeZoneFrames" in cached
+    isUsableJudgement(cached) && "safeZoneFrames" in cached
       ? cached
       : await judgeVideoCriteria({ frames, durationSeconds: metadata.durationSeconds, audio: measuredAudio, dimensions: { width: metadata.width, height: metadata.height } });
   const fromCache = judged === cached;
-  if (!fromCache) await options.cache?.set(contentHash, judged).catch(() => {});
+  if (!fromCache) await options.cache?.set(contentHash, { ...judged, promptVersion: PROMPT_VERSION } as typeof judged).catch(() => {});
 
   // Check the measurement against everything else known about the sound before it is used.
   // A visible speaker in the model's description is never proof of audible speech, so it
@@ -274,9 +281,9 @@ export async function runStaticPipeline(filePath: string, platforms: Platform[],
   const [metadata, imageDataUrl, contentHash] = await Promise.all([probeImage(filePath), imageToDataUrl(filePath), hashFile(filePath)]);
 
   const cached = (await options.cache?.get(contentHash).catch(() => null)) as JudgedStatic | null;
-  const judged: JudgedStatic = cached && Array.isArray(cached.criteria) && "safeZoneMeasurement" in cached ? cached : await judgeStaticCriteria({ imageDataUrl, dimensions: { width: metadata.width, height: metadata.height } });
+  const judged: JudgedStatic = isUsableJudgement(cached) && "safeZoneMeasurement" in cached ? cached : await judgeStaticCriteria({ imageDataUrl, dimensions: { width: metadata.width, height: metadata.height } });
   const fromCache = judged === cached;
-  if (!fromCache) await options.cache?.set(contentHash, judged).catch(() => {});
+  if (!fromCache) await options.cache?.set(contentHash, { ...judged, promptVersion: PROMPT_VERSION } as typeof judged).catch(() => {});
 
   const measured = { width: metadata.width, height: metadata.height };
   const platformResults = platforms.map((platform) => {

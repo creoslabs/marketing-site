@@ -19,6 +19,6 @@ export async function POST(request: Request) {
   if (!data) return NextResponse.json({ error: "You're not in that workspace." }, { status: 403 });
 
   const response = NextResponse.json({ ok: true });
-  setOrgCookie(response, orgId);
+  setOrgCookie(response, orgId, request.headers.get("host"));
   return response;
 }

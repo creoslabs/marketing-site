@@ -1,3 +1,4 @@
+import { isLinkPreview, type LinkPreview } from "@/lib/signal/report-meta";
 // How a report is branded, and who is allowed to use which treatment.
 // Pure, so the export dialog (client) and the PDF route (server) agree.
 //
@@ -43,9 +44,11 @@ export type ReportPrefs = {
   footer: string | null;
   // Optional contact line (an email, a website) shown in the footer.
   contact: string | null;
+  // What a shared link reveals to crawlers and chat apps. Private unless chosen.
+  linkPreview: LinkPreview;
 };
 
-export const DEFAULT_PREFS: ReportPrefs = { mode: "signal", accent: null, footer: null, contact: null };
+export const DEFAULT_PREFS: ReportPrefs = { mode: "signal", accent: null, footer: null, contact: null, linkPreview: "private" };
 export const SIGNAL_ACCENT = "#ffd60a";
 export const MAX_FOOTER = 140;
 export const MAX_CONTACT = 120;
@@ -72,6 +75,7 @@ export function parsePrefs(raw: unknown): ReportPrefs {
     accent: isHexColour(r.accent) ? r.accent.toLowerCase() : null,
     footer: cleanLine(r.footer, MAX_FOOTER),
     contact: cleanLine(r.contact, MAX_CONTACT),
+    linkPreview: isLinkPreview(r.linkPreview) ? r.linkPreview : "private",
   };
 }
 

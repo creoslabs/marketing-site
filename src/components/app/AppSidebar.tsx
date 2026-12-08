@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import styles from "./app.module.css";
@@ -66,7 +66,7 @@ function NavLink({ item, pathname }: { item: SidebarItem; pathname: string }) {
   );
 }
 
-function ProductMenu({ showOutlier }: { showOutlier: boolean }) {
+function ProductMenu({ showOutlier, current, name }: { showOutlier: boolean; current: "workspace" | "signal" | "outlier"; name: string }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<React.CSSProperties>({});
   const ref = useRef<HTMLDivElement>(null);
@@ -74,9 +74,9 @@ function ProductMenu({ showOutlier }: { showOutlier: boolean }) {
   const entries = useProductEntries(showOutlier);
   return (
     <div ref={ref} className={styles.sbProduct}>
-      <button type="button" className={cx(styles.sbProductBtn, styles.sbTip)} data-tip="Signal · switch app" aria-haspopup="menu" aria-expanded={open} aria-label="Signal by Creos Labs. Switch app" onClick={() => { setPos(menuPosition(ref.current)); setOpen((v) => !v); }}>
+      <button type="button" className={cx(styles.sbProductBtn, styles.sbTip)} data-tip={`${name} · switch app`} aria-haspopup="menu" aria-expanded={open} aria-label={`${name}${current === "workspace" ? "" : " by Creos Labs"}. Switch app`} onClick={() => { setPos(menuPosition(ref.current)); setOpen((v) => !v); }}>
         <BrandMark size={24} />
-        <span className={styles.sbName}>Signal</span>
+        <span className={styles.sbName}>{name}</span>
         <Icon name="chevronDown" size={14} className={styles.sbChevron} style={{ color: "var(--ws-ink-45)", marginLeft: "auto" }} />
       </button>
       {open && (
@@ -85,9 +85,9 @@ function ProductMenu({ showOutlier }: { showOutlier: boolean }) {
             Creos Labs apps
           </p>
           {entries.map((e) => (
-            <Link key={e.key} href={e.href} role="menuitem" onClick={() => setOpen(false)} className={cx(styles.menuItem, e.key !== "signal" && styles.menuItemMuted)}>
+            <Link key={e.key} href={e.href} role="menuitem" onClick={() => setOpen(false)} className={cx(styles.menuItem, e.key !== current && styles.menuItemMuted)} aria-current={e.key === current ? "true" : undefined}>
               {e.label}
-              {e.key === "signal" && <span style={{ color: "var(--ws-accent)" }}>•</span>}
+              {e.key === current && <span style={{ color: "var(--ws-accent)" }}>•</span>}
             </Link>
           ))}
         </div>
@@ -128,6 +128,9 @@ export function AppShell({
   initialCollapsed,
   newAnalysisHref,
   canAnalyse,
+  scopeKey,
+  product = { key: "signal", name: "Signal", helpSubject: "Signal support" },
+  footItem = { href: "/signal/team", label: "Organisation settings", icon: "sliders" },
   children,
 }: {
   groups: SidebarGroup[];
@@ -140,13 +143,18 @@ export function AppShell({
   newAnalysisHref: string;
   // Viewers can look but not upload, so they are not offered the button.
   canAnalyse: boolean;
+  // Changes when the workspace or organisation changes, so the page below starts clean and keeps nothing from the previous one.
+  scopeKey: string;
+  // Which app this shell frames. One shell serves Creos Labs, Signal and Outlier, so there is one navigation system to keep consistent.
+  product?: { key: "workspace" | "signal" | "outlier"; name: string; helpSubject: string };
+  // The row above the profile menu, if any.
+  footItem?: SidebarItem | null;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const mobile = useIsMobile();
   const openPalette = useCommandPalette();
-  const accountHref = useProductHref("root", "/workspace/account");
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   // Tied to the pathname it was opened on, so navigating closes the drawer without an effect.
   const [openAt, setOpenAt] = useState<string | null>(null);
@@ -207,7 +215,7 @@ export function AppShell({
         ref={asideRef}
         className={styles.sidebar}
         data-open={drawerOpen}
-        aria-label="Signal"
+        aria-label={product.name}
         {...(dialog ? { role: "dialog", "aria-modal": true } : {})}
         onMouseOver={showTip}
         onClick={() => setTip(null)}
@@ -217,7 +225,7 @@ export function AppShell({
       >
         <div className={styles.sbScroll}>
           <div className={styles.sbTop}>
-            <ProductMenu showOutlier={showOutlier} />
+            <ProductMenu showOutlier={showOutlier} current={product.key} name={product.name} />
             <button type="button" className={cx(styles.sbCollapseBtn, styles.sbTip)} data-tip={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-pressed={collapsed} onClick={toggle}>
               <Icon name="panel" size={18} />
             </button>
@@ -226,13 +234,13 @@ export function AppShell({
           <div className={styles.sbScope}>{scope}</div>
 
           {canAnalyse && (
-            <Link href={newAnalysisHref} className={cx(styles.btn, styles.btnPrimary, styles.sbNew, styles.sbTip)} data-tip="New analysis">
+            <Link href={newAnalysisHref} className={cx(styles.btn, styles.btnPrimary, styles.btnSm, styles.sbNew, styles.sbTip)} data-tip="New analysis" aria-current={pathname.startsWith("/signal/analyze") ? "page" : undefined}>
               <Icon name="plus" size={16} />
               <span className={styles.sbNewText}>New analysis</span>
             </Link>
           )}
 
-          <nav ref={navRef} aria-label="Signal" onKeyDown={onNavKey} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <nav ref={navRef} aria-label={product.name} onKeyDown={onNavKey} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {groups.map((g, i) => (
               <div key={g.label ?? i} className={styles.sbGroup}>
                 {g.label && <span className={styles.sbGroupLabel}>{g.label}</span>}
@@ -246,15 +254,8 @@ export function AppShell({
 
         <div className={styles.sbFoot}>
           {usage && <UsageBlock usage={usage} />}
-          <FootLinks />
-          <Link href={accountHref} className={cx(styles.sbItem, styles.sbTip)} data-tip={`${user.name} · profile`} aria-label={`Profile: ${user.name}`}>
-            <Avatar initials={user.initials.slice(0, 1)} size={22} paper />
-            <span className={styles.sbLabel}>{user.name}</span>
-          </Link>
-          <button type="button" className={cx(styles.sbItem, styles.sbTip)} data-tip="Sign out" onClick={signOut}>
-            <Icon name="logout" size={18} />
-            <span className={styles.sbLabel}>Sign out</span>
-          </button>
+          {footItem && <NavLink item={footItem} pathname={pathname} />}
+          <ProfileMenu user={user} onSignOut={signOut} helpSubject={product.helpSubject} />
         </div>
       </aside>
 
@@ -286,30 +287,42 @@ export function AppShell({
             </Link>
           )}
         </div>
-        {children}
+        <Fragment key={scopeKey}>{children}</Fragment>
       </div>
     </div>
   );
 }
 
-// Organisation settings, subscription and usage, and help: the links that sit at the bottom.
-function FootLinks() {
-  const billingHref = useProductHref("root", "/workspace/billing");
-  const pathname = usePathname();
-  const items: SidebarItem[] = [{ href: "/signal/team", label: "Organisation settings", icon: "sliders" }];
+// The person's own menu: account, help and sign out live here rather than as three rows of their own.
+function ProfileMenu({ user, onSignOut, helpSubject }: { user: { name: string; email: string; initials: string }; onSignOut: () => void; helpSubject: string }) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<React.CSSProperties>({});
+  const ref = useRef<HTMLDivElement>(null);
+  useOutside(ref, () => setOpen(false), open);
+  const accountHref = useProductHref("root", "/workspace/account");
   return (
-    <>
-      {items.map((item) => (
-        <NavLink key={item.href} item={item} pathname={pathname} />
-      ))}
-      <Link href={billingHref} className={cx(styles.sbItem, styles.sbTip)} data-tip="Subscription and usage">
-        <Icon name="card" size={18} />
-        <span className={styles.sbLabel}>Subscription and usage</span>
-      </Link>
-      <a href="mailto:hello@creos-labs.com?subject=Signal%20support" className={cx(styles.sbItem, styles.sbTip)} data-tip="Help and support">
-        <Icon name="help" size={18} />
-        <span className={styles.sbLabel}>Help and support</span>
-      </a>
-    </>
+    <div ref={ref} style={{ position: "relative" }}>
+      <button type="button" className={cx(styles.sbItem, styles.sbTip)} data-tip={user.name} aria-haspopup="menu" aria-expanded={open} aria-label={`${user.name}. Open your menu`} onClick={() => { setPos(menuPosition(ref.current, "up")); setOpen((v) => !v); }}>
+        <Avatar initials={user.initials.slice(0, 1)} size={22} paper />
+        <span className={styles.sbLabel}>{user.name}</span>
+        <Icon name="chevronDown" size={13} className={styles.sbChevron} style={{ marginLeft: "auto", color: "var(--ws-ink-45)", transform: "rotate(180deg)" }} />
+      </button>
+      {open && (
+        <div className={styles.sbMenu} style={pos} role="menu" aria-label="Your menu">
+          <p className={styles.menuEmail}>{user.email}</p>
+          <div className={styles.menuRule} />
+          <Link role="menuitem" href={accountHref} className={styles.menuItem} onClick={() => setOpen(false)}>
+            Your account
+          </Link>
+          <a role="menuitem" href={`mailto:hello@creos-labs.com?subject=${encodeURIComponent(helpSubject)}`} className={styles.menuItem} onClick={() => setOpen(false)}>
+            Help and support
+          </a>
+          <div className={styles.menuRule} />
+          <button type="button" role="menuitem" className={styles.menuItem} onClick={onSignOut}>
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

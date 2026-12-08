@@ -1,3 +1,4 @@
+import { getCookieDomain } from "@/lib/supabase/cookie-domain";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -152,12 +153,14 @@ export async function signedLogoUrl(logoPath: string | null, expiresInSeconds = 
 // Remembers which workspace the person is working in. HttpOnly: the browser
 // never needs to read it, and the server re-checks membership on every request,
 // so a hand-edited cookie can't reach a workspace the person isn't in.
-export function setOrgCookie(response: NextResponse, orgId: string) {
+export function setOrgCookie(response: NextResponse, orgId: string, host?: string | null) {
   response.cookies.set(ORG_COOKIE, orgId, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
+    // On the production domain the choice is shared with Signal and Outlier, which live on subdomains; elsewhere it stays host-only.
+    domain: getCookieDomain(host),
     maxAge: 60 * 60 * 24 * 365,
   });
 }

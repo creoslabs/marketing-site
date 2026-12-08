@@ -1560,9 +1560,23 @@ textarea.input {
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 14px 10px 10px;
+  gap: 12px;
+  padding: 12px 10px 8px;
   scrollbar-width: thin;
+  scrollbar-color: var(--ws-hairline-strong) transparent;
+}
+
+.sbScroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sbScroll::-webkit-scrollbar-thumb {
+  background: var(--ws-hairline-strong);
+  border-radius: 3px;
+}
+
+.sbScroll::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .sbTop {
@@ -1633,25 +1647,26 @@ textarea.input {
 }
 
 .sbGroupLabel {
-  padding: 0 10px 6px;
-  font-size: 12px;
+  padding: 0 10px 4px;
+  font-size: 11px;
   color: var(--ws-ink-45);
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .sbItem {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 38px;
+  gap: 11px;
+  height: 34px;
   padding: 0 10px;
   border: none;
   border-radius: var(--ws-radius-sm);
   background: transparent;
   color: var(--ws-ink-60);
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -1681,8 +1696,8 @@ textarea.input {
   content: "";
   position: absolute;
   left: -10px;
-  top: 9px;
-  bottom: 9px;
+  top: 7px;
+  bottom: 7px;
   width: 3px;
   border-radius: 0 3px 3px 0;
   background: var(--ws-accent);
@@ -1698,7 +1713,7 @@ textarea.input {
   align-items: center;
   gap: 10px;
   width: 100%;
-  height: 44px;
+  height: 46px;
   padding: 0 8px;
   border: none;
   border-radius: var(--ws-radius-sm);
@@ -1725,11 +1740,14 @@ textarea.input {
 .sbSelectKicker {
   font-size: 11px;
   color: var(--ws-ink-45);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sbSelectValue {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1745,15 +1763,15 @@ textarea.input {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px;
+  gap: 1px;
+  padding: 8px 10px 10px;
   border-top: 1px solid var(--ws-hairline);
 }
 
 .sbUsage {
   display: block;
-  padding: 10px;
-  margin-bottom: 6px;
+  padding: 8px 10px;
+  margin-bottom: 4px;
   border-radius: var(--ws-radius-sm);
   background: var(--ws-surface);
   color: var(--ws-ink);
@@ -1994,5 +2012,25 @@ textarea.input {
 @media (prefers-reduced-motion: reduce) {
   .sidebar {
     transition: none;
+  }
+}
+
+/* ---------- overview metric tiles: always balanced ---------- */
+
+.dashTiles {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 1000px) {
+  .dashTiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .dashTiles {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

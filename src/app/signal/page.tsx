@@ -4,7 +4,7 @@ import { LEGACY_METHODOLOGY_VERSION, METHODOLOGY_VERSION, MIN_PEERS_FOR_COMPARIS
 import { getLibrary, getClients, getCriterionCoverage, getFailureThemes, medianOf } from "./live-data";
 import { filterByClient, type Asset } from "./data";
 import { LibraryGrid, type LibraryRow } from "./library-grid";
-import { displayName, readableTitle } from "./presentation";
+import { assetTitle, displayName } from "./presentation";
 import { IntegrationPrompt } from "@/components/integrations/integration-prompt";
 import { AppMain, Button, Card, PageHeader } from "@/components/app/ui";
 import { Icon } from "@/components/app/icons";
@@ -14,6 +14,7 @@ import { atLeast, can } from "@/lib/signal/roles";
 import { isReviewStatus, reviewCan, type ReviewStatus } from "@/lib/signal/review";
 import { checklistItems, getOnboarding, redirectToWelcomeIfNew } from "@/lib/signal/onboarding";
 import { SetupChecklist } from "./setup-checklist";
+import { weaknessSentence } from "@/lib/signal/dashboard";
 
 export const metadata: Metadata = {
   title: "Creative library — Signal",
@@ -25,9 +26,10 @@ export const metadata: Metadata = {
 const NOT_A_WEAKNESS = new Set(["Aspect ratio", "Resolution"]);
 
 export default async function LibraryPage(props: PageProps<"/signal">) {
-  const { client: clientParam, issue: issueParam, readiness: readinessParam, review: reviewParam } = await props.searchParams;
+  const { client: clientParam, issue: issueParam, readiness: readinessParam, review: reviewParam, classified: classifiedParam } = await props.searchParams;
   // A dashboard tile links here already filtered.
   const initial = {
+    unclassified: classifiedParam === "no",
     readiness: readinessParam === "ready" || readinessParam === "minor" || readinessParam === "revise" ? readinessParam : undefined,
     review: reviewParam === "open" || (typeof reviewParam === "string" && isReviewStatus(reviewParam)) ? (reviewParam as ReviewStatus | "open") : undefined,
   } as const;
@@ -36,7 +38,7 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
   const issue = typeof issueParam === "string" && issueParam.length < 80 ? issueParam : null;
 
   // Independent reads, fetched together.
-  const [live, clients, org, themes] = await Promise.all([getLibrary(), getClients(), getActiveOrg(), getFailureThemes(filter.clientId)]);
+  const [live, clients, org, themes] = await Promise.all([getLibrary(filter.clientId ?? "all"), getClients(), getActiveOrg(), getFailureThemes(filter.clientId)]);
   const allAssets = live.assets;
   const canUpload = org ? can.upload(org.role) : true;
   const canExport = org ? can.share(org.role) : true;
@@ -59,7 +61,7 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
     const parent = asset.revisionOf ? byId.get(asset.revisionOf) : undefined;
     return {
       asset,
-      revisionOf: parent ? { id: parent.id, title: readableTitle(parent.filename), scoreDelta: Math.round(asset.score) - Math.round(parent.score) } : null,
+      revisionOf: parent ? { id: parent.id, title: assetTitle(parent), scoreDelta: Math.round(asset.score) - Math.round(parent.score) } : null,
       revisionCount: childCount.get(asset.id) ?? 0,
     };
   });
@@ -151,7 +153,7 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
         <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", padding: "14px 18px", borderRadius: "var(--ws-radius)", border: "1px solid var(--ws-hairline)", background: "var(--ws-surface)" }}>
           <Icon name="alert" size={18} style={{ color: "var(--ws-amber)" }} />
           <span style={{ flex: "1 1 320px", fontSize: 14, lineHeight: 1.5 }}>
-            <b>{displayName(topTheme.name)}</b> is weak in {coverage.weakIds.length} of {coverage.applicable} creatives it was assessed on. It is the most common weakness
+            <b>{displayName(topTheme.name)}</b>: {weaknessSentence(displayName(topTheme.name), coverage.weakIds.length, coverage.applicable).replace(`${displayName(topTheme.name)}: `, "")} It is the most common weakness
             {selectedClient ? ` for ${selectedClient.name}` : ""}.
           </span>
           <Link href={`/signal?issue=${encodeURIComponent(topTheme.name)}`} style={{ fontSize: 14, fontWeight: 600 }}>

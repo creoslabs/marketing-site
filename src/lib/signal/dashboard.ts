@@ -95,6 +95,17 @@ export function monthlyAverages(all: Asset[]): { month: string; average: number;
   return out.length >= 3 ? out : null;
 }
 
+// Average readiness by format, each over the newest scoring method with enough analyses. Videos and statics are scored on different
+// checks, so they are never averaged together.
+export function averagesByFormat(all: Asset[]): { format: "video" | "static"; average: number; n: number; method: string }[] {
+  const live = uniqueCreatives(all.filter((a) => !a.archivedAt));
+  return (["video", "static"] as const).flatMap((format) => {
+    const c = currentCohort(live.filter((a) => a.format === format));
+    const avg = mean(c.assets.map((a) => a.score));
+    return avg === null ? [] : [{ format, average: Math.round(avg), n: c.assets.length, method: c.method }];
+  });
+}
+
 export const BUCKETS = [
   { key: "revise", label: "Under 50", lo: 0, hi: 49 },
   { key: "revise2", label: "50 to 69", lo: 50, hi: 69 },
@@ -119,6 +130,12 @@ export function revisionImprovement(all: Asset[]): { pairs: number; meanDelta: n
   }
   if (deltas.length === 0) return null;
   return { pairs: deltas.length, meanDelta: Math.round(mean(deltas)! * 10) / 10, improved: deltas.filter((d) => d > 0).length };
+}
+
+// A plain sentence for a recurring weakness. The criterion's name is used as a label, never as the subject of a verb, so it reads correctly
+// whether the name is singular or plural ("Placement safe zones", "Editing pace").
+export function weaknessSentence(label: string, weak: number, applicable: number): string {
+  return weak >= applicable ? `${label}: weak in all ${applicable} creatives assessed on it.` : `${label}: weak in ${weak} of the ${applicable} creatives assessed on it.`;
 }
 
 export type Insight = {
@@ -149,7 +166,7 @@ export function insights(args: {
 
   const top = args.weaknesses.filter((w) => w.applicable >= MIN_FOR_PATTERN).sort((a, b) => b.weak / b.applicable - a.weak / a.applicable)[0];
   if (top && top.weak / top.applicable >= 0.4 && top.weak >= 2) {
-    out.push({ id: "weakness", tone: "attention", text: `${top.label} is weak in ${top.weak} of the ${top.applicable} creatives it was assessed on.`, basis: top.applicable, href: `/signal?issue=${encodeURIComponent(top.name)}` });
+    out.push({ id: "weakness", tone: "attention", text: weaknessSentence(top.label, top.weak, top.applicable), basis: top.applicable, href: `/signal?issue=${encodeURIComponent(top.name)}` });
   } else if (args.weaknesses.length === 0 || args.weaknesses.every((w) => w.applicable < MIN_FOR_PATTERN)) {
     withheld.push(`Recurring weaknesses appear once at least ${MIN_FOR_PATTERN} creatives have been assessed on the same criterion.`);
   }

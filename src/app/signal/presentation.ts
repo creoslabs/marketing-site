@@ -14,6 +14,8 @@ import {
 } from "./methodology";
 import { formatClock, ratioLabel } from "./format";
 import { displayName } from "./labels";
+import { checkInstruction, splitInstruction } from "@/lib/signal/instructions";
+import { DELIBERATE_PACE, HUMAN_LED, type CreativeContext } from "@/lib/signal/applicability";
 import { PROVENANCE_LABEL, type Provenance } from "./methodology";
 
 // ---------------------------------------------------------------------
@@ -42,6 +44,11 @@ export const STRAT_WORD: Record<StrategicStatus, string> = { strong: "Strong", o
 
 // A clean title from an upload name: no extension, separators turned into
 // spaces. The raw filename stays available as metadata.
+// The name to show for a creative: what the team called it, otherwise a readable form of the file name. The file name itself is never changed.
+export function assetTitle(a: { filename: string; displayName?: string | null }): string {
+  return a.displayName?.trim() || readableTitle(a.filename);
+}
+
 export function readableTitle(filename: string): string {
   const base = filename.replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[_]+/g, " ").replace(/\s*-\s*/g, " – ").replace(/\s+/g, " ").trim();
   return base || filename;
@@ -76,6 +83,23 @@ export function technicalSummary(a: Assessment): { met: number; failed: number; 
   else if (failed === 0 && met === 0) text = "Unable to verify";
   else text = [met > 0 ? `${met} met` : null, failed > 0 ? `${failed} not met` : null, unverified > 0 ? `${unverified} unable to verify` : null].filter(Boolean).join(" · ");
   return { met, failed, unverified, text };
+}
+
+// How much of the technical side the readiness score stands on, in words. "Verified" is only said of what was verified:
+// no confirmed failure is not the same as confirmed compliance, and a score with no verified technical check is the
+// strategic score alone. Shown beside the score and in the answers, never a green tick.
+export type TechnicalBasis = { state: "verified" | "partial" | "failed" | "unverified" | "none"; note: string | null; line: string };
+export function technicalBasis(a: Assessment): TechnicalBasis {
+  const applicable = a.technical.filter((t) => t.status !== "na");
+  const passed = applicable.filter((t) => t.status === "pass").length;
+  const failed = applicable.filter((t) => t.status === "fail").length;
+  const unverified = applicable.filter((t) => t.status === "unverified").length;
+  const n = (k: number) => `${k} technical requirement${k === 1 ? "" : "s"}`;
+  if (applicable.length === 0) return { state: "none", note: null, line: "No technical requirements apply to this creative." };
+  if (failed > 0) return { state: "failed", note: null, line: `${n(failed)} confirmed not met.` };
+  if (passed === 0) return { state: "unverified", note: "No technical requirement could be verified, so technical compliance has not been established. This readiness score rests on the strategic criteria alone.", line: "Technical compliance has not been established: no requirement could be verified." };
+  if (unverified > 0) return { state: "partial", note: null, line: `${n(passed)} verified as met; ${unverified} could not be verified, so full compliance is not established.` };
+  return { state: "verified", note: null, line: `All ${n(passed)} verified as met.` };
 }
 
 // ---------------------------------------------------------------------
@@ -210,9 +234,30 @@ const FIXES: Record<string, RegExp> = {
   "Message clarity at a glance": /\b(message|headline|clear|simplif\w*|copy|offer)\b/i,
 };
 
-export function canAddress(text: string, criterion: string): boolean {
+// Criteria about the first seconds of the ad. An instruction about the closing
+// offer, the end card or the call to action is about the other end of the ad and
+// cannot resolve them, however many of the same words ("offer", "message") it uses.
+const OPENING_CRITERIA = new Set(["Hook window audio onset", "Hook window motion detected", "Hook window face detected", "Hook window text on screen", "Message clarity in hook window"]);
+const OPENING_WORDS = /\b(open(?:ing)?|first (?:\d+|few|couple of|second|frame)|start of|hook|intro(?:duction)?|from the start|within the first|before (?:a viewer|viewers?) can scroll)\b/i;
+const CLOSING_WORDS = /\b(clos(?:e|ing)|end (?:card|frame|screen|slate)|final (?:frame|seconds?|screen|card)|last (?:\d+|few|frame|second)|outro|sign[- ]off|call[- ]to[- ]action|cta|pre-?order|price|end of the (?:ad|video))\b/i;
+// The hook window is a few seconds; anything first placed after this is not the opening.
+const OPENING_END_SECONDS = 3;
+
+// What an instruction is plainly about, for the criteria that can be set aside as not applicable.
+const NA_SUBJECT: Record<string, RegExp> = {
+  "Hook window face detected": /\b(human face|a face|faces?|person|people|presenter|talent|spokes\w+|speaker|on-camera|to camera)\b/i,
+};
+const BROAD = new Set(["Message clarity in hook window", "Message clarity at a glance", "Scroll-stopping composition"]);
+
+export function canAddress(text: string, criterion: string, timestamps?: number[]): boolean {
   const re = FIXES[criterion];
-  return !!re && re.test(text);
+  if (!re || !re.test(text)) return false;
+  if (OPENING_CRITERIA.has(criterion)) {
+    if (CLOSING_WORDS.test(text) && !OPENING_WORDS.test(text)) return false;
+    const at = timestamps && timestamps.length ? timestamps : timestampsIn(text);
+    if (at.length > 0 && at.every((s) => s > OPENING_END_SECONDS) && !OPENING_WORDS.test(text)) return false;
+  }
+  return true;
 }
 
 // The standard task for each kind of gap, used when nothing in the fix plan
@@ -319,12 +364,8 @@ export function coversPhrase(instructions: string[], phrase: string): boolean {
 // The separate things a title promises: "Add captions throughout and move the logo into the
 // first 3 seconds" promises two. Fragments too short to be an instruction are not counted.
 export function titleClauses(title: string): string[] {
-  const parts = title
-    .replace(/[.]+$/, "")
-    .split(/\s*(?:,|;|&|\band\b|\bthen\b)\s*/i)
-    .map((p) => p.trim())
-    .filter((p) => p.split(/\s+/).length >= 3);
-  return parts.length > 0 ? parts : [title.replace(/[.]+$/, "")];
+  // Split only where each part is a complete instruction of its own. A title is never cut at a comma or a bare "and".
+  return splitInstruction(title);
 }
 
 const sentence = (t: string) => {
@@ -347,6 +388,41 @@ const firstSentence = (t: string, max = 170) => {
   return (m ? m[1] : t.trim()).slice(0, max);
 };
 
+// Changes that would turn the creative into a different kind of creative. An edit improves what is there; these replace it,
+// so they are offered as concepts to test and never as corrections, and never lower a readiness score.
+const CONCEPT_SHIFTS: { re: RegExp; applies: (c: CreativeContext) => boolean }[] = [
+  // A presenter or a face, for a creative that is not built around people.
+  { re: /\b(?:add|introduce|bring in|include|film|feature|cast|show)\b[^.]*\b(?:presenter|spokes\w+|human|person|people|face|talent|creator|founder|customer)\b/i, applies: (c) => !isHumanLedContext(c) },
+  // UGC or creator styling for a produced creative.
+  { re: /\b(?:ugc|user[- ]generated|creator[- ]style|selfie|handheld)\b/i, applies: (c) => c.archetype !== "ugc" },
+  // Speech for a creative that has none by design.
+  { re: /\b(?:add|record|include|write)\b[^.]*\b(?:dialogue|spoken|talking|speech|narration)\b/i, applies: (c) => c.audioIntent === "silent_visual" || c.audioIntent === "music_led" || ["animation", "motion_graphics", "typography_led"].includes(c.productionStyle ?? "") },
+  // Sales pressure for a brand or luxury film.
+  { re: /\b(?:discount|\d+% off|percent off|limited[- ]time|countdown|urgency)\b/i, applies: (c) => c.archetype === "brand_storytelling" || c.productionStyle === "cinematic" },
+  // A faster edit for a deliberately measured one.
+  { re: /\b(?:faster cuts?|quick(?:er)? cuts?|more cuts|cut more often)\b/i, applies: (c) => (!!c.archetype && DELIBERATE_PACE.includes(c.archetype)) || ["cinematic", "documentary"].includes(c.productionStyle ?? "") },
+];
+const isHumanLedContext = (c: CreativeContext) => (!!c.archetype && HUMAN_LED.includes(c.archetype)) || (c.secondaryArchetypes ?? []).some((a) => HUMAN_LED.includes(a)) || (!c.archetype && c.presentation === "people_led");
+
+export function isConceptShift(text: string, context: CreativeContext | null | undefined): boolean {
+  // With no reading of the creative nothing is assumed about it.
+  if (!context || context.confidence === "low") return false;
+  return CONCEPT_SHIFTS.some((s) => s.re.test(text) && s.applies(context));
+}
+
+// The ideas worth testing as separate versions: the model's own test ideas, plus any edit it proposed that would change the
+// creative's approach. Each is worded as a test. Never part of the revision brief and never counted in a score or an estimate.
+export function testIdeasOf(fixPlan: FixPlan | null | undefined, context: CreativeContext | null | undefined): string[] {
+  const asTest = (s: string) => {
+    const x = s.trim().replace(/[.]+$/, "");
+    return /^test\b/i.test(x) ? `${x}.` : `Test a version that ${x.charAt(0).toLowerCase()}${x.slice(1)}.`;
+  };
+  const fromChanges = (fixPlan?.changes ?? []).map((c) => c.instruction).filter((i) => isConceptShift(i, context)).map(asTest);
+  const own = (fixPlan?.testIdeas ?? []).filter((s) => typeof s === "string" && s.trim().length > 12).map(asTest);
+  const seen = new Set<string>();
+  return [...own, ...fromChanges].filter((s) => { const k = s.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 4);
+}
+
 const LEGIBILITY = ["Text legibility & hold time", "On-screen text legibility"];
 const LEGIBILITY_ACTION = "Set any new text at a legible size and contrast, and keep each line on screen long enough to read.";
 
@@ -361,6 +437,8 @@ export function buildRecommendations(args: {
   assessments?: Assessment[];
   // The campaign objective, when one was chosen. "general" and null both mean it wasn't.
   objective?: string | null;
+  // What the creative was read as. Edits that would change its approach are not revisions.
+  context?: CreativeContext | null;
 }): Recommendation[] {
   const { assessment: a, topFix, fixPlan, frameTimes = [], durationSeconds } = args;
   const nearestFrame = (t: number | undefined) => (t === undefined || frameTimes.length === 0 ? null : frameTimes.reduce((c, f) => (Math.abs(f - t) < Math.abs(c - t) ? f : c)));
@@ -379,7 +457,21 @@ export function buildRecommendations(args: {
   // 1. The model's own words, as actions. Nothing is rewritten, merged away or replaced.
   // The same instruction given twice is one action; its moments are never lost because the first copy keeps its own.
   const seenInstr = new Set<string>();
-  const planActions = (fixPlan?.changes ?? []).filter((c) => { const k = c.instruction.toLowerCase().replace(/\s+/g, " ").trim(); if (seenInstr.has(k)) return false; seenInstr.add(k); return true; }).map((c, i) => ({ index: i, target: c.target, raw: c.instruction, action: mk(`edit-${i}`, c.instruction, "model", timestampsIn(c.target)) }));
+  // An instruction that is not a whole sentence is never shown as a revision step, and neither is one that only
+  // addresses a criterion this creative has set aside as not applicable (it would contradict the assessment).
+  const notApplicable = a.strategic.filter((r) => r.status === "na").map((r) => r.name);
+  const dropped: string[] = [];
+  const usable = (text: string) => {
+    if (!checkInstruction(text).ok) return false;
+    if (isConceptShift(text, args.context)) return false;
+    // Broad criteria match everyday words ("opening", "clear"), so they cannot rescue an instruction that is plainly about a set-aside one.
+    const addresses = Object.keys(FIXES).filter((n) => !BROAD.has(n) && FIXES[n].test(text));
+    const onlyNa = addresses.length > 0 && addresses.every((n) => notApplicable.includes(n));
+    // An instruction whose subject is the set-aside criterion is dropped even when a looser word ("introduce") also matches another one.
+    const aboutNa = notApplicable.some((n) => NA_SUBJECT[n]?.test(text));
+    return !onlyNa && !aboutNa;
+  };
+  const planActions = (fixPlan?.changes ?? []).filter((c) => { if (usable(c.instruction)) return true; dropped.push(c.instruction); return false; }).filter((c) => { const k = c.instruction.toLowerCase().replace(/\s+/g, " ").trim(); if (seenInstr.has(k)) return false; seenInstr.add(k); return true; }).map((c, i) => ({ index: i, target: c.target, raw: c.instruction, action: mk(`edit-${i}`, c.instruction, "model", timestampsIn(c.target)) }));
 
   // 2. Which actions are part of the top fix: the same work as its title and reasoning.
   const titleText = topFix.title ? `${topFix.title} ${firstSentence(topFix.body)}` : "";

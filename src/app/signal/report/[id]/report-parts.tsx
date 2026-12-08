@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { PLATFORM_LABEL, type Asset, type Criterion, type Platform } from "../../data";
 import { dimensionsLabel, formatClock, ratioLabel } from "../../format";
-import { displayName, readableTitle } from "../../presentation";
+import { assetTitle, displayName, readableTitle } from "../../presentation";
+import { RenameButton } from "../../rename-asset";
 import { objectiveLabel } from "../../methodology";
 import { Button, Card, Chip, Mono, Status, Tag, appStyles as s, cx, statusEmoji, type StatusKind } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
@@ -52,6 +53,7 @@ export function ReportHeader({
   clientName,
   canShare,
   share,
+  canRename = false,
 }: {
   asset: Asset;
   pdf: PdfOptions;
@@ -61,8 +63,10 @@ export function ReportHeader({
   // Whether this person can create share links (members and above).
   canShare?: boolean;
   share?: ShareState | null;
+  // Members and above may rename a creative.
+  canRename?: boolean;
 }) {
-  const title = readableTitle(asset.filename);
+  const title = assetTitle(asset);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <nav aria-label="Breadcrumb" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--ws-ink-60)", flexWrap: "wrap" }}>
@@ -85,9 +89,13 @@ export function ReportHeader({
 
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0, flex: "1 1 420px" }}>
-          <h1 title={asset.filename} style={{ margin: 0, fontSize: 28, lineHeight: 1.15, letterSpacing: "-0.02em", fontWeight: 700, overflowWrap: "anywhere" }}>
-            {title}
-          </h1>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 14, flexWrap: "wrap" }}>
+            <h1 title={asset.filename} style={{ margin: 0, fontSize: 28, lineHeight: 1.15, letterSpacing: "-0.02em", fontWeight: 700, overflowWrap: "anywhere" }}>
+              {title}
+            </h1>
+            <RenameButton assetId={asset.id} current={asset.displayName ?? null} filename={asset.filename} canEdit={canRename} />
+          </div>
+          {asset.displayName && <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>File: {asset.filename}</span>}
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
             <Tag>{formatChip(asset)}</Tag>
             <Tag>{objectiveLabel(asset.objective)}</Tag>

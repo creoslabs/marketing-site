@@ -8,7 +8,7 @@ import { getClientScope } from "@/lib/signal/scope";
 import { buildCohorts, revisionResults, weeklyActivity, MIN_FOR_TREND, type InsightAsset } from "@/lib/signal/insights";
 import { MIN_PEERS_FOR_COMPARISON } from "../methodology";
 import { displayName } from "../presentation";
-import { readableTitle } from "../presentation";
+import { assetTitle } from "../presentation";
 import { filterByClient } from "../data";
 import { getFailureThemes, getLibrary, getRecurringPasses } from "../live-data";
 import { UpgradeCard } from "../upgrade-card";
@@ -42,7 +42,7 @@ export default async function InsightsPage(props: PageProps<"/signal/insights">)
   }
 
   const filter = await getClientScope(clientParam);
-  const [live, themes, strengths] = await Promise.all([getLibrary(), getFailureThemes(filter.clientId), getRecurringPasses(filter.clientId)]);
+  const [live, themes, strengths] = await Promise.all([getLibrary("none"), getFailureThemes(filter.clientId), getRecurringPasses(filter.clientId)]);
   const assets = filterByClient(live.assets, filter.clientId);
 
   const insightAssets: InsightAsset[] = assets.map((a) => ({
@@ -59,7 +59,7 @@ export default async function InsightsPage(props: PageProps<"/signal/insights">)
   const revisions = revisionResults(insightAssets);
   const activity = weeklyActivity(insightAssets, 8);
   const peak = Math.max(1, ...activity.map((w) => w.count));
-  const titleOf = new Map(assets.map((a) => [a.id, readableTitle(a.filename)]));
+  const titleOf = new Map(assets.map((a) => [a.id, assetTitle(a)]));
 
   // How many recommendations the team has acted on, from what they marked. The number
   // still open isn't known without rebuilding every brief, so only what was marked is shown.

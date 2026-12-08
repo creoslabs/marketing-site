@@ -10,6 +10,8 @@ import { PLATFORM_LABEL, type Beat, type Format, type Platform } from "../../dat
 import { formatClock } from "../../format";
 import {
   CATEGORIES,
+  CONTEXTUAL_SINCE,
+  versionAtLeast,
   OBJECTIVE_WEIGHTS,
   PROVENANCE_LABEL,
   STRATEGIC_WEIGHT,
@@ -44,36 +46,58 @@ const muted = { fontSize: 13, color: "var(--ws-ink-45)", lineHeight: 1.45 } as c
 
 export type TabId = "overview" | "recommendations" | "assessment" | "timeline" | "methodology" | "review" | "brand";
 
-export function TabBar({ tabs, active, onChange }: { tabs: { id: TabId; label: string }[]; active: TabId; onChange: (id: TabId) => void }) {
+// The report's section tabs. One row, never a vertical scrollbar: the row clips
+// vertically (the active underline is an inset shadow, not a negative margin that
+// used to overflow it by a pixel and conjure a scrollbar), and scrolls sideways
+// only when the tabs genuinely don't fit. Arrow keys, Home and End move between
+// tabs. "Scoring & evidence" sits apart on the right: the methodology, one click
+// from anywhere, without being a destination of its own.
+export function TabBar({ tabs, active, onChange, scoringActive, onOpenScoring }: { tabs: { id: TabId; label: string }[]; active: TabId; onChange: (id: TabId) => void; scoringActive?: boolean; onOpenScoring?: () => void }) {
+  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const i = tabs.findIndex((x) => x.id === active);
+    const go = (n: number) => {
+      e.preventDefault();
+      const next = tabs[(n + tabs.length) % tabs.length];
+      onChange(next.id);
+      requestAnimationFrame(() => document.getElementById(`tab-${next.id}`)?.focus());
+    };
+    if (i < 0) return;
+    if (e.key === "ArrowRight") go(i + 1);
+    else if (e.key === "ArrowLeft") go(i - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(tabs.length - 1);
+  };
   return (
-    <div role="tablist" aria-label="Report sections" style={{ display: "flex", gap: 4, borderBottom: "1px solid var(--ws-hairline)", overflowX: "auto", position: "sticky", top: 56, zIndex: 15, background: "var(--ws-ground)" }}>
-      {tabs.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          role="tab"
-          id={`tab-${t.id}`}
-          aria-selected={active === t.id}
-          aria-controls={`panel-${t.id}`}
-          onClick={() => onChange(t.id)}
-          style={{
-            padding: "12px 16px",
-            border: "none",
-            background: "none",
-            font: "inherit",
-            fontSize: 14,
-            fontWeight: active === t.id ? 700 : 500,
-            color: active === t.id ? "var(--ws-ink)" : "var(--ws-ink-45)",
-            borderBottom: `2px solid ${active === t.id ? "var(--ws-accent)" : "transparent"}`,
-            marginBottom: -1,
-            cursor: "pointer",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {t.label}
-        </button>
-      ))}
-    </div>
+    <>
+      <div id="report-tabs" aria-hidden="true" style={{ height: 0 }} />
+      <div style={{ display: "flex", alignItems: "stretch", borderBottom: "1px solid var(--ws-hairline)", position: "sticky", top: 56, zIndex: 15, background: "var(--ws-ground)" }}>
+        <div role="tablist" aria-label="Report sections" onKeyDown={onKey} style={{ display: "flex", gap: 4, flex: 1, minWidth: 0, overflowX: "auto", overflowY: "hidden", scrollbarWidth: "none" }}>
+          {tabs.map((t) => {
+            const on = active === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                id={`tab-${t.id}`}
+                aria-selected={on}
+                aria-controls={`panel-${t.id}`}
+                tabIndex={on ? 0 : -1}
+                onClick={() => onChange(t.id)}
+                style={{ padding: "12px 16px", border: "none", background: "none", font: "inherit", fontSize: 14, fontWeight: on ? 700 : 500, color: on ? "var(--ws-ink)" : "var(--ws-ink-60)", boxShadow: `inset 0 -2px 0 ${on ? "var(--ws-accent)" : "transparent"}`, cursor: "pointer", whiteSpace: "nowrap", flex: "none" }}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+        {onOpenScoring && (
+          <button type="button" onClick={onOpenScoring} aria-pressed={scoringActive} style={{ flex: "none", padding: "0 4px 0 16px", border: "none", background: "none", font: "inherit", fontSize: 13, fontWeight: scoringActive ? 700 : 500, color: scoringActive ? "var(--ws-ink)" : "var(--ws-ink-60)", textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: scoringActive ? "var(--ws-accent)" : "var(--ws-hairline-strong)", cursor: "pointer", whiteSpace: "nowrap" }}>
+            Scoring &amp; evidence
+          </button>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -702,8 +726,19 @@ export function MethodologyTab({
     </Card>
   );
   const p = (t: React.ReactNode) => <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "var(--ws-ink-60)" }}>{t}</p>;
+  const reread = assessments.filter((a) => a.derivedReadiness !== undefined);
   return (
     <>
+      {reread.length > 0 &&
+        card(
+          "Stored score and today’s reading",
+          p(
+            <>
+              The score shown for each placement is the one stored when this creative was analysed (scoring method v{methodologyVersion}); scores are never silently recalculated.{" "}
+              {reread.map((a) => `${PLATFORM_LABEL[a.platform]}: stored ${a.readiness}, and ${a.derivedReadiness} when the same stored evidence is read with today’s handling (for example a check that could not be verified is no longer counted as a failure)`).join("; ")}. The checks listed on the other tabs use today’s reading. Upload the original file as a revision to score it under the current method.
+            </>
+          )
+        )}
       {card(
         "How readiness is scored",
         <>
@@ -740,6 +775,21 @@ export function MethodologyTab({
           </div>
         </>
       )}
+      {versionAtLeast(methodologyVersion, CONTEXTUAL_SINCE) &&
+        card(
+          "How the creative's context changes the assessment",
+          <>
+            {p("Signal first reads what the creative is and how it is made, then decides which techniques are expected. Only the technique changes: the outcome (capturing attention, a clear message, a next step suited to the objective) is always assessed.")}
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.7, color: "var(--ws-ink-60)" }}>
+              <li>A check that does not apply to this kind of creative is set aside with its reason. It carries no weight and asks for no change.</li>
+              <li>An optional technique (a face, opening motion, platform-native styling) is not required when the creative reaches the same outcome another way. If no opening technique works, every one stays scored.</li>
+              <li>A file with no sound is not asked for opening audio or dialogue captions. How clearly it communicates without sound is still assessed.</li>
+              <li>A deliberate style, such as a measured edit in a testimonial, can be an opportunity but never a weakness on pace alone.</li>
+              <li>Technical requirements never change with the creative: they are checked against published platform sources.</li>
+              <li>An uncertain reading of the creative sets nothing aside. Weights come from fixed, versioned rules, never from the model.</li>
+            </ul>
+          </>
+        )}
       {card(
         "Where each result comes from",
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>

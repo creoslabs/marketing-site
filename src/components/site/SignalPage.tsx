@@ -62,7 +62,7 @@ const JOURNEY: JourneyStage[] = [
   },
   {
     label: "03 · Benchmark",
-    caption: "Placed against everything you’ve analysed in that format.",
+    caption: "Agency plans: placed against the brand’s own history in that format.",
     card: (
       <>
         <div className={styles.scatter} aria-hidden="true">
@@ -79,7 +79,7 @@ const JOURNEY: JourneyStage[] = [
   },
   {
     label: "04 · Fix",
-    caption: "Know which beat to change before you spend a dollar.",
+    caption: "Know what to change, and where, before you spend a dollar.",
     card: (
       <>
         <div className={styles.stageFix}>
@@ -105,11 +105,11 @@ const CRITERIA = [
 ];
 
 const STEPS = [
-  { emoji: "🎯", title: "Score", body: "Every asset checked tier by tier against format-specific criteria." },
+  { emoji: "🎯", title: "Score", body: "Every asset assessed against criteria for its format and the placements you choose." },
   {
     emoji: "📊",
-    title: "Benchmark",
-    body: "Every score placed against every other asset you’ve analysed in that format, so a number means something concrete.",
+    title: "Benchmark (Agency plans)",
+    body: "On Agency plans, every score is placed against the other creative analysed for that brand in the same format and scoring method, so a number means something concrete.",
   },
   { emoji: "🗂️", title: "Review", body: "Upload a whole round of creative at once and see every score land side by side." },
 ];
@@ -135,7 +135,7 @@ export async function SignalPage() {
     },
     {
       q: "What does the score compare against?",
-      a: "Every other asset you’ve analysed in that format — so an 82 tells you where this ad sits in your own work, not an abstract average.",
+      a: "The score rates the creative against best-practice criteria for the placements you choose. On Agency plans it is also set against the other creative analysed for that brand in the same format and scoring method. It is a rating of readiness, not a prediction of results.",
     },
     {
       q: "Does Signal connect to my advertising accounts?",
@@ -171,8 +171,8 @@ export async function SignalPage() {
                 Know <Accent>before</Accent> you spend.
               </h1>
               <p className={styles.pLede}>
-                Upload creative before you publish. Every asset checked beat by beat against format-specific criteria. Every score
-                benchmarked against everything you’ve made.
+                Upload creative before you publish. Every asset is assessed against criteria for its format and placement, with a prioritised
+                revision plan. Agency plans add beat-by-beat analysis and benchmarking against each brand’s own history.
               </p>
               <PillLinks
                 links={[
@@ -227,7 +227,7 @@ export async function SignalPage() {
           <Journey title="One ad, from upload to fix" stages={JOURNEY} />
         </section>
 
-        <IntegrationsLine>Share scorecards to Slack, Notion or Sheets so the team sees the fails before launch.</IntegrationsLine>
+        <IntegrationsLine needs={["slack", "notion", "sheets"]}>Share scorecards to Slack, Notion or Sheets so the team sees the fails before launch.</IntegrationsLine>
 
         <section id="demo" className={cx(styles.sec, styles.secRule)}>
           <div className={styles.wrap}>
@@ -238,8 +238,8 @@ export async function SignalPage() {
                   Your ads have more to say than <Accent>ROAS.</Accent>
                 </h2>
                 <p className={styles.leadD}>
-                  Upload creative before you publish. Signal checks it beat by beat against what tends to hold attention, and benchmarks the
-                  score against everything you’ve made before.
+                  Upload creative before you publish. Signal checks it against what tends to hold attention and tells you what to change. On
+                  Agency plans it also breaks the video down beat by beat and benchmarks the score against the brand’s earlier work.
                 </p>
                 <a href="#access" className={cx(styles.btn, styles.btnPaper, styles.btnMobFull)} style={{ alignSelf: "flex-start" }}>
                   Request access ↗
@@ -327,7 +327,7 @@ export async function SignalPage() {
                 </h2>
               </div>
               <p className={cx(styles.leadL, styles.feedIntro)}>
-                Upload a whole round of creative at once. See which one to run, and which beat is holding the others back.
+                Upload a whole round of creative at once, then compare any two side by side and see what is holding the weaker one back.
               </p>
             </div>
             <ol className={styles.rankList} style={{ listStyle: "none", margin: 0, padding: 0 }}>
