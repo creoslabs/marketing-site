@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import posthog from "posthog-js";
 import { useToast } from "@/components/ws-toast";
 import { usePaletteActions } from "@/components/ws-command-palette";
 import { Button, appStyles as s } from "@/components/app/ui";
@@ -33,6 +34,7 @@ export function FavouriteButton({ postId, initialFavourited }: { postId: string;
       toast(data?.error ?? "Couldn't update favourite.", "error");
       return;
     }
+    posthog.capture("post_favourite_toggled", { favourited: next });
     toast(next ? "Added to Favourites." : "Removed from Favourites.", "success");
   }
 
@@ -104,6 +106,7 @@ export function RepurposeButton({ postId, ready }: { postId: string; ready: bool
     const data = await res.json().catch(() => null);
     setGenerating(false);
     if (res.ok) {
+      posthog.capture("repurpose_script_generated", { batch: false });
       setOpen(false);
       router.push(`/outlier/repurpose/${data.id}`);
     } else {

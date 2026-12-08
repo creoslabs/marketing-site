@@ -1,8 +1,15 @@
 "use client";
 
+import { useEffect } from "react";
+import posthog from "posthog-js";
+
 // Last resort: the root layout itself failed. This replaces the whole document,
 // so it carries its own html/body and inline styles — nothing else is loaded.
 export default function GlobalError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+  useEffect(() => {
+    posthog.captureException(error);
+  }, [error]);
+
   return (
     <html lang="en">
       <body style={{ margin: 0, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#0b0b0a", color: "#f2f0ea", fontFamily: "system-ui, -apple-system, Helvetica, Arial, sans-serif", textAlign: "center", padding: 24 }}>

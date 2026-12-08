@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import posthog from "posthog-js";
 import { usePathname, useRouter } from "next/navigation";
 import styles from "./app.module.css";
 import { Icon, type IconName } from "./icons";
@@ -203,6 +204,7 @@ export function AppShell({
 
   async function signOut() {
     await createClient().auth.signOut();
+    posthog.reset();
     router.push("/login");
     router.refresh();
   }

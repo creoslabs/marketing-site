@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import posthog from "posthog-js";
 import { AppMain, Button, Card, Mono, appStyles as s } from "./ui";
 
 // The fallback every signed-in section shows when a page throws — a failed
@@ -21,6 +22,7 @@ export function RouteError({
   useEffect(() => {
     // Surfaces in the browser console and any error monitoring added later.
     console.error(error);
+    posthog.captureException(error);
   }, [error]);
 
   return (

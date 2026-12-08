@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import ffmpegPath from "@ffmpeg-installer/ffmpeg";
 import Anthropic from "@anthropic-ai/sdk";
 import { requireServerKey } from "@/lib/server-keys";
+import { aiParams, createAnthropicClient, type AiContext } from "@/lib/posthog-server";
 
 const run = promisify(execFile);
 
@@ -36,7 +37,7 @@ export async function assertGroqKeyWorks() {
 }
 
 function getAnthropicClient() {
-  return new Anthropic({ apiKey: requireServerKey("ANTHROPIC_API_KEY") });
+  return createAnthropicClient(requireServerKey("ANTHROPIC_API_KEY"));
 }
 
 export type TranscriptLine = { t: string; text: string; isHook: boolean };
@@ -92,13 +93,15 @@ function formatTimecode(seconds: number) {
 async function analyzeStructure(
   segments: { start: number; text: string }[],
   caption: string,
-  durationSeconds: number
+  durationSeconds: number,
+  ai?: AiContext
 ): Promise<{ beats: Beat[]; hookTags: string[] }> {
   const client = getAnthropicClient();
   const transcriptText =
     segments.map((s) => `[${formatTimecode(s.start)}] ${s.text}`).join("\n") || "(no speech detected)";
 
   const message = await client.messages.create({
+    ...aiParams(ai, "outlier_structure_analysis"),
     model: "claude-sonnet-5",
     max_tokens: 1500,
     system:
@@ -159,10 +162,12 @@ export async function analyzePost({
   videoUrl,
   caption,
   durationSeconds,
+  ai,
 }: {
   videoUrl: string;
   caption: string;
   durationSeconds: number;
+  ai?: AiContext;
 }): Promise<DeepAnalysisResult> {
   const groq = getGroqKey();
   let videoPath: string | null = null;
@@ -179,7 +184,7 @@ export async function analyzePost({
       isHook: s.start <= HOOK_WINDOW_SECONDS,
     }));
 
-    const { beats, hookTags } = await analyzeStructure(segments, caption, durationSeconds);
+    const { beats, hookTags } = await analyzeStructure(segments, caption, durationSeconds, ai);
 
     return { transcript, beats, hookTags };
   } finally {

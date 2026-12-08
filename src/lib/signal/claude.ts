@@ -3,12 +3,13 @@ import { describeAudioEvidence, type AudioEvidence } from "./criteria";
 import { CONTEXT_SCHEMA, sanitiseContext, type CreativeContext } from "./applicability";
 import { CLASSIFICATION_SCHEMA, sanitiseClassification, type Classification } from "./taxonomy";
 import { requireServerKey } from "@/lib/server-keys";
+import { aiParams, createAnthropicClient, type AiContext } from "@/lib/posthog-server";
 import { formatClock } from "@/app/signal/format";
 import { BEAT_NAMES, type Beat, type Criterion, type FixPlan, type MomentumPoint, type StaticFinding, type VideoFinding } from "@/app/signal/data";
 
 // The analysis key is the server's own (ANTHROPIC_API_KEY): every account uses it.
 function getClient() {
-  return new Anthropic({ apiKey: requireServerKey("ANTHROPIC_API_KEY") });
+  return createAnthropicClient(requireServerKey("ANTHROPIC_API_KEY"));
 }
 
 // The model every Signal analysis uses. Other features that call a model use the same one, so they work wherever analysis does.
@@ -468,11 +469,13 @@ export async function judgeVideoCriteria({
   durationSeconds,
   audio,
   dimensions,
+  ai,
 }: {
   frames: { t: number; buffer: Buffer }[];
   durationSeconds: number;
   audio: AudioEvidence;
   dimensions?: { width: number; height: number };
+  ai?: AiContext;
 }): Promise<JudgedVideo> {
   const client = getClient();
 
@@ -485,6 +488,7 @@ export async function judgeVideoCriteria({
   ]);
 
   const message = await client.messages.create({
+    ...aiParams(ai, "signal_judge_video"),
     model: MODEL,
     max_tokens: 6144,
     system:
@@ -621,13 +625,16 @@ export async function judgeVideoCriteria({
 export async function judgeStaticCriteria({
   imageDataUrl,
   dimensions,
+  ai,
 }: {
   imageDataUrl: string;
   dimensions?: { width: number; height: number };
+  ai?: AiContext;
 }): Promise<JudgedStatic> {
   const client = getClient();
 
   const message = await client.messages.create({
+    ...aiParams(ai, "signal_judge_static"),
     model: MODEL,
     max_tokens: 6144,
     system:

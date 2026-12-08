@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import posthog from "posthog-js";
 import { useToast } from "@/components/ws-toast";
 import { useConfirm } from "@/components/ws-confirm";
 import { Button, Mono, appStyles as s, cx, type ButtonVariant } from "@/components/app/ui";
@@ -148,6 +149,7 @@ export function AddCreatorButton({
     setSaving(false);
     setOpen(false);
     reset();
+    posthog.capture("creator_added", { platforms: filledRows.length - attachFailures, pulled_after: pullAfter });
     if (attachFailures > 0) {
       toast(`Added ${name.trim() || first.handle} — ${attachFailures} platform${attachFailures === 1 ? "" : "s"} couldn't be attached.`, "error");
     } else {

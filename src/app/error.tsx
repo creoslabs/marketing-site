@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import posthog from "posthog-js";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { LiquidButton } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { LiquidButton } from "@/components/ui/button";
 export default function SiteError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
     console.error(error);
+    posthog.captureException(error);
   }, [error]);
 
   return (

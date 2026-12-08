@@ -37,7 +37,7 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/outlier/po
     return NextResponse.json({ error: "Post not found." }, { status: 404 });
   }
 
-  const result = await analyzeOutlierPost({ admin, post });
+  const result = await analyzeOutlierPost({ admin, post, userId: user.id });
 
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 500 });

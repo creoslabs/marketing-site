@@ -4,6 +4,7 @@ import { MODEL } from "./model";
 import { CLASSIFICATION_SCHEMA, sanitiseClassification, TAXONOMY_VERSION, type Classification } from "./taxonomy";
 import { isMissingSchema } from "./brand-run";
 import { optionalServerKey, requireServerKey } from "@/lib/server-keys";
+import { aiParams, createAnthropicClient, type AiContext } from "@/lib/posthog-server";
 
 // Classifying creative that was analysed before Signal described creative this way. The original analysis record is never edited: the
 // result goes in its own table, and the library uses it only when the analysis has no classification of its own. It looks at the
@@ -28,7 +29,7 @@ export type ClassifyOutcome =
 
 export type ClassifyDeps = {
   frames?: (admin: Db, asset: { id: string; format: string; storage_path: string }) => Promise<{ t: number; buffer: Buffer }[]>;
-  classify?: (frames: { t: number; buffer: Buffer }[]) => Promise<Classification | null>;
+  classify?: (frames: { t: number; buffer: Buffer }[], ai?: AiContext) => Promise<Classification | null>;
   keyPresent?: () => boolean;
 };
 
@@ -49,9 +50,10 @@ export async function storedFrames(admin: Db, asset: { id: string; format: strin
   return out;
 }
 
-export async function classifyFrames(frames: { t: number; buffer: Buffer }[]): Promise<Classification | null> {
-  const client = new Anthropic({ apiKey: requireServerKey("ANTHROPIC_API_KEY") });
+export async function classifyFrames(frames: { t: number; buffer: Buffer }[], ai?: AiContext): Promise<Classification | null> {
+  const client = createAnthropicClient(requireServerKey("ANTHROPIC_API_KEY"));
   const message = await client.messages.create({
+    ...aiParams(ai, "signal_classify_creative"),
     model: MODEL,
     max_tokens: 900,
     system:
@@ -95,7 +97,7 @@ export async function classifyAsset(admin: Db, ctx: { orgId: string; userId: str
 
   let result: Classification | null;
   try {
-    result = await (deps.classify ?? classifyFrames)(frames);
+    result = await (deps.classify ?? classifyFrames)(frames, { distinctId: ctx.userId, sessionId: assetId });
   } catch (e) {
     const status = typeof e === "object" && e && "status" in e ? Number((e as { status?: unknown }).status) : NaN;
     console.warn("[classify] failed:", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e instanceof Error ? e.message : e);

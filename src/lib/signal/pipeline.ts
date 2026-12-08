@@ -18,6 +18,7 @@ import {
   hookMotionCriterion,
   safeZoneCriterion,
 } from "./criteria";
+import type { AiContext } from "@/lib/posthog-server";
 import { judgeVideoCriteria, judgeStaticCriteria, aggregateSafeZone, AI_VERSION, PROMPT_VERSION, type JudgedStatic, type JudgedVideo, type TopFixResult } from "./claude";
 import { assess, fitCriteria, METHODOLOGY_VERSION, type Assessment, type Objective, type UnverifiedCheck } from "@/app/signal/methodology";
 import { HOOK_WINDOW_SECONDS } from "@/app/signal/data";
@@ -116,7 +117,8 @@ export function isUsableJudgement(c: unknown): c is { criteria: unknown[] } {
   return !!c && typeof c === "object" && Array.isArray((c as { criteria?: unknown }).criteria) && "creativeContext" in c && "classification" in c && (c as { promptVersion?: string }).promptVersion === PROMPT_VERSION;
 }
 
-export type PipelineOptions = { objective?: Objective; cache?: JudgementCache; // A team's correction of how the creative was read, laid over the model's reading before anything is scored.
+export type PipelineOptions = { objective?: Objective; cache?: JudgementCache; // Who the analysis is for and which asset it belongs to, so the Claude call is attributed in PostHog AI Observability.
+  ai?: AiContext; // A team's correction of how the creative was read, laid over the model's reading before anything is scored.
   contextCorrection?: Correction | null };
 
 export async function hashFile(filePath: string): Promise<string> {
@@ -175,7 +177,7 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
   const judged: JudgedVideo =
     isUsableJudgement(cached) && "safeZoneFrames" in cached
       ? cached
-      : await judgeVideoCriteria({ frames, durationSeconds: metadata.durationSeconds, audio: measuredAudio, dimensions: { width: metadata.width, height: metadata.height } });
+      : await judgeVideoCriteria({ frames, durationSeconds: metadata.durationSeconds, audio: measuredAudio, dimensions: { width: metadata.width, height: metadata.height }, ai: options.ai });
   const fromCache = judged === cached;
   // The reading the assessment uses: the model's, with the team's corrections laid over it. The saved judgement itself is untouched.
   const context = applyCorrection(judged.creativeContext, options.contextCorrection);
@@ -286,7 +288,7 @@ export async function runStaticPipeline(filePath: string, platforms: Platform[],
   const [metadata, imageDataUrl, contentHash] = await Promise.all([probeImage(filePath), imageToDataUrl(filePath), hashFile(filePath)]);
 
   const cached = (await options.cache?.get(contentHash).catch(() => null)) as JudgedStatic | null;
-  const judged: JudgedStatic = isUsableJudgement(cached) && "safeZoneMeasurement" in cached ? cached : await judgeStaticCriteria({ imageDataUrl, dimensions: { width: metadata.width, height: metadata.height } });
+  const judged: JudgedStatic = isUsableJudgement(cached) && "safeZoneMeasurement" in cached ? cached : await judgeStaticCriteria({ imageDataUrl, dimensions: { width: metadata.width, height: metadata.height }, ai: options.ai });
   const fromCache = judged === cached;
   // The reading the assessment uses: the model's, with the team's corrections laid over it. The saved judgement itself is untouched.
   const context = applyCorrection(judged.creativeContext, options.contextCorrection);

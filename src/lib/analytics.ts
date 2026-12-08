@@ -93,12 +93,12 @@ type TrackArgs = {
   dedupe?: string[];
 };
 
-const HOST = () => (process.env.POSTHOG_HOST ?? "https://us.i.posthog.com").replace(/\/$/, "");
+const HOST = () => (process.env.POSTHOG_HOST ?? process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com").replace(/\/$/, "");
 
 // Queues the event to be sent after the response, so analytics can never slow a
 // request or fail it.
 export function track(args: TrackArgs): void {
-  const key = process.env.POSTHOG_KEY;
+  const key = process.env.POSTHOG_KEY ?? process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
   if (!key) return;
   if (isPlatformAdminEmail(args.email) || process.env.ANALYTICS_EXCLUDE === "true") return;
   const body = {
