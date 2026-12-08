@@ -8,7 +8,8 @@ import { redirectToWelcomeIfNew } from "@/lib/signal/onboarding";
 import { listDocuments, listProfiles } from "@/lib/signal/brand-server";
 import { brandSchemaReady, MIGRATION_MESSAGE } from "@/lib/signal/brand-run";
 import { getClients } from "../live-data";
-import { BrandEditor, brandEditorKey } from "./brand-editor";
+import { BrandEditor } from "./brand-editor";
+import { brandEditorKey } from "./brand-editor-key";
 
 export const metadata: Metadata = { title: "Brand profile — Signal", robots: { index: false, follow: false } };
 

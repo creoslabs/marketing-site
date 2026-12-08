@@ -18,6 +18,7 @@ import { CriteriaBreakdown } from "@/app/signal/report/[id]/report-breakdown";
 import { TechnicalSection } from "@/app/signal/report/[id]/report-assessment";
 import { formatChip } from "@/app/signal/report/[id]/report-parts";
 import { formatClock } from "@/app/signal/format";
+import { type ShareView } from "./share-view";
 
 // How the page is branded: the same modes as the PDF. In white-label mode no Signal or Creos Labs text appears anywhere on the page.
 export type SharedBrand = {
@@ -36,13 +37,11 @@ export type SharedBrand = {
 };
 
 // Read-only presentations of one saved analysis. The same findings, scores and recommendations in each; only how much is shown differs.
-export type ShareView = "executive" | "production" | "comprehensive";
 const VIEWS: { id: ShareView; label: string; blurb: string }[] = [
   { id: "executive", label: "Executive", blurb: "The result, the placements and the main priorities." },
   { id: "production", label: "Creative production", blurb: "Every editing instruction, with its evidence and timestamps." },
   { id: "comprehensive", label: "Comprehensive", blurb: "The full assessment, technical verification and methodology." },
 ];
-export const isShareView = (v: unknown): v is ShareView => v === "executive" || v === "production" || v === "comprehensive";
 
 // In the order they appear on the page: the placements come before the action plan, so the navigation follows the page.
 const SECTIONS = [

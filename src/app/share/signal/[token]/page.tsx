@@ -12,7 +12,8 @@ import { readableTitle } from "@/app/signal/presentation";
 import { documentTitle, preparedBy, reportSubtitle } from "@/lib/signal/report-meta";
 import { outputSummary } from "@/lib/signal/output-summary";
 import { objectiveLabel } from "@/app/signal/methodology";
-import { SharedReport, isShareView } from "./shared-report";
+import { SharedReport } from "./shared-report";
+import { isShareView } from "./share-view";
 
 // Public: not under /signal, so the sign-in proxy never touches it, and the
 // token in the URL is the only thing that grants access. Nothing here is ever
