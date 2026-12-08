@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import posthog from "posthog-js";
+import { identifyForAnalytics } from "@/lib/analytics-client";
 import { usePathname, useRouter } from "next/navigation";
 import styles from "./app.module.css";
 import { Icon, type IconName } from "./icons";
@@ -177,6 +178,11 @@ export function AppShell({
     setCollapsed(next);
     document.cookie = `${SIDEBAR_COOKIE}=${next ? "collapsed" : "expanded"}; path=/; max-age=31536000; samesite=lax`;
   }
+
+  // Counts this person under their opaque id, or opts an operator out, on every Signal and Workspace page.
+  useEffect(() => {
+    void identifyForAnalytics();
+  }, []);
 
   // The drawer: Escape closes it and focus moves into it when it opens.
   useEffect(() => {
