@@ -8,7 +8,7 @@ import { redirectToWelcomeIfNew } from "@/lib/signal/onboarding";
 import { listDocuments, listProfiles } from "@/lib/signal/brand-server";
 import { brandSchemaReady, MIGRATION_MESSAGE } from "@/lib/signal/brand-run";
 import { getClients } from "../live-data";
-import { BrandEditor } from "./brand-editor";
+import { BrandEditor, brandEditorKey } from "./brand-editor";
 
 export const metadata: Metadata = { title: "Brand profile — Signal", robots: { index: false, follow: false } };
 
@@ -41,7 +41,7 @@ export default async function BrandPage(props: PageProps<"/signal/brand">) {
           <span style={{ fontSize: 14, lineHeight: 1.5 }}>{MIGRATION_MESSAGE}</span>
         </Card>
       )}
-      <BrandEditor clientId={current.id} clientName={current.name} draft={draft} approved={approved} versions={profiles} documents={documents} canEdit={atLeast(org.role, "member")} />
+      <BrandEditor key={`${current.id}:${brandEditorKey(draft ?? approved)}`} clientId={current.id} clientName={current.name} draft={draft} approved={approved} versions={profiles} documents={documents} canEdit={atLeast(org.role, "member")} />
     </AppMain>
   );
 }

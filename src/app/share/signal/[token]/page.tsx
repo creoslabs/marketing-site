@@ -12,7 +12,7 @@ import { readableTitle } from "@/app/signal/presentation";
 import { documentTitle, preparedBy, reportSubtitle } from "@/lib/signal/report-meta";
 import { outputSummary } from "@/lib/signal/output-summary";
 import { objectiveLabel } from "@/app/signal/methodology";
-import { SharedReport } from "./shared-report";
+import { SharedReport, isShareView } from "./shared-report";
 
 // Public: not under /signal, so the sign-in proxy never touches it, and the
 // token in the URL is the only thing that grants access. Nothing here is ever
@@ -67,6 +67,9 @@ function Unavailable() {
 
 export default async function SharedReportPage(props: PageProps<"/share/signal/[token]">) {
   const { token } = await props.params;
+  const query = await props.searchParams;
+  // How much of the report to open on. The viewer can switch it on the page; nothing here widens what the link already allows.
+  const initialView = isShareView(query.view) ? query.view : "executive";
   const ctx = await shareContext(token);
   if (!ctx) return <Unavailable />;
 
@@ -95,6 +98,8 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
     <SharedReport
       brand={{ mode: branded.mode, agencyName, logoUrl, clientName: ctx.names.clientName, heading: documentTitle(names), subtitle: reportSubtitle(names, readableTitle(detail.asset.filename)), preparedBy: preparedBy({ agencyName: named ?? (branded.displayName || null), showSignal: branded.showSignal }), accent: branded.accent, footer: branded.footer, contact: branded.contact }}
       asset={detail.asset}
+      silentFile={detail.silentFile}
+      initialView={initialView}
       summary={outputSummary({ storedScore: detail.asset.score, assessments: detail.assessments, recommendations: detail.recommendations, creativeContext: detail.creativeContext, objective: detail.asset.objective ? objectiveLabel(detail.asset.objective) : null, testIdeas: detail.testIdeas })}
       creativeContext={detail.creativeContext}
       objectiveText={detail.asset.objective ? objectiveLabel(detail.asset.objective) : null}
@@ -109,7 +114,7 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
       momentum={detail.momentum}
       fixPlan={detail.fixPlan}
       access={detail.access}
-          recommendations={detail.recommendations}
+      recommendations={branded.showSignal ? detail.recommendations : detail.recommendations.map((r) => ({ ...r, title: unbrand(r.title), issue: unbrand(r.issue), summary: unbrand(r.summary), benefit: unbrand(r.benefit), edit: unbrand(r.edit), actions: r.actions.map((a) => ({ ...a, text: unbrand(a.text) })), evidenceRefs: r.evidenceRefs.map((e) => ({ ...e, evidence: unbrand(e.evidence) })) }))}
       assessments={
         branded.showSignal
           ? detail.assessments

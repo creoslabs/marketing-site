@@ -61,6 +61,7 @@ export function VideoReport({
   momentum,
   fixPlan,
   creativeContext = null,
+  silentFile = false,
   contextCorrection = null,
   testIdeas = [],
   assessments,
@@ -111,6 +112,8 @@ export function VideoReport({
   fixPlan: FixPlan | null;
   // How Signal read the creative, and different concepts worth testing (never scored). Both absent on analyses made before 2.2.0.
   creativeContext?: CreativeContext | null;
+  // The file has no sound at all (measured from the file).
+  silentFile?: boolean;
   contextCorrection?: StoredCorrection | null;
   testIdeas?: string[];
 }) {
@@ -165,7 +168,8 @@ export function VideoReport({
     [{ platform: asset.platforms[0], score: asset.score, criteria }, ...platformScores.map((p) => ({ platform: p.platform, score: p.score, criteria: p.criteria }))],
     "video",
     durationSeconds,
-    assessments
+    assessments,
+    { silentFile }
   );
   const zone = SAFE_ZONE_THRESHOLDS[selectedPlatform];
 
@@ -385,10 +389,19 @@ export function VideoReport({
       </TabPanel>
 
       <TabPanel id="assessment" active={tab}>
-        {access.crossPlacementComparison ? <PlacementMatrix assessments={assessments} /> : asset.platforms.length > 1 ? <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} /> : null}
         {platformPicker}
         <PlacementScoreHeader assessment={active} isPrimary={active.platform === asset.platforms[0]} />
         <PlacementCard placements={placements} />
+        {access.crossPlacementComparison ? (
+          <details style={{ border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "12px 16px" }}>
+            <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600 }}>Compare every placement side by side</summary>
+            <div style={{ marginTop: 12 }}>
+              <PlacementMatrix assessments={assessments} />
+            </div>
+          </details>
+        ) : asset.platforms.length > 1 ? (
+          <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} />
+        ) : null}
         <CriteriaBreakdown results={active.strategic} />
         <TechnicalSection results={active.technical} platform={active.platform} />
       </TabPanel>

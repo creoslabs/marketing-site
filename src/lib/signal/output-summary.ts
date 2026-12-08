@@ -4,6 +4,7 @@ import type { Assessment } from "@/app/signal/methodology";
 import type { Recommendation } from "@/app/signal/presentation";
 import type { CreativeContext } from "./applicability";
 import { adaptationNote, contextRows, setAsideCriteria, type ContextRow, type SetAside } from "./context-summary";
+import { strategicHeadline } from "./headline";
 import { placementState, TECH_STATUS_LABEL, type PlacementState } from "./placement-state";
 
 // The single description of an analysis that every output reads: the internal report, the client report, the PDF, and anything
@@ -23,6 +24,8 @@ export type OutputSummary = {
     weighting: PlacementState["weighting"]["effective"];
     weightingReason: string | null;
   }[];
+  // The conclusion written from the primary placement's findings, the same in every output.
+  headline: { headline: string; summary: string };
   recommendations: { total: number; scored: number; refinement: number };
   context: { rows: ContextRow[]; note: string | null; confidence: "high" | "medium" | "low" | null } | null;
   setAside: SetAside[];
@@ -53,6 +56,7 @@ export function outputSummary(d: {
       weighting: s.weighting.effective,
       weightingReason: s.weighting.reason,
     })),
+    headline: strategicHeadline(states[0], d.recommendations.find((r) => r.kind === "top")?.title ?? d.recommendations[0]?.title ?? null),
     recommendations: { total: d.recommendations.length, scored: d.recommendations.filter((r) => r.type === "scored").length, refinement: d.recommendations.filter((r) => r.type === "refinement").length },
     context: ctx.rows.length > 0 ? { rows: ctx.rows, note: adaptationNote(primary.strategic), confidence: ctx.confidence } : null,
     setAside: setAsideCriteria(primary.strategic),

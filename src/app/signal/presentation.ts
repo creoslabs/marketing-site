@@ -183,20 +183,39 @@ function timestampsIn(text: string): number[] {
   return [...new Set([...text.matchAll(/\b(\d{1,2}):([0-5]\d)\b/g)].map((m) => Number(m[1]) * 60 + Number(m[2])))].slice(0, 4);
 }
 
-// First clause of an instruction as a title, in sentence case. A long clause is
-// shortened at a natural break (a comma or "and"), never cut mid-phrase and never
-// ended with an ellipsis: a title that trails off is worse than a longer one.
-function actionTitle(instruction: string): string {
-  // Examples in brackets ("e.g. …") are detail, not part of the headline, and their full stops are not sentence ends.
-  let first = instruction.replace(/\s*\([^)]*\)/g, "").split(/(?<=[.;])\s|\s[–—-]\s/)[0].replace(/[.;]+$/, "").trim();
-  const words = first.split(/\s+/);
+// A title is a complete short phrase that names the change, never a clause cut from an instruction. Full stops inside abbreviations
+// (e.g., i.e., vs., etc.), numbers (0.5, v2.1) and prices ($4.99) are not sentence ends, and an example ("e.g. ...") belongs in the
+// edit, not the heading.
+const ABBREV = /\b(e\.g|i\.e|vs|etc|approx|cf|incl|no)\.(?=\s|,|$)/gi;
+const DOT = "\u0001";
+const protectDots = (s: string) => s.replace(ABBREV, (m) => m.replace(/\./g, DOT)).replace(/(\d)\.(\d)/g, `$1${DOT}$2`).replace(/\$(\d+)\./g, `$$$1${DOT}`);
+const restoreDots = (s: string) => s.split(DOT).join(".");
+const TRAILING = /(?:[,;:–—-]|\b(?:and|or|but|then|so|to|of|for|with|in|on|at|by|the|a|an|than|into|e\.g|i\.e|such as|like|including)\b)\s*\.?$/i;
+
+export function cleanTitle(raw: string): string {
+  // Examples and bracketed detail are implementation, not the headline.
+  let s = protectDots(raw).replace(/\s*\([^)]*\)/g, "").replace(/\s*[,;:–—-]?\s*(?:e\u0001g\u0001?|i\u0001e\u0001?|for example|for instance|such as)\b.*$/i, "");
+  s = s.split(/(?<=[.;!?])\s|\s[–—]\s/)[0] ?? s;
+  s = restoreDots(s).replace(/[.;\s]+$/, "").trim();
+  // Shorten at a natural break, never mid-phrase.
+  const words = s.split(/\s+/);
   if (words.length > 14) {
     const upto = words.slice(0, 18).join(" ");
     const breaks = [upto.lastIndexOf(","), upto.lastIndexOf(" and ")].filter((i) => i > 20);
-    if (breaks.length) first = upto.slice(0, Math.max(...breaks)).replace(/[,\s]+$/, "");
+    if (breaks.length) s = upto.slice(0, Math.max(...breaks)).replace(/[,\s]+$/, "");
   }
-  return first.charAt(0).toUpperCase() + first.slice(1);
+  // A heading may not end on a conjunction, a preposition or a comma.
+  for (let i = 0; i < 4 && TRAILING.test(s); i++) s = s.replace(TRAILING, "").replace(/[,\s]+$/, "").trim();
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+// Whether a heading is fit to show: a few words, no unfinished example, no dangling connective.
+export function isCompleteTitle(title: string): boolean {
+  const s = title.trim();
+  return s.split(/\s+/).length >= 2 && !TRAILING.test(s) && !/\b(e\.g|i\.e)\.?$/i.test(s) && !/[(\[]$/.test(s) && (s.match(/\(/g) ?? []).length === (s.match(/\)/g) ?? []).length;
+}
+
+const actionTitle = (instruction: string) => cleanTitle(instruction);
 
 // What a piece of advice can actually change. A recommendation only claims a
 // criterion when its own words are about that criterion: adding captions does
@@ -209,7 +228,7 @@ const FIXES: Record<string, RegExp> = {
   "Hook window motion detected": /\b(motion|movement|action|dynamic|animat\w*|open(?:ing)? (?:on|with)|first (?:frame|second))\b/i,
   "Hook window face detected": /\b(face|person|people|presenter|talent|human|spokes\w+|speaker|someone)\b/i,
   "Hook window text on screen": /\b(text|caption\w*|subtitle\w*|headline|title|super\w*|on-screen|statement|lower[- ]third)\b/i,
-  "Message clarity in hook window": /\b(message|statement|offer|headline|value proposition|clear|hook|open(?:ing)?)\b/i,
+  "Message clarity in hook window": /\b(message|statement|offer|headline|value proposition|clear|hook|open(?:ing)?|caption\w*|benefit|tagline|text overlay|on-screen text|first frame)\b/i,
   "On-screen text coverage": /\b(caption\w*|subtitle\w*|text|on-screen|super\w*)\b/i,
   "Sound-off redundancy": /\b(caption\w*|subtitle\w*|text|on-screen|sound[- ]off|muted|silent)\b/i,
   "Text legibility & hold time": /\b(legib\w*|contrast|font|size|readab\w*|hold|longer on screen|read)\b/i,
@@ -320,6 +339,10 @@ export type Recommendation = {
   timestamps: number[];
   // The sampled frame nearest the first timestamp, when there is one.
   frameT: number | null;
+  // The moment (or range) that most directly shows the issue, and the other moments that support it. The frame shown with a task is
+  // chosen from the primary evidence, never from whichever time happens to come first.
+  primaryTimestamps: number[];
+  supportingTimestamps: number[];
   // One sentence: what is wrong and what putting it right achieves.
   summary: string;
   issue: string;
@@ -344,7 +367,7 @@ export type Recommendation = {
   review: string[];
 };
 
-type RecommendationBase = Omit<Recommendation, "type" | "evidence" | "evidenceRefs" | "placements" | "objective" | "review" | "edit" | "summary"> & { review?: string[] };
+type RecommendationBase = Omit<Recommendation, "type" | "primaryTimestamps" | "supportingTimestamps" | "evidence" | "evidenceRefs" | "placements" | "objective" | "review" | "edit" | "summary"> & { review?: string[] };
 
 // Words that carry the meaning of a phrase, lightly stemmed, for comparing two phrases.
 const STOP = new Set(["the", "and", "into", "with", "that", "this", "for", "from", "your", "its", "are", "you", "can", "not", "all", "one", "any", "than", "then", "when", "have", "has", "was", "will", "such", "each", "every", "more", "less"]);
@@ -407,9 +430,17 @@ const CONCEPT_SHIFTS: { re: RegExp; applies: (c: CreativeContext) => boolean }[]
   { re: /\b(?:add|record|include|write)\b[^.]*\b(?:dialogue|spoken|talking|speech|narration)\b/i, applies: (c) => c.audioIntent === "silent_visual" || c.audioIntent === "music_led" || ["animation", "motion_graphics", "typography_led"].includes(c.productionStyle ?? "") },
   // Sales pressure for a brand or luxury film.
   { re: /\b(?:discount|\d+% off|percent off|limited[- ]time|countdown|urgency)\b/i, applies: (c) => c.archetype === "brand_storytelling" || c.productionStyle === "cinematic" },
+  // Real-world or live-action footage for an animated or studio-made creative.
+  { re: /\b(?:real[- ]world|in[- ]context|lifestyle|on[- ]location|live[- ]action|real[- ]life)\b[^.]*\b(?:shot|footage|scene|photo|product)\b/i, applies: (c) => styleIsDeliberate(c) },
   // A faster edit for a deliberately measured one.
   { re: /\b(?:faster cuts?|quick(?:er)? cuts?|more cuts|cut more often)\b/i, applies: (c) => (!!c.archetype && DELIBERATE_PACE.includes(c.archetype)) || ["cinematic", "documentary"].includes(c.productionStyle ?? "") },
 ];
+// Production choices that are deliberate: animation, motion graphics, studio or cinematic work. Not looking like a creator's phone video is
+// a choice there, not a weakness.
+export function styleIsDeliberate(c: CreativeContext | null | undefined): boolean {
+  if (!c || c.confidence === "low" || c.archetype === "ugc") return false;
+  return ["animation", "motion_graphics", "stop_motion", "typography_led", "cinematic", "photography", "mixed_media", "ai_generated"].includes(c.productionStyle ?? "") || c.presentation === "animation_graphic" || c.presentation === "product_only";
+}
 const isHumanLedContext = (c: CreativeContext) => (!!c.archetype && HUMAN_LED.includes(c.archetype)) || (c.secondaryArchetypes ?? []).some((a) => HUMAN_LED.includes(a)) || (!c.archetype && c.presentation === "people_led");
 
 export function isConceptShift(text: string, context: CreativeContext | null | undefined): boolean {
@@ -461,7 +492,9 @@ export function buildRecommendations(args: {
   const times = (text: string) => normaliseTimes(timestampsIn(text), durationSeconds);
   const mk = (id: string, text: string, source: RecommendationAction["source"], extraTimes: number[] = []): RecommendationAction => {
     const cond = conditionalise(text, args.objective);
-    return { id, text: cond.text, timestamps: normaliseTimes([...times(text), ...extraTimes], durationSeconds), criteria: [], source, ...(cond.conditional ? { conditional: true } : {}) };
+    // "The very first frame" is 0:00: evidence the instruction itself names.
+    const named = /\bfirst frame\b/i.test(text) ? [0] : [];
+    return { id, text: cond.text, timestamps: normaliseTimes([...times(text), ...named, ...extraTimes], durationSeconds), criteria: [], source, ...(cond.conditional ? { conditional: true } : {}) };
   };
 
   // 1. The model's own words, as actions. Nothing is rewritten, merged away or replaced.
@@ -492,8 +525,10 @@ export function buildRecommendations(args: {
   const topTimes = normaliseTimes(topFix.timestamps ?? [], durationSeconds);
   const sameMoment = (p: (typeof planActions)[number]) => topTimes.length > 0 && p.action.timestamps.some((s) => topTimes.some((x) => Math.abs(x - s) <= 2));
   const sameTarget = (p: (typeof planActions)[number]) => [...contentWords(p.target)].some((w) => titleWords.has(w));
+  // Two things at different moments of the ad are different editing tasks, however similar their wording.
+  const apart = (x: number[], y: number[]) => x.length > 0 && y.length > 0 && !x.some((a1) => y.some((b1) => Math.abs(a1 - b1) <= 2));
   const inTop = (p: (typeof planActions)[number]) =>
-    !!topFix.title && (overlap(`${p.target} ${p.action.text}`, `${topFix.title} ${topFix.body}`) >= 0.5 || groupsFromText(p.action.text).some((g) => titleGroups.has(g)) || sameMoment(p) || (sameTarget(p) && p.target.toLowerCase() !== "whole ad"));
+    !!topFix.title && !apart(p.action.timestamps, topTimes) && (overlap(`${p.target} ${p.action.text}`, `${topFix.title} ${topFix.body}`) >= 0.5 || groupsFromText(p.action.text).some((g) => titleGroups.has(g)) || sameMoment(p) || (sameTarget(p) && p.target.toLowerCase() !== "whole ad"));
   const topActions = planActions.filter(inTop).map((p) => p.action);
   const rest = planActions.filter((p) => !inTop(p));
 
@@ -514,7 +549,7 @@ export function buildRecommendations(args: {
     tasks.push({
       id: "top",
       kind: "top",
-      title: topFix.title.replace(/[.]+$/, ""),
+      title: cleanTitle(topFix.title),
       priority: topFix.priority ?? "high",
       timestamps: [],
       frameT: null,
@@ -530,7 +565,7 @@ export function buildRecommendations(args: {
   const clusters: { first: number; actions: RecommendationAction[]; targets: string[]; raw: string }[] = [];
   for (const p of rest) {
     const g = new Set(groupsFromText(p.action.text));
-    const hit = clusters.findIndex((c) => c.actions.some((x) => groupsFromText(x.text).some((id) => g.has(id)) || overlap(x.text, p.action.text) >= 0.6));
+    const hit = clusters.findIndex((c) => c.actions.some((x) => !apart(x.timestamps, p.action.timestamps) && (groupsFromText(x.text).some((id) => g.has(id)) || overlap(x.text, p.action.text) >= 0.6)));
     if (hit < 0) clusters.push({ first: p.index, actions: [p.action], targets: [p.target], raw: p.raw });
     else clusters[hit].actions.push(p.action);
   }
@@ -604,9 +639,17 @@ export function buildRecommendations(args: {
   for (const g of GROUPS) {
     if (g.id === "legibility" && textTask) continue;
     // A file with no sound is not asked to start its audio in the opening: that becomes a test idea, never a required task.
-    if (g.id === "audio" && args.silentFile) continue;
+    if (g.id === "audio" && args.silentFile) { g.criteria.forEach((n) => placed.add(n)); continue; }
+    // A creative that is deliberately polished, animated or studio-made is not told to look native: that is a concept to test.
+    if (g.id === "style" && styleIsDeliberate(args.context)) { g.criteria.forEach((n) => placed.add(n)); continue; }
     const left = g.criteria.filter((n) => gapNames.has(n) && !claimed.has(n.toLowerCase()));
     if (left.length === 0) continue;
+    // Generic advice ("Strengthen the opening") is not a second task when a specific instruction already does that work.
+    const specific = tasks.filter((x) => x.kind === "top" || x.kind === "edit").flatMap((x) => x.actions);
+    if (specific.some((x) => groupsFromText(x.text).includes(g.id) || left.some((c) => canAddress(x.text, c)) || overlap(x.text, g.edit) >= 0.3)) {
+      left.forEach((n) => placed.add(n));
+      continue;
+    }
     left.forEach((n) => {
       placed.add(n);
       claimed.add(n.toLowerCase());
@@ -655,11 +698,20 @@ export function buildRecommendations(args: {
   return tasks
     .map((t): Recommendation => {
       const stamps = [...new Set([...(t.kind === "top" ? normaliseTimes(topFix.timestamps ?? [], durationSeconds) : []), ...t.actions.flatMap((x) => x.timestamps)])].sort((x, y) => x - y).slice(0, 6);
-      const base: RecommendationBase = { ...t, timestamps: stamps, frameT: nearestFrame(stamps[0]) };
+      // Primary evidence: the top fix's own moment(s); otherwise the first instruction that names a moment.
+      const own = t.kind === "top" ? normaliseTimes(topFix.timestamps ?? [], durationSeconds) : [];
+      const primary = own.length > 0 ? own : (t.actions.find((x) => x.timestamps.length > 0)?.timestamps ?? []);
+      // Two nearby times are one range (0:09 to 0:11). Times far apart are separate moments: the first is the primary evidence and the rest support it.
+      const sorted = [...new Set(primary)].sort((x, y) => x - y);
+      const primaryStamps = sorted.length >= 2 && sorted[1] - sorted[0] <= 4 ? sorted.slice(0, 2) : sorted.slice(0, 1);
+      const mid = primaryStamps.length === 0 ? undefined : primaryStamps.length === 1 ? primaryStamps[0] : (primaryStamps[0] + primaryStamps[primaryStamps.length - 1]) / 2;
+      const base: RecommendationBase = { ...t, timestamps: stamps, frameT: nearestFrame(mid ?? stamps[0]) };
       return {
         ...base,
         // Only a recommendation tied to a scored criterion may say it improves the score.
         type: t.criteriaRaw.length > 0 ? "scored" : "refinement",
+        primaryTimestamps: primaryStamps,
+        supportingTimestamps: stamps.filter((s) => !primaryStamps.includes(s)),
         summary: firstSentence(t.issue || t.title),
         edit: t.actions.map((x) => x.text).join(" "),
         evidence: evidenceFor(base, a),

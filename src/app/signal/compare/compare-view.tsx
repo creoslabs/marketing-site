@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PLATFORM_LABEL } from "../data";
 import { assetShapeLabel, assetTitle } from "../presentation";
 import { objectiveLabel } from "../methodology";
-import { getAssetDetail, getLibrary, signPreviews } from "../live-data";
+import { getAssetDetail, getClients, getLibrary, signPreviews } from "../live-data";
 import { AssetPicker, ExportCompareButton, SwapButton } from "./compare-controls";
 import { Thumb } from "../library-grid";
 import { RenameButton } from "../rename-asset";
@@ -45,7 +45,8 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
 
   // The library rows carry each creative's preview, built once for the whole product: comparisons use the same thumbnails as the
   // library, not a second way of fetching them (the detail loader has no preview for a static, which is why those were blank).
-  const [{ assets: library }, org] = await Promise.all([getLibrary("none"), getActiveOrg()]);
+  const [{ assets: library }, org, clients] = await Promise.all([getLibrary("none"), getActiveOrg(), getClients()]);
+  const clientName = (id: string | null) => clients.find((c) => c.id === id)?.name ?? "No client";
   const byId = new Map(library.map((a) => [a.id, a]));
   const canEdit = org ? atLeast(org.role, "member") : true;
 
@@ -53,7 +54,10 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
   const format = lead?.format;
   const sameFormat = library.filter((a) => a.format === format && !a.archivedAt);
   let ids = [...new Set(requested)].filter((id) => byId.get(id)?.format === format).slice(0, 2);
-  if (ids.length < 2) ids = sameFormat.filter((a) => !ids.includes(a.id)).slice(0, 2 - ids.length).map((a) => a.id).concat(ids).slice(0, 2);
+  // A default pair is filled only from the lead creative's own client. Across clients is a choice someone makes (it is in the address),
+  // never something the page does for them.
+  const leadClient = (requested.map((id) => byId.get(id)).find(Boolean) ?? lead)?.clientId ?? null;
+  if (ids.length < 2) ids = sameFormat.filter((a) => !ids.includes(a.id) && a.clientId === leadClient).slice(0, 2 - ids.length).map((a) => a.id).concat(ids).slice(0, 2);
 
   if (!format || ids.length < 2) {
     return (
@@ -101,7 +105,10 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
   const sides = [cmp.a, cmp.b];
   const shownIds = sides.map((x) => x.id);
   const detailOf = (id: string) => details.find((d) => d.asset.id === id)!;
-  const options = sameFormat.map((a) => ({ id: a.id, filename: assetTitle(a), score: a.score }));
+  // The client beside each creative whenever the list spans more than one, so the person always knows whose work they are choosing.
+  const spansClients = new Set(sameFormat.map((a) => a.clientId)).size > 1;
+  const options = sameFormat.map((a) => ({ id: a.id, filename: spansClients ? `${assetTitle(a)} · ${clientName(a.clientId)}` : assetTitle(a), score: a.score }));
+  const crossClient = details[0].asset.clientId !== details[1].asset.clientId;
   const revision = cmp.relationship === "revision";
 
   const summary = !cmp.compatible
@@ -127,10 +134,17 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
         actions={
           <>
             <SwapButton ids={shownIds} />
-            <ExportCompareButton rows={csv} filename="signal-compare.csv" />
+            {/* An export across two clients is not offered: it is too easy to send one client the other's work. */}
+            {!crossClient && <ExportCompareButton rows={csv} filename="signal-compare.csv" />}
           </>
         }
       />
+
+      {crossClient && (
+        <div role="note" style={{ padding: "10px 14px", borderRadius: "var(--ws-radius-sm)", border: "1px solid var(--ws-amber)", fontSize: 14, lineHeight: 1.5 }}>
+          <b>Organisation-level comparison.</b> These two creatives belong to different client workspaces: {clientName(details[0].asset.clientId)} and {clientName(details[1].asset.clientId)}. Export is switched off for this view so one client&rsquo;s work is not sent to another.
+        </div>
+      )}
 
       <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))", alignItems: "start" }}>
         {sides.map((side, i) => {

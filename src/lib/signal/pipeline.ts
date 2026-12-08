@@ -3,7 +3,7 @@ import { planFrameTimes } from "./hook-evidence";
 import { analyseShots, CUT_DETECTOR_VALIDATED } from "./shots";
 import type { CreativeContext } from "./applicability";
 import type { Classification } from "./taxonomy";
-import { describesSpeech, reconcileAudio, type SpeechEvidence } from "./audio-evidence";
+import { contextAllowsSpeaker, describesVisibleSpeaker, reconcileAudio, type SpeechEvidence } from "./audio-evidence";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { probeVideo, extractFrames, probeImage, imageToDataUrl } from "./media";
@@ -185,7 +185,8 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
   // A visible speaker in the model's description is never proof of audible speech, so it
   // only adds a note; a contradiction with measured speech sets the result aside.
   const aiTexts = [judged.assessment, judged.topFix.title, judged.topFix.body, ...judged.findings.map((f) => f.body)].join(" ");
-  const aiDescribesSpeech = describesSpeech(aiTexts);
+  // A speaker is only mentioned when the analysis explicitly describes one AND the creative could have one (not an animation or a screen recording).
+  const aiDescribesSpeech = describesVisibleSpeaker(aiTexts) && contextAllowsSpeaker(context);
   let reconciled = reconcileAudio({ audio: measuredAudio, speech, aiDescribesSpeech });
   if (reconciled.contradiction) {
     // Measure once more with a different silence floor. If that agrees with the other evidence it

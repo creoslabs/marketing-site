@@ -2,27 +2,11 @@
 
 import { useEffect, useState } from "react";
 
-// Counts up from 0 to the real score on mount — a cheap, one-time reveal
-// that makes landing on a report feel more alive than a static number.
-export function useCountUp(target: number, durationMs = 700) {
-  const [value, setValue] = useState(0);
-
-  useEffect(() => {
-    let raf: number;
-    const start = performance.now();
-
-    function tick(now: number) {
-      const progress = Math.min(1, (now - start) / durationMs);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setValue(Math.round(eased * target));
-      if (progress < 1) raf = requestAnimationFrame(tick);
-    }
-
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, durationMs]);
-
-  return value;
+// A readiness score is a saved assessment, so it is shown as that, immediately. It used to count up from zero, which meant the
+// page briefly displayed numbers that were not the result (a 66 passing through 45). The signature is kept so every score
+// component that called it now shows the real value on first paint; no intermediate number is ever rendered.
+export function useCountUp(target: number): number {
+  return target;
 }
 
 // True one frame after mount — used to animate a bar's width in from 0

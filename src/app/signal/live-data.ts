@@ -8,7 +8,7 @@ import { applyCorrection, sanitiseStored, type StoredCorrection } from "@/lib/si
 import { isReviewStatus } from "@/lib/signal/review";
 import { resolveClassification, sanitiseClassification } from "@/lib/signal/taxonomy";
 import { validateRecommendations, validateReportConsistency, type IntegrityReport } from "@/lib/signal/integrity";
-import { buildRecommendations, reportCounts, testIdeasOf, topFixView, type Recommendation } from "./presentation";
+import { buildRecommendations, reportCounts, styleIsDeliberate, testIdeasOf, topFixView, type Recommendation } from "./presentation";
 import { FULL_ACCESS, gateAssetDetail, type AccessFlags } from "@/lib/signal/entitlements";
 import { getOrgEntitlements, type OrgEntitlements } from "@/lib/signal/entitlements-server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -439,7 +439,11 @@ function withRecommendations(detail: Omit<AssetDetail, "access" | "recommendatio
     exec: { ...detail.exec, highestImpact: top?.title ?? detail.exec.highestImpact },
     recommendations: recs,
     // Different concepts to try, kept apart from the revision brief and never scored.
-    testIdeas: testIdeasOf(detail.fixPlan, detail.creativeContext, detail.silentFile && primary.strategic.some((r) => r.name === "Hook window audio onset" && (r.status === "weak" || r.status === "opportunity")) ? ["Test a version with music or a voiceover from the first second"] : []),
+    testIdeas: testIdeasOf(detail.fixPlan, detail.creativeContext, [
+      // Historic readings can still carry these as weak. For a silent or deliberately produced creative they are things to try, not corrections.
+      ...(detail.silentFile && primary.strategic.some((r) => r.name === "Hook window audio onset" && (r.status === "weak" || r.status === "opportunity")) ? ["Test a version with music or a voiceover from the first second"] : []),
+      ...(styleIsDeliberate(detail.creativeContext) && primary.strategic.some((r) => r.name === "Native feel vs polished ad" && (r.status === "weak" || r.status === "opportunity")) ? ["Test a version with real-world product footage alongside the animation"] : []),
+    ]),
     integrity: { issues: [...report.issues, ...consistency], errors: report.errors + consistency.filter((i) => i.severity === "error").length, warnings: report.warnings + consistency.filter((i) => i.severity === "warning").length },
   };
 }

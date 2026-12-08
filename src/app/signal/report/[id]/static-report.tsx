@@ -270,10 +270,19 @@ export function StaticReport({
       </TabPanel>
 
       <TabPanel id="assessment" active={tab}>
-        {access.crossPlacementComparison ? <PlacementMatrix assessments={assessments} /> : asset.platforms.length > 1 ? <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} /> : null}
         {platformPicker}
         <PlacementScoreHeader assessment={active} isPrimary={active.platform === asset.platforms[0]} />
         <PlacementCard placements={placements} />
+        {access.crossPlacementComparison ? (
+          <details style={{ border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "12px 16px" }}>
+            <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600 }}>Compare every placement side by side</summary>
+            <div style={{ marginTop: 12 }}>
+              <PlacementMatrix assessments={assessments} />
+            </div>
+          </details>
+        ) : asset.platforms.length > 1 ? (
+          <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} />
+        ) : null}
         <CriteriaBreakdown results={active.strategic} />
         <TechnicalSection results={active.technical} platform={active.platform} />
       </TabPanel>

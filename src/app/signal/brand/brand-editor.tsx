@@ -10,6 +10,17 @@ import { FIELD_LABEL, type BrandFields, type FieldKey } from "@/lib/signal/brand
 export type EditorProfile = { id: string; version: number; status: "draft" | "approved" | "superseded"; website: string | null; fields: BrandFields; inferred: string[]; sources: { kind: string; url?: string; retrieved_at?: string }[]; approved_at: string | null; created_at: string };
 export type EditorDoc = { id: string; filename: string; chars: number; created_at: string };
 
+// The editor copies the saved profile into form state once, when it mounts. A fresh draft arriving from the server (after "Draft from
+// website", a refresh or a PDF) must therefore mount a fresh editor, or the form keeps showing what was there before and the new
+// fields never appear. This key changes exactly when the saved content does, and not when only the person's unsaved typing does.
+export function brandEditorKey(p: Pick<EditorProfile, "id" | "version" | "website" | "fields" | "inferred" | "sources"> | null | undefined): string {
+  if (!p) return "none";
+  const text = JSON.stringify([p.website, p.fields, p.inferred, p.sources.length]);
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return `${p.id}:${p.version}:${(h >>> 0).toString(36)}`;
+}
+
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
 const LIST = new Set<FieldKey>(["productsServices", "valuePropositions", "differentiators", "audiences", "categories", "websiteClaims", "requirements", "prohibited"]);
 

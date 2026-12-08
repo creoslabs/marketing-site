@@ -37,6 +37,7 @@ import {
 import { ASPECT_TOLERANCE, PLATFORM_SPECS, SPECS_VERIFIED_ON, type SpecSource } from "./specs";
 import { dimensionsLabel, formatClock, orientationOf, ratioLabel } from "./format";
 import { displayName } from "./labels";
+import { withoutUnsupportedSpeakerNote } from "@/lib/signal/audio-evidence";
 
 export const METHODOLOGY_VERSION = "2.2.0";
 // 2.2.0 reads the creative's context (what it is and how it is made) before deciding which techniques are expected: optional
@@ -494,7 +495,7 @@ export function assessStrategic(
       name: c.name,
       status: strategicStatus(c.verdict, capped),
       category,
-      evidence: fit.assessedAs ? `Read as ${fit.assessedAs}. ${baseEvidence0}` : baseEvidence0,
+      evidence: withoutUnsupportedSpeakerNote(fit.assessedAs ? `Read as ${fit.assessedAs}. ${baseEvidence0}` : baseEvidence0, rules.context),
       source: modern ? (entry?.source ?? "ai") : (entry?.legacySource ?? entry?.source ?? "ai"),
       tier: c.tier,
       weight: weights[category],

@@ -83,7 +83,7 @@ export default async function OverviewPage() {
           { label: "Client workspaces", value: workspaces ? (workspaces.limit === null ? String(workspaces.used) : `${workspaces.used} of ${workspaces.limit}`) : String(clients.length), note: workspaces?.limit === null ? "No cap on this account" : "In use" },
           { label: "Analyses this month", value: allowance ? (allowance.unlimited ? `${allowance.used}` : `${allowance.used} of ${allowance.limit.toLocaleString("en-AU")}`) : "—", note: allowance?.unlimited ? "Unlimited" : "Shared across every workspace" },
           { label: "Analysed in 7 days", value: String(summary.totals.last7Days), note: `${summary.totals.last30Days} in 30 days` },
-          { label: "Creative with failed checks", value: String(summary.totals.needingAttention), note: `of ${summary.totals.analysed} analysed` },
+          { label: "Creatives needing attention", value: String(summary.totals.needingAttention), note: `of ${summary.totals.analysed} analysed · a confirmed technical issue or a weak strategic area` },
           { label: "Revisions in 30 days", value: String(summary.totals.revisionsLast30Days), note: "New versions analysed" },
         ]}
       />
@@ -102,7 +102,7 @@ export default async function OverviewPage() {
                   <th style={{ padding: "8px 22px", fontWeight: 600 }}>Workspace</th>
                   <th style={{ padding: "8px 12px", fontWeight: 600 }}>Analysed</th>
                   <th style={{ padding: "8px 12px", fontWeight: 600 }}>Last 30 days</th>
-                  <th style={{ padding: "8px 12px", fontWeight: 600 }}>Failed checks</th>
+                  <th style={{ padding: "8px 12px", fontWeight: 600 }} title="Creatives with a confirmed technical issue or a weak strategic area">Needing attention</th>
                   <th style={{ padding: "8px 12px", fontWeight: 600 }}>Revisions (30d)</th>
                   <th style={{ padding: "8px 22px 8px 12px", fontWeight: 600 }}>Last analysed</th>
                 </tr>

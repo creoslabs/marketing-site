@@ -88,6 +88,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
         momentum={live.momentum}
         fixPlan={live.fixPlan}
         creativeContext={live.creativeContext}
+        silentFile={live.silentFile}
         contextCorrection={live.contextCorrection}
         testIdeas={live.testIdeas}
         assessments={live.assessments}

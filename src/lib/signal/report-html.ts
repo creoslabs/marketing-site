@@ -111,7 +111,8 @@ function cover(m: ReportModel): string {
     ${thumb}
     <div class="top-main">
       <div class="score-row">${ring(e.readiness)}<div><div class="tier">${esc(e.provisional ? `Provisional · ${e.tier}` : e.tier)}</div><div class="muted small">Creative readiness · out of 100</div></div></div>
-      <p class="assessment">${esc(e.assessment)}</p>
+      <h2 class="headline">${esc(m.summary.headline.headline)}</h2>
+      <p class="assessment">${esc(m.summary.headline.summary)} ${esc(e.assessment)}</p>
       ${answers ? `<p class="small avoid"><b>Is it ready to test?</b> ${esc(answers.ready.headline)} <span class="muted">${esc(answers.ready.detail[0] ?? "")}</span></p>` : ""}
       ${e.evidenceNote ? `<p class="small"><b>Limited evidence.</b> <span class="muted">${esc(e.evidenceNote)}</span></p>` : ""}
       <div class="counts">${countChips(m.counts).map((c) => pill(c.text, c.tone === "fail" ? "bad" : c.text.includes("editing task") ? "warn" : "neutral")).join("")}</div>
@@ -123,25 +124,29 @@ function cover(m: ReportModel): string {
       ? `<section class="impact avoid"><div class="label">Highest-impact change</div><div class="impact-title">${esc(top.title)}</div>${top.issue ? `<p>${esc(top.issue)}</p>` : ""}<p class="small muted">${[top.timestamps.length ? `Where: ${esc(timestampLabel(top.timestamps))}` : "", top.criteria.length ? `Addresses ${esc(top.criteria.length)} check${top.criteria.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")}</p></section>`
       : ""
   }
-  ${summarySection(m)}
-  <p class="disclaimer muted tiny">Readiness rates this creative against the criteria for the selected placements. It does not guarantee advertising performance.</p>`;
+  ${placementsSection(m)}`;
 }
 
 // Placements, how the creative was read, and ideas to test: all from the same summary the on-screen report reads, never recomputed here.
-function summarySection(m: ReportModel): string {
+function placementsSection(m: ReportModel): string {
   const s = m.summary;
-  const rows = s.placements.length > 1
+  return s.placements.length > 1
     ? `<section class="avoid"><div class="label">Placements</div><table class="matrix"><thead><tr><th>Placement</th><th>Readiness</th><th>Technical requirements</th></tr></thead><tbody>${s.placements
         .map((p) => `<tr><td>${esc(p.label)}${p.isPrimary ? " (primary)" : ""}</td><td>${esc(p.readiness)}</td><td>${esc(p.technical.label)}${p.technical.applicable > 0 ? ` · ${esc(p.technical.verified)} of ${esc(p.technical.applicable)} verified` : ""}</td></tr>`)
         .join("")}</tbody></table><p class="small muted">Placements are scored on the same strategic criteria. How many technical requirements could be verified differs by placement, so read each score with its technical status.</p></section>`
     : "";
+}
+
+// How the creative was read, and ideas for separate versions: after the action plan, which comes first.
+function contextSection(m: ReportModel): string {
+  const s = m.summary;
   const ctx = s.context
     ? `<section class="avoid"><div class="label">Creative context</div><p class="small">${s.context.rows.map((r) => `<b>${esc(r.label)}:</b> ${esc(r.value)}${r.label !== "Objective" ? ` <span class="muted">(${r.how})</span>` : ""}`).join(" · ")}</p>${s.context.note ? `<p class="small muted">${esc(s.context.note)}</p>` : ""}</section>`
     : "";
   const ideas = s.testIdeas.length > 0
     ? `<section class="avoid"><div class="label">Alternative concepts to test</div><p class="small muted">Ideas for separate versions. They are not corrections and do not affect this creative&rsquo;s readiness.</p><ul class="small">${s.testIdeas.map((i) => `<li>${esc(i)}</li>`).join("")}</ul></section>`
     : "";
-  return rows + ctx + ideas;
+  return ctx + ideas;
 }
 
 function recBlock(r: ReportModel["recs"][number], i: number): string {
@@ -151,7 +156,7 @@ function recBlock(r: ReportModel["recs"][number], i: number): string {
     <div class="rec-title">${esc(r.title)}</div>
     <div class="chips">${pill(`${r.priority} priority`, r.priority === "high" ? "bad" : r.priority === "medium" ? "warn" : "neutral")}${r.timestamps.length ? pill(timestampLabel(r.timestamps), "neutral") : ""}${r.kind === "technical" ? pill("Technical requirement", "bad") : ""}</div>
     ${r.issue ? `<p><b>Issue.</b> <span class="muted">${esc(r.issue)}</span></p>` : ""}
-    ${r.actions.length > 1 ? `<p><b>Recommended edits.</b></p><ol class="acts">${r.actions.map((a) => `<li>${esc(a.text)}${a.source === "standard" ? ` <span class="muted small">(standard guidance)</span>` : ""}</li>`).join("")}</ol>` : r.edit ? `<p><b>Recommended edit.</b> ${esc(r.edit)}</p>` : ""}
+    ${r.actions.length > 1 ? `<p><b>Recommended edits.</b></p><ol class="acts">${r.actions.map((a) => `<li>${esc(a.text)}${a.source === "standard" ? ` <span class="muted small">(standard guidance)</span>` : ""}</li>`).join("")}</ol>` : r.edit && r.edit.replace(/[.\s]+$/, "").toLowerCase() !== r.title.replace(/[.\s]+$/, "").toLowerCase() ? `<p><b>Recommended edit.</b> ${esc(r.edit)}</p>` : ""}
     ${r.benefit ? `<p><b>Why it helps.</b> <span class="muted">${esc(r.benefit)}</span></p>` : ""}
     ${r.criteria.length ? `<p class="small muted">Addresses: ${r.criteria.map((c) => esc(c)).join(", ")}</p>` : ""}
   </div></div>`;
@@ -173,18 +178,21 @@ function revisionPlan(m: ReportModel): string {
 
 function bars(m: ReportModel): string {
   if (m.bars.length === 0) return "";
-  return `<div class="avoid"><div class="label keep">How each part is doing</div>${m.bars
+  return `<div class="avoid"><div class="label keep">How each part is doing</div><div class="bars">${m.bars
     .map((b) => `<div class="bar"><span class="bar-l">${esc(b.label)}</span><span class="bar-t"><span style="width:${Math.max(0, Math.min(100, b.score))}%;background:${b.score >= 70 ? P.good : P.warn}"></span></span><span class="bar-v">${esc(b.score)}<span class="muted tiny"> ${esc(b.note)}</span></span></div>`)
-    .join("")}</div>`;
+    .join("")}</div></div>`;
 }
 
 function matrixTable(m: ReportModel): string {
-  if (m.matrix.length === 0) return "";
-  const head = m.matrix[0].cells.map((c) => `<th>${esc(c.platform)}</th>`).join("");
-  const rows = m.matrix
+  // The placements table already gives each placement's score and technical status. This one earns its space only for what differs between
+  // placements; identical rows repeated three times say nothing and used to push the report onto an extra page.
+  const differing = m.matrix.filter((r) => r.differs);
+  if (differing.length === 0) return `<p class="muted small avoid">Every strategic check reads the same on each placement; only the technical requirements and their verification differ, as listed above.</p>`;
+  const head = differing[0].cells.map((c) => `<th>${esc(c.platform)}</th>`).join("");
+  const rows = differing
     .map((r) => `<tr><td${r.differs ? ' style="font-weight:700"' : ""}>${esc(r.name)}${r.kind === "technical" ? ' <span class="muted tiny">requirement</span>' : ""}</td>${r.cells.map((c) => `<td>${pill(c.word, c.tone)}</td>`).join("")}</tr>`)
     .join("");
-  return `<div><div class="label keep">Placement comparison</div><table><thead><tr><th>Assessment</th>${head}</tr></thead><tbody>${rows}</tbody></table><p class="muted tiny">Bold rows differ between placements.</p></div>`;
+  return `<div><div class="label keep">Where placements differ</div><table><thead><tr><th>Assessment</th>${head}</tr></thead><tbody>${rows}</tbody></table><p class="muted tiny">Only the checks that differ between placements are shown.</p></div>`;
 }
 
 function technicalOverview(m: ReportModel): string {
@@ -194,7 +202,9 @@ function technicalOverview(m: ReportModel): string {
 }
 
 function assessmentBreakdown(m: ReportModel): string {
-  return `<section><h2>Assessment breakdown</h2>${technicalOverview(m)}${bars(m)}${matrixTable(m)}</section>`;
+  // With several placements the Placements table already gives each one's technical verification; repeating it here added a block and no information.
+  const tech = m.summary.placements.length > 1 ? `<p class="muted tiny avoid">Technical requirements are checked against each platform&rsquo;s published requirements. Where a platform doesn&rsquo;t publish one, it is marked &ldquo;Unable to verify&rdquo;, not failed.</p>` : technicalOverview(m);
+  return `<section><h2>Assessment breakdown</h2>${bars(m)}${matrixTable(m)}${tech}</section>`;
 }
 
 function evidence(m: ReportModel): string {
@@ -204,7 +214,7 @@ function evidence(m: ReportModel): string {
   const frames =
     m.file.kind === "video" && m.frames.length > 0
       ? `<div class="frames avoid">${m.frames
-          .map((f) => `<figure class="frame avoid"><img src="${esc(f.dataUrl)}" alt="" style="${f.flagged ? `outline:2px solid ${P.bad};` : ""}"><figcaption>${esc(clock(f.t))}</figcaption></figure>`)
+          .map((f) => `<figure class="frame avoid${f.flagged ? " flagged" : ""}"><img src="${esc(f.dataUrl)}" alt=""><figcaption>${esc(clock(f.t))}${f.flagged ? " · flagged" : ""}</figcaption></figure>`)
           .join("")}</div>`
       : "";
   const hero =
@@ -215,10 +225,10 @@ function evidence(m: ReportModel): string {
     .map((f) => `<div class="finding avoid">${f.frame ? `<img class="thumb-s" src="${esc(f.frame.dataUrl)}" alt="">` : ""}<div class="finding-body"><div class="finding-head"><span class="ts" style="${f.failure ? `background:${P.badBg};color:${P.bad}` : ""}">${esc(f.timestamp)}</span><b>${esc(displayName(f.criterion))}</b></div><span class="muted">${esc(f.detail)}</span></div></div>`)
     .join("");
   if (!frames && !hero && !list) return "";
-  return `<section><h2>Supporting evidence</h2>
-  ${m.file.kind === "video" ? `<p class="muted small">Observations come from ${esc(m.frames.length)} sampled frames, not the complete video. Frames outlined in red are where something was flagged.</p>` : ""}
-  ${frames}${hero}
-  ${list ? `<div class="label keep">${client ? "Flagged moments" : "All findings"}</div>${list}` : ""}</section>`;
+  const lead = `<h2>Supporting evidence</h2>${m.file.kind === "video" ? `<p class="muted small">Sampled-frame evidence from ${esc(m.frames.length)} frames; motion between frames is not available. An outlined frame is within a second of a flagged moment below.</p>` : ""}`;
+  // The heading, its disclosure and the gallery are one block, so the heading is never left alone at the foot of a page.
+  return `<section><div class="avoid">${lead}${frames}${hero}</div>
+  ${list ? `<div class="label keep">${client ? "Flagged moments" : "All findings"}</div><div class="${client ? "findings-grid" : ""}">${list}</div>` : ""}</section>`;
 }
 
 function notesSection(m: ReportModel): string {
@@ -228,6 +238,7 @@ function notesSection(m: ReportModel): string {
 
 function methodNote(m: ReportModel): string {
   return `<section class="method avoid"><div class="label">About this report</div>
+  <p class="small muted">Readiness rates this creative against the criteria for the selected placements. It does not guarantee advertising performance.</p>
   <p class="small muted">Scoring method v${esc(m.file.methodologyVersion)} · objective: ${esc(m.file.objective)}. Readiness combines technical requirements (measured from the file) and strategic best practice (weighted for the campaign objective).${m.file.kind === "video" ? " Frame-based results are read from a sample of frames, not continuous video." : ""}</p>
   ${m.comparison ? `<p class="small muted">Compared with ${esc(m.comparison.peers)} other ${m.file.kind === "video" ? "videos" : "statics"} in this set: median ${esc(m.comparison.median)}${m.comparison.percentile !== null ? `, ${esc(m.comparison.percentile)}th percentile` : ""}.</p>` : ""}</section>`;
 }
@@ -326,7 +337,7 @@ function render(m: ReportModel): string {
   html, body { margin: 0; }
   body { color: ${P.ink}; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 11px; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   h1 { font-size: 27px; letter-spacing: -0.02em; margin: 4px 0 4px; line-height: 1.15; overflow-wrap: anywhere; }
-  h2 { font-size: 16px; letter-spacing: -0.01em; margin: 24px 0 8px; padding-top: 10px; border-top: 3px solid ${ACCENT}; break-after: avoid; page-break-after: avoid; display: flex; align-items: baseline; gap: 10px; }
+  h2 { font-size: 16px; letter-spacing: -0.01em; margin: 18px 0 8px; padding-top: 10px; border-top: 3px solid ${ACCENT}; break-after: avoid; page-break-after: avoid; display: flex; align-items: baseline; gap: 10px; }
   h3 { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: ${accentText}; margin: 18px 0 4px; break-after: avoid; page-break-after: avoid; }
   h2 + p, h3 + p { break-after: avoid; page-break-after: avoid; }
   p { margin: 5px 0; overflow-wrap: anywhere; orphans: 3; widows: 3; }
@@ -357,16 +368,17 @@ function render(m: ReportModel): string {
   .impact-title { font-size: 15px; font-weight: 700; line-height: 1.3; margin-bottom: 2px; }
   .disclaimer { margin-top: 10px; }
   .card { background: ${P.card}; border: 1px solid ${P.cardBorder}; border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
-  .rec { display: flex; gap: 14px; padding: 12px 0; border-top: 1px solid ${P.hairline}; }
-  .rec-frame { width: 26mm; height: auto; border-radius: 6px; align-self: flex-start; flex: none; border: 1px solid ${P.hairline}; }
-  .rec-num { flex: none; width: 26mm; font-size: 22px; font-weight: 800; color: ${P.muted}; letter-spacing: -0.02em; }
+  .rec { display: flex; gap: 14px; padding: 9px 0; border-top: 1px solid ${P.hairline}; }
+  .rec-frame { width: 20mm; height: auto; border-radius: 6px; align-self: flex-start; flex: none; border: 1px solid ${P.hairline}; }
+  .rec-num { flex: none; width: 20mm; font-size: 22px; font-weight: 800; color: ${P.muted}; letter-spacing: -0.02em; }
   .rec-body { min-width: 0; flex: 1; }
   .rec-title { font-size: 13px; font-weight: 700; line-height: 1.3; }
   .acts { margin: 2px 0 4px; padding-left: 18px; font-size: 11px; line-height: 1.4; }
   .acts li { margin: 1px 0; }
-  .bar { display: flex; align-items: center; gap: 12px; margin: 6px 0; }
-  .bar-l { width: 36mm; font-weight: 600; flex: none; } .bar-t { flex: 1; height: 7px; border-radius: 4px; background: ${P.track}; overflow: hidden; display: block; }
-  .bar-t span { display: block; height: 100%; border-radius: 4px; } .bar-v { width: 30mm; text-align: right; flex: none; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; }
+  .bar { display: flex; align-items: center; gap: 10px; margin: 5px 0; }
+  .bar-l { width: 27mm; font-weight: 600; flex: none; } .bar-t { flex: 1; height: 7px; border-radius: 4px; background: ${P.track}; overflow: hidden; display: block; }
+  .bar-t span { display: block; height: 100%; border-radius: 4px; } .bar-v { width: 19mm; text-align: right; flex: none; font-variant-numeric: tabular-nums; font-weight: 700; }
   table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
   th { text-align: left; color: ${P.muted}; font-weight: 600; padding: 5px 8px 5px 0; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; }
   td { padding: 6px 8px 6px 0; border-top: 1px solid ${P.hairline}; vertical-align: top; }
@@ -374,15 +386,19 @@ function render(m: ReportModel): string {
   .score { font-size: 12px; color: ${P.muted}; font-weight: 600; }
   .row { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-top: 1px solid ${P.hairline}; align-items: flex-start; }
   .row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-  .frames { display: grid; grid-template-columns: repeat(6, 1fr); gap: 9px; margin: 8px 0; padding: 3px; }
-  .frame { margin: 0; } .frame img { width: 100%; height: auto; border-radius: 5px; display: block; }
-  .frame figcaption { font-size: 8.5px; color: ${P.muted}; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .frames { display: grid; grid-template-columns: repeat(${(m.cover?.ratio ?? 0.56) < 0.9 ? Math.min(12, Math.max(6, m.frames.length)) : 6}, 1fr); gap: 6px; margin: 8px 0; padding: 3px; }
+  .findings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+  .frame { margin: 0; } .frame img { width: 100%; height: auto; border-radius: 5px; display: block; border: 1px solid ${P.hairline}; box-sizing: border-box; }
+  .frame.flagged img { border: 2px solid ${P.warn}; }
+  .frame.flagged figcaption { color: ${P.ink}; font-weight: 700; }
+  .headline { font-size: 17px; line-height: 1.25; letter-spacing: -0.01em; margin: 10px 0 4px; padding: 0; border: 0; display: block; break-after: avoid; }
+  .frame figcaption { font-size: 8px; line-height: 1.2; color: ${P.muted}; margin-top: 2px; font-variant-numeric: tabular-nums; }
   .hero-img { position: relative; display: inline-block; max-width: 100%; margin: 8px 0; }
   .hero-img img { max-height: 380px; max-width: 100%; border-radius: 8px; display: block; }
   .region { position: absolute; border: 2px solid; border-radius: 3px; }
   .region span { position: absolute; top: -9px; left: -9px; width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
-  .finding { display: flex; gap: 10px; padding: 9px 0; border-top: 1px solid ${P.hairline}; }
-  .thumb-s { width: 14mm; height: auto; border-radius: 4px; flex: none; align-self: flex-start; }
+  .finding { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid ${P.hairline}; }
+  .thumb-s { width: 13mm; height: auto; border-radius: 4px; flex: none; align-self: flex-start; }
   .finding-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; } .finding-head { display: flex; gap: 8px; align-items: center; }
   .ts { font-size: 8.5px; padding: 1px 6px; border-radius: 4px; background: ${P.neutralBg}; font-variant-numeric: tabular-nums; font-weight: 700; }
   .notes { white-space: pre-wrap; font-size: 11.5px; }
@@ -391,6 +407,7 @@ function render(m: ReportModel): string {
 <body>
   ${cover(m)}
   ${revisionPlan(m)}
+  ${contextSection(m)}
   ${notesSection(m)}
   ${assessmentBreakdown(m)}
   ${evidence(m)}

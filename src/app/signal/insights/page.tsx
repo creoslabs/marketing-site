@@ -80,6 +80,20 @@ export default async function InsightsPage(props: PageProps<"/signal/insights">)
     <AppMain>
       <PageHeader line1="Insights" sub={`${assets.length} analysed creative${assets.length === 1 ? "" : "s"}. Scores are only compared with analyses made the same way.`} />
 
+      {assets.length > 0 && cohorts.every((c) => c.median === null) && (
+        <Card style={{ gap: 8, padding: 18 }}>
+          <span style={{ fontSize: 16, fontWeight: 700 }}>{assets.length === 1 ? "There is one analysed creative, so there is nothing to benchmark yet." : `There are ${assets.length} analysed creatives, but no group of comparable ones is large enough for a benchmark yet.`}</span>
+          <span style={{ fontSize: 14, lineHeight: 1.55, color: "var(--ws-ink-60)", maxWidth: 680 }}>
+            A median or a trend only means something against creatives made the same way, in the same format, for the same placement and objective, under the same scoring method, and it needs at least {MIN_PEERS_FOR_COMPARISON} others. Until then Signal shows no median and no trend rather than imply one.
+            Analyse more creative for the same placement and objective, or upload a revision of this one to see a before and after.
+          </span>
+          <span style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 14, fontWeight: 600 }}>
+            <Link href="/signal/analyze">Analyse a creative</Link>
+            <Link href="/signal">Open the library</Link>
+          </span>
+        </Card>
+      )}
+
       <Card style={{ gap: 6 }}>
         <CardHead label="Comparable readiness" />
         <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.5, paddingBottom: 6 }}>

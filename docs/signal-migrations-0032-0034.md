@@ -35,7 +35,7 @@ Run in order: 0032, then 0033, then 0034. They depend on earlier migrations, not
 Not done here: this environment has no database. Through the normal deployment process, in staging first:
 1. Run 0032, 0033, 0034 in order.
 2. Confirm: `select column_name from information_schema.columns where table_name = 'signal_assets' and column_name in ('review_status','reviewer_id','strategic_score','technical_score','archived_at','concept_id','version_label','display_name');` returns eight rows.
-3. Confirm the seven new tables exist and RLS is enabled (`select relname, relrowsecurity from pg_class where relname like 'signal_%'`).
+3. Confirm the eight new tables exist and RLS is enabled (`select relname, relrowsecurity from pg_class where relname like 'signal_%'`).
 4. Open a pre-0032 report: it must render with its original score, status "assessment complete" and no errors.
 
 ## Local evidence

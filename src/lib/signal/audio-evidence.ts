@@ -163,15 +163,42 @@ export function reconcileAudio(args: { audio: AudioEvidence; speech: SpeechEvide
 
   // Speech on screen is not sound in the file. Note it; never let it overrule a measurement.
   if (args.aiDescribesSpeech && (audio.status === "silent" || audio.status === "no_track" || audio.status === "too_quiet")) {
-    notes.push("The frames show someone speaking, but a visible speaker is not proof that the audio is audible, and the file's sound measures differently.");
+    notes.push("The analysis described a speaker in the frames, but a visible speaker is not proof that the audio is audible, and the file's sound measures differently.");
   }
   return { audio, notes, contradiction: false };
 }
 
-// Whether text written by the model describes spoken dialogue. Used only to add a note;
-// never to decide a result.
-export function describesSpeech(text: string): boolean {
-  return /\b(spoken|speaks?|speaking|dialogue|talking[- ]head|testimonial|narrat\w+|voice\s?over|says|said|interview)\b/i.test(text);
+// Whether the analysis explicitly describes a person speaking in the frames. Deliberately narrow: it used to match any mention of "says",
+// "narrative" or "dialogue", including "no dialogue", and a match produced a sentence claiming the frames show someone speaking. This
+// needs a person-speaking phrase and ignores one that is negated just before it.
+const SPEAKING = /\b(?:presenter|speaker|spokesperson|host|founder|customer|creator|talent|someone|a (?:man|woman|person))\s+(?:is |are |was |were )?(?:speaking|talking|saying|explaining|addressing)\b|\b(?:speaking|talking)\s+(?:directly\s+)?to\s+(?:the\s+)?camera\b|\btalking[- ]head\b|\bon[- ]camera\s+(?:presenter|speaker|host)\b/gi;
+const NEGATION = /\b(?:no|not|without|never|isn'?t|aren'?t|doesn'?t|don'?t|lacks?|absence of)\b[^.]{0,40}$/i;
+
+export function describesVisibleSpeaker(text: string): boolean {
+  for (const m of text.matchAll(SPEAKING)) {
+    const before = text.slice(Math.max(0, (m.index ?? 0) - 45), m.index ?? 0);
+    if (!NEGATION.test(before)) return true;
+  }
+  return false;
+}
+// Kept under its old name for callers that only want "does it mention speech".
+export const describesSpeech = describesVisibleSpeaker;
+
+// Whether what is known about the creative leaves room for a person speaking at all. An animation, a screen recording or a product-only
+// creative has no speaker to describe, so a sentence about one is unsupported whatever a text match said.
+export type SpeakerContext = { presentation?: string; productionStyle?: string | null; archetype?: string | null; audioIntent?: string | null } | null | undefined;
+export function contextAllowsSpeaker(ctx: SpeakerContext): boolean {
+  if (!ctx) return true;
+  if (["animation_graphic", "screen_recording", "product_only"].includes(ctx.presentation ?? "")) return false;
+  if (["animation", "motion_graphics", "stop_motion", "typography_led", "screen_recording"].includes(ctx.productionStyle ?? "")) return false;
+  return true;
+}
+
+// The sentence appended when a described speaker meets a file whose sound does not measure as speech (and the older wording of it).
+const SPEAKER_NOTE = /\s*The (?:frames show someone speaking|analysis described a speaker in the frames), but a visible speaker is not proof[^.]*\./gi;
+// Stored evidence is never edited, but it is read through this: a sentence about a speaker is dropped when the creative has none.
+export function withoutUnsupportedSpeakerNote(text: string, ctx: SpeakerContext): string {
+  return contextAllowsSpeaker(ctx) ? text : text.replace(SPEAKER_NOTE, "").replace(/\s{2,}/g, " ").trim();
 }
 
 // ---------------------------------------------------------------------

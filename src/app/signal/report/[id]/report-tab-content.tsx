@@ -293,7 +293,7 @@ function RecommendationCard({
               </ol>
             </div>
           ) : (
-            rec.edit && (
+            rec.edit && rec.edit.replace(/[.\s]+$/, "").toLowerCase() !== rec.title.replace(/[.\s]+$/, "").toLowerCase() && (
               <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
                 <b>Recommended edit.</b> {rec.edit}
               </p>

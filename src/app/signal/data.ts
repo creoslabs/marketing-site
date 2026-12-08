@@ -425,7 +425,10 @@ export function placementReadiness(
   // The authoritative per-placement assessment. A criterion it sets aside (not applicable) or could not verify is
   // never listed as a change: the raw verdict says "fail" for a check that does not apply, and a placement must
   // not ask for what the assessment has already ruled out.
-  states?: { platform: Platform; strategic: { name: string; status: string }[]; technical: { name: string; status: string }[] }[]
+  states?: { platform: Platform; strategic: { name: string; status: string }[]; technical: { name: string; status: string }[] }[],
+  // A file with no sound is not asked to start its audio in the opening. Older stored results still record that as a weakness (and the stored
+  // score keeps it); it is shown as something to test, not as a required change.
+  options?: { silentFile?: boolean }
 ): PlacementReadiness[] {
   const setAside = (platform: Platform): Set<string> => {
     const s = states?.find((x) => x.platform === platform);
@@ -437,7 +440,7 @@ export function placementReadiness(
       platform: r.platform,
       score: r.score,
       issues: r.criteria
-        .filter((c) => PLACEMENT_CRITERIA.has(c.name) && c.verdict !== "pass" && !setAside(r.platform).has(c.name))
+        .filter((c) => PLACEMENT_CRITERIA.has(c.name) && c.verdict !== "pass" && !setAside(r.platform).has(c.name) && !(options?.silentFile && c.name === "Hook window audio onset"))
         .map((c) => ({
           criterion: c.name === "Safe-zone overlap across full runtime" ? "Safe zone" : c.name === "Safe-zone overlap" ? "Safe zone" : displayName(c.name),
           verdict: c.verdict as "partial" | "fail",
