@@ -1,6 +1,7 @@
 "use client";
 
 import { AppShell, type SidebarGroup, type SidebarUsage } from "@/components/app/AppSidebar";
+import { Suspense } from "react";
 import { ScopeSwitcher, type WorkspaceLimits } from "./scope-switcher";
 import type { Role } from "@/lib/signal/roles";
 
@@ -72,7 +73,7 @@ export function SignalChrome({
   return (
     <AppShell
       groups={groupsFor(showOverview)}
-      scope={scope ? <ScopeSwitcher {...scope} limits={limits} /> : null}
+      scope={scope ? <Suspense fallback={null}><ScopeSwitcher {...scope} limits={limits} /></Suspense> : null}
       usage={usage}
       user={{ name, email, initials }}
       showOutlier={Boolean(showOutlier)}

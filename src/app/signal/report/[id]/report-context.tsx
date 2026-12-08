@@ -89,7 +89,7 @@ export function CreativeContextCard({ context, objective, strategic, assetId, ca
         <span style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
           {confidence === "low" && <span style={{ fontSize: 12, color: "var(--ws-ink-60)" }}>Low confidence: nothing has been set aside because of this reading</span>}
           {editable && (
-            <button type="button" onClick={() => setEditing((e) => !e)} aria-expanded={editing} style={{ all: "unset", cursor: "pointer", fontSize: 13, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 3 }}>
+            <button type="button" onClick={() => setEditing((e) => !e)} aria-expanded={editing} style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", minHeight: 24, fontSize: 13, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 3 }}>
               {editing ? "Cancel" : "Correct this"}
             </button>
           )}

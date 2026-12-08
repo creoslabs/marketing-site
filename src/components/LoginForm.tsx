@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import posthog from "posthog-js";
+import { identifyForAnalytics } from "@/lib/analytics-client";
 import { createClient } from "@/lib/supabase/client";
 import { LiquidButton } from "@/components/ui/button";
 
@@ -31,7 +31,7 @@ export function LoginForm({
       return;
     }
 
-    const { data, error } = await supabase.auth.signInWithPassword({
+    const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
@@ -42,14 +42,7 @@ export function LoginForm({
       return;
     }
 
-    // Supabase user id is the stable distinct id; email/name are person properties.
-    if (data.user?.id) {
-      const fullName = data.user.user_metadata?.full_name;
-      posthog.identify(data.user.id, {
-        email: data.user.email ?? email,
-        ...(typeof fullName === "string" && fullName ? { name: fullName } : {}),
-      });
-    }
+    void identifyForAnalytics();
 
     onSuccess();
   }

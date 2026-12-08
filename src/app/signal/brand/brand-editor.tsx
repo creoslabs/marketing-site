@@ -248,7 +248,9 @@ export function BrandEditor({ clientId, clientName, draft, approved, versions, d
       </Section>
 
       {canEdit && (
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", position: "sticky", bottom: 12 }}>
+        // A hovering dock: a compact pill that floats above the form and stays in reach while it scrolls. It is opaque enough that the
+        // fields behind it never read through the buttons, and it is centred so it does not sit on the text at the left edge.
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center", position: "sticky", bottom: 20, zIndex: 5, alignSelf: "center", width: "fit-content", maxWidth: "100%", marginInline: "auto", padding: 8, borderRadius: 999, background: "rgba(21,21,19,0.92)", backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)", border: "1px solid rgba(255,255,255,0.14)", boxShadow: "0 12px 32px rgba(0,0,0,0.55)" }}>
           <Button variant="ghost" disabled={busy !== null} onClick={() => call("save", { fields, website }, "save", "Draft saved.")}>
             {busy === "save" ? "Saving…" : draft ? "Save draft" : approved ? "Save as a new draft" : "Save draft"}
           </Button>

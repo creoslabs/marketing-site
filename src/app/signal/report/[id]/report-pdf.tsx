@@ -21,9 +21,12 @@ function slugify(name: string) {
 // Asks the server for the PDF by asset id. The server builds it from the stored
 // analysis, so what's in the file is what's on this page; the only things sent
 // are how to brand it and an optional note from the strategist.
-export function ExportPdfButton({ assetId, filename, options, size }: { assetId: string; filename: string; options: PdfOptions; size?: "sm" }) {
+export function ExportPdfButton({ assetId, filename, options, size, control }: { assetId: string; filename: string; options: PdfOptions; size?: "sm"; control?: { open: boolean; onClose: () => void } }) {
   const toast = useToast();
-  const [open, setOpen] = useState(false);
+  // Normally the button owns the dialog. In the header's overflow menu the menu item opens it instead (`control`), with no trigger drawn here.
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = control ? control.open : ownOpen;
+  const setOpen = (next: boolean) => (control ? (next ? undefined : control.onClose()) : setOwnOpen(next));
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<ReportMode>(options.defaultMode);
   const [notes, setNotes] = useState("");
@@ -66,9 +69,11 @@ export function ExportPdfButton({ assetId, filename, options, size }: { assetId:
 
   return (
     <>
-      <Button variant="ghost" size={size} icon="download" onClick={() => setOpen(true)}>
-        Export PDF
-      </Button>
+      {!control && (
+        <Button variant="ghost" size={size} icon="download" onClick={() => setOpen(true)}>
+          Export PDF
+        </Button>
+      )}
       {open && (
         <Modal
           title="Export PDF"

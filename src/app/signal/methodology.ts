@@ -242,7 +242,7 @@ export function assessTechnical(platform: Platform, format: Format, m: Measured)
   const covered = full.formats.includes(format);
   const spec = covered
     ? full
-    : { ...full, acceptedAspect: null, minResolution: null, duration: null, minResolutionStatic: undefined, note: `${label}'s official ${format === "static" ? "image" : "video"} requirements could not be confirmed.` };
+    : { ...full, acceptedAspect: null, minResolution: null, minWidthByLength: undefined, duration: null, minResolutionStatic: undefined, note: `${label}'s official ${format === "static" ? "image" : "video"} requirements could not be confirmed.` };
   const out: TechnicalResult[] = [];
   const w = m.width ?? 0;
   const h = m.height ?? 0;
@@ -269,6 +269,16 @@ export function assessTechnical(platform: Platform, format: Format, m: Measured)
   // Minimum resolution
   if (!haveSize) {
     out.push(techResult("Minimum resolution", "unverified", "Dimensions were not recorded for this asset.", platform));
+  } else if (spec.minWidthByLength && format !== "static") {
+    const rule = spec.minWidthByLength;
+    const d = m.durationSeconds;
+    if (d == null || d <= 0) {
+      out.push(techResult("Minimum resolution", "unverified", `${w}×${h}. The minimum width depends on the video's length, which was not recorded for this asset.`, platform));
+    } else {
+      const min = d < rule.underSeconds ? rule.shortMin : rule.longMin;
+      const when = d < rule.underSeconds ? `ads under ${rule.underSeconds} seconds` : `ads of ${rule.underSeconds} seconds or longer`;
+      out.push(techResult("Minimum resolution", w >= min ? "pass" : "fail", `${w}×${h}. ${label} needs a width of at least ${min}px for ${when}.`, platform));
+    }
   } else if (spec.minResolution) {
     const mr = spec.minResolution;
     const min = (format === "static" ? spec.minResolutionStatic : undefined) ?? mr.any ?? mr[orientationOf(w, h)];

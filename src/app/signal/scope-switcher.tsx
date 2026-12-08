@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import styles from "@/components/app/app.module.css";
 import { Icon } from "@/components/app/icons";
 import { cx } from "@/components/app/ui";
@@ -50,6 +50,17 @@ export function ScopeSwitcher({
   const router = useRouter();
   const pathname = usePathname();
   const toast = useToast();
+  // Which workspace is active. The layout (and so `scope`) is not re-rendered when someone moves between pages, so a link such as
+  // /signal?client=<id> from the portfolio table would leave this naming the previous client while the page showed the new one. The
+  // address is therefore followed too: a workspace named in it (and belonging to this organisation) becomes the active one at once,
+  // and the server-provided value wins whenever the layout does re-render (refresh, switch, sign-in). The proxy records the same
+  // choice in the cookie, so the pages, the library, new analysis and everything else read the same workspace.
+  const urlWorkspace = useSearchParams().get("client");
+  const fromUrl = urlWorkspace && clients.some((c) => c.id === urlWorkspace) ? urlWorkspace : null;
+  // `base` is the server value this choice was made against: once the layout re-renders with a different one, the server wins again.
+  const [chosen, setChosen] = useState<{ base: string; id: string } | null>(null);
+  if (fromUrl && (chosen?.id !== fromUrl || chosen.base !== scope)) setChosen({ base: scope, id: fromUrl });
+  const active = chosen && chosen.base === scope ? chosen.id : scope;
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
@@ -71,8 +82,9 @@ export function ScopeSwitcher({
 
   async function pickWorkspace(key: string) {
     setOpen(false);
-    if (key === scope) return;
+    if (key === active) return;
     if (await post("/api/signal/scope", { client: key }, "Couldn’t switch workspace.")) {
+      setChosen({ base: scope, id: key });
       // Drop any ?client= in the address so the saved choice takes effect.
       router.replace(pathname);
       router.refresh();
@@ -90,7 +102,7 @@ export function ScopeSwitcher({
   }
 
   const hasWorkspaces = clients.length > 0;
-  const current = clients.find((c) => c.id === scope) ?? clients[0];
+  const current = clients.find((c) => c.id === active) ?? clients[0];
   const label = hasWorkspaces ? current.name : "No workspace yet";
   const shown = clients.filter((c) => c.name.toLowerCase().includes(filter.trim().toLowerCase()));
   const others = accounts.filter((a) => a.id !== orgId);

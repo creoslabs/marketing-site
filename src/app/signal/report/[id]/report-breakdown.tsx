@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Chip } from "@/components/app/ui";
 import { PLATFORM_LABEL } from "../../data";
 import { PROVENANCE_LABEL, readinessTier, type Assessment, type StrategicResult } from "../../methodology";
 import { categoryLabel, displayName, STRAT_WORD, readinessTone } from "../../presentation";
@@ -23,7 +22,7 @@ export function PlacementScoreHeader({ assessment, isPrimary }: { assessment: As
           {PLATFORM_LABEL[assessment.platform]} · {isPrimary ? "primary placement" : "selected placement"}
         </span>
         <span style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-          <span style={{ fontSize: 48, fontWeight: 800, lineHeight: 1, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>{st.readiness}</span>
+          <span style={{ fontSize: 40, fontWeight: 800, lineHeight: 1, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>{st.readiness}</span>
           <span style={{ fontSize: 15, fontWeight: 700, color: TONE[tone] }}>{readinessTier(st.readiness)}</span>
         </span>
       </div>
@@ -66,10 +65,12 @@ const FILTERS: { id: FilterId; label: string; keep: (r: StrategicResult) => bool
   { id: "all", label: "All", keep: () => true },
 ];
 
-const STATUS_VARIANT = { weak: "fail", opportunity: "outline", strong: "soft", na: "outline", unverified: "outline" } as const;
+// A word and a mark for every status, so colour is never the only signal.
+const STATUS_MARK = { weak: "✕", opportunity: "!", strong: "✓", na: "–", unverified: "?" } as const;
+const STATUS_COLOUR = { weak: "var(--ws-warn-text)", opportunity: "var(--ws-amber)", strong: "var(--ws-success)", na: "var(--ws-ink-45)", unverified: "var(--ws-ink-45)" } as const;
 
-// Every strategic result for the selected placement, filtered. Opens on what needs improving (or on everything when nothing does),
-// each row complete on its own: the result, the evidence, where it came from. No accordions to open to understand one result.
+// Every strategic result for the selected placement, filtered. Opens on what needs improving (or on everything when nothing does).
+// Each result is one row: its name, its status, and the start of the evidence; the full evidence and where it came from open under it.
 export function CriteriaBreakdown({ results }: { results: StrategicResult[] }) {
   const counts = Object.fromEntries(FILTERS.map((f) => [f.id, results.filter(f.keep).length])) as Record<FilterId, number>;
   const [filter, setFilter] = useState<FilterId>(counts.improve > 0 ? "improve" : "all");
@@ -82,7 +83,7 @@ export function CriteriaBreakdown({ results }: { results: StrategicResult[] }) {
       <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Strategic best practices</h3>
       <div role="group" aria-label="Filter the checks" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {FILTERS.map((f) => (
-          <button key={f.id} type="button" onClick={() => setFilter(f.id)} aria-pressed={filter === f.id} disabled={counts[f.id] === 0 && f.id !== "all"} style={{ cursor: "pointer", font: "inherit", fontSize: 13, padding: "5px 12px", borderRadius: 999, border: `1px solid ${filter === f.id ? "var(--ws-accent)" : "var(--ws-hairline)"}`, background: filter === f.id ? "var(--ws-accent-tint)" : "transparent", color: "var(--ws-ink)", opacity: counts[f.id] === 0 && f.id !== "all" ? 0.45 : 1 }}>
+          <button key={f.id} type="button" onClick={() => setFilter(f.id)} aria-pressed={filter === f.id} disabled={counts[f.id] === 0 && f.id !== "all"} style={{ cursor: "pointer", font: "inherit", fontSize: 13, padding: "5px 12px", minHeight: 30, borderRadius: 999, border: `1px solid ${filter === f.id ? "var(--ws-ink)" : "var(--ws-hairline-strong)"}`, background: "none", color: filter === f.id ? "var(--ws-ink)" : "var(--ws-ink-60)", fontWeight: filter === f.id ? 700 : 500, opacity: counts[f.id] === 0 && f.id !== "all" ? 0.45 : 1 }}>
             {f.label} · {counts[f.id]}
           </button>
         ))}
@@ -91,16 +92,29 @@ export function CriteriaBreakdown({ results }: { results: StrategicResult[] }) {
         <span style={muted}>Nothing in this view.</span>
       ) : (
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column" }}>
-          {shown.map((r) => (
-            <li key={r.name} style={{ display: "flex", flexDirection: "column", gap: 3, padding: "12px 0", borderTop: "1px solid var(--ws-hairline)" }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <span style={{ fontSize: 15, fontWeight: 600 }}>{displayName(r.name)}</span>
-                <Chip variant={STATUS_VARIANT[r.status]}>{r.applicability === "optional" ? "Optional technique" : STRAT_WORD[r.status]}</Chip>
-                <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>{categoryLabel(r.category)} · {PROVENANCE_LABEL[r.source]}</span>
-              </span>
-              <span style={{ ...muted, maxWidth: 760 }}>{r.evidence}</span>
-            </li>
-          ))}
+          {shown.map((r) => {
+            const word = r.applicability === "optional" ? "Optional technique" : STRAT_WORD[r.status];
+            return (
+              <li key={r.name} style={{ borderTop: "1px solid var(--ws-hairline)" }}>
+                <details>
+                  <summary style={{ cursor: "pointer", listStyle: "none", padding: "11px 0", display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: "2px 16px", alignItems: "baseline" }}>
+                    <span style={{ fontSize: 15, fontWeight: 600 }}>{displayName(r.name)}</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: STATUS_COLOUR[r.status], whiteSpace: "nowrap" }}>
+                      <span aria-hidden="true">{STATUS_MARK[r.status]} </span>
+                      {word}
+                    </span>
+                    <span style={{ ...muted, gridColumn: "1 / -1", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical" }}>{r.evidence}</span>
+                  </summary>
+                  <div style={{ padding: "0 0 14px", display: "flex", flexDirection: "column", gap: 4 }}>
+                    <span style={{ ...muted, maxWidth: 760 }}>{r.evidence}</span>
+                    <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>
+                      {categoryLabel(r.category)} · {PROVENANCE_LABEL[r.source]}
+                    </span>
+                  </div>
+                </details>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

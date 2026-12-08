@@ -2,6 +2,7 @@ import { createServerClient, type CookieOptionsWithName } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getCookieDomain } from "./lib/supabase/cookie-domain";
 import { safeNext } from "./lib/safe-next";
+import { SCOPE_COOKIE, SCOPE_COOKIE_MAX_AGE, isWorkspaceId } from "./lib/signal/scope-cookie";
 
 // Set by this proxy (and only here) to the user id it just verified with
 // Supabase, so server code can use a *trusted* id — e.g. as a cache key —
@@ -155,8 +156,17 @@ export async function proxy(request: NextRequest) {
     }
   );
 
+  // Opening a page with ?client=<workspace> makes that workspace the active one for this very request and the ones after it (refresh,
+  // back, forward, the sidebar, other pages). The page already honours the address; without this the layout, which cannot see the
+  // address, kept reading the previous cookie, so the sidebar named one client while the page showed another. The value is only a
+  // hint: it is checked against the organisation's own workspaces wherever it is read.
+  const wanted = rewrittenPath.startsWith("/signal") ? request.nextUrl.searchParams.get("client") : null;
+  const adoptWorkspace = isWorkspaceId(wanted) && request.cookies.get(SCOPE_COOKIE)?.value !== wanted ? wanted : null;
+  if (adoptWorkspace) request.cookies.set(SCOPE_COOKIE, adoptWorkspace);
+
   function respond(path: string, verifiedUserId?: string) {
     const response = buildResponse(path, verifiedUserId);
+    if (adoptWorkspace) response.cookies.set(SCOPE_COOKIE, adoptWorkspace, { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: SCOPE_COOKIE_MAX_AGE });
     pendingCookies.forEach(({ name, value, options }) =>
       response.cookies.set(name, value, options)
     );

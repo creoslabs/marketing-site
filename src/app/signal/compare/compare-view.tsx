@@ -50,7 +50,11 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
   const byId = new Map(library.map((a) => [a.id, a]));
   const canEdit = org ? atLeast(org.role, "member") : true;
 
-  const lead = requested.map((id) => byId.get(id)).find(Boolean) ?? library.find((a) => !a.archivedAt);
+  // With nothing chosen, the page starts from the most recent creative that actually has a same-format partner in its own client. The
+  // most recent creative overall can belong to a client with only one, which would show an empty state while another client has pairs.
+  const live = library.filter((a) => !a.archivedAt);
+  const hasPartner = (a: (typeof live)[number]) => live.some((b) => b.id !== a.id && b.format === a.format && b.clientId === a.clientId);
+  const lead = requested.map((id) => byId.get(id)).find(Boolean) ?? live.find(hasPartner) ?? live[0];
   const format = lead?.format;
   const sameFormat = library.filter((a) => a.format === format && !a.archivedAt);
   let ids = [...new Set(requested)].filter((id) => byId.get(id)?.format === format).slice(0, 2);

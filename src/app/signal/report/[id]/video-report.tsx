@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Asset, Beat, Criterion, FixPlan, MomentumPoint, Platform, PlatformScore, VideoFinding } from "../../data";
 import { PLATFORM_LABEL, SAFE_ZONE_THRESHOLDS, placementReadiness } from "../../data";
@@ -27,7 +27,6 @@ import { FindingsList, MethodologyTab, PlacementMatrix, RecommendationsTab, TabB
 import { assetTitle, type Recommendation } from "../../presentation";
 import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
 import { Button, AppMain, Card, Mono, appStyles as s, cx } from "@/components/app/ui";
-import { Icon } from "@/components/app/icons";
 import { Segmented } from "@/components/app/controls";
 
 type Tick = "fail" | "good" | "neutral";
@@ -119,7 +118,6 @@ export function VideoReport({
 }) {
   const duration = Math.max(1, Math.round(durationSeconds ?? 18));
   const [t, setT] = useState(0);
-  const [playing, setPlaying] = useState(false);
 
   // The selected tab is local state so switching is instant; the URL (?tab=)
   // is kept in sync with history.replaceState (no server round trip) so a link
@@ -127,15 +125,6 @@ export function VideoReport({
   const params = useSearchParams();
   const allowedTabs: TabId[] = ["overview", "recommendations", "assessment", "timeline", "methodology", "review", ...(brand ? (["brand"] as TabId[]) : [])];
   const [tab, setTab] = useReportTab(params.get("tab"), allowedTabs);
-
-  // Claude only ever analyzed the sampled frames, never continuous video, so
-  // there's no real playback to sync to — the clock is a ±1s-step interval that
-  // steps through those frames.
-  useEffect(() => {
-    if (!playing) return;
-    const interval = setInterval(() => setT((prev) => (prev >= duration ? 0 : prev + 1)), 650);
-    return () => clearInterval(interval);
-  }, [playing, duration]);
 
   function seekTo(next: number) {
     setT(Math.max(0, Math.min(duration, next)));
@@ -200,10 +189,14 @@ export function VideoReport({
   })();
   const ratio = asset.width && asset.height ? asset.width / asset.height : 9 / 16;
 
-  const player = (
+  // The creative as sampled frames (never as video): on the Overview a light version (frame, strip, two controls, one honest line);
+  // on the Timeline the full evidence viewer.
+  const renderPlayer = (variant: "overview" | "timeline") => {
+    const full = variant === "timeline";
+    return (
     <div style={{ minWidth: 0, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
       {/* Sized by the viewport as well as the file: a portrait creative is capped so the controls below it stay on screen. */}
-      <div style={{ position: "relative", width: `min(100%, calc(min(54vh, 520px) * ${ratio}))`, marginInline: "auto" }}>
+      <div style={{ position: "relative", width: `min(100%, calc(min(${full ? "54vh" : "46vh"}, ${full ? 520 : 440}px) * ${ratio}))`, marginInline: "auto" }}>
         <div className={s.tile} style={{ aspectRatio: String(ratio), borderRadius: "var(--ws-radius)" }} role="img" aria-label={currentFrame ? `Frame at ${formatTime(currentFrame.t)}` : "No frame preview"}>
           {currentFrame ? (
             // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
@@ -225,14 +218,6 @@ export function VideoReport({
         </div>
         {/* Safe-zone guide: the area the selected platform's UI chrome leaves free. */}
         {zoneOn && <div style={{ position: "absolute", left: 10, right: 10, top: `${zone.topPct}%`, bottom: `${zone.bottomPct}%`, border: "1.5px dashed var(--ws-accent)", borderRadius: "var(--ws-radius-sm)", pointerEvents: "none" }} aria-hidden="true" />}
-        <button
-          type="button"
-          aria-label={playing ? "Pause" : "Play"}
-          onClick={() => setPlaying((p) => !p)}
-          style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: 60, height: 60, borderRadius: "50%", border: "none", background: "var(--ws-paper)", color: "var(--ws-paper-ink)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", opacity: playing ? 0.55 : 1 }}
-        >
-          <Icon name={playing ? "pause" : "play"} size={22} />
-        </button>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         {/* One keyboard-operable slider for the whole strip. The marks are decoration:
@@ -293,42 +278,58 @@ export function VideoReport({
           <Button
             variant="ghost"
             size="sm"
+            aria-label="Previous flagged moment"
             onClick={() => {
               const prev = [...rows].filter((f) => f.failure && Math.round(f.t) < t).sort((x, y) => y.t - x.t)[0];
               if (prev) setT(Math.round(prev.t));
             }}
           >
-            Previous flagged
+            {full ? "Previous flagged" : "‹ Flagged"}
           </Button>
           <Button
             variant="ghost"
             size="sm"
+            aria-label="Next flagged moment"
             onClick={() => {
               const next = [...rows].filter((f) => f.failure && Math.round(f.t) > t).sort((x, y) => x.t - y.t)[0];
               if (next) setT(Math.round(next.t));
             }}
           >
-            Next flagged
+            {full ? "Next flagged" : "Flagged ›"}
           </Button>
-          <span style={{ fontSize: 11, color: "var(--ws-ink-45)" }}>Arrow keys step by a second, Shift by five, Page Up and Page Down jump between flagged moments.</span>
+          {full && <span style={{ fontSize: 11, color: "var(--ws-ink-45)" }}>Arrow keys step by a second, Shift by five, Page Up and Page Down jump between flagged moments.</span>}
         </div>
-        <div style={{ display: "flex", gap: 12, fontSize: 11, color: "var(--ws-ink-45)", flexWrap: "wrap" }}>
+        <div style={{ display: full ? "flex" : "none", gap: 12, fontSize: 11, color: "var(--ws-ink-45)", flexWrap: "wrap" }}>
           <span><span style={{ color: "var(--ws-grey)" }}>■</span> Strength</span>
           <span><span style={{ color: "var(--ws-hairline-strong)" }}>■</span> Nothing flagged</span>
           <span><span style={{ color: "var(--ws-warn)" }}>■</span> To improve</span>
         </div>
       </div>
       <span style={{ fontSize: 12, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
-        Sampled-frame preview · {frames?.length ?? 0} analysed frames. Motion between frames is not available, and the original video isn&rsquo;t kept.
+        {full
+          ? `Sampled-frame preview · ${frames?.length ?? 0} analysed frames. Motion between frames is not available, and the original video isn’t kept.`
+          : `Sampled frames · ${frames?.length ?? 0} analysed. This is not video playback.`}
       </span>
-      <Card style={{ padding: "12px 14px", gap: 4, borderRadius: "var(--ws-radius)" }}>
-        <Mono style={{ fontSize: 10, color: "var(--ws-accent)" }}>At {formatTime(t)}</Mono>
-        <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
-          {rows.find((f) => Math.abs(f.t - t) <= 1)?.body ?? "Nothing flagged at this frame."}
-        </span>
-      </Card>
+      {full && (
+        <Card style={{ padding: "12px 14px", gap: 4, borderRadius: "var(--ws-radius)" }}>
+          <Mono style={{ fontSize: 10, color: "var(--ws-accent)" }}>At {formatTime(t)}</Mono>
+          <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
+            {rows.find((f) => Math.abs(f.t - t) <= 1)?.body ?? "Nothing flagged at this frame."}
+          </span>
+          {/* The task whose own evidence is at this moment, so a finding leads straight to what to do about it. */}
+          {(() => {
+            const task = recs.find((r) => (r.primaryTimestamps.length > 0 ? r.primaryTimestamps : r.timestamps).some((x) => Math.abs(x - t) <= 1));
+            return task ? (
+              <button type="button" onClick={() => setTab("recommendations")} style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", minHeight: 24, fontSize: 13, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 3 }}>
+                Recommended action: {task.title}
+              </button>
+            ) : null;
+          })()}
+        </Card>
+      )}
     </div>
-  );
+    );
+  };
 
   // What is flagged at a given second, for the timeline's spoken value.
   function moment(second: number): string {
@@ -351,7 +352,7 @@ export function VideoReport({
 
       <TabPanel id="overview" active={tab}>
         <ReportOverview
-          viewer={player}
+          viewer={renderPlayer("overview")}
           viewerWidth={playerWidth}
           assessments={assessments}
           selectedPlatform={selectedPlatform}
@@ -391,30 +392,37 @@ export function VideoReport({
       <TabPanel id="assessment" active={tab}>
         {platformPicker}
         <PlacementScoreHeader assessment={active} isPrimary={active.platform === asset.platforms[0]} />
-        <PlacementCard placements={placements} />
-        {access.crossPlacementComparison ? (
-          <details style={{ border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "12px 16px" }}>
-            <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600 }}>Compare every placement side by side</summary>
-            <div style={{ marginTop: 12 }}>
-              <PlacementMatrix assessments={assessments} />
-            </div>
-          </details>
-        ) : asset.platforms.length > 1 ? (
-          <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} />
-        ) : null}
         <CriteriaBreakdown results={active.strategic} />
         <TechnicalSection results={active.technical} platform={active.platform} />
+        {assessments.length > 1 && (
+          <details style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}>
+            <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600, listStyle: "none", display: "flex", justifyContent: "space-between", gap: 12 }}>
+              <span>How the placements differ</span>
+              <span style={{ fontWeight: 400, fontSize: 13, color: "var(--ws-ink-45)" }}>{assessments.length} placements</span>
+            </summary>
+            <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 14 }}>
+              <PlacementCard placements={placements} />
+        {access.crossPlacementComparison ? (
+                <details>
+                  <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600 }}>Compare every placement side by side</summary>
+                  <div style={{ marginTop: 12 }}>
+                    <PlacementMatrix assessments={assessments} />
+                  </div>
+                </details>
+              ) : asset.platforms.length > 1 ? (
+                <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} />
+              ) : null}
+            </div>
+          </details>
+        )}
       </TabPanel>
 
       <TabPanel id="timeline" active={tab}>
         {/* At least a screen tall, so the workspace can always be scrolled to the top of the window with its viewer and controls in full view. */}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start", minHeight: "calc(100vh - 56px)" }}>
-          <div id="timeline-viewer" style={{ position: "sticky", top: 72, flex: `0 1 ${playerWidth}px`, width: playerWidth, minWidth: 0 }}>{player}</div>
+          <div id="timeline-viewer" style={{ position: "sticky", top: 72, flex: `0 1 ${playerWidth}px`, width: playerWidth, minWidth: 0 }}>{renderPlayer("timeline")}</div>
           <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
-            {access.beatByBeat ? <BeatTimeline beats={beats} momentum={momentum} duration={duration} t={t} onSeek={seekTo} /> : <UpgradeCard upgradeTo={access.upgradeTo} />}
-            <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
-              Findings · click to jump
-            </Mono>
+            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, letterSpacing: "-0.015em" }}>Findings</h2>
             <FindingsList
               findings={rows}
               assessment={active}
@@ -423,12 +431,26 @@ export function VideoReport({
               frames={frames}
               ratio={ratio}
             />
+            {access.beatByBeat ? (
+              <details style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}>
+                <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600, listStyle: "none", display: "flex", justifyContent: "space-between", gap: 12 }}>
+                  <span>Beat by beat</span>
+                  <span style={{ fontWeight: 400, fontSize: 13, color: "var(--ws-ink-45)" }}>{beats.length} beats</span>
+                </summary>
+                <div style={{ marginTop: 14 }}>
+                  <BeatTimeline beats={beats} momentum={momentum} duration={duration} t={t} onSeek={seekTo} />
+                </div>
+              </details>
+            ) : (
+              <UpgradeCard upgradeTo={access.upgradeTo} />
+            )}
             {frames && frames.length > 0 && (
-              <Card style={{ padding: 18, gap: 10 }}>
-                <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
-                  Frames analysed
-                </Mono>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))", gap: 10 }}>
+              <details style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}>
+                <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600, listStyle: "none", display: "flex", justifyContent: "space-between", gap: 12 }}>
+                  <span>Frames analysed</span>
+                  <span style={{ fontWeight: 400, fontSize: 13, color: "var(--ws-ink-45)" }}>{frames.length} sampled frames</span>
+                </summary>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))", gap: 10, marginTop: 14 }}>
                   {frames.map((f) => (
                     <button key={f.t} type="button" onClick={() => showEvidence(f.t)} style={{ all: "unset", cursor: "pointer", display: "flex", flexDirection: "column", gap: 4 }}>
                       {/* eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL */}
@@ -439,7 +461,7 @@ export function VideoReport({
                     </button>
                   ))}
                 </div>
-              </Card>
+              </details>
             )}
           </div>
         </div>

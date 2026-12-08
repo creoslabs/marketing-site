@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { UpgradeCard } from "../../upgrade-card";
 import { PRODUCTION_ROLES, ROLE_LABEL, roleView, type ProductionRole, type RoleView } from "@/lib/signal/role-views";
 import { useToast } from "@/components/ws-toast";
@@ -72,6 +72,18 @@ export function TabBar({ tabs, active, onChange, scoringActive, onOpenScoring, i
     else if (e.key === "Home") go(0);
     else if (e.key === "End") go(tabs.length - 1);
   };
+  // The compact score in the bar is for orientation once the page's own score is out of sight. While the Overview's main score is on
+  // screen it would be the same number twice, so it waits; on every other tab there is no main score on the page, so it shows.
+  const [pastHero, setPastHero] = useState(false);
+  useEffect(() => {
+    if (active !== "overview") return;
+    const el = document.getElementById("report-score");
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setPastHero(!entry.isIntersecting && entry.boundingClientRect.bottom < 120), { rootMargin: "-60px 0px 0px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [active]);
+  const showIdentity = Boolean(identity) && (active !== "overview" || pastHero);
   return (
     <>
       <div id="report-tabs" aria-hidden="true" style={{ height: 0 }} />
@@ -97,7 +109,7 @@ export function TabBar({ tabs, active, onChange, scoringActive, onOpenScoring, i
             );
           })}
         </div>
-        {identity && (
+        {identity && showIdentity && (
           <div aria-label={`Readiness ${identity.score} on ${identity.primaryLabel}${identity.selected ? `; ${identity.selected.label} ${identity.selected.score}` : ""}`} role="group" style={{ flex: "0 1 auto", minWidth: 0, display: "flex", alignItems: "center", gap: 8, padding: "6px 12px", fontSize: 13, whiteSpace: "nowrap" }}>
             <span className="report-identity-title" style={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", color: "var(--ws-ink-60)" }}>{identity.title}</span>
             <span style={{ fontWeight: 800, fontSize: 16, fontVariantNumeric: "tabular-nums", color: "var(--ws-ink)" }}>{identity.score}</span>
@@ -185,7 +197,6 @@ export function CategoryOverview({ beats, assessment, onSeek }: { beats: Beat[];
 // Recommendations
 // ---------------------------------------------------------------------
 
-const PRIORITY_TONE = { high: "fail", medium: "outline", low: "soft" } as const;
 
 function RoleBlock({ view }: { view: RoleView }) {
   return (
@@ -245,129 +256,118 @@ function RecommendationCard({
       toast("Couldn’t copy. Your browser blocked clipboard access.", "error");
     }
   }
+  const meta = [
+    `${rec.priority[0].toUpperCase()}${rec.priority.slice(1)} priority`,
+    rec.kind === "technical" ? "Technical requirement" : RECOMMENDATION_TYPE_LABEL[rec.type],
+  ];
+  const hasDepth = !view && (Boolean(rec.benefit) || rec.criteria.length > 0 || rec.evidence.length > 0);
   return (
-    <Card style={{ padding: 22, gap: 14, opacity: done ? 0.6 : 1 }}>
-      <div style={{ display: "flex", gap: 18, alignItems: "flex-start", flexWrap: "wrap" }}>
-        {frameUrl && (
-          // eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL
-          <img src={frameUrl} alt="" style={{ width: 120, height: "auto", borderRadius: "var(--ws-radius-sm)", flex: "none" }} />
-        )}
-        <div style={{ flex: "1 1 360px", minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-            <span className={cx(s.mono, s.tabular)} style={{ fontSize: 11, color: "var(--ws-ink-45)" }}>
+    <article style={{ display: "flex", gap: 18, alignItems: "flex-start", flexWrap: "wrap", padding: "22px 0", borderTop: "1px solid var(--ws-hairline)", opacity: done ? 0.6 : 1 }}>
+      {frameUrl && (
+        // eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL
+        <img src={frameUrl} alt="" style={{ width: 112, height: "auto", borderRadius: "var(--ws-radius-sm)", flex: "none" }} />
+      )}
+      <div style={{ flex: "1 1 360px", minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+        {/* The task: its name, then one plain line of what kind and when. Priority and type are words, not badges. */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+          <span style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.3, textDecoration: status === "resolved" ? "line-through" : "none" }}>
+            <span className={cx(s.mono, s.tabular)} style={{ fontSize: 12, color: "var(--ws-ink-45)", fontWeight: 400, marginRight: 10 }}>
               {String(index + 1).padStart(2, "0")}
             </span>
-            <span style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3, textDecoration: status === "resolved" ? "line-through" : "none" }}>{rec.title}</span>
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-            <Chip variant={PRIORITY_TONE[rec.priority]}>{rec.priority} priority</Chip>
-            {rec.kind === "technical" ? <Chip variant="fail">Technical requirement</Chip> : <Chip variant="outline">{RECOMMENDATION_TYPE_LABEL[rec.type]}</Chip>}
-            {rec.timestamps.length > 0 &&
-              (onViewEvidence ? (
-                <button type="button" onClick={() => onViewEvidence(rec.timestamps[0])} aria-label={`View ${timestampLabel(rec.timestamps)} in the timeline`} className={cx(s.mono, s.chip, s.chipOutline, s.chipButton)} style={{ cursor: "pointer" }}>
-                  {timestampLabel(rec.timestamps)} · view
-                </button>
-              ) : (
-                <Chip variant="outline">{timestampLabel(rec.timestamps)}</Chip>
-              ))}
-          </div>
-          {view ? (
-            <RoleBlock view={view} />
-          ) : (
-            <>
-          {rec.issue && (
-            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: "var(--ws-ink-60)" }}>
-              <b style={{ color: "var(--ws-ink)" }}>Issue.</b> {rec.issue}
-            </p>
-          )}
-          {rec.actions.length > 1 ? (
-            <div style={{ fontSize: 14, lineHeight: 1.5 }}>
-              <b>Recommended edits.</b>
-              <ol style={{ margin: "4px 0 0", paddingLeft: 20, display: "flex", flexDirection: "column", gap: 3 }}>
-                {rec.actions.map((a) => (
-                  <li key={a.id}>
-                    {a.text}
-                    {a.source === "standard" && <span style={{ ...muted, fontSize: 12 }}> (standard guidance)</span>}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          ) : (
-            rec.edit && rec.edit.replace(/[.\s]+$/, "").toLowerCase() !== rec.title.replace(/[.\s]+$/, "").toLowerCase() && (
-              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
-                <b>Recommended edit.</b> {rec.edit}
+            {rec.title}
+          </span>
+          <span style={{ fontSize: 13, color: "var(--ws-ink-60)", display: "flex", flexWrap: "wrap", gap: "2px 8px", alignItems: "center" }}>
+            <span>{meta.join(" · ")}</span>
+            {rec.timestamps.length > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                {onViewEvidence ? (
+                  <button type="button" onClick={() => onViewEvidence(rec.timestamps[0])} aria-label={`View ${timestampLabel(rec.timestamps)} in the timeline`} style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", minHeight: 24, textDecoration: "underline", textUnderlineOffset: 3, color: "var(--ws-ink)", fontWeight: 600 }}>
+                    {timestampLabel(rec.timestamps)}
+                  </button>
+                ) : (
+                  <span>{timestampLabel(rec.timestamps)}</span>
+                )}
+              </>
+            )}
+          </span>
+        </div>
+        {view ? (
+          <RoleBlock view={view} />
+        ) : (
+          <>
+            {rec.issue && (
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, maxWidth: 680, color: "var(--ws-ink-60)" }}>
+                <b style={{ color: "var(--ws-ink)" }}>Issue.</b> {rec.issue}
               </p>
-            )
-          )}
-          {rec.benefit && (
-            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.45, color: "var(--ws-ink-60)" }}>
-              <b style={{ color: "var(--ws-ink)" }}>Why it helps.</b> {rec.benefit}
-            </p>
-          )}
-          {rec.criteria.length > 0 && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-              <span style={{ ...muted, fontSize: 12 }}>Addresses</span>
-              {rec.criteria.map((c) => (
-                <Chip key={c} variant="outline">
-                  {c}
-                </Chip>
-              ))}
-            </div>
-          )}
-          {rec.placements.length > 0 && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-              <span style={{ ...muted, fontSize: 12 }}>Matters for</span>
-              {rec.placements.map((p) => (
-                <Chip key={p} variant="soft">
-                  {PLATFORM_LABEL[p]}
-                </Chip>
-              ))}
-            </div>
-          )}
-          {rec.evidence.length > 0 && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-              <span style={{ ...muted, fontSize: 12 }}>Evidence</span>
-              {rec.evidence.map((e) => (
-                <span key={e} style={{ ...muted, fontSize: 12 }}>
-                  {EVIDENCE_LABEL[e]}
-                </span>
-              ))}
-            </div>
-          )}
-            </>
-          )}
+            )}
+            {rec.actions.length > 1 ? (
+              <div style={{ fontSize: 14, lineHeight: 1.55, maxWidth: 680 }}>
+                <b>Recommended edits.</b>
+                <ol style={{ margin: "4px 0 0", paddingLeft: 20, display: "flex", flexDirection: "column", gap: 3 }}>
+                  {rec.actions.map((a) => (
+                    <li key={a.id}>
+                      {a.text}
+                      {a.source === "standard" && <span style={{ ...muted, fontSize: 12 }}> (standard guidance)</span>}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ) : (
+              rec.edit && rec.edit.replace(/[.\s]+$/, "").toLowerCase() !== rec.title.replace(/[.\s]+$/, "").toLowerCase() && (
+                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, maxWidth: 680 }}>
+                  <b>Recommended edit.</b> {rec.edit}
+                </p>
+              )
+            )}
+            {rec.placements.length > 0 && (
+              <p style={{ margin: 0, fontSize: 13, color: "var(--ws-ink-60)" }}>
+                <b style={{ color: "var(--ws-ink)", fontWeight: 600 }}>Applies to</b> {rec.placements.map((p) => PLATFORM_LABEL[p]).join(", ")}
+              </p>
+            )}
+            {hasDepth && (
+              <details style={{ fontSize: 13 }}>
+                <summary style={{ cursor: "pointer", color: "var(--ws-ink-60)", width: "fit-content", minHeight: 24, display: "flex", alignItems: "center" }}>Why it helps and what it addresses</summary>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8, lineHeight: 1.5, color: "var(--ws-ink-60)", maxWidth: 680 }}>
+                  {rec.benefit && (
+                    <p style={{ margin: 0 }}>
+                      <b style={{ color: "var(--ws-ink)" }}>Why it helps.</b> {rec.benefit}
+                    </p>
+                  )}
+                  {rec.criteria.length > 0 && (
+                    <p style={{ margin: 0 }}>
+                      <b style={{ color: "var(--ws-ink)" }}>Addresses {rec.criteria.length} check{rec.criteria.length === 1 ? "" : "s"}.</b> {rec.criteria.join(" · ")}
+                    </p>
+                  )}
+                  {rec.evidence.length > 0 && (
+                    <p style={{ margin: 0 }}>
+                      <b style={{ color: "var(--ws-ink)" }}>Evidence.</b> {rec.evidence.map((e) => EVIDENCE_LABEL[e]).join(" · ")}
+                    </p>
+                  )}
+                </div>
+              </details>
+            )}
+          </>
+        )}
+        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center", paddingTop: 2 }}>
           {!view && rec.actions.length > 0 && (
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Button variant="ghost" size="sm" icon="copy" onClick={copyBrief}>
-                Copy instructions
-              </Button>
-              {rec.timestamps.length > 0 && onViewEvidence && (
-                <Button variant="ghost" size="sm" onClick={() => onViewEvidence(rec.timestamps[0])}>
-                  View evidence
-                </Button>
-              )}
-            </div>
+            <Button variant="ghost" size="sm" icon="copy" onClick={copyBrief}>
+              Copy instructions
+            </Button>
           )}
-          {status === "resolved" && (
-            <span style={{ ...muted, fontSize: 12 }}>Marked resolved by your team. It is verified only when a revision is analysed and the check now passes.</span>
-          )}
+          <select className={s.input} value={status} disabled={!canEdit} onChange={(e) => onStatus(e.target.value as RecStatus)} aria-label={`Status of ${rec.title}`} style={{ minHeight: 32, padding: "4px 10px", fontSize: 13 }}>
+            {REC_STATUSES.map((st) => (
+              <option key={st.id} value={st.id}>
+                {st.label}
+              </option>
+            ))}
+          </select>
         </div>
-        <div style={{ flex: "none" }}>
-          <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <Mono className={s.cardLabel} style={{ fontSize: 9 }}>
-              Status
-            </Mono>
-            <select className={s.input} value={status} disabled={!canEdit} onChange={(e) => onStatus(e.target.value as RecStatus)} aria-label={`Status of ${rec.title}`}>
-              {REC_STATUSES.map((st) => (
-                <option key={st.id} value={st.id}>
-                  {st.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        {status === "resolved" && (
+          <span style={{ ...muted, fontSize: 12 }}>Marked resolved by your team. It is verified only when a revision is analysed and the check now passes.</span>
+        )}
       </div>
-    </Card>
+    </article>
   );
 }
 
@@ -447,41 +447,26 @@ export function RecommendationsTab({
 
   return (
     <>
-      {/* Sized to the work: a line for one or two tasks, counters and a bar only when there are enough to need them. */}
-      <Card style={{ padding: recs.length > 2 ? 22 : 14, gap: 12 }}>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 20px", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ fontSize: 18, fontWeight: 700 }}>Revision brief</span>
-            <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>
-              {recs.length} editing task{recs.length === 1 ? "" : "s"} · {open.length} outstanding
-              {priorities.length > 0 ? ` · ${priorities.map((x) => `${x.n} ${x.p}`).join(", ")} priority` : ""}
-            </span>
-          </div>
-          {recs.length > 2 && (
-            <div style={{ display: "flex", gap: 22, flexWrap: "wrap" }}>
-              {(
-                [
-                  ["Outstanding", count("outstanding")],
-                  ["In progress", count("in_progress")],
-                  ["Resolved", count("resolved")],
-                  ["Dismissed", count("dismissed")],
-                ] as const
-              )
-                .filter(([, n]) => n > 0)
-                .map(([label, n]) => (
-                  <div key={label} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                    <span className={cx(s.tabular)} style={{ fontSize: 22, fontWeight: 800, lineHeight: 1 }}>
-                      {n}
-                    </span>
-                    <span style={{ fontSize: 12, color: "var(--ws-ink-60)" }}>{label}</span>
-                  </div>
-                ))}
-            </div>
-          )}
+      {/* One line of where the work stands, and the role selector. The counts are said once, not as a sentence, a set of counters and a bar. */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 24px", alignItems: "flex-end", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-0.015em" }}>Revision brief</h2>
+          <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>
+            {[
+              `${recs.length} editing task${recs.length === 1 ? "" : "s"}`,
+              `${open.length} outstanding`,
+              count("in_progress") > 0 ? `${count("in_progress")} in progress` : null,
+              count("resolved") > 0 ? `${count("resolved")} resolved` : null,
+              count("dismissed") > 0 ? `${count("dismissed")} dismissed` : null,
+              priorities.length > 0 ? `${priorities.map((x) => `${x.n} ${x.p}`).join(", ")} priority` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
         </div>
-        <label style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 10px", fontSize: 13, color: "var(--ws-ink-60)" }}>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--ws-ink-60)" }} title="The same recommendations, with a different emphasis for each role">
           View for
-          <select className={s.input} value={role} onChange={(e) => setRole(e.target.value as ProductionRole | "all")} aria-label="View the brief for a role" style={{ width: "auto" }}>
+          <select className={s.input} value={role} onChange={(e) => setRole(e.target.value as ProductionRole | "all")} aria-label="View the brief for a role" style={{ width: "auto", minHeight: 34 }}>
             <option value="all">Full brief</option>
             <option value="editor">Creative production</option>
             <option value="strategist">Creative strategy</option>
@@ -493,28 +478,22 @@ export function RecommendationsTab({
               ))}
             </optgroup>
           </select>
-          <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>Same recommendations, different emphasis.</span>
         </label>
-        {recs.length > 2 && (
-          <div role="progressbar" aria-valuemin={0} aria-valuemax={recs.length} aria-valuenow={finished} aria-label="Tasks resolved or dismissed" style={{ height: 6, borderRadius: 3, background: "var(--ws-surface-header)", overflow: "hidden" }}>
-            <div style={{ width: `${recs.length ? Math.round((finished / recs.length) * 100) : 0}%`, height: "100%", background: "var(--ws-success)" }} />
-          </div>
-        )}
-        {finished > 0 && (
-          <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
-            “Resolved” means someone marked it done. It isn&rsquo;t checked until a revised creative is uploaded and analysed.
-          </span>
-        )}
-        {estimate && (
-          <details style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
-            <summary style={{ cursor: "pointer" }}>Modelled effect on readiness</summary>
-            <p style={{ margin: "8px 0 0", lineHeight: 1.5 }}>
-              If every open <i>scored</i> task were done and the creative analysed again, readiness would be around <b style={{ color: "var(--ws-ink)" }}>{estimate.estimate}</b> rather than {readiness}. A modelled estimate from the same scoring, counting each criterion once.
-              It is not a revised score, it leaves out creative refinements, and it says nothing about advertising performance.
-            </p>
-          </details>
-        )}
-      </Card>
+      </div>
+      {finished > 0 && (
+        <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
+          “Resolved” means someone marked it done. It isn&rsquo;t checked until a revised creative is uploaded and analysed.
+        </span>
+      )}
+      {estimate && (
+        <details style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
+          <summary style={{ cursor: "pointer", width: "fit-content" }}>Modelled effect on readiness</summary>
+          <p style={{ margin: "8px 0 0", lineHeight: 1.5, maxWidth: 680 }}>
+            If every open <i>scored</i> task were done and the creative analysed again, readiness would be around <b style={{ color: "var(--ws-ink)" }}>{estimate.estimate}</b> rather than {readiness}. A modelled estimate from the same scoring, counting each criterion once.
+            It is not a revised score, it leaves out creative refinements, and it says nothing about advertising performance.
+          </p>
+        </details>
+      )}
 
       {recs.map((rec, i) => (
         <RecommendationCard key={rec.id} rec={rec} index={i} status={statusOf(rec.id)} onStatus={(next) => change(rec.id, next)} frameUrl={frameUrl(rec.frameT)} canEdit={canEdit} onViewEvidence={onViewEvidence} view={role === "all" ? null : roleView(rec, role)} />

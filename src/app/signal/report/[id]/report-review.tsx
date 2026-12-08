@@ -199,13 +199,16 @@ export function ReviewTab({
         <Card style={{ padding: 20, gap: 14 }}>
           <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Classifications</h3>
           {!data.classified && (
-            <p style={muted}>
-              Signal has not described this creative yet. Either this analysis was made before it did, or an earlier analysis of the same file was reused. Nothing has been guessed. You can{" "}
-              <Link href="/signal/opportunities" style={{ fontWeight: 600 }}>
-                classify earlier creative from its saved evidence
-              </Link>{" "}
-              (the page shows the cost first), or upload the file again as a revision to analyse it afresh, which uses an analysis credit. You can also record your own labels below.
-            </p>
+            <details style={{ ...muted }}>
+              <summary style={{ cursor: "pointer", width: "fit-content" }}>Signal has not described this creative yet. Why?</summary>
+              <p style={{ margin: "8px 0 0", maxWidth: 640 }}>
+                Either this analysis was made before it did, or an earlier analysis of the same file was reused. Nothing has been guessed. You can{" "}
+                <Link href="/signal/opportunities" style={{ fontWeight: 600 }}>
+                  classify earlier creative from its saved evidence
+                </Link>{" "}
+                (the page shows the cost first), or upload the file again as a revision to analyse it afresh, which uses an analysis credit. You can also record your own labels below.
+              </p>
+            </details>
           )}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
             {known.length === 0 && <span style={muted}>No classifications recorded.</span>}

@@ -30,6 +30,8 @@ export type PlatformSpec = {
   acceptedAspect: { ratios: { label: string; ratio: number }[] } | { between: [number, number]; label: string } | null;
   // Smallest accepted pixel size for each orientation, where stated.
   minResolution: { portrait?: [number, number]; landscape?: [number, number]; square?: [number, number]; any?: [number, number] } | null;
+  // A minimum width that depends on how long the video runs (Instagram Reels). Height is not stated, so none is enforced.
+  minWidthByLength?: { underSeconds: number; shortMin: number; longMin: number };
   // Where a still image has its own minimum (Meta Feed images).
   minResolutionStatic?: [number, number];
   // Video length limits in seconds, where stated.
@@ -87,13 +89,20 @@ export const PLATFORM_SPECS: Record<Platform, PlatformSpec> = {
     note: "Google does not state a minimum resolution.",
   },
   Meta: {
-    verified: false,
-    formats: [],
+    // Meta publishes separate pages for Instagram Reels and Facebook Reels, and they differ. Only what Meta states is checked, and
+    // where the two disagree the stricter (Instagram) value is used and says so. Both pages give 9:16 as a recommendation, not a list
+    // of accepted ratios, so the aspect check stays "unable to verify". Facebook Reels states no length cap and no minimum size.
+    verified: true,
+    formats: ["video"],
     acceptedAspect: null,
     minResolution: null,
-    duration: null,
-    sources: [],
-    note: "Meta's per-placement Reels specs could not be read from an official page.",
+    minWidthByLength: { underSeconds: 30, shortMin: 250, longMin: 500 },
+    duration: { maxSeconds: 15 * 60 },
+    sources: [
+      { label: "Meta Ads Guide: Instagram Reels video", url: "https://www.facebook.com/business/ads-guide/update/video/instagram-reels" },
+      { label: "Meta Ads Guide: Facebook Reels video", url: "https://www.facebook.com/business/ads-guide/update/video/facebook-facebook-reels" },
+    ],
+    note: "Meta recommends 9:16 for Reels but does not publish a list of accepted ratios. The length limit and minimum width come from Instagram Reels; Facebook Reels states neither.",
   },
   "Meta Stories": {
     verified: false,

@@ -1,18 +1,13 @@
 import { cookies } from "next/headers";
 import { parseClientFilter, type ClientFilter } from "@/app/signal/data";
 import { getClients } from "@/app/signal/live-data";
+import { SCOPE_COOKIE, isScopeValue } from "./scope-cookie";
 
 // Which client the person is working in, kept across pages and refreshes.
 // The choice lives in a cookie and is only ever a hint: it is checked against
 // the active workspace's own clients on every read, so a stale or tampered value
 // falls back to the first workspace and can never point into another workspace.
-export const SCOPE_COOKIE = "signal_client";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export function isScopeValue(value: unknown): value is string {
-  return value === "all" || value === "none" || (typeof value === "string" && UUID.test(value));
-}
+export { SCOPE_COOKIE, isScopeValue };
 
 // A ?client= in the address wins (a shared link shows what the sender saw);
 // otherwise the saved choice; otherwise the first workspace.

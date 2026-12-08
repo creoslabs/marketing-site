@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import posthog from "posthog-js";
+import { identifyForAnalytics } from "@/lib/analytics-client";
 import { usePathname, useRouter } from "next/navigation";
 import styles from "./app.module.css";
 import { Icon } from "./icons";
@@ -180,6 +181,11 @@ export function AppHeader({
   // The integrations "needs attention" dot is fetched after render so the
   // query never blocks a page navigation.
   const [attention, setAttention] = useState(false);
+  // Covers people who are already signed in (the sign-in form only runs for a fresh sign-in).
+  useEffect(() => {
+    void identifyForAnalytics();
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     fetch("/api/integrations/attention")

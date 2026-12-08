@@ -146,7 +146,7 @@ export function StaticReport({
 
   const preview = (
         <div style={{ minWidth: 0, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ position: "relative", width: `min(100%, calc(min(54vh, 520px) * ${staticRatio}))`, marginInline: "auto" }}>
+          <div style={{ position: "relative", width: `min(100%, calc(min(46vh, 440px) * ${staticRatio}))`, marginInline: "auto" }}>
             <div className={s.tile} style={{ aspectRatio: String(staticRatio), borderRadius: "var(--ws-radius)" }} role="img" aria-label={asset.filename}>
               {assetUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
@@ -272,19 +272,29 @@ export function StaticReport({
       <TabPanel id="assessment" active={tab}>
         {platformPicker}
         <PlacementScoreHeader assessment={active} isPrimary={active.platform === asset.platforms[0]} />
-        <PlacementCard placements={placements} />
-        {access.crossPlacementComparison ? (
-          <details style={{ border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "12px 16px" }}>
-            <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600 }}>Compare every placement side by side</summary>
-            <div style={{ marginTop: 12 }}>
-              <PlacementMatrix assessments={assessments} />
-            </div>
-          </details>
-        ) : asset.platforms.length > 1 ? (
-          <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} />
-        ) : null}
         <CriteriaBreakdown results={active.strategic} />
         <TechnicalSection results={active.technical} platform={active.platform} />
+        {assessments.length > 1 && (
+          <details style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}>
+            <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600, listStyle: "none", display: "flex", justifyContent: "space-between", gap: 12 }}>
+              <span>How the placements differ</span>
+              <span style={{ fontWeight: 400, fontSize: 13, color: "var(--ws-ink-45)" }}>{assessments.length} placements</span>
+            </summary>
+            <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 14 }}>
+              <PlacementCard placements={placements} />
+        {access.crossPlacementComparison ? (
+                <details>
+                  <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600 }}>Compare every placement side by side</summary>
+                  <div style={{ marginTop: 12 }}>
+                    <PlacementMatrix assessments={assessments} />
+                  </div>
+                </details>
+              ) : asset.platforms.length > 1 ? (
+                <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} />
+              ) : null}
+            </div>
+          </details>
+        )}
       </TabPanel>
 
       <TabPanel id="timeline" active={tab}>

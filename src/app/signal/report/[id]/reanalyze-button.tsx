@@ -7,7 +7,7 @@ import { analyzeOne } from "../../analyze/analyze-dropzone";
 import type { Platform } from "../../data";
 import { Button } from "@/components/app/ui";
 
-export function ReanalyzeButton({ assetId, platforms, size }: { assetId: string; platforms: Platform[]; size?: "sm" }) {
+export function ReanalyzeButton({ assetId, platforms, size, variant = "primary" }: { assetId: string; platforms: Platform[]; size?: "sm"; variant?: "primary" | "ghost" }) {
   const router = useRouter();
   const toast = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -28,7 +28,7 @@ export function ReanalyzeButton({ assetId, platforms, size }: { assetId: string;
   return (
     <>
       <input ref={inputRef} type="file" accept="video/*,image/*" style={{ display: "none" }} onChange={(e) => handleFile(e.target.files?.[0])} />
-      <Button variant="primary" size={size} icon="upload" onClick={() => inputRef.current?.click()} disabled={uploading}>
+      <Button variant={variant} size={size} icon="upload" onClick={() => inputRef.current?.click()} disabled={uploading}>
         {uploading ? "Analysing…" : "Upload revision"}
       </Button>
     </>

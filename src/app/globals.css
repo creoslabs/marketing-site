@@ -393,6 +393,16 @@ button:hover .cta-arrow {
   text-decoration: none;
 }
 
+/* Disclosure rows and breadcrumb links are never shorter than 24px (WCAG 2.2 target size), wherever they appear in the app. */
+.ws summary {
+  min-height: 24px;
+}
+.ws nav[aria-label="Breadcrumb"] a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
 .ws summary::-webkit-details-marker {
   display: none;
 }
