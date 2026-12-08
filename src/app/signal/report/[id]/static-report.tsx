@@ -7,25 +7,24 @@ import { PLATFORM_LABEL, SAFE_ZONE_THRESHOLDS, placementReadiness } from "../../
 import type { VersionStep } from "../../live-data";
 import type { ShareState } from "@/lib/signal/shares";
 import { PlacementCard, VersionTrail } from "./report-depth";
-import { useCountUp, useRevealed } from "./score-reveal";
 import type { PdfOptions } from "./report-pdf";
 import type { AccessFlags } from "@/lib/signal/entitlements";
 import { UpgradeCard } from "../../upgrade-card";
-import { technicalBasis } from "../../presentation";
-import { ReportHeader, ScoreCard, TopFixCard, type TopFix, type VersionLink } from "./report-parts";
-import { ExecutiveSummary, PlatformOverview, StrategicSection, TechnicalSection } from "./report-assessment";
+import { ReportHeader, type TopFix, type VersionLink } from "./report-parts";
+import { TechnicalSection } from "./report-assessment";
 import { ReviewTab } from "./report-review";
 import { BrandTab } from "./report-brand";
 import type { BrandReportData } from "@/lib/signal/brand-server";
-import { ReportAnswersCard } from "./report-answers";
-import { reportAnswers } from "@/lib/signal/report-answers";
 import type { ReviewData } from "@/lib/signal/review-server";
 import type { CreativeContext } from "@/lib/signal/applicability";
-import { CreativeContextCard, SetAsideCriteria, TestIdeasCard } from "./report-context";
+import type { StoredCorrection } from "@/lib/signal/context-correction";
+import { TestIdeasCard } from "./report-context";
+import { CriteriaBreakdown, PlacementScoreHeader } from "./report-breakdown";
+import { ReportOverview } from "./report-overview";
 import { objectiveLabel } from "../../methodology";
 import { PRIMARY_TABS, useReportTab } from "./report-nav";
-import { CategoryOverview, FindingsList, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, type FindingRow, type TabId } from "./report-tab-content";
-import { countChips, reportCounts, type Recommendation } from "../../presentation";
+import { FindingsList, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, type FindingRow, type TabId } from "./report-tab-content";
+import { assetTitle, type Recommendation } from "../../presentation";
 import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
 import { AppMain, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
@@ -43,7 +42,6 @@ export function StaticReport({
   criteria,
   platformScores,
   findings,
-  topFix,
   assetUrl,
   previousVersion,
   nextVersion,
@@ -53,6 +51,7 @@ export function StaticReport({
   share,
   fixPlan,
   creativeContext = null,
+  contextCorrection = null,
   testIdeas = [],
   assessments,
   exec,
@@ -96,6 +95,7 @@ export function StaticReport({
   fixPlan: FixPlan | null;
   // How Signal read the creative, and different concepts worth testing (never scored). Both absent on analyses made before 2.2.0.
   creativeContext?: CreativeContext | null;
+  contextCorrection?: StoredCorrection | null;
   testIdeas?: string[];
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -120,13 +120,9 @@ export function StaticReport({
     assessments
   );
 
-  const displayScore = useCountUp(activeScore);
-  const revealed = useRevealed();
   const active = assessments.find((a) => a.platform === (isStalePlatform ? asset.platforms[0] : selectedPlatform)) ?? assessments[0];
   const recs = recommendations;
   const openRecs = recs.filter((r) => (recStatus[r.id] ?? "outstanding") === "outstanding" || recStatus[r.id] === "in_progress").length;
-  // One set of counts, from the primary placement's assessment and the revision brief.
-  const chips = countChips(reportCounts(assessments[0], recs, recStatus));
 
   // The preview takes the image's own shape, so the finding markers sit on the
   // same spot as in the original.
@@ -150,7 +146,7 @@ export function StaticReport({
 
   const preview = (
         <div style={{ minWidth: 0, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ position: "relative" }}>
+          <div style={{ position: "relative", width: `min(100%, calc(min(54vh, 520px) * ${staticRatio}))`, marginInline: "auto" }}>
             <div className={s.tile} style={{ aspectRatio: String(staticRatio), borderRadius: "var(--ws-radius)" }} role="img" aria-label={asset.filename}>
               {assetUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
@@ -232,35 +228,26 @@ export function StaticReport({
     <AppMain>
       <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} canRename={canEdit} />
       <VersionTrail steps={versionTrail} />
-      <TabBar tabs={[...PRIMARY_TABS.filter((x) => x.id !== "review"), ...(brand ? [{ id: "brand" as TabId, label: "Brand" }] : []), ...PRIMARY_TABS.filter((x) => x.id === "review")].map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Action plan · ${openRecs}` } : x))} active={tab} onChange={setTab} scoringActive={tab === "methodology"} onOpenScoring={() => setTab("methodology")} />
+      <TabBar tabs={[...PRIMARY_TABS.filter((x) => x.id !== "review"), ...(brand ? [{ id: "brand" as TabId, label: "Brand" }] : []), ...PRIMARY_TABS.filter((x) => x.id === "review")].map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Action plan · ${openRecs}` } : x))} active={tab} onChange={setTab} identity={{ title: assetTitle(asset), score: asset.score, primaryLabel: PLATFORM_LABEL[asset.platforms[0]], selected: asset.platforms.length > 1 && !isStalePlatform && selectedPlatform !== asset.platforms[0] ? { label: PLATFORM_LABEL[selectedPlatform], score: activeScore } : null }} scoringActive={tab === "methodology"} onOpenScoring={() => setTab("methodology")} />
 
       <TabPanel id="overview" active={tab}>
-        <ReportAnswersCard answers={reportAnswers({ exec, assessment: assessments[0], recs })} onOpenRecommendations={() => setTab("recommendations")} />
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
-          <div style={{ flex: `0 1 ${staticWidth}px`, width: staticWidth, minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
-            {preview}
-            <CategoryOverview beats={[]} assessment={active} />
-          </div>
-          <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
-            <ScoreCard
-              score={displayScore}
-              scoreLabel={String(activeScore)}
-              chips={chips}
-              caption={`Creative readiness · ${PLATFORM_LABEL[active.platform]}${asset.platforms.length > 1 ? (active.platform === asset.platforms[0] ? " (primary placement)" : " (this placement)") : ""}`}
-              note={exec.tier}
-              footnote={[technicalBasis(active).note, "Rates this creative against the criteria for the selected placements. It does not guarantee advertising performance."].filter(Boolean).join(" ")}
-              platforms={asset.platforms}
-              selectedPlatform={selectedPlatform}
-              onSelectPlatform={setSelectedPlatform}
-              revealed={revealed}
-              stale={isStalePlatform ? `${PLATFORM_LABEL[selectedPlatform]} hasn’t been scored with the current criteria yet — showing ${PLATFORM_LABEL[asset.platforms[0]]}’s result instead. Upload a revision to refresh it.` : null}
-            />
-            <TopFixCard topFix={topFix} onViewDetails={() => setTab("recommendations")} />
-            <CreativeContextCard context={creativeContext} objective={asset.objective ? objectiveLabel(asset.objective) : null} strategic={active.strategic} />
-            <ExecutiveSummary exec={exec} compact />
-          </div>
-        </div>
-        <PlatformOverview assessments={assessments} format="static" />
+        <ReportOverview
+          viewer={preview}
+          viewerWidth={staticWidth}
+          assessments={assessments}
+          selectedPlatform={selectedPlatform}
+          onSelectPlatform={setSelectedPlatform}
+          stale={isStalePlatform ? `${PLATFORM_LABEL[selectedPlatform]} hasn’t been scored with the current criteria yet, so the primary placement is shown. Upload a revision to refresh it.` : null}
+          recs={recs}
+          frames={[]}
+          creativeContext={creativeContext}
+          contextCorrection={contextCorrection}
+          assetId={asset.id}
+          canEdit={canReview}
+          objective={asset.objective ? objectiveLabel(asset.objective) : null}
+          onOpenTab={setTab}
+          onViewEvidence={() => setTab("assessment")}
+        />
       </TabPanel>
 
       <TabPanel id="recommendations" active={tab}>
@@ -275,6 +262,7 @@ export function StaticReport({
           objective={asset.objective}
           hookLines={fixPlan?.hookLines ?? []}
           ctaLines={fixPlan?.ctaLines ?? []}
+          onViewEvidence={() => setTab("assessment")}
           upgrade={!access.detailedBriefs || !access.messagingRecommendations ? access.upgradeTo : null}
           canEdit={canEdit}
         />
@@ -284,10 +272,10 @@ export function StaticReport({
       <TabPanel id="assessment" active={tab}>
         {access.crossPlacementComparison ? <PlacementMatrix assessments={assessments} /> : asset.platforms.length > 1 ? <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} /> : null}
         {platformPicker}
+        <PlacementScoreHeader assessment={active} isPrimary={active.platform === asset.platforms[0]} />
         <PlacementCard placements={placements} />
+        <CriteriaBreakdown results={active.strategic} />
         <TechnicalSection results={active.technical} platform={active.platform} />
-        <StrategicSection results={active.strategic} />
-        <SetAsideCriteria strategic={active.strategic} />
       </TabPanel>
 
       <TabPanel id="timeline" active={tab}>
@@ -315,7 +303,7 @@ export function StaticReport({
 
       {review && (
         <TabPanel id="review" active={tab}>
-          <ReviewTab assetId={asset.id} data={review} canReview={canReview} canApprove={canApprove} />
+          <ReviewTab assetId={asset.id} data={review} canReview={canReview} canApprove={canApprove} aiScore={asset.score} outstanding={openRecs} revision={versionTrail.length > 1 ? `Revision ${versionTrail.findIndex((v) => v.current) + 1} of ${versionTrail.length}` : "Original"} />
         </TabPanel>
       )}
 

@@ -21,7 +21,7 @@ function slugify(name: string) {
 // Asks the server for the PDF by asset id. The server builds it from the stored
 // analysis, so what's in the file is what's on this page; the only things sent
 // are how to brand it and an optional note from the strategist.
-export function ExportPdfButton({ assetId, filename, options }: { assetId: string; filename: string; options: PdfOptions }) {
+export function ExportPdfButton({ assetId, filename, options, size }: { assetId: string; filename: string; options: PdfOptions; size?: "sm" }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -66,7 +66,7 @@ export function ExportPdfButton({ assetId, filename, options }: { assetId: strin
 
   return (
     <>
-      <Button variant="ghost" icon="download" onClick={() => setOpen(true)}>
+      <Button variant="ghost" size={size} icon="download" onClick={() => setOpen(true)}>
         Export PDF
       </Button>
       {open && (

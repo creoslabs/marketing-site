@@ -1,3 +1,4 @@
+import { parseCorrection, recordCorrection, sanitiseStored, type Correction } from "./context-correction";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { atLeast, type Role } from "./roles";
 import { isReviewStatus, isApproval, reviewCan, validateTransition, type ReviewStatus } from "./review";
@@ -23,7 +24,9 @@ export type AssetAction =
   | { type: "restore" }
   | { type: "note"; body: string; internal: boolean }
   // `value: null` records "not known"; `reset` removes the correction so the inferred value shows again.
-  | { type: "classification"; dimension: string; value: string | null; reset: boolean };
+  | { type: "classification"; dimension: string; value: string | null; reset: boolean }
+  // A correction of how Signal read the creative. Recorded with who made it; it takes effect in a reassessment, never on a saved score.
+  | { type: "context"; correction: Correction };
 
 export const MAX_BULK = 100;
 
@@ -72,6 +75,11 @@ export function parseAction(raw: unknown): { ok: true; action: AssetAction } | {
       if (r.value === null) return { ok: true, action: { type: "classification", dimension: d.key, value: null, reset: false } };
       if (typeof r.value !== "string" || !d.values.some((x) => x.value === r.value)) return { ok: false, error: `That isn't a ${d.label.toLowerCase()} Signal knows.` };
       return { ok: true, action: { type: "classification", dimension: d.key, value: r.value, reset: false } };
+    }
+    case "context": {
+      const c = parseCorrection(r.correction);
+      if (!c.ok) return { ok: false, error: c.error };
+      return { ok: true, action: { type: "context", correction: c.correction } };
     }
     default:
       return { ok: false, error: "Unknown action." };
@@ -203,6 +211,18 @@ export async function applyAssetAction(ctx: ActionContext, ids: string[], action
       // Notes belong to one asset at a time.
       if (targets.length !== 1) return { updated: 0, skipped: [...skipped, ...targetIds.map((id) => ({ id, reason: "Notes are added to one creative at a time." }))] };
       const { error: e } = await ctx.admin.from("signal_asset_notes").insert({ asset_id: targets[0].id, org_id: ctx.orgId, author_id: ctx.userId, body: action.body, internal: action.internal });
+      if (e) fail("Couldn't save.");
+      else updated = 1;
+      break;
+    }
+    case "context": {
+      if (targets.length !== 1) return { updated: 0, skipped: [...skipped, ...targetIds.map((id) => ({ id, reason: "Correct one creative at a time." }))] };
+      // The correction lives beside the analysis, which is left exactly as it was: the saved score and findings do not change.
+      const { data: row, error: readErr } = await ctx.admin.from("signal_assets").select("analysis_meta").eq("id", targets[0].id).maybeSingle();
+      if (readErr || !row) { fail("Couldn't save."); break; }
+      const meta = (row.analysis_meta && typeof row.analysis_meta === "object" ? row.analysis_meta : {}) as Record<string, unknown>;
+      const next = recordCorrection(sanitiseStored(meta.contextCorrection), action.correction, ctx.userId, new Date().toISOString());
+      const { error: e } = await ctx.admin.from("signal_assets").update({ analysis_meta: { ...meta, contextCorrection: next } }).eq("id", targets[0].id);
       if (e) fail("Couldn't save.");
       else updated = 1;
       break;

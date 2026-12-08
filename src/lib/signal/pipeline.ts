@@ -1,3 +1,4 @@
+import { applyCorrection, type Correction } from "./context-correction";
 import { planFrameTimes } from "./hook-evidence";
 import { analyseShots, CUT_DETECTOR_VALIDATED } from "./shots";
 import type { CreativeContext } from "./applicability";
@@ -115,7 +116,8 @@ export function isUsableJudgement(c: unknown): c is { criteria: unknown[] } {
   return !!c && typeof c === "object" && Array.isArray((c as { criteria?: unknown }).criteria) && "creativeContext" in c && "classification" in c && (c as { promptVersion?: string }).promptVersion === PROMPT_VERSION;
 }
 
-export type PipelineOptions = { objective?: Objective; cache?: JudgementCache };
+export type PipelineOptions = { objective?: Objective; cache?: JudgementCache; // A team's correction of how the creative was read, laid over the model's reading before anything is scored.
+  contextCorrection?: Correction | null };
 
 export async function hashFile(filePath: string): Promise<string> {
   const hash = createHash("sha256");
@@ -175,6 +177,8 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
       ? cached
       : await judgeVideoCriteria({ frames, durationSeconds: metadata.durationSeconds, audio: measuredAudio, dimensions: { width: metadata.width, height: metadata.height } });
   const fromCache = judged === cached;
+  // The reading the assessment uses: the model's, with the team's corrections laid over it. The saved judgement itself is untouched.
+  const context = applyCorrection(judged.creativeContext, options.contextCorrection);
   if (!fromCache) await options.cache?.set(contentHash, { ...judged, promptVersion: PROMPT_VERSION } as typeof judged).catch(() => {});
 
   // Check the measurement against everything else known about the sound before it is used.
@@ -218,13 +222,13 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
       ...hookChecks.flatMap((h) => ("criterion" in h ? [h.criterion] : [])),
     ];
     const criteria = [...fitCriteria(platform, "video", measured), ...platformVarying, ...judged.criteria];
-    return toPlatformResult(platform, criteria, "video", objective, measured, unverifiedHere, judged.creativeContext);
+    return toPlatformResult(platform, criteria, "video", objective, measured, unverifiedHere, context);
   });
   const primary = platformResults[0];
 
   // Findings must agree with the criteria they cite: a narrated "failure" for
   // something the authoritative result rates Strong is shown as an observation.
-  const primaryAssessment = assess({ platform: primary.platform, format: "video", objective, criteria: primary.criteria, ...measured, unverified: unverifiedChecks[primary.platform], context: judged.creativeContext });
+  const primaryAssessment = assess({ platform: primary.platform, format: "video", objective, criteria: primary.criteria, ...measured, unverified: unverifiedChecks[primary.platform], context });
   const findings = judged.findings.map((f) => ({
     ...f,
     failure: f.failure && !primaryAssessment.strategic.some((s) => s.name === f.criterion && s.status === "strong"),
@@ -269,7 +273,7 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
       cutsCounted: shots?.cuts.length,
       cutsAreMinimum: !CUT_DETECTOR_VALIDATED,
       motionOnsetSeconds: shots ? shots.motionOnsetSeconds : undefined,
-      creativeContext: judged.creativeContext,
+      creativeContext: context,
       classification: judged.classification,
       objective,
     },
@@ -283,6 +287,8 @@ export async function runStaticPipeline(filePath: string, platforms: Platform[],
   const cached = (await options.cache?.get(contentHash).catch(() => null)) as JudgedStatic | null;
   const judged: JudgedStatic = isUsableJudgement(cached) && "safeZoneMeasurement" in cached ? cached : await judgeStaticCriteria({ imageDataUrl, dimensions: { width: metadata.width, height: metadata.height } });
   const fromCache = judged === cached;
+  // The reading the assessment uses: the model's, with the team's corrections laid over it. The saved judgement itself is untouched.
+  const context = applyCorrection(judged.creativeContext, options.contextCorrection);
   if (!fromCache) await options.cache?.set(contentHash, { ...judged, promptVersion: PROMPT_VERSION } as typeof judged).catch(() => {});
 
   const measured = { width: metadata.width, height: metadata.height };
@@ -292,7 +298,7 @@ export async function runStaticPipeline(filePath: string, platforms: Platform[],
       safeZoneCriterion(judged.safeZoneMeasurement.topClearancePct, judged.safeZoneMeasurement.bottomClearancePct, platform, "static"),
       ...judged.criteria,
     ];
-    return toPlatformResult(platform, criteria, "static", objective, measured, undefined, judged.creativeContext);
+    return toPlatformResult(platform, criteria, "static", objective, measured, undefined, context);
   });
   const primary = platformResults[0];
 
@@ -310,6 +316,6 @@ export async function runStaticPipeline(filePath: string, platforms: Platform[],
     assessment: judged.assessment,
     fixPlan: judged.fixPlan,
     contentHash,
-    meta: { methodologyVersion: METHODOLOGY_VERSION, aiVersion: AI_VERSION, cached: fromCache, tokens: fromCache ? { input: 0, output: 0 } : judged.tokens, creativeContext: judged.creativeContext, classification: judged.classification, objective },
+    meta: { methodologyVersion: METHODOLOGY_VERSION, aiVersion: AI_VERSION, cached: fromCache, tokens: fromCache ? { input: 0, output: 0 } : judged.tokens, creativeContext: context, classification: judged.classification, objective },
   };
 }

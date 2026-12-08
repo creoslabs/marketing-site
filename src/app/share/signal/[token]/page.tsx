@@ -10,6 +10,8 @@ import type { StaticFinding, VideoFinding } from "@/app/signal/data";
 import { shareContext, chosenLogoPath, previewFor } from "@/lib/signal/share-context";
 import { readableTitle } from "@/app/signal/presentation";
 import { documentTitle, preparedBy, reportSubtitle } from "@/lib/signal/report-meta";
+import { outputSummary } from "@/lib/signal/output-summary";
+import { objectiveLabel } from "@/app/signal/methodology";
 import { SharedReport } from "./shared-report";
 
 // Public: not under /signal, so the sign-in proxy never touches it, and the
@@ -93,6 +95,9 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
     <SharedReport
       brand={{ mode: branded.mode, agencyName, logoUrl, clientName: ctx.names.clientName, heading: documentTitle(names), subtitle: reportSubtitle(names, readableTitle(detail.asset.filename)), preparedBy: preparedBy({ agencyName: named ?? (branded.displayName || null), showSignal: branded.showSignal }), accent: branded.accent, footer: branded.footer, contact: branded.contact }}
       asset={detail.asset}
+      summary={outputSummary({ storedScore: detail.asset.score, assessments: detail.assessments, recommendations: detail.recommendations, creativeContext: detail.creativeContext, objective: detail.asset.objective ? objectiveLabel(detail.asset.objective) : null, testIdeas: detail.testIdeas })}
+      creativeContext={detail.creativeContext}
+      objectiveText={detail.asset.objective ? objectiveLabel(detail.asset.objective) : null}
       criteria={detail.criteria}
       platformScores={detail.platformScores}
       findings={detail.findings as VideoFinding[] | StaticFinding[]}

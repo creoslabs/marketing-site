@@ -5,6 +5,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { requireOrg } from "@/lib/signal/org";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sanitiseStored } from "@/lib/signal/context-correction";
 import { runVideoPipeline, runStaticPipeline, type JudgementCache } from "@/lib/signal/pipeline";
 import { AI_VERSION } from "@/lib/signal/claude";
 import { checkAllowance } from "@/lib/signal/usage";
@@ -146,7 +147,14 @@ export async function POST(request: Request) {
           .upsert({ scope_id: scopeId, content_hash: hash, ai_version: AI_VERSION, payload: judged }, { onConflict: "scope_id,content_hash,ai_version" });
       },
     };
-    const pipelineOptions = { objective: objective ?? "general", cache };
+    // A revision carries forward what the team has told Signal about the creative, so a corrected reading reaches the engine
+    // and is not lost when the file is analysed again. (Never sent to the model: it is applied after the judgement.)
+    let contextCorrection = null;
+    if (revisionOf) {
+      const { data: parent } = await admin.from("signal_assets").select("analysis_meta").eq("id", revisionOf).maybeSingle();
+      contextCorrection = sanitiseStored(parent?.analysis_meta?.contextCorrection)?.current ?? null;
+    }
+    const pipelineOptions = { objective: objective ?? "general", cache, contextCorrection };
     const result =
       format === "video"
         ? await runVideoPipeline(tempPath, platforms, pipelineOptions)

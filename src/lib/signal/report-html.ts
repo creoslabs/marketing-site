@@ -123,7 +123,25 @@ function cover(m: ReportModel): string {
       ? `<section class="impact avoid"><div class="label">Highest-impact change</div><div class="impact-title">${esc(top.title)}</div>${top.issue ? `<p>${esc(top.issue)}</p>` : ""}<p class="small muted">${[top.timestamps.length ? `Where: ${esc(timestampLabel(top.timestamps))}` : "", top.criteria.length ? `Addresses ${esc(top.criteria.length)} check${top.criteria.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")}</p></section>`
       : ""
   }
+  ${summarySection(m)}
   <p class="disclaimer muted tiny">Readiness rates this creative against the criteria for the selected placements. It does not guarantee advertising performance.</p>`;
+}
+
+// Placements, how the creative was read, and ideas to test: all from the same summary the on-screen report reads, never recomputed here.
+function summarySection(m: ReportModel): string {
+  const s = m.summary;
+  const rows = s.placements.length > 1
+    ? `<section class="avoid"><div class="label">Placements</div><table class="matrix"><thead><tr><th>Placement</th><th>Readiness</th><th>Technical requirements</th></tr></thead><tbody>${s.placements
+        .map((p) => `<tr><td>${esc(p.label)}${p.isPrimary ? " (primary)" : ""}</td><td>${esc(p.readiness)}</td><td>${esc(p.technical.label)}${p.technical.applicable > 0 ? ` · ${esc(p.technical.verified)} of ${esc(p.technical.applicable)} verified` : ""}</td></tr>`)
+        .join("")}</tbody></table><p class="small muted">Placements are scored on the same strategic criteria. How many technical requirements could be verified differs by placement, so read each score with its technical status.</p></section>`
+    : "";
+  const ctx = s.context
+    ? `<section class="avoid"><div class="label">Creative context</div><p class="small">${s.context.rows.map((r) => `<b>${esc(r.label)}:</b> ${esc(r.value)}${r.label !== "Objective" ? ` <span class="muted">(${r.how})</span>` : ""}`).join(" · ")}</p>${s.context.note ? `<p class="small muted">${esc(s.context.note)}</p>` : ""}</section>`
+    : "";
+  const ideas = s.testIdeas.length > 0
+    ? `<section class="avoid"><div class="label">Alternative concepts to test</div><p class="small muted">Ideas for separate versions. They are not corrections and do not affect this creative&rsquo;s readiness.</p><ul class="small">${s.testIdeas.map((i) => `<li>${esc(i)}</li>`).join("")}</ul></section>`
+    : "";
+  return rows + ctx + ideas;
 }
 
 function recBlock(r: ReportModel["recs"][number], i: number): string {

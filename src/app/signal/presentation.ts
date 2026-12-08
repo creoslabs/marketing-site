@@ -302,9 +302,17 @@ export type RecommendationAction = {
 // Where a claim in a recommendation can be checked: the criterion and what the analysis recorded.
 export type EvidenceRef = { criterion: string; label: string; evidence: string };
 
+// What a recommendation is, and so what it may claim.
+//   scored      addresses at least one applicable, evidence-backed criterion; it may count towards an estimate
+//   refinement  an evidence-backed creative improvement with no scored criterion; it never claims to clear a check
+// (An alternative creative concept is not a recommendation at all: see testIdeasOf.)
+export type RecommendationType = "scored" | "refinement";
+export const RECOMMENDATION_TYPE_LABEL: Record<RecommendationType, string> = { scored: "Scored improvement", refinement: "Creative refinement" };
+
 export type Recommendation = {
   // Stable across re-renders so a status can be stored against it.
   id: string;
+  type: RecommendationType;
   kind: "top" | "edit" | "technical" | "category";
   title: string;
   priority: "high" | "medium" | "low";
@@ -336,7 +344,7 @@ export type Recommendation = {
   review: string[];
 };
 
-type RecommendationBase = Omit<Recommendation, "evidence" | "evidenceRefs" | "placements" | "objective" | "review" | "edit" | "summary"> & { review?: string[] };
+type RecommendationBase = Omit<Recommendation, "type" | "evidence" | "evidenceRefs" | "placements" | "objective" | "review" | "edit" | "summary"> & { review?: string[] };
 
 // Words that carry the meaning of a phrase, lightly stemmed, for comparing two phrases.
 const STOP = new Set(["the", "and", "into", "with", "that", "this", "for", "from", "your", "its", "are", "you", "can", "not", "all", "one", "any", "than", "then", "when", "have", "has", "was", "will", "such", "each", "every", "more", "less"]);
@@ -412,15 +420,15 @@ export function isConceptShift(text: string, context: CreativeContext | null | u
 
 // The ideas worth testing as separate versions: the model's own test ideas, plus any edit it proposed that would change the
 // creative's approach. Each is worded as a test. Never part of the revision brief and never counted in a score or an estimate.
-export function testIdeasOf(fixPlan: FixPlan | null | undefined, context: CreativeContext | null | undefined): string[] {
+export function testIdeasOf(fixPlan: FixPlan | null | undefined, context: CreativeContext | null | undefined, extra: string[] = []): string[] {
   const asTest = (s: string) => {
     const x = s.trim().replace(/[.]+$/, "");
-    return /^test\b/i.test(x) ? `${x}.` : `Test a version that ${x.charAt(0).toLowerCase()}${x.slice(1)}.`;
+    return /^test\b/i.test(x) ? `${x}.` : `Test a separate version: ${x.charAt(0).toLowerCase()}${x.slice(1)}.`;
   };
   const fromChanges = (fixPlan?.changes ?? []).map((c) => c.instruction).filter((i) => isConceptShift(i, context)).map(asTest);
   const own = (fixPlan?.testIdeas ?? []).filter((s) => typeof s === "string" && s.trim().length > 12).map(asTest);
   const seen = new Set<string>();
-  return [...own, ...fromChanges].filter((s) => { const k = s.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 4);
+  return [...own, ...fromChanges, ...extra.map(asTest)].filter((s) => { const k = s.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 4);
 }
 
 const LEGIBILITY = ["Text legibility & hold time", "On-screen text legibility"];
@@ -437,6 +445,8 @@ export function buildRecommendations(args: {
   assessments?: Assessment[];
   // The campaign objective, when one was chosen. "general" and null both mean it wasn't.
   objective?: string | null;
+  // The file has no sound at all. Sound is then something to test, not a correction.
+  silentFile?: boolean;
   // What the creative was read as. Edits that would change its approach are not revisions.
   context?: CreativeContext | null;
 }): Recommendation[] {
@@ -476,8 +486,14 @@ export function buildRecommendations(args: {
   // 2. Which actions are part of the top fix: the same work as its title and reasoning.
   const titleText = topFix.title ? `${topFix.title} ${firstSentence(topFix.body)}` : "";
   const titleGroups = new Set(groupsFromText(titleText));
+  // An instruction belongs to the top fix when it is about the same thing: the same words, the same kind of work, the same
+  // element named as its target ("Closing"), or the same moment in the ad.
+  const titleWords = contentWords(`${topFix.title} ${topFix.body}`);
+  const topTimes = normaliseTimes(topFix.timestamps ?? [], durationSeconds);
+  const sameMoment = (p: (typeof planActions)[number]) => topTimes.length > 0 && p.action.timestamps.some((s) => topTimes.some((x) => Math.abs(x - s) <= 2));
+  const sameTarget = (p: (typeof planActions)[number]) => [...contentWords(p.target)].some((w) => titleWords.has(w));
   const inTop = (p: (typeof planActions)[number]) =>
-    !!topFix.title && (overlap(`${p.target} ${p.action.text}`, `${topFix.title} ${topFix.body}`) >= 0.5 || groupsFromText(p.action.text).some((g) => titleGroups.has(g)));
+    !!topFix.title && (overlap(`${p.target} ${p.action.text}`, `${topFix.title} ${topFix.body}`) >= 0.5 || groupsFromText(p.action.text).some((g) => titleGroups.has(g)) || sameMoment(p) || (sameTarget(p) && p.target.toLowerCase() !== "whole ad"));
   const topActions = planActions.filter(inTop).map((p) => p.action);
   const rest = planActions.filter((p) => !inTop(p));
 
@@ -489,6 +505,12 @@ export function buildRecommendations(args: {
     titleClauses(topFix.title).forEach((clause, i) => {
       if (!coversPhrase(actions.map((x) => x.text), clause)) actions.push(mk(`top-title-${i}`, sentence(clause), "title", topFix.timestamps ?? []));
     });
+    // An edit that only restates the title is not an instruction. When there are specific ones, the restatement goes.
+    if (actions.length > 1) {
+      const restates = (x: RecommendationAction) => overlap(x.text, topFix.title) >= 0.85 && x.source !== "model";
+      const specific = actions.filter((x) => !restates(x));
+      if (specific.length > 0) actions.splice(0, actions.length, ...specific);
+    }
     tasks.push({
       id: "top",
       kind: "top",
@@ -581,6 +603,8 @@ export function buildRecommendations(args: {
   const placed = new Set<string>();
   for (const g of GROUPS) {
     if (g.id === "legibility" && textTask) continue;
+    // A file with no sound is not asked to start its audio in the opening: that becomes a test idea, never a required task.
+    if (g.id === "audio" && args.silentFile) continue;
     const left = g.criteria.filter((n) => gapNames.has(n) && !claimed.has(n.toLowerCase()));
     if (left.length === 0) continue;
     left.forEach((n) => {
@@ -604,6 +628,7 @@ export function buildRecommendations(args: {
   }
   for (const g of gaps) {
     if (claimed.has(g.name.toLowerCase()) || placed.has(g.name) || (textTask && LEGIBILITY.includes(g.name))) continue;
+    if (args.silentFile && g.name === "Hook window audio onset") continue;
     tasks.push({
       id: `other-${g.name}`,
       kind: "category",
@@ -633,6 +658,8 @@ export function buildRecommendations(args: {
       const base: RecommendationBase = { ...t, timestamps: stamps, frameT: nearestFrame(stamps[0]) };
       return {
         ...base,
+        // Only a recommendation tied to a scored criterion may say it improves the score.
+        type: t.criteriaRaw.length > 0 ? "scored" : "refinement",
         summary: firstSentence(t.issue || t.title),
         edit: t.actions.map((x) => x.text).join(" "),
         evidence: evidenceFor(base, a),
@@ -691,10 +718,10 @@ function placementsFor(r: RecommendationBase, assessments: Assessment[]): Platfo
 // The Highest-impact card and the revision brief must say the same thing. This is the stored top
 // fix with its title, reasoning, moments and criteria replaced by the validated top recommendation,
 // so the number of checks it claims to address is the number it actually does.
-export function topFixView<T extends { title: string; body: string; criteria: string[]; clears?: number; timestamps?: number[] }>(topFix: T, recs: Recommendation[]): T {
+export function topFixView<T extends { title: string; body: string; criteria: string[]; clears?: number; timestamps?: number[]; refinement?: boolean }>(topFix: T, recs: Recommendation[]): T {
   const top = recs.find((r) => r.kind === "top");
   if (!top) return topFix;
-  return { ...topFix, title: top.title, body: top.issue || topFix.body, criteria: top.criteriaRaw, clears: top.criteriaRaw.length, timestamps: top.timestamps };
+  return { ...topFix, title: top.title, body: top.issue || topFix.body, criteria: top.criteriaRaw, clears: top.criteriaRaw.length, refinement: top.type === "refinement", timestamps: top.timestamps };
 }
 
 // Estimated readiness if every open recommendation were done. Labelled as an

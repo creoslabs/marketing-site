@@ -1,0 +1,11 @@
+[
+  { "id": "animated-demo-01", "kind": "animated product demonstration", "file": "assets/animated-demo-01.mp4", "format": "video", "platforms": ["Meta", "TikTok", "YouTube Shorts"], "objective": "sales", "reviewedBy": "<reviewer>",
+    "expect": { "archetype": ["product_demonstration", "product_transformation", "offer_led"], "productionStyle": ["animation", "motion_graphics"], "setAside": ["Hook window face detected"], "scored": ["Message clarity in hook window"], "mustNotRecommend": ["human face", "presenter", "dialogue"], "silent": true } },
+  { "id": "silent-visual-01", "kind": "silent creative", "file": "assets/silent-01.mp4", "format": "video", "platforms": ["Meta"], "expect": { "setAside": ["Hook window audio onset"], "mustNotRecommend": ["caption.*dialogue"] } },
+  { "id": "ugc-01", "kind": "UGC", "file": "assets/ugc-01.mp4", "format": "video", "platforms": ["TikTok"], "expect": { "scored": ["Hook window face detected", "Native feel vs polished ad"] } },
+  { "id": "testimonial-01", "kind": "testimonial", "file": "assets/testimonial-01.mp4", "format": "video", "platforms": ["Meta"] },
+  { "id": "recruitment-01", "kind": "recruitment", "file": "assets/recruitment-01.mp4", "format": "video", "platforms": ["Meta"], "expect": { "mustNotRecommend": ["physical product"] } },
+  { "id": "service-01", "kind": "service", "file": "assets/service-01.mp4", "format": "video", "platforms": ["Meta"] },
+  { "id": "awareness-01", "kind": "awareness", "file": "assets/awareness-01.mp4", "format": "video", "platforms": ["Meta"], "objective": "awareness", "expect": { "mustNotRecommend": ["% off", "discount", "limited[- ]time"] } },
+  { "id": "static-01", "kind": "static", "file": "assets/static-01.png", "format": "static", "platforms": ["Meta Feed", "Pinterest"] }
+]

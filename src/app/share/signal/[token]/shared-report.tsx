@@ -12,6 +12,9 @@ import { ScoreCard, TopFixCard, formatChip, formatTime, type TopFix } from "@/ap
 import { ExecutiveSummary, PlatformOverview, StrategicSection, TechnicalSection } from "@/app/signal/report/[id]/report-assessment";
 import type { Assessment, ExecSummary } from "@/app/signal/methodology";
 import { SIGNAL_ACCENT, type ReportMode } from "@/app/signal/report-branding";
+import type { OutputSummary } from "@/lib/signal/output-summary";
+import type { CreativeContext } from "@/lib/signal/applicability";
+import { CreativeContextCard, TestIdeasCard } from "@/app/signal/report/[id]/report-context";
 import { BeatTimeline, FixPlanCard, PlacementCard } from "@/app/signal/report/[id]/report-depth";
 
 // How the page is branded: the same modes as the PDF. In white-label mode no
@@ -52,7 +55,14 @@ export function SharedReport({
   recommendations,
   assessments,
   exec,
+  summary,
+  creativeContext,
+  objectiveText,
 }: {
+  // The same authoritative summary the internal report and the PDF read.
+  summary: OutputSummary;
+  creativeContext: CreativeContext | null;
+  objectiveText: string | null;
   assessments: Assessment[];
   exec: ExecSummary;
   brand: SharedBrand;
@@ -123,6 +133,24 @@ export function SharedReport({
           </div>
 
           <ExecutiveSummary exec={exec} counts={counts} />
+          {summary.placements.length > 1 && (
+            <section aria-label="Placements" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Placements</h2>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10 }}>
+                {summary.placements.map((p) => (
+                  <div key={p.platform} style={{ display: "flex", flexDirection: "column", gap: 4, padding: "12px 14px", borderRadius: "var(--ws-radius)", border: "1px solid var(--ws-hairline)" }}>
+                    <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+                      <span style={{ fontSize: 14, fontWeight: 700 }}>{p.label}</span>
+                      <span style={{ fontSize: 22, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{p.readiness}</span>
+                    </span>
+                    <span style={{ fontSize: 12, color: "var(--ws-ink-60)" }}>{p.isPrimary ? "Primary · " : ""}Technical: {p.technical.label.toLowerCase()}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          <CreativeContextCard context={creativeContext} objective={objectiveText} strategic={assessments[0].strategic} />
+          <TestIdeasCard ideas={summary.testIdeas} />
           <ScoreCard
             score={displayScore}
             scoreLabel={String(score)}

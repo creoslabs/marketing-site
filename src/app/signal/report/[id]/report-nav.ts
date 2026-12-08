@@ -59,7 +59,8 @@ export function useReportTab(initial: string | null, allowed: TabId[]) {
       if (seg) url.searchParams.set("tab", seg);
       else url.searchParams.delete("tab");
       window.history.pushState({ reportTab: next }, "", url);
-      scrollToTabs();
+      // The timeline is a workspace: it opens with the tab row at the top so the viewer and its controls fit on screen.
+      scrollToTabs(next === "timeline");
     },
     []
   );
@@ -78,12 +79,12 @@ export function useReportTab(initial: string | null, allowed: TabId[]) {
 
 // Brings the top of the tab content into view under the sticky bars, only if the
 // page has been scrolled past it. Instant, so there is no animation to fight.
-export function scrollToTabs() {
+export function scrollToTabs(force = false) {
   requestAnimationFrame(() => {
     const el = document.getElementById("report-tabs");
     if (!el) return;
     const top = el.getBoundingClientRect().top;
     // The sticky tab row sits 56px down; only scroll when it has been left behind.
-    if (top < 56) window.scrollTo({ top: window.scrollY + top - 56, behavior: "auto" });
+    if (top < 56 || (force && Math.abs(top - 56) > 1)) window.scrollTo({ top: window.scrollY + top - 56, behavior: "auto" });
   });
 }

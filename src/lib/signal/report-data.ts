@@ -1,3 +1,4 @@
+import { outputSummary, type OutputSummary } from "./output-summary";
 import sharp from "sharp";
 import { PLATFORM_LABEL, type Asset, type StaticFinding, type VideoFinding } from "@/app/signal/data";
 import type { AssetDetail } from "@/app/signal/live-data";
@@ -56,6 +57,8 @@ export type ReportPlatformSection = {
 
 export type ReportModel = {
   options: ReportOptions;
+  // The same authoritative summary the on-screen and shared reports read: scores, technical status, counts, context.
+  summary: OutputSummary;
   // A readable name for the creative; the raw upload name stays in file.name.
   title: string;
   cover: { dataUrl: string; ratio: number } | null;
@@ -222,6 +225,7 @@ export async function buildReportModel(args: {
 
   return {
     options,
+    summary: outputSummary({ storedScore: asset.score, assessments, recommendations: detail.recommendations, creativeContext: detail.creativeContext, objective: asset.objective ? objectiveLabel(asset.objective) : null, testIdeas: detail.testIdeas }),
     title: assetTitle(asset),
     cover,
     recs,

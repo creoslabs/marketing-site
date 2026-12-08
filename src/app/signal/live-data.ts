@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getActiveOrg } from "@/lib/signal/org";
 import type { AudioStatus } from "@/lib/signal/audio-evidence";
 import { sanitiseContext, type CreativeContext } from "@/lib/signal/applicability";
+import { applyCorrection, sanitiseStored, type StoredCorrection } from "@/lib/signal/context-correction";
 import { isReviewStatus } from "@/lib/signal/review";
 import { resolveClassification, sanitiseClassification } from "@/lib/signal/taxonomy";
 import { validateRecommendations, validateReportConsistency, type IntegrityReport } from "@/lib/signal/integrity";
@@ -335,7 +336,7 @@ export type AssetDetail = {
   // the primary's score/criteria are already on `asset`/`criteria` above.
   platformScores: PlatformScore[];
   findings: VideoFinding[] | StaticFinding[];
-  topFix: { title: string; clears: number; criteria: string[]; body: string; timestamps?: number[]; benefit?: string; priority?: "high" | "medium" | "low" | null };
+  topFix: { title: string; clears: number; refinement?: boolean; criteria: string[]; body: string; timestamps?: number[]; benefit?: string; priority?: "high" | "medium" | "low" | null };
   // How each placement did, the primary first. Technical requirements and
   // strategic best practice are kept apart; see methodology.ts.
   assessments: Assessment[];
@@ -368,6 +369,10 @@ export type AssetDetail = {
   recommendations: Recommendation[];
   // What the creative was read as (production style, archetype, audio intent...). Null on analyses that recorded none.
   creativeContext: CreativeContext | null;
+  // What the team has told Signal about the creative, with who and when. Null when nothing was corrected.
+  contextCorrection: StoredCorrection | null;
+  // The file has no audio track or is silent throughout (measured from the file).
+  silentFile: boolean;
   // Alternative concepts to test: hypotheses, never deficiencies, never counted in the score.
   testIdeas: string[];
   // What validation found (before any plan limit). Errors are also on the recommendation's `review`.
@@ -420,6 +425,7 @@ function withRecommendations(detail: Omit<AssetDetail, "access" | "recommendatio
     durationSeconds: detail.durationSeconds,
     objective,
     context: detail.creativeContext,
+    silentFile: detail.silentFile,
   });
   const ctx = { assessment: primary, durationSeconds: detail.durationSeconds, platforms: detail.asset.platforms, objective };
   const { recs, report } = validateRecommendations(built, ctx);
@@ -433,7 +439,7 @@ function withRecommendations(detail: Omit<AssetDetail, "access" | "recommendatio
     exec: { ...detail.exec, highestImpact: top?.title ?? detail.exec.highestImpact },
     recommendations: recs,
     // Different concepts to try, kept apart from the revision brief and never scored.
-    testIdeas: testIdeasOf(detail.fixPlan, detail.creativeContext),
+    testIdeas: testIdeasOf(detail.fixPlan, detail.creativeContext, detail.silentFile && primary.strategic.some((r) => r.name === "Hook window audio onset" && (r.status === "weak" || r.status === "opportunity")) ? ["Test a version with music or a voiceover from the first second"] : []),
     integrity: { issues: [...report.issues, ...consistency], errors: report.errors + consistency.filter((i) => i.severity === "error").length, warnings: report.warnings + consistency.filter((i) => i.severity === "warning").length },
   };
 }
@@ -573,7 +579,7 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
   };
   // The scoring method the analysis was made under decides how it is read: earlier analyses keep their rules, and only an
   // analysis that recorded what the creative was has applicability applied.
-  const rules = { methodologyVersion: asset.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION, context: sanitiseContext(assetRow.analysis_meta?.creativeContext) };
+  const rules = { methodologyVersion: asset.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION, context: applyCorrection(sanitiseContext(assetRow.analysis_meta?.creativeContext), sanitiseStored(assetRow.analysis_meta?.contextCorrection)?.current) };
   const assessments: Assessment[] = [
     assess({ platform: asset.platforms[0], format: asset.format, objective, criteria, ...measured, ...rules, unverified: hookUnverifiedFor(asset.platforms[0]) }),
     ...platformScores
@@ -655,6 +661,8 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
   return {
     asset,
     creativeContext: rules.context,
+    contextCorrection: sanitiseStored(assetRow.analysis_meta?.contextCorrection),
+    silentFile: measured.audio === "no_track" || measured.audio === "silent",
     criteria,
     platformScores,
     findings,

@@ -481,22 +481,22 @@
   position: absolute;
   left: 10px;
   top: 10px;
-  font-size: 9px;
-  background: rgba(255, 255, 255, 0.14);
-  color: var(--ws-ink);
-  padding: 4px 7px;
+  font-size: 11px;
+  /* Always a dark plate with white text: readable on white and on dark creative alike. */
+  background: rgba(0, 0, 0, 0.78);
+  color: #fff;
+  padding: 4px 8px;
   border-radius: 999px;
-  backdrop-filter: blur(6px);
 }
 
 .tileLabel {
   position: absolute;
   right: 10px;
   top: 10px;
-  font-size: 9px;
-  background: rgba(0, 0, 0, 0.5);
-  color: var(--ws-ink);
-  padding: 4px 7px;
+  font-size: 11px;
+  background: rgba(0, 0, 0, 0.78);
+  color: #fff;
+  padding: 4px 8px;
   border-radius: 999px;
 }
 

@@ -390,6 +390,11 @@ export function PlacementCard({ placements }: { placements: PlacementReadiness[]
 
   const ready = placements.filter((p) => p.issues.length === 0);
   const needsWork = placements.filter((p) => p.issues.length > 0);
+  // The same check, with the same result, on every placement is one shared issue, not one per placement.
+  const key = (i: { criterion: string; verdict: string }) => `${i.criterion}:${i.verdict}`;
+  const sharedKeys = new Set(placements[0].issues.map(key).filter((k) => placements.every((p) => p.issues.some((i) => key(i) === k))));
+  const shared = placements[0].issues.filter((i) => sharedKeys.has(key(i)));
+  const specific = placements.map((p) => ({ ...p, issues: p.issues.filter((i) => !sharedKeys.has(key(i))) }));
 
   return (
     <Card style={{ gap: 14 }}>
@@ -417,32 +422,51 @@ export function PlacementCard({ placements }: { placements: PlacementReadiness[]
         )}
       </span>
 
-      <div style={{ display: "flex", flexDirection: "column" }}>
-        {placements.map((p) => (
-          <div key={p.platform} style={{ display: "flex", flexDirection: "column", gap: 8, padding: "12px 0", borderTop: "1px solid var(--ws-hairline)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <span style={{ fontSize: 14, fontWeight: 700 }}>{PLATFORM_LABEL[p.platform]}</span>
-              <span className={cx(s.mono, s.tabular)} style={{ fontSize: 11, color: "var(--ws-ink-45)" }}>
-                {p.score}
-              </span>
-              <Chip variant={p.issues.length === 0 ? "soft" : p.issues.some((i) => i.verdict === "fail") ? "fail" : "outline"} style={{ marginLeft: "auto" }}>
-                {p.issues.length === 0 ? "Ready" : `${p.issues.length} change${p.issues.length === 1 ? "" : "s"}`}
-              </Chip>
+      {/* An issue every placement has is said once; only genuine differences are listed per placement. */}
+      {shared.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 4 }}>
+          <span style={{ fontSize: 13, fontWeight: 700 }}>Shared by every placement</span>
+          {shared.map((issue) => (
+            <div key={issue.criterion} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+              <span aria-hidden="true" style={{ fontSize: 13, marginTop: 1, color: issue.verdict === "fail" ? "var(--ws-error)" : "var(--ws-amber)" }}>{issue.verdict === "fail" ? "✕" : "!"}</span>
+              <span style={{ fontSize: 14, fontWeight: 600 }}>{issue.criterion}</span>
             </div>
-            {p.issues.map((issue) => (
-              <div key={issue.criterion} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                <span className={s.emo} style={{ fontSize: 13, marginTop: 1 }} aria-hidden="true">
-                  {issue.verdict === "fail" ? "❌" : "⚠️"}
+          ))}
+          {/* The wording of the fix differs by placement (each has its own safe zone and window), so it is listed per placement, not as one rule. */}
+          <details style={{ fontSize: 13 }}>
+            <summary style={{ cursor: "pointer", color: "var(--ws-ink-60)" }}>Guidance for each placement</summary>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
+              {placements.map((p) => (
+                <div key={p.platform} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                  <span style={{ fontWeight: 600 }}>{PLATFORM_LABEL[p.platform]}</span>
+                  {p.issues.filter((i) => sharedKeys.has(key(i))).map((i) => (
+                    <span key={i.criterion} style={{ lineHeight: 1.45, color: "var(--ws-ink-60)" }}>
+                      <b style={{ color: "var(--ws-ink)" }}>{i.criterion}.</b> {i.action}
+                    </span>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </details>
+        </div>
+      )}
+      {specific.some((p) => p.issues.length > 0) && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, borderTop: "1px solid var(--ws-hairline)", paddingTop: 10 }}>
+          <span style={{ fontSize: 13, fontWeight: 700 }}>Different by placement</span>
+          {specific.filter((p) => p.issues.length > 0).map((p) => (
+            <div key={p.platform} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ fontSize: 14, fontWeight: 600 }}>
+                {PLATFORM_LABEL[p.platform]} <span style={{ color: "var(--ws-ink-45)", fontWeight: 400 }}>· {p.score}</span>
+              </span>
+              {p.issues.map((issue) => (
+                <span key={issue.criterion} style={{ fontSize: 13, lineHeight: 1.45, color: "var(--ws-ink-60)" }}>
+                  <b style={{ color: "var(--ws-ink)" }}>{issue.criterion}.</b> {issue.action}
                 </span>
-                <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--ws-ink-45)" }}>{issue.criterion}</span>
-                  <span style={{ fontSize: 13, lineHeight: 1.45, color: "var(--ws-ink-60)" }}>{issue.action}</span>
-                </span>
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
     </Card>
   );
 }

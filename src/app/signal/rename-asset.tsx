@@ -63,8 +63,10 @@ export function RenameButton({ assetId, current, filename, canEdit }: { assetId:
   if (!canEdit) return null;
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} style={{ all: "unset", cursor: "pointer", fontSize: 13, fontWeight: 600, color: "var(--ws-ink-60)" }} aria-label="Rename this creative">
-        Rename
+      <button type="button" onClick={() => setOpen(true)} aria-label="Rename this creative" title="Rename" style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", width: 28, height: 28, borderRadius: 6, color: "var(--ws-ink-60)", flex: "none" }}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
+        </svg>
       </button>
       {open && <RenameDialog assetId={assetId} current={current} filename={filename} onClose={() => setOpen(false)} />}
     </>

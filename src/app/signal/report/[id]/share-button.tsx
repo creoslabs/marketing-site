@@ -22,7 +22,7 @@ function when(iso: string | null) {
 // Sends a read-only copy of this report to someone without an account: a link
 // the client opens in their browser. It can be switched off at any time, and
 // shows how many times it has been opened.
-export function ShareButton({ assetId, initial }: { assetId: string; initial: ShareState | null }) {
+export function ShareButton({ assetId, initial, size }: { assetId: string; initial: ShareState | null; size?: "sm" }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [open, setOpen] = useState(false);
@@ -78,7 +78,7 @@ export function ShareButton({ assetId, initial }: { assetId: string; initial: Sh
 
   return (
     <>
-      <Button variant="ghost" icon="external" onClick={() => setOpen(true)}>
+      <Button variant="ghost" size={size} icon="external" onClick={() => setOpen(true)}>
         {share ? "Shared" : "Share"}
       </Button>
       {open && (

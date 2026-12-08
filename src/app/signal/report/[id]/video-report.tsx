@@ -7,25 +7,24 @@ import { PLATFORM_LABEL, SAFE_ZONE_THRESHOLDS, placementReadiness } from "../../
 import type { VersionStep } from "../../live-data";
 import type { ShareState } from "@/lib/signal/shares";
 import { BeatTimeline, PlacementCard, VersionTrail } from "./report-depth";
-import { useCountUp, useRevealed } from "./score-reveal";
 import type { PdfOptions } from "./report-pdf";
 import type { AccessFlags } from "@/lib/signal/entitlements";
 import { UpgradeCard } from "../../upgrade-card";
-import { technicalBasis } from "../../presentation";
-import { ReportHeader, ScoreCard, TopFixCard, formatTime, type TopFix, type VersionLink } from "./report-parts";
-import { ExecutiveSummary, PlatformOverview, StrategicSection, TechnicalSection } from "./report-assessment";
+import { ReportHeader, formatTime, type TopFix, type VersionLink } from "./report-parts";
+import { TechnicalSection } from "./report-assessment";
 import { ReviewTab } from "./report-review";
 import { BrandTab } from "./report-brand";
 import type { BrandReportData } from "@/lib/signal/brand-server";
-import { ReportAnswersCard } from "./report-answers";
-import { reportAnswers } from "@/lib/signal/report-answers";
 import type { ReviewData } from "@/lib/signal/review-server";
 import type { CreativeContext } from "@/lib/signal/applicability";
-import { CreativeContextCard, SetAsideCriteria, TestIdeasCard } from "./report-context";
+import type { StoredCorrection } from "@/lib/signal/context-correction";
+import { TestIdeasCard } from "./report-context";
+import { CriteriaBreakdown, PlacementScoreHeader } from "./report-breakdown";
+import { ReportOverview } from "./report-overview";
 import { objectiveLabel } from "../../methodology";
 import { PRIMARY_TABS, useReportTab } from "./report-nav";
-import { CategoryOverview, FindingsList, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, type FindingRow, type TabId } from "./report-tab-content";
-import { countChips, reportCounts, type Recommendation } from "../../presentation";
+import { FindingsList, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, type FindingRow, type TabId } from "./report-tab-content";
+import { assetTitle, type Recommendation } from "../../presentation";
 import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
 import { Button, AppMain, Card, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { Icon } from "@/components/app/icons";
@@ -50,7 +49,6 @@ export function VideoReport({
   criteria,
   platformScores,
   findings,
-  topFix,
   frames,
   durationSeconds,
   previousVersion,
@@ -63,6 +61,7 @@ export function VideoReport({
   momentum,
   fixPlan,
   creativeContext = null,
+  contextCorrection = null,
   testIdeas = [],
   assessments,
   exec,
@@ -112,6 +111,7 @@ export function VideoReport({
   fixPlan: FixPlan | null;
   // How Signal read the creative, and different concepts worth testing (never scored). Both absent on analyses made before 2.2.0.
   creativeContext?: CreativeContext | null;
+  contextCorrection?: StoredCorrection | null;
   testIdeas?: string[];
 }) {
   const duration = Math.max(1, Math.round(durationSeconds ?? 18));
@@ -137,12 +137,25 @@ export function VideoReport({
   function seekTo(next: number) {
     setT(Math.max(0, Math.min(duration, next)));
   }
+  // Choosing a finding or a frame shows it: when the viewer has been scrolled out of sight (a narrow screen stacks it above
+  // the list) it is brought back, and left alone when it is already visible.
+  function showEvidence(next: number) {
+    seekTo(next);
+    requestAnimationFrame(() => {
+      const el = document.getElementById("timeline-viewer");
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.bottom < 120 || r.top > window.innerHeight - 80) window.scrollTo({ top: window.scrollY + r.top - 130, behavior: "auto" });
+    });
+  }
 
   const currentFrame = frames && frames.length > 0 ? frames.reduce((closest, frame) => (Math.abs(frame.t - t) < Math.abs(closest.t - t) ? frame : closest)) : null;
 
   // A placement row with an empty criteria array is stale data from before a
   // criteria-set update; treat it as unusable rather than broken.
   const [selectedPlatform, setSelectedPlatform] = useState<Platform>(asset.platforms[0]);
+  // The safe-zone guide can be switched off to see the whole frame.
+  const [zoneOn, setZoneOn] = useState(true);
   const rawAltPlatform = platformScores.find((p) => p.platform === selectedPlatform);
   const altPlatform = rawAltPlatform && rawAltPlatform.criteria.length > 0 ? rawAltPlatform : null;
   const isStalePlatform = selectedPlatform !== asset.platforms[0] && !altPlatform;
@@ -175,10 +188,6 @@ export function VideoReport({
   const recs = recommendations;
   const openRecs = recs.filter((r) => (recStatus[r.id] ?? "outstanding") === "outstanding" || recStatus[r.id] === "in_progress").length;
 
-  const displayScore = useCountUp(activeScore);
-  const revealed = useRevealed();
-  // One set of counts, from the primary placement's assessment and the revision brief.
-  const chips = countChips(reportCounts(assessments[0], recs, recStatus));
 
   const playerWidth = (() => {
     // The preview takes the file's own shape: a 16:9 video is drawn 16:9.
@@ -189,7 +198,8 @@ export function VideoReport({
 
   const player = (
     <div style={{ minWidth: 0, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ position: "relative" }}>
+      {/* Sized by the viewport as well as the file: a portrait creative is capped so the controls below it stay on screen. */}
+      <div style={{ position: "relative", width: `min(100%, calc(min(54vh, 520px) * ${ratio}))`, marginInline: "auto" }}>
         <div className={s.tile} style={{ aspectRatio: String(ratio), borderRadius: "var(--ws-radius)" }} role="img" aria-label={currentFrame ? `Frame at ${formatTime(currentFrame.t)}` : "No frame preview"}>
           {currentFrame ? (
             // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
@@ -202,7 +212,7 @@ export function VideoReport({
           <span className={cx(s.mono, s.tileChip)}>
             {formatTime(t)} / {formatTime(duration)}
           </span>
-          <span className={cx(s.mono, s.tileLabel)}>Safe zone · {PLATFORM_LABEL[selectedPlatform]}</span>
+          {zoneOn && <span className={cx(s.mono, s.tileLabel)}>Safe zone · {PLATFORM_LABEL[selectedPlatform]}</span>}
           {inViolation && (
             <span className={cx(s.mono, s.tileChip)} style={{ top: "auto", bottom: 10, background: "var(--ws-warn)", color: "var(--ws-warn-ink)" }}>
               Outside safe zone
@@ -210,7 +220,7 @@ export function VideoReport({
           )}
         </div>
         {/* Safe-zone guide: the area the selected platform's UI chrome leaves free. */}
-        <div style={{ position: "absolute", left: 10, right: 10, top: `${zone.topPct}%`, bottom: `${zone.bottomPct}%`, border: "1.5px dashed var(--ws-accent)", borderRadius: "var(--ws-radius-sm)", pointerEvents: "none" }} aria-hidden="true" />
+        {zoneOn && <div style={{ position: "absolute", left: 10, right: 10, top: `${zone.topPct}%`, bottom: `${zone.bottomPct}%`, border: "1.5px dashed var(--ws-accent)", borderRadius: "var(--ws-radius-sm)", pointerEvents: "none" }} aria-hidden="true" />}
         <button
           type="button"
           aria-label={playing ? "Pause" : "Play"}
@@ -220,9 +230,6 @@ export function VideoReport({
           <Icon name={playing ? "pause" : "play"} size={22} />
         </button>
       </div>
-      <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
-        This is a timeline of {frames?.length ?? 0} sampled frames, not the original video: Signal doesn’t keep the video, so what plays between frames isn’t shown.
-      </span>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         {/* One keyboard-operable slider for the whole strip. The marks are decoration:
             they were once a button each, which made a 60-second video 61 tab stops. */}
@@ -276,6 +283,9 @@ export function VideoReport({
           })}
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <Button variant="ghost" size="sm" onClick={() => setZoneOn((v) => !v)} aria-pressed={zoneOn}>
+            Safe zone: {zoneOn ? "on" : "off"}
+          </Button>
           <Button
             variant="ghost"
             size="sm"
@@ -304,8 +314,8 @@ export function VideoReport({
           <span><span style={{ color: "var(--ws-warn)" }}>■</span> To improve</span>
         </div>
       </div>
-      <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
-        You are stepping through {frames?.length ?? 0} stored sample frames, not playing the original video, which isn&rsquo;t kept after analysis.
+      <span style={{ fontSize: 12, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
+        Sampled-frame preview · {frames?.length ?? 0} analysed frames. Motion between frames is not available, and the original video isn&rsquo;t kept.
       </span>
       <Card style={{ padding: "12px 14px", gap: 4, borderRadius: "var(--ws-radius)" }}>
         <Mono style={{ fontSize: 10, color: "var(--ws-accent)" }}>At {formatTime(t)}</Mono>
@@ -333,35 +343,26 @@ export function VideoReport({
     <AppMain>
       <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} canRename={canEdit} />
       <VersionTrail steps={versionTrail} />
-      <TabBar tabs={[...PRIMARY_TABS.filter((x) => x.id !== "review"), ...(brand ? [{ id: "brand" as TabId, label: "Brand" }] : []), ...PRIMARY_TABS.filter((x) => x.id === "review")].map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Action plan · ${openRecs}` } : x))} active={tab} onChange={setTab} scoringActive={tab === "methodology"} onOpenScoring={() => setTab("methodology")} />
+      <TabBar tabs={[...PRIMARY_TABS.filter((x) => x.id !== "review"), ...(brand ? [{ id: "brand" as TabId, label: "Brand" }] : []), ...PRIMARY_TABS.filter((x) => x.id === "review")].map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Action plan · ${openRecs}` } : x))} active={tab} onChange={setTab} identity={{ title: assetTitle(asset), score: asset.score, primaryLabel: PLATFORM_LABEL[asset.platforms[0]], selected: asset.platforms.length > 1 && !isStalePlatform && selectedPlatform !== asset.platforms[0] ? { label: PLATFORM_LABEL[selectedPlatform], score: activeScore } : null }} scoringActive={tab === "methodology"} onOpenScoring={() => setTab("methodology")} />
 
       <TabPanel id="overview" active={tab}>
-        <ReportAnswersCard answers={reportAnswers({ exec, assessment: assessments[0], recs })} onOpenRecommendations={() => setTab("recommendations")} />
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
-          <div style={{ flex: `0 1 ${playerWidth}px`, width: playerWidth, minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
-            {player}
-            <CategoryOverview beats={beats} assessment={active} onSeek={seekTo} />
-          </div>
-          <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
-            <ScoreCard
-              score={displayScore}
-              scoreLabel={String(activeScore)}
-              chips={chips}
-              caption={`Creative readiness · ${PLATFORM_LABEL[active.platform]}${asset.platforms.length > 1 ? (active.platform === asset.platforms[0] ? " (primary placement)" : " (this placement)") : ""}`}
-              note={exec.tier}
-              footnote={[technicalBasis(active).note, "Rates this creative against the criteria for the selected placements. It does not guarantee advertising performance."].filter(Boolean).join(" ")}
-              platforms={asset.platforms}
-              selectedPlatform={selectedPlatform}
-              onSelectPlatform={setSelectedPlatform}
-              revealed={revealed}
-              stale={isStalePlatform ? `${PLATFORM_LABEL[selectedPlatform]} hasn’t been scored with the current criteria yet — showing ${PLATFORM_LABEL[asset.platforms[0]]}’s result instead. Upload a revision to refresh it.` : null}
-            />
-            <TopFixCard topFix={topFix} onViewDetails={() => setTab("recommendations")} />
-            <CreativeContextCard context={creativeContext} objective={asset.objective ? objectiveLabel(asset.objective) : null} strategic={active.strategic} />
-            <ExecutiveSummary exec={exec} compact />
-          </div>
-        </div>
-        <PlatformOverview assessments={assessments} format="video" />
+        <ReportOverview
+          viewer={player}
+          viewerWidth={playerWidth}
+          assessments={assessments}
+          selectedPlatform={selectedPlatform}
+          onSelectPlatform={setSelectedPlatform}
+          stale={isStalePlatform ? `${PLATFORM_LABEL[selectedPlatform]} hasn’t been scored with the current criteria yet, so the primary placement is shown. Upload a revision to refresh it.` : null}
+          recs={recs}
+          frames={frames}
+          creativeContext={creativeContext}
+          contextCorrection={contextCorrection}
+          assetId={asset.id}
+          canEdit={canReview}
+          objective={asset.objective ? objectiveLabel(asset.objective) : null}
+          onOpenTab={setTab}
+          onViewEvidence={(at) => { seekTo(at); setTab("timeline"); }}
+        />
       </TabPanel>
 
       <TabPanel id="recommendations" active={tab}>
@@ -377,6 +378,7 @@ export function VideoReport({
           hookLines={fixPlan?.hookLines ?? []}
           ctaLines={fixPlan?.ctaLines ?? []}
           canEdit={canEdit}
+          onViewEvidence={(at) => { seekTo(at); setTab("timeline"); }}
           upgrade={!access.detailedBriefs || !access.messagingRecommendations ? access.upgradeTo : null}
         />
         <TestIdeasCard ideas={testIdeas} />
@@ -385,15 +387,16 @@ export function VideoReport({
       <TabPanel id="assessment" active={tab}>
         {access.crossPlacementComparison ? <PlacementMatrix assessments={assessments} /> : asset.platforms.length > 1 ? <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} /> : null}
         {platformPicker}
+        <PlacementScoreHeader assessment={active} isPrimary={active.platform === asset.platforms[0]} />
         <PlacementCard placements={placements} />
+        <CriteriaBreakdown results={active.strategic} />
         <TechnicalSection results={active.technical} platform={active.platform} />
-        <StrategicSection results={active.strategic} />
-        <SetAsideCriteria strategic={active.strategic} />
       </TabPanel>
 
       <TabPanel id="timeline" active={tab}>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
-          <div style={{ position: "sticky", top: 72, flex: `0 1 ${playerWidth}px`, width: playerWidth, minWidth: 0 }}>{player}</div>
+        {/* At least a screen tall, so the workspace can always be scrolled to the top of the window with its viewer and controls in full view. */}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start", minHeight: "calc(100vh - 56px)" }}>
+          <div id="timeline-viewer" style={{ position: "sticky", top: 72, flex: `0 1 ${playerWidth}px`, width: playerWidth, minWidth: 0 }}>{player}</div>
           <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
             {access.beatByBeat ? <BeatTimeline beats={beats} momentum={momentum} duration={duration} t={t} onSeek={seekTo} /> : <UpgradeCard upgradeTo={access.upgradeTo} />}
             <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
@@ -402,9 +405,10 @@ export function VideoReport({
             <FindingsList
               findings={rows}
               assessment={active}
-              onSeek={seekTo}
+              onSeek={showEvidence}
               activeT={t}
-              sampledNote={`Findings come from ${frames?.length ?? 0} sampled frames, not the complete video. Technical results are measured from the whole file.`}
+              frames={frames}
+              ratio={ratio}
             />
             {frames && frames.length > 0 && (
               <Card style={{ padding: 18, gap: 10 }}>
@@ -413,7 +417,7 @@ export function VideoReport({
                 </Mono>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))", gap: 10 }}>
                   {frames.map((f) => (
-                    <button key={f.t} type="button" onClick={() => seekTo(f.t)} style={{ all: "unset", cursor: "pointer", display: "flex", flexDirection: "column", gap: 4 }}>
+                    <button key={f.t} type="button" onClick={() => showEvidence(f.t)} style={{ all: "unset", cursor: "pointer", display: "flex", flexDirection: "column", gap: 4 }}>
                       {/* eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL */}
                       <img src={f.url} alt={`Frame at ${formatTime(f.t)}`} style={{ width: "100%", aspectRatio: String(ratio), objectFit: "cover", borderRadius: "var(--ws-radius-sm)", outline: Math.abs(f.t - t) <= 1 ? "2px solid var(--ws-accent)" : "none" }} />
                       <span className={cx(s.mono, s.tabular)} style={{ fontSize: 10, color: "var(--ws-ink-45)" }}>
@@ -442,7 +446,7 @@ export function VideoReport({
 
       {review && (
         <TabPanel id="review" active={tab}>
-          <ReviewTab assetId={asset.id} data={review} canReview={canReview} canApprove={canApprove} />
+          <ReviewTab assetId={asset.id} data={review} canReview={canReview} canApprove={canApprove} aiScore={asset.score} outstanding={openRecs} revision={versionTrail.length > 1 ? `Revision ${versionTrail.findIndex((v) => v.current) + 1} of ${versionTrail.length}` : "Original"} />
         </TabPanel>
       )}
 

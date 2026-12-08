@@ -4,20 +4,20 @@ import { criterionLabel } from "./criterion-registry";
 // What the report says about how Signal read the creative, in customer words. Pure, and built only from the saved
 // context and the saved assessment: nothing here is written by a model and nothing is a demonstration.
 
-const ARCHETYPE_LABEL: Record<Archetype, string> = {
+export const ARCHETYPE_LABEL: Record<Archetype, string> = {
   ugc: "UGC", talking_head: "Talking head", testimonial: "Testimonial", product_demonstration: "Product demonstration", product_transformation: "Product transformation",
   lifestyle: "Lifestyle", founder_led: "Founder-led", expert_explainer: "Expert explainer", educational: "Educational", brand_storytelling: "Brand storytelling",
   recruitment: "Recruitment", offer_led: "Offer-led", problem_solution: "Problem and solution", comparison: "Comparison", case_study: "Case study", humour: "Humour or entertainment",
   event_promotion: "Event promotion", service_demonstration: "Service demonstration", static_product: "Static product advertisement", static_testimonial: "Static testimonial", other: "Other",
 };
-const STYLE_LABEL: Record<ProductionStyle, string> = {
+export const STYLE_LABEL: Record<ProductionStyle, string> = {
   live_action: "Live action", animation: "Animation", motion_graphics: "Motion graphics", stop_motion: "Stop motion", screen_recording: "Screen recording", photography: "Photography",
   mixed_media: "Mixed media", ai_generated: "AI-generated imagery", typography_led: "Typography-led", cinematic: "Cinematic", documentary: "Documentary", other: "Other",
 };
-const AUDIO_LABEL: Record<AudioIntent, string> = {
+export const AUDIO_LABEL: Record<AudioIntent, string> = {
   spoken_dialogue: "Spoken dialogue", voiceover: "Voiceover", music_led: "Music-led", sound_effects: "Sound effects", mixed: "Mixed audio", silent_visual: "Silent, visually driven", unknown: "Not determined",
 };
-const OFFERING_LABEL: Record<string, string> = {
+export const OFFERING_LABEL: Record<string, string> = {
   physical_product: "Physical product", software: "Software", service: "Service", employer_role: "Employer or role", brand_only: "Brand", event: "Event", content: "Information or content", other: "Other",
 };
 

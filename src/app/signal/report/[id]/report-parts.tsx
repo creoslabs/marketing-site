@@ -6,7 +6,7 @@ import { dimensionsLabel, formatClock, ratioLabel } from "../../format";
 import { assetTitle, displayName, readableTitle } from "../../presentation";
 import { RenameButton } from "../../rename-asset";
 import { objectiveLabel } from "../../methodology";
-import { Button, Card, Chip, Mono, Status, Tag, appStyles as s, cx, statusEmoji, type StatusKind } from "@/components/app/ui";
+import { Button, Card, Chip, Mono, Status, appStyles as s, cx, statusEmoji, type StatusKind } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
 import { Icon } from "@/components/app/icons";
 import { ExportPdfButton, type PdfOptions } from "./report-pdf";
@@ -19,6 +19,8 @@ export type VersionLink = { id: string; filename: string; score: number } | null
 export type TopFix = {
   title: string;
   clears: number;
+  // True when the change is an evidence-backed refinement that no scored check depends on: it never says it addresses checks.
+  refinement?: boolean;
   criteria: string[];
   body: string;
   // Where in the video the change applies, what should improve, how much it matters.
@@ -67,8 +69,9 @@ export function ReportHeader({
   canRename?: boolean;
 }) {
   const title = assetTitle(asset);
+  // Three tight rows: where this sits, the creative's name with its actions, and its facts. The file name is metadata, not a heading.
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <header style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       <nav aria-label="Breadcrumb" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--ws-ink-60)", flexWrap: "wrap" }}>
         <Link href="/signal" style={{ color: "inherit" }}>
           Creative library
@@ -87,46 +90,61 @@ export function ReportHeader({
         </span>
       </nav>
 
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0, flex: "1 1 420px" }}>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 14, flexWrap: "wrap" }}>
-            <h1 title={asset.filename} style={{ margin: 0, fontSize: 28, lineHeight: 1.15, letterSpacing: "-0.02em", fontWeight: 700, overflowWrap: "anywhere" }}>
-              {title}
-            </h1>
-            <RenameButton assetId={asset.id} current={asset.displayName ?? null} filename={asset.filename} canEdit={canRename} />
-          </div>
-          {asset.displayName && <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>File: {asset.filename}</span>}
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-            <Tag>{formatChip(asset)}</Tag>
-            <Tag>{objectiveLabel(asset.objective)}</Tag>
-            {asset.campaign && <Tag>{asset.campaign}</Tag>}
-            <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
-              {asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")} · Analysed {asset.postedAt} · Scoring method v{asset.methodologyVersion ?? "1.0.0"}
-            </span>
-          </div>
-          {(previousVersion || nextVersion) && (
-            <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 13 }}>
-              {previousVersion && (
-                <Link href={`/signal/report/${previousVersion.id}`} style={{ color: "var(--ws-ink-60)" }}>
-                  ← Revision of {readableTitle(previousVersion.filename)} ({previousVersion.score})
-                </Link>
-              )}
-              {nextVersion && (
-                <Link href={`/signal/report/${nextVersion.id}`} style={{ fontWeight: 600, color: "var(--ws-accent)" }}>
-                  Newer revision: {readableTitle(nextVersion.filename)} ({nextVersion.score}) →
-                </Link>
-              )}
-            </div>
-          )}
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "8px 16px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 4, minWidth: 0, flex: "1 1 260px" }}>
+          <h1 title={asset.filename} style={{ margin: 0, fontSize: 26, lineHeight: 1.2, letterSpacing: "-0.02em", fontWeight: 700, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {title}
+          </h1>
+          <RenameButton assetId={asset.id} current={asset.displayName ?? null} filename={asset.filename} canEdit={canRename} />
         </div>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <ReanalyzeButton assetId={asset.id} platforms={asset.platforms} />
-          <ExportPdfButton assetId={asset.id} filename={asset.filename} options={pdf} />
-          {canShare && <ShareButton assetId={asset.id} initial={share ?? null} />}
-          <SendToMenu kind="signal" id={asset.id} product="signal" />
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", flex: "0 1 auto" }}>
+          <ReanalyzeButton assetId={asset.id} platforms={asset.platforms} size="sm" />
+          {canShare && <ShareButton assetId={asset.id} initial={share ?? null} size="sm" />}
+          <ExportPdfButton assetId={asset.id} filename={asset.filename} options={pdf} size="sm" />
+          <SendToMenu kind="signal" id={asset.id} product="signal" size="sm" />
         </div>
       </div>
-    </div>
+
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "2px 8px", fontSize: 13, color: "var(--ws-ink-60)" }}>
+        <span>{formatChip(asset)}</span>
+        <span aria-hidden="true">·</span>
+        <span>{objectiveLabel(asset.objective)}</span>
+        {asset.campaign && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>{asset.campaign}</span>
+          </>
+        )}
+        <span aria-hidden="true">·</span>
+        <span>{asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")}</span>
+        <span aria-hidden="true">·</span>
+        <span>Analysed {asset.postedAt}</span>
+        <span aria-hidden="true">·</span>
+        <span title="The scoring method this analysis was made under">Method v{asset.methodologyVersion ?? "1.0.0"}</span>
+        {asset.displayName && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span style={{ color: "var(--ws-ink-45)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 240 }} title={asset.filename}>
+              File: {asset.filename}
+            </span>
+          </>
+        )}
+      </div>
+      {(previousVersion || nextVersion) && (
+        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 13 }}>
+          {previousVersion && (
+            <Link href={`/signal/report/${previousVersion.id}`} style={{ color: "var(--ws-ink-60)" }}>
+              ← Revision of {readableTitle(previousVersion.filename)} ({previousVersion.score})
+            </Link>
+          )}
+          {nextVersion && (
+            <Link href={`/signal/report/${nextVersion.id}`} style={{ fontWeight: 600, color: "var(--ws-accent)" }}>
+              Newer revision: {readableTitle(nextVersion.filename)} ({nextVersion.score}) →
+            </Link>
+          )}
+        </div>
+      )}
+    </header>
   );
 }
 
@@ -278,7 +296,7 @@ export function TopFixCard({ topFix, onViewDetails }: { topFix: TopFix; onViewDe
   return (
     <Card paper ring>
       <Mono className={s.cardLabel} style={{ fontSize: 10, color: "#55534d" }}>
-        Highest-impact change · addresses {topFix.clears} check{topFix.clears === 1 ? "" : "s"}
+        Highest-impact change · {topFix.refinement || topFix.clears === 0 ? "creative refinement" : `addresses ${topFix.clears} check${topFix.clears === 1 ? "" : "s"}`}
         {topFix.priority ? ` · ${topFix.priority} priority` : ""}
       </Mono>
       <span style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.3 }}>{topFix.title}</span>

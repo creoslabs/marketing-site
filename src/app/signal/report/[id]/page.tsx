@@ -88,6 +88,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
         momentum={live.momentum}
         fixPlan={live.fixPlan}
         creativeContext={live.creativeContext}
+        contextCorrection={live.contextCorrection}
         testIdeas={live.testIdeas}
         assessments={live.assessments}
         exec={live.exec}
@@ -122,6 +123,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
       share={canShare ? share : null}
       fixPlan={live.fixPlan}
       creativeContext={live.creativeContext}
+      contextCorrection={live.contextCorrection}
       testIdeas={live.testIdeas}
       assessments={live.assessments}
       exec={live.exec}

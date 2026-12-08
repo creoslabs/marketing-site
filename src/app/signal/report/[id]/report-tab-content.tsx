@@ -4,7 +4,7 @@ import { useState } from "react";
 import { UpgradeCard } from "../../upgrade-card";
 import { PRODUCTION_ROLES, ROLE_LABEL, roleView, type ProductionRole, type RoleView } from "@/lib/signal/role-views";
 import { useToast } from "@/components/ws-toast";
-import { Card, Chip, Mono, StatusBadge, appStyles as s, cx } from "@/components/app/ui";
+import { Button, Card, Chip, Mono, StatusBadge, appStyles as s, cx } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
 import { PLATFORM_LABEL, type Beat, type Format, type Platform } from "../../data";
 import { formatClock } from "../../format";
@@ -22,7 +22,7 @@ import {
   type Category,
   type Objective,
 } from "../../methodology";
-import { EVIDENCE_LABEL,
+import { EVIDENCE_LABEL, RECOMMENDATION_TYPE_LABEL,
   REC_STATUSES,
   categoryLabel,
   categoryScores,
@@ -35,6 +35,7 @@ import { EVIDENCE_LABEL,
   type Recommendation,
 } from "../../presentation";
 import { CopyLine } from "./report-depth";
+import { placementState } from "@/lib/signal/placement-state";
 import { PracticesSection } from "./report-assessment";
 import { SPECS_VERIFIED_ON } from "../../specs";
 
@@ -52,7 +53,11 @@ export type TabId = "overview" | "recommendations" | "assessment" | "timeline" |
 // only when the tabs genuinely don't fit. Arrow keys, Home and End move between
 // tabs. "Scoring & evidence" sits apart on the right: the methodology, one click
 // from anywhere, without being a destination of its own.
-export function TabBar({ tabs, active, onChange, scoringActive, onOpenScoring }: { tabs: { id: TabId; label: string }[]; active: TabId; onChange: (id: TabId) => void; scoringActive?: boolean; onOpenScoring?: () => void }) {
+// What stays in view while moving between tabs: which creative, its headline score, and which placement that score is for. When a
+// different placement is being looked at, its own score is shown beside the headline, labelled, never in place of it.
+export type ReportIdentity = { title: string; score: number; primaryLabel: string; selected: { label: string; score: number } | null };
+
+export function TabBar({ tabs, active, onChange, scoringActive, onOpenScoring, identity }: { tabs: { id: TabId; label: string }[]; active: TabId; onChange: (id: TabId) => void; scoringActive?: boolean; onOpenScoring?: () => void; identity?: ReportIdentity }) {
   const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const i = tabs.findIndex((x) => x.id === active);
     const go = (n: number) => {
@@ -70,8 +75,9 @@ export function TabBar({ tabs, active, onChange, scoringActive, onOpenScoring }:
   return (
     <>
       <div id="report-tabs" aria-hidden="true" style={{ height: 0 }} />
-      <div style={{ display: "flex", alignItems: "stretch", borderBottom: "1px solid var(--ws-hairline)", position: "sticky", top: 56, zIndex: 15, background: "var(--ws-ground)" }}>
-        <div role="tablist" aria-label="Report sections" onKeyDown={onKey} style={{ display: "flex", gap: 4, flex: 1, minWidth: 0, overflowX: "auto", overflowY: "hidden", scrollbarWidth: "none" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch", borderBottom: "1px solid var(--ws-hairline)", position: "sticky", top: 56, zIndex: 15, background: "var(--ws-ground)" }}>
+        {/* On a narrow screen the score and the scoring link drop to a second line rather than squeezing the tabs to nothing. */}
+        <div role="tablist" aria-label="Report sections" onKeyDown={onKey} style={{ display: "flex", gap: 4, flex: "1 1 340px", minWidth: 0, overflowX: "auto", overflowY: "hidden", scrollbarWidth: "none" }}>
           {tabs.map((t) => {
             const on = active === t.id;
             return (
@@ -91,8 +97,20 @@ export function TabBar({ tabs, active, onChange, scoringActive, onOpenScoring }:
             );
           })}
         </div>
+        {identity && (
+          <div aria-label={`Readiness ${identity.score} on ${identity.primaryLabel}${identity.selected ? `; ${identity.selected.label} ${identity.selected.score}` : ""}`} role="group" style={{ flex: "0 1 auto", minWidth: 0, display: "flex", alignItems: "center", gap: 8, padding: "6px 12px", fontSize: 13, whiteSpace: "nowrap" }}>
+            <span className="report-identity-title" style={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", color: "var(--ws-ink-60)" }}>{identity.title}</span>
+            <span style={{ fontWeight: 800, fontSize: 16, fontVariantNumeric: "tabular-nums", color: "var(--ws-ink)" }}>{identity.score}</span>
+            <span style={{ color: "var(--ws-ink-45)", fontSize: 12 }}>{identity.primaryLabel}{identity.selected ? "" : ""}</span>
+            {identity.selected && (
+              <span style={{ color: "var(--ws-ink-60)", fontSize: 12 }}>
+                · viewing {identity.selected.label} <b style={{ color: "var(--ws-ink)", fontVariantNumeric: "tabular-nums" }}>{identity.selected.score}</b>
+              </span>
+            )}
+          </div>
+        )}
         {onOpenScoring && (
-          <button type="button" onClick={onOpenScoring} aria-pressed={scoringActive} style={{ flex: "none", padding: "0 4px 0 16px", border: "none", background: "none", font: "inherit", fontSize: 13, fontWeight: scoringActive ? 700 : 500, color: scoringActive ? "var(--ws-ink)" : "var(--ws-ink-60)", textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: scoringActive ? "var(--ws-accent)" : "var(--ws-hairline-strong)", cursor: "pointer", whiteSpace: "nowrap" }}>
+          <button type="button" onClick={onOpenScoring} aria-pressed={scoringActive} style={{ flex: "none", marginLeft: "auto", padding: "6px 4px 6px 16px", border: "none", background: "none", font: "inherit", fontSize: 13, fontWeight: scoringActive ? 700 : 500, color: scoringActive ? "var(--ws-ink)" : "var(--ws-ink-60)", textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: scoringActive ? "var(--ws-accent)" : "var(--ws-hairline-strong)", cursor: "pointer", whiteSpace: "nowrap" }}>
             Scoring &amp; evidence
           </button>
         )}
@@ -177,7 +195,7 @@ function RoleBlock({ view }: { view: RoleView }) {
         {view.lines.length === 0 ? (
           <span style={{ color: "var(--ws-ink-60)" }}> Nothing in this task is yours; see the full recommendation.</span>
         ) : (
-          <ol style={{ margin: "4px 0 0", paddingLeft: 20, display: "flex", flexDirection: "column", gap: 3 }}>
+          <ol style={{ margin: "4px 0 0", paddingLeft: 22, display: "flex", flexDirection: "column", gap: 3, listStyle: "decimal" }}>
             {view.lines.map((l) => (
               <li key={l.text}>{l.text}</li>
             ))}
@@ -202,6 +220,7 @@ function RecommendationCard({
   frameUrl,
   canEdit,
   view = null,
+  onViewEvidence,
 }: {
   rec: Recommendation;
   index: number;
@@ -209,10 +228,23 @@ function RecommendationCard({
   onStatus: (s: RecStatus) => void;
   frameUrl: string | null;
   canEdit: boolean;
+  // Opens the timeline at a moment, for evidence behind a timestamp.
+  onViewEvidence?: (t: number) => void;
   // When a production role is chosen, the same recommendation shown for that role.
   view?: RoleView | null;
 }) {
   const done = status === "resolved" || status === "dismissed";
+  const toast = useToast();
+  // The brief as plain text, to paste into a ticket or a message to an editor.
+  async function copyBrief() {
+    const lines = [rec.title, rec.timestamps.length ? `Where: ${timestampLabel(rec.timestamps)}` : "", rec.issue ? `Issue: ${rec.issue}` : "", ...rec.actions.map((a, i) => `${i + 1}. ${a.text}`), rec.benefit ? `Why: ${rec.benefit}` : ""].filter(Boolean);
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      toast("Copied the revision instructions.");
+    } catch {
+      toast("Couldn’t copy. Your browser blocked clipboard access.", "error");
+    }
+  }
   return (
     <Card style={{ padding: 22, gap: 14, opacity: done ? 0.6 : 1 }}>
       <div style={{ display: "flex", gap: 18, alignItems: "flex-start", flexWrap: "wrap" }}>
@@ -229,8 +261,15 @@ function RecommendationCard({
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
             <Chip variant={PRIORITY_TONE[rec.priority]}>{rec.priority} priority</Chip>
-            {rec.timestamps.length > 0 && <Chip variant="outline">{timestampLabel(rec.timestamps)}</Chip>}
-            {rec.kind === "technical" && <Chip variant="fail">Technical requirement</Chip>}
+            {rec.kind === "technical" ? <Chip variant="fail">Technical requirement</Chip> : <Chip variant="outline">{RECOMMENDATION_TYPE_LABEL[rec.type]}</Chip>}
+            {rec.timestamps.length > 0 &&
+              (onViewEvidence ? (
+                <button type="button" onClick={() => onViewEvidence(rec.timestamps[0])} aria-label={`View ${timestampLabel(rec.timestamps)} in the timeline`} className={cx(s.mono, s.chip, s.chipOutline, s.chipButton)} style={{ cursor: "pointer" }}>
+                  {timestampLabel(rec.timestamps)} · view
+                </button>
+              ) : (
+                <Chip variant="outline">{timestampLabel(rec.timestamps)}</Chip>
+              ))}
           </div>
           {view ? (
             <RoleBlock view={view} />
@@ -297,6 +336,18 @@ function RecommendationCard({
           )}
             </>
           )}
+          {!view && rec.actions.length > 0 && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Button variant="ghost" size="sm" icon="copy" onClick={copyBrief}>
+                Copy instructions
+              </Button>
+              {rec.timestamps.length > 0 && onViewEvidence && (
+                <Button variant="ghost" size="sm" onClick={() => onViewEvidence(rec.timestamps[0])}>
+                  View evidence
+                </Button>
+              )}
+            </div>
+          )}
           {status === "resolved" && (
             <span style={{ ...muted, fontSize: 12 }}>Marked resolved by your team. It is verified only when a revision is analysed and the check now passes.</span>
           )}
@@ -333,6 +384,7 @@ export function RecommendationsTab({
   ctaLines,
   canEdit,
   upgrade = null,
+  onViewEvidence,
 }: {
   assetId: string;
   recs: Recommendation[];
@@ -347,6 +399,8 @@ export function RecommendationsTab({
   canEdit: boolean;
   // The plan to point at when the detailed brief or the messaging options aren't included.
   upgrade?: string | null;
+  // Opens the timeline at a moment.
+  onViewEvidence?: (t: number) => void;
 }) {
   const toast = useToast();
   const [status, setStatus] = useState<Record<string, RecStatus>>(() => {
@@ -393,64 +447,77 @@ export function RecommendationsTab({
 
   return (
     <>
-      <Card style={{ padding: 22, gap: 14 }}>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      {/* Sized to the work: a line for one or two tasks, counters and a bar only when there are enough to need them. */}
+      <Card style={{ padding: recs.length > 2 ? 22 : 14, gap: 12 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 20px", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <span style={{ fontSize: 18, fontWeight: 700 }}>Revision brief</span>
             <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>
-              {recs.length} editing task{recs.length === 1 ? "" : "s"} for the creative team
+              {recs.length} editing task{recs.length === 1 ? "" : "s"} · {open.length} outstanding
               {priorities.length > 0 ? ` · ${priorities.map((x) => `${x.n} ${x.p}`).join(", ")} priority` : ""}
             </span>
           </div>
-          <div style={{ display: "flex", gap: 22, flexWrap: "wrap" }}>
-            {(
-              [
-                ["Outstanding", count("outstanding")],
-                ["In progress", count("in_progress")],
-                ["Resolved", count("resolved")],
-                ["Dismissed", count("dismissed")],
-              ] as const
-            ).map(([label, n]) => (
-              <div key={label} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                <span className={cx(s.tabular)} style={{ fontSize: 22, fontWeight: 800, lineHeight: 1 }}>
-                  {n}
-                </span>
-                <span style={{ fontSize: 12, color: "var(--ws-ink-60)" }}>{label}</span>
-              </div>
-            ))}
-          </div>
+          {recs.length > 2 && (
+            <div style={{ display: "flex", gap: 22, flexWrap: "wrap" }}>
+              {(
+                [
+                  ["Outstanding", count("outstanding")],
+                  ["In progress", count("in_progress")],
+                  ["Resolved", count("resolved")],
+                  ["Dismissed", count("dismissed")],
+                ] as const
+              )
+                .filter(([, n]) => n > 0)
+                .map(([label, n]) => (
+                  <div key={label} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                    <span className={cx(s.tabular)} style={{ fontSize: 22, fontWeight: 800, lineHeight: 1 }}>
+                      {n}
+                    </span>
+                    <span style={{ fontSize: 12, color: "var(--ws-ink-60)" }}>{label}</span>
+                  </div>
+                ))}
+            </div>
+          )}
         </div>
-        <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: "var(--ws-ink-60)" }}>
+        <label style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 10px", fontSize: 13, color: "var(--ws-ink-60)" }}>
           View for
           <select className={s.input} value={role} onChange={(e) => setRole(e.target.value as ProductionRole | "all")} aria-label="View the brief for a role" style={{ width: "auto" }}>
-            <option value="all">Everyone (full detail)</option>
-            {PRODUCTION_ROLES.map((r) => (
-              <option key={r} value={r}>
-                {ROLE_LABEL[r]}
-              </option>
-            ))}
+            <option value="all">Full brief</option>
+            <option value="editor">Creative production</option>
+            <option value="strategist">Creative strategy</option>
+            <optgroup label="A specific role">
+              {PRODUCTION_ROLES.filter((r) => r !== "editor" && r !== "strategist").map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABEL[r]}
+                </option>
+              ))}
+            </optgroup>
           </select>
           <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>Same recommendations, different emphasis.</span>
         </label>
-        <div role="progressbar" aria-valuemin={0} aria-valuemax={recs.length} aria-valuenow={finished} aria-label="Tasks resolved or dismissed" style={{ height: 6, borderRadius: 3, background: "var(--ws-surface-header)", overflow: "hidden" }}>
-          <div style={{ width: `${recs.length ? Math.round((finished / recs.length) * 100) : 0}%`, height: "100%", background: "var(--ws-success)" }} />
-        </div>
-        <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
-          “Resolved” means someone marked it done. It isn&rsquo;t checked until a revised creative is uploaded and analysed.
-        </span>
+        {recs.length > 2 && (
+          <div role="progressbar" aria-valuemin={0} aria-valuemax={recs.length} aria-valuenow={finished} aria-label="Tasks resolved or dismissed" style={{ height: 6, borderRadius: 3, background: "var(--ws-surface-header)", overflow: "hidden" }}>
+            <div style={{ width: `${recs.length ? Math.round((finished / recs.length) * 100) : 0}%`, height: "100%", background: "var(--ws-success)" }} />
+          </div>
+        )}
+        {finished > 0 && (
+          <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
+            “Resolved” means someone marked it done. It isn&rsquo;t checked until a revised creative is uploaded and analysed.
+          </span>
+        )}
         {estimate && (
           <details style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
-            <summary style={{ cursor: "pointer" }}>Hypothetical effect on readiness</summary>
+            <summary style={{ cursor: "pointer" }}>Modelled effect on readiness</summary>
             <p style={{ margin: "8px 0 0", lineHeight: 1.5 }}>
-              If every open task were done and the creative were analysed again, readiness would be around <b style={{ color: "var(--ws-ink)" }}>{estimate.estimate}</b> rather than {readiness}. This is an estimate from the same
-              scoring, with each criterion counted once. It is not a revised score, and it says nothing about advertising performance.
+              If every open <i>scored</i> task were done and the creative analysed again, readiness would be around <b style={{ color: "var(--ws-ink)" }}>{estimate.estimate}</b> rather than {readiness}. A modelled estimate from the same scoring, counting each criterion once.
+              It is not a revised score, it leaves out creative refinements, and it says nothing about advertising performance.
             </p>
           </details>
         )}
       </Card>
 
       {recs.map((rec, i) => (
-        <RecommendationCard key={rec.id} rec={rec} index={i} status={statusOf(rec.id)} onStatus={(next) => change(rec.id, next)} frameUrl={frameUrl(rec.frameT)} canEdit={canEdit} view={role === "all" ? null : roleView(rec, role)} />
+        <RecommendationCard key={rec.id} rec={rec} index={i} status={statusOf(rec.id)} onStatus={(next) => change(rec.id, next)} frameUrl={frameUrl(rec.frameT)} canEdit={canEdit} onViewEvidence={onViewEvidence} view={role === "all" ? null : roleView(rec, role)} />
       ))}
 
       {(showHooks || showCta) && (
@@ -567,6 +634,8 @@ export function FindingsList({
   activeT,
   sampledNote,
   onHover,
+  frames,
+  ratio = 9 / 16,
 }: {
   findings: FindingRow[];
   assessment: Assessment;
@@ -574,6 +643,9 @@ export function FindingsList({
   activeT?: number;
   sampledNote?: string;
   onHover?: (id: string | null) => void;
+  // The sampled frames, so each finding can show the frame it was seen in, beside it.
+  frames?: { t: number; url: string }[];
+  ratio?: number;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [category, setCategory] = useState<Category | "all">("all");
@@ -657,24 +729,34 @@ export function FindingsList({
                 gap: 12,
                 width: "100%",
                 textAlign: "left",
-                padding: 12,
+                padding: "10px 12px",
                 borderRadius: "var(--ws-radius)",
                 border: `1px solid ${active ? "var(--ws-accent)" : "var(--ws-hairline)"}`,
+                boxShadow: active ? "0 0 0 1px var(--ws-accent)" : "none",
                 background: "var(--ws-surface)",
                 color: "var(--ws-ink)",
                 font: "inherit",
                 cursor: clickable ? "pointer" : "default",
               }}
             >
-              <span
-                className={cx(s.mono, s.tabular)}
-                style={{ flex: "none", fontSize: 10, padding: "4px 6px", borderRadius: "var(--ws-radius-sm)", height: "fit-content", background: f.failure ? "var(--ws-warn)" : "var(--ws-surface-header)", color: f.failure ? "var(--ws-warn-ink)" : "var(--ws-ink)" }}
-              >
-                {f.t !== null ? formatClock(Math.floor(f.t)) : f.marker}
-              </span>
-              <span style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                <span style={{ fontSize: 13, fontWeight: 700 }}>{displayName(f.criterion)}</span>
-                <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.4 }}>{f.body}</span>
+              {(() => {
+                const near = f.t !== null && frames && frames.length > 0 ? frames.reduce((c, x) => (Math.abs(x.t - (f.t as number)) < Math.abs(c.t - (f.t as number)) ? x : c)) : null;
+                return near ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
+                  <img src={near.url} alt={`Frame at ${formatClock(Math.floor(near.t))}`} loading="lazy" style={{ width: 46, aspectRatio: String(ratio), objectFit: "cover", borderRadius: 6, flex: "none", alignSelf: "flex-start" }} />
+                ) : null;
+              })()}
+              <span style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+                <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <span className={cx(s.mono, s.tabular)} style={{ fontSize: 11, padding: "2px 6px", borderRadius: "var(--ws-radius-sm)", background: "var(--ws-surface-header)", color: "var(--ws-ink)" }}>
+                    {f.t !== null ? formatClock(Math.floor(f.t)) : f.marker}
+                  </span>
+                  <span style={{ fontSize: 13, fontWeight: 700 }}>{displayName(f.criterion)}</span>
+                  {/* A word as well as a colour: the state is never carried by colour alone. */}
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 7px", borderRadius: 999, border: `1px solid ${f.failure ? "var(--ws-warn)" : "var(--ws-hairline-strong)"}`, color: f.failure ? "var(--ws-warn)" : "var(--ws-ink-60)" }}>{f.failure ? "To improve" : "Strength"}</span>
+                  {categoryOf(f.criterion) && <span style={{ fontSize: 11, color: "var(--ws-ink-45)" }}>{categoryLabel(categoryOf(f.criterion) as Category)}</span>}
+                </span>
+                <span style={{ fontSize: 12, color: "var(--ws-ink-60)", lineHeight: 1.4 }}>{f.body}</span>
               </span>
             </button>
             </div>
@@ -752,6 +834,34 @@ export function MethodologyTab({
           <div role="img" aria-label={`Readiness is ${Math.round(STRATEGIC_WEIGHT * 100)} percent strategic and ${Math.round(TECHNICAL_WEIGHT * 100)} percent technical`} style={{ display: "flex", height: 28, borderRadius: 999, overflow: "hidden", fontSize: 12, fontWeight: 600 }}>
             <span style={{ flex: STRATEGIC_WEIGHT, background: "var(--ws-accent)", color: "#000", display: "flex", alignItems: "center", paddingLeft: 12 }}>Strategic {Math.round(STRATEGIC_WEIGHT * 100)}%</span>
             <span style={{ flex: TECHNICAL_WEIGHT, background: "var(--ws-surface-header)", display: "flex", alignItems: "center", paddingLeft: 10, whiteSpace: "nowrap" }}>Technical {Math.round(TECHNICAL_WEIGHT * 100)}%</span>
+          </div>
+          {/* What each placement's score actually used, from its own saved assessment: never an assumed split. */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span style={{ fontSize: 13, fontWeight: 700 }}>Applied to this analysis</span>
+            <table style={{ borderCollapse: "collapse", fontSize: 13, width: "100%", maxWidth: 640 }}>
+              <thead>
+                <tr style={{ textAlign: "left", color: "var(--ws-ink-45)" }}>
+                  <th style={{ padding: "4px 12px 4px 0", fontWeight: 500 }}>Placement</th>
+                  <th style={{ padding: "4px 12px", fontWeight: 500 }}>Default</th>
+                  <th style={{ padding: "4px 12px", fontWeight: 500 }}>Effective</th>
+                  <th style={{ padding: "4px 0 4px 12px", fontWeight: 500 }}>Why</th>
+                </tr>
+              </thead>
+              <tbody>
+                {assessments.map((a) => {
+                  const w = placementState(a).weighting;
+                  return (
+                    <tr key={a.platform} style={{ borderTop: "1px solid var(--ws-hairline)", verticalAlign: "top" }}>
+                      <td style={{ padding: "8px 12px 8px 0", fontWeight: 600 }}>{PLATFORM_LABEL[a.platform]}</td>
+                      <td style={{ padding: "8px 12px" }}>{w.default.strategic}% / {w.default.technical}%</td>
+                      <td style={{ padding: "8px 12px", fontWeight: 600 }}>{w.effective.strategic}% / {w.effective.technical}%</td>
+                      <td style={{ padding: "8px 0 8px 12px", color: "var(--ws-ink-60)" }}>{w.reason ?? "All applicable technical requirements were checked."}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>Strategic / technical. The effective weighting differs from the default only when no applicable technical requirement could be verified.</span>
           </div>
           {p("Technical requirements are objective and can pass or fail. Strategic results are judgement: Strong, Opportunity or Weak. A weak area is something to improve, not a blocker.")}
           <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6, fontSize: 14, lineHeight: 1.5, color: "var(--ws-ink-60)" }}>
