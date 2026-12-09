@@ -323,7 +323,12 @@ export function VideoReport({
               </Button>
             </>
           )}
-          {full && <span style={{ fontSize: 11, color: "var(--ws-ink-45)" }}>Arrow keys step by a second, Shift by five, Page Up and Page Down jump between flagged moments.</span>}
+          {full && (
+            <details style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
+              <summary style={{ cursor: "pointer", display: "flex", alignItems: "center", minHeight: 36 }}>Keyboard shortcuts</summary>
+              <span style={{ display: "block", marginTop: 4, lineHeight: 1.5 }}>Arrow keys step by a second, Shift by five, Page Up and Page Down jump between flagged moments.</span>
+            </details>
+          )}
         </div>
         <div style={{ display: full ? "flex" : "none", gap: 12, fontSize: 11, color: "var(--ws-ink-45)", flexWrap: "wrap" }}>
           <span><span style={{ color: "var(--ws-grey)" }}>■</span> Strength</span>
