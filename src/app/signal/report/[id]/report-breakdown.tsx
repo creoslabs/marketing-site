@@ -44,13 +44,16 @@ export function PlacementScoreHeader({ assessment, isPrimary }: { assessment: As
             {st.strategic.unverified} unable to verify · {st.strategic.setAside} not scored for this creative
           </dd>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <dt style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>How this score was weighted</dt>
-          <dd style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
-            {st.weighting.effective.strategic}% strategic · {st.weighting.effective.technical}% technical
-          </dd>
-          <dd style={{ margin: 0, ...muted, fontSize: 12 }}>{st.weighting.reason ?? `The standard ${st.weighting.default.strategic}/${st.weighting.default.technical} weighting.`}</dd>
-        </div>
+        {/* The standard weighting is explained under "How scoring works". It is shown here only when this score was weighted differently, because then it qualifies the score. */}
+        {st.weighting.reason && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <dt style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>How this score was weighted</dt>
+            <dd style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
+              {st.weighting.effective.strategic}% strategic · {st.weighting.effective.technical}% technical
+            </dd>
+            <dd style={{ margin: 0, ...muted, fontSize: 12 }}>{st.weighting.reason}</dd>
+          </div>
+        )}
       </dl>
       {st.technical.basis.note && <p style={{ margin: 0, ...muted, flexBasis: "100%" }}>{st.technical.basis.note}</p>}
     </section>

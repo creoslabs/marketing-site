@@ -134,10 +134,13 @@ function SummaryList({ title, items, empty }: { title: string; items: { name: st
 // publishes. Only a requirement confirmed on an official page can fail.
 export function TechnicalSection({ results, platform }: { results: TechnicalResult[]; platform: keyof typeof PLATFORM_LABEL }) {
   return (
-    <details open style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "18px 22px" }}>
+    <details open={results.some((r) => r.status === "fail")} style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "18px 22px" }}>
       <summary style={{ cursor: "pointer", listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
         <Mono style={{ fontSize: 11 }}>Technical requirements · {PLATFORM_LABEL[platform]}</Mono>
-        <span style={muted}>{technicalSummary({ technical: results } as never).text}</span>
+        <span style={{ ...muted, display: "inline-flex", gap: 12, alignItems: "baseline" }}>
+          {technicalSummary({ technical: results } as never).text}
+          <span aria-hidden="true" style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>Show</span>
+        </span>
       </summary>
       <p style={{ ...muted, margin: "8px 0 0" }}>Measured from the file and checked against {PLATFORM_LABEL[platform]}&rsquo;s published requirements. These are facts, not advice.</p>
       <div style={{ marginTop: 6 }}>

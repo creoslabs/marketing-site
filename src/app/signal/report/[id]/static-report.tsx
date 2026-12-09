@@ -297,7 +297,11 @@ export function StaticReport({
 
       {isAnalysis(tab) && (
         <div role="tabpanel" id="panel-analysis" aria-labelledby="tab-analysis" style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-          <Segmented label="Analysis view" value={tab} onChange={setTab} options={MODES.map((m) => ({ value: m.section, label: m.id === "evidence" ? "Findings" : m.label }))} />
+          {/* One toolbar: which view of the analysis, and (for the checks) which placement they are for. */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "12px 24px", alignItems: "center" }}>
+            <Segmented label="Analysis view" value={tab} onChange={setTab} options={MODES.map((m) => ({ value: m.section, label: m.id === "evidence" ? "Findings" : m.label }))} />
+            {tab === "assessment" && platformPicker}
+          </div>
           {tab === "strategy" && (
             <>
         <StrategyTab
@@ -335,14 +339,16 @@ export function StaticReport({
           )}
           {tab === "assessment" && (
             <>
-        {platformPicker}
-        <CategoryStrip assessment={active} />
         <PlacementScoreHeader assessment={active} isPrimary={active.platform === asset.platforms[0]} />
         <CriteriaBreakdown results={active.strategic} />
         <TechnicalSection results={active.technical} platform={active.platform} />
         <details style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}>
-          <summary style={{ cursor: "pointer", fontSize: 16, fontWeight: 700, minHeight: 32, display: "flex", alignItems: "center" }}>How scoring works</summary>
-          <div style={{ marginTop: 14 }}>
+          <summary style={{ cursor: "pointer", fontSize: 16, fontWeight: 700, minHeight: 32, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, listStyle: "none" }}>
+            <span>How scoring works</span>
+            <span aria-hidden="true" style={{ fontWeight: 400, color: "var(--ws-ink-45)", fontSize: 13 }}>Show</span>
+          </summary>
+          <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 24 }}>
+            <CategoryStrip assessment={active} />
             <MethodologyTab
           assessments={assessments}
           objective={asset.objective ?? "general"}
