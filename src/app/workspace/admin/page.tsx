@@ -6,6 +6,7 @@ import { customerInviteLink } from "@/lib/auth-signup";
 import { getAllowance, getWorkspaceAllowance } from "@/lib/signal/usage";
 import { sanitiseOverrides } from "@/lib/signal/entitlements";
 import { isOrgPlan, type OrgPlan } from "@/app/signal/report-branding";
+import Link from "next/link";
 import { AppMain, PageHeader } from "@/components/app/ui";
 import { ActiveOrganisationsCard, AnalyticsLookupCard, InviteCustomerCard, InvitesCard, WorkspacesCard, type ActiveOrgRow, type InviteRow, type WorkspaceRow } from "./admin-panels";
 
@@ -84,7 +85,7 @@ export default async function AdminPage() {
 
   return (
     <AppMain>
-      <PageHeader eyebrow="Admin · Platform" line1="Customers." line2="Invites and plans." sub="Only you can see this page. Invite a customer into an account of their own, and set each account’s plan and monthly limit. The limit covers all of that account’s client workspaces together." />
+      <PageHeader eyebrow="Admin · Platform" line1="Customers." line2="Invites and plans." sub="Only you can see this page. Invite a customer into an account of their own, and set each account’s plan and monthly limit. The limit covers all of that account’s client workspaces together." actions={<Link href="/workspace/admin/analytics" style={{ fontSize: 14, color: "var(--ws-accent-text)" }}>Product analytics →</Link>} />
       <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 980 }}>
         <ActiveOrganisationsCard rows={busiest} truncated={(assetRows?.length ?? 0) >= 5000} />
         <InviteCustomerCard />
