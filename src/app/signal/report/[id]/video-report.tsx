@@ -22,11 +22,14 @@ import { CreativeContextCard, TestIdeasCard } from "./report-context";
 import { CriteriaBreakdown, PlacementScoreHeader } from "./report-breakdown";
 import { ReportOverview } from "./report-overview";
 import { objectiveLabel } from "../../methodology";
-import { PRIMARY_TABS, useReportTab } from "./report-nav";
-import { FindingsList, MessagingToTest, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, messagingAvailable, type FindingRow, type TabId } from "./report-tab-content";
+import { MODES, VISIBLE_TABS, isAnalysis, useReportView, visibleTabOf } from "./report-nav";
+import { CategoryStrip } from "./category-strip";
+import { Modal } from "@/components/app/modal";
+import { REVIEW_LABEL } from "@/lib/signal/review";
+import { FindingsList, MessagingToTest, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, messagingAvailable, type FindingRow } from "./report-tab-content";
 import { StrategyTab } from "./report-strategy";
 import { RevisionsTab } from "./report-revisions";
-import { assetTitle, type Recommendation } from "../../presentation";
+import type { Recommendation } from "../../presentation";
 import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
 import { Button, AppMain, Card, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
@@ -125,8 +128,7 @@ export function VideoReport({
   // is kept in sync with history.replaceState (no server round trip) so a link
   // still opens on the right tab.
   const params = useSearchParams();
-  const allowedTabs: TabId[] = ["overview", "recommendations", "strategy", "assessment", "timeline", "revisions", "methodology", "review", ...(brand ? (["brand"] as TabId[]) : [])];
-  const [tab, setTab] = useReportTab(params.get("tab"), allowedTabs);
+  const { section: tab, panel, setTab, setPanel } = useReportView(params.toString(), Boolean(review));
   // Set when the Overview links to one recommendation, so the Recommendations tab opens it.
   const [focusRec, setFocusRec] = useState<string | null>(null);
 
@@ -155,7 +157,6 @@ export function VideoReport({
   const rawAltPlatform = platformScores.find((p) => p.platform === selectedPlatform);
   const altPlatform = rawAltPlatform && rawAltPlatform.criteria.length > 0 ? rawAltPlatform : null;
   const isStalePlatform = selectedPlatform !== asset.platforms[0] && !altPlatform;
-  const activeScore = altPlatform ? altPlatform.score : asset.score;
   const active = assessments.find((a) => a.platform === (isStalePlatform ? asset.platforms[0] : selectedPlatform)) ?? assessments[0];
   const placements = placementReadiness(
     [{ platform: asset.platforms[0], score: asset.score, criteria }, ...platformScores.map((p) => ({ platform: p.platform, score: p.score, criteria: p.criteria }))],
@@ -213,16 +214,17 @@ export function VideoReport({
           <span className={cx(s.mono, s.tileChip)}>
             {formatTime(t)} / {formatTime(duration)}
           </span>
-          {zoneOn && <span className={cx(s.mono, s.tileLabel)}>Safe zone · {PLATFORM_LABEL[selectedPlatform]}</span>}
-          {inViolation && (
+          {full && zoneOn && <span className={cx(s.mono, s.tileLabel)}>Safe zone · {PLATFORM_LABEL[selectedPlatform]}</span>}
+          {full && inViolation && (
             <span className={cx(s.mono, s.tileChip)} style={{ top: "auto", bottom: 10, background: "var(--ws-warn)", color: "var(--ws-warn-ink)" }}>
               Outside safe zone
             </span>
           )}
         </div>
         {/* Safe-zone guide: the area the selected platform's UI chrome leaves free. */}
-        {zoneOn && <div style={{ position: "absolute", left: 10, right: 10, top: `${zone.topPct}%`, bottom: `${zone.bottomPct}%`, border: "1.5px dashed var(--ws-accent)", borderRadius: "var(--ws-radius-sm)", pointerEvents: "none" }} aria-hidden="true" />}
+        {full && zoneOn && <div style={{ position: "absolute", left: 10, right: 10, top: `${zone.topPct}%`, bottom: `${zone.bottomPct}%`, border: "1.5px dashed var(--ws-accent)", borderRadius: "var(--ws-radius-sm)", pointerEvents: "none" }} aria-hidden="true" />}
       </div>
+      {full && (
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         {/* One keyboard-operable slider for the whole strip. The marks are decoration:
             they were once a button each, which made a 60-second video 61 tab stops. */}
@@ -314,11 +316,17 @@ export function VideoReport({
           <span><span style={{ color: "var(--ws-warn)" }}>■</span> To improve</span>
         </div>
       </div>
+      )}
       <span style={{ fontSize: 12, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
         {full
           ? `Sampled-frame preview · ${frames?.length ?? 0} analysed frames. Motion between frames is not available, and the original video isn’t kept.`
-          : `Sampled frames · ${frames?.length ?? 0} analysed. This is not video playback.`}
+          : `Sampled frame · ${frames?.length ?? 0} analysed. This is not video playback.`}
       </span>
+      {!full && (
+        <button type="button" onClick={() => setTab("timeline")} style={{ all: "unset", cursor: "pointer", minHeight: 28, display: "inline-flex", alignItems: "center", fontSize: 14, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 3, width: "fit-content", marginInline: "auto" }}>
+          Inspect frames and safe zone
+        </button>
+      )}
       {full && (
         <Card style={{ padding: "12px 14px", gap: 4, borderRadius: "var(--ws-radius)" }}>
           <Mono style={{ fontSize: 10, color: "var(--ws-accent)" }}>At {formatTime(t)}</Mono>
@@ -355,8 +363,8 @@ export function VideoReport({
 
   return (
     <AppMain>
-      <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} canRename={canEdit} />
-      <TabBar tabs={[...PRIMARY_TABS.filter((x) => x.id !== "review"), ...(brand ? [{ id: "brand" as TabId, label: "Brand" }] : []), ...PRIMARY_TABS.filter((x) => x.id === "review")].map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Recommendations · ${openRecs}` } : x.id === "revisions" && versionTrail.length > 1 ? { ...x, label: `Revisions · ${versionTrail.length}` } : x))} active={tab} onChange={setTab} identity={{ title: assetTitle(asset), score: asset.score, primaryLabel: PLATFORM_LABEL[asset.platforms[0]], selected: asset.platforms.length > 1 && !isStalePlatform && selectedPlatform !== asset.platforms[0] ? { label: PLATFORM_LABEL[selectedPlatform], score: activeScore } : null }} scoringActive={tab === "methodology"} onOpenScoring={() => setTab("methodology")} />
+      <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} canRename={canEdit} versions={{ count: versionTrail.length, index: Math.max(0, versionTrail.findIndex((v) => v.current)), onOpen: () => setPanel("revisions") }} review={review ? { label: REVIEW_LABEL[review.status], onOpen: () => setPanel("review") } : null} />
+      <TabBar tabs={VISIBLE_TABS.map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Recommendations · ${openRecs}` } : x))} active={visibleTabOf(tab)} onChange={setTab} />
 
       <TabPanel id="overview" active={tab}>
         <ReportOverview
@@ -367,13 +375,11 @@ export function VideoReport({
           onSelectPlatform={setSelectedPlatform}
           stale={isStalePlatform ? `${PLATFORM_LABEL[selectedPlatform]} hasn’t been scored with the current criteria yet, so the primary placement is shown. Upload a revision to refresh it.` : null}
           recs={recs}
-          frames={frames}
           onOpenTab={setTab}
           onOpenRecommendation={(id) => {
             setFocusRec(`${id}#${Date.now()}`);
             setTab("recommendations");
           }}
-          onViewEvidence={(at) => { seekTo(at); setTab("timeline"); }}
         />
       </TabPanel>
 
@@ -392,7 +398,18 @@ export function VideoReport({
         />
       </TabPanel>
 
-      <TabPanel id="strategy" active={tab}>
+
+
+
+
+
+
+
+      {isAnalysis(tab) && (
+        <div role="tabpanel" id="panel-analysis" aria-labelledby="tab-analysis" style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+          <Segmented label="Analysis view" value={tab} onChange={setTab} options={MODES.map((m) => ({ value: m.section, label: m.label }))} />
+          {tab === "strategy" && (
+            <>
         <StrategyTab
           assessment={active}
           context={<CreativeContextCard context={creativeContext} objective={asset.objective ? objectiveLabel(asset.objective) : null} strategic={active.strategic} assetId={asset.id} canEdit={canReview} correction={contextCorrection} />}
@@ -422,18 +439,36 @@ export function VideoReport({
               </>
             ) : null
           }
-          onOpenTab={setTab}
+          brand={brand ? <BrandTab assetId={asset.id} data={brand} canCheck={canReview} /> : null}
         />
-      </TabPanel>
-
-      <TabPanel id="assessment" active={tab}>
+            </>
+          )}
+          {tab === "assessment" && (
+            <>
         {platformPicker}
+        <CategoryStrip assessment={active} />
         <PlacementScoreHeader assessment={active} isPrimary={active.platform === asset.platforms[0]} />
         <CriteriaBreakdown results={active.strategic} />
         <TechnicalSection results={active.technical} platform={active.platform} />
-      </TabPanel>
+        <details style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}>
+          <summary style={{ cursor: "pointer", fontSize: 16, fontWeight: 700, minHeight: 32, display: "flex", alignItems: "center" }}>How scoring works</summary>
+          <div style={{ marginTop: 14 }}>
+            <MethodologyTab
+          assessments={assessments}
+          objective={asset.objective ?? "general"}
+          methodologyVersion={asset.methodologyVersion ?? "1.0.0"}
+          platforms={asset.platforms}
+          format="video"
+          sampledFrames={frames?.length ?? 0}
+          durationSeconds={durationSeconds}
+        />
 
-      <TabPanel id="timeline" active={tab}>
+          </div>
+        </details>
+            </>
+          )}
+          {tab === "timeline" && (
+            <>
         {/* At least a screen tall, so the workspace can always be scrolled to the top of the window with its viewer and controls in full view. */}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start", minHeight: "calc(100vh - 56px)" }}>
           <div id="timeline-viewer" style={{ position: "sticky", top: 72, flex: `0 1 ${playerWidth}px`, width: playerWidth, minWidth: 0 }}>{renderPlayer("timeline")}</div>
@@ -468,34 +503,20 @@ export function VideoReport({
             )}
           </div>
         </div>
-      </TabPanel>
-
-      <TabPanel id="revisions" active={tab}>
-        <RevisionsTab steps={versionTrail} />
-      </TabPanel>
-
-      <TabPanel id="methodology" active={tab}>
-        <MethodologyTab
-          assessments={assessments}
-          objective={asset.objective ?? "general"}
-          methodologyVersion={asset.methodologyVersion ?? "1.0.0"}
-          platforms={asset.platforms}
-          format="video"
-          sampledFrames={frames?.length ?? 0}
-          durationSeconds={durationSeconds}
-        />
-      </TabPanel>
-
-      {review && (
-        <TabPanel id="review" active={tab}>
-          <ReviewTab assetId={asset.id} data={review} canReview={canReview} canApprove={canApprove} aiScore={asset.score} outstanding={openRecs} revision={versionTrail.length > 1 ? `Revision ${versionTrail.findIndex((v) => v.current) + 1} of ${versionTrail.length}` : "Original"} />
-        </TabPanel>
+            </>
+          )}
+        </div>
       )}
 
-      {brand && (
-        <TabPanel id="brand" active={tab}>
-          <BrandTab assetId={asset.id} data={brand} canCheck={canReview} />
-        </TabPanel>
+      {panel === "revisions" && (
+        <Modal title="Revision history" width={760} onClose={() => setPanel(null)}>
+          <RevisionsTab steps={versionTrail} heading={false} />
+        </Modal>
+      )}
+      {review && panel === "review" && (
+        <Modal title="Human review" width={880} onClose={() => setPanel(null)}>
+          <ReviewTab assetId={asset.id} data={review} canReview={canReview} canApprove={canApprove} aiScore={asset.score} outstanding={openRecs} revision={versionTrail.length > 1 ? `Revision ${versionTrail.findIndex((v) => v.current) + 1} of ${versionTrail.length}` : "Original"} />
+        </Modal>
       )}
     </AppMain>
   );

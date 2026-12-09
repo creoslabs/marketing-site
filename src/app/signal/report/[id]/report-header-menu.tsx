@@ -15,12 +15,15 @@ export function ReportHeaderMenu({
   displayName,
   canRename,
   pdf,
+  onOpenRevisions,
 }: {
   assetId: string;
   filename: string;
   displayName: string | null;
   canRename: boolean;
   pdf: PdfOptions;
+  // Opens the revision history panel. Offered here so a creative with no revisions yet still has a way to it without a permanent tab.
+  onOpenRevisions?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
@@ -84,6 +87,19 @@ export function ReportHeaderMenu({
             <button type="button" role="menuitem" className={s.menuItem} onClick={() => choose("export")}>
               Export PDF
             </button>
+            {onOpenRevisions && (
+              <button
+                type="button"
+                role="menuitem"
+                className={s.menuItem}
+                onClick={() => {
+                  close();
+                  onOpenRevisions();
+                }}
+              >
+                Revision history
+              </button>
+            )}
             <button type="button" role="menuitem" className={s.menuItem} aria-expanded={sendOpen} onClick={() => setSendOpen((v) => !v)}>
               <span>Send to…</span>
               <Icon name={sendOpen ? "chevronDown" : "chevronRight"} size={12} />

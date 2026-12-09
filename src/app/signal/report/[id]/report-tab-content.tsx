@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { UpgradeCard } from "../../upgrade-card";
 import { PRODUCTION_ROLES, ROLE_LABEL, roleView, type ProductionRole, type RoleView } from "@/lib/signal/role-views";
 import { useToast } from "@/components/ws-toast";
@@ -45,7 +45,7 @@ const muted = { fontSize: 13, color: "var(--ws-ink-45)", lineHeight: 1.45 } as c
 // Tabs
 // ---------------------------------------------------------------------
 
-export type TabId = "overview" | "recommendations" | "strategy" | "assessment" | "timeline" | "revisions" | "methodology" | "review" | "brand";
+export type TabId = "overview" | "recommendations" | "analysis" | "strategy" | "assessment" | "timeline" | "revisions" | "methodology" | "review" | "brand";
 
 // The report's section tabs. One row, never a vertical scrollbar: the row clips
 // vertically (the active underline is an inset shadow, not a negative margin that
@@ -55,9 +55,8 @@ export type TabId = "overview" | "recommendations" | "strategy" | "assessment" |
 // from anywhere, without being a destination of its own.
 // What stays in view while moving between tabs: which creative, its headline score, and which placement that score is for. When a
 // different placement is being looked at, its own score is shown beside the headline, labelled, never in place of it.
-export type ReportIdentity = { title: string; score: number; primaryLabel: string; selected: { label: string; score: number } | null };
-
-export function TabBar({ tabs, active, onChange, scoringActive, onOpenScoring, identity }: { tabs: { id: TabId; label: string }[]; active: TabId; onChange: (id: TabId) => void; scoringActive?: boolean; onOpenScoring?: () => void; identity?: ReportIdentity }) {
+// The three permanent views. The tab row carries nothing but the three names (and the open count), so it never competes with the asset header above it.
+export function TabBar({ tabs, active, onChange }: { tabs: { id: TabId; label: string }[]; active: TabId; onChange: (id: TabId) => void }) {
   const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const i = tabs.findIndex((x) => x.id === active);
     const go = (n: number) => {
@@ -72,24 +71,11 @@ export function TabBar({ tabs, active, onChange, scoringActive, onOpenScoring, i
     else if (e.key === "Home") go(0);
     else if (e.key === "End") go(tabs.length - 1);
   };
-  // The compact score in the bar is for orientation once the page's own score is out of sight. While the Overview's main score is on
-  // screen it would be the same number twice, so it waits; on every other tab there is no main score on the page, so it shows.
-  const [pastHero, setPastHero] = useState(false);
-  useEffect(() => {
-    if (active !== "overview") return;
-    const el = document.getElementById("report-score");
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([entry]) => setPastHero(!entry.isIntersecting && entry.boundingClientRect.bottom < 120), { rootMargin: "-60px 0px 0px 0px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [active]);
-  const showIdentity = Boolean(identity) && (active !== "overview" || pastHero);
   return (
     <>
       <div id="report-tabs" aria-hidden="true" style={{ height: 0 }} />
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch", borderBottom: "1px solid var(--ws-hairline)", position: "sticky", top: 56, zIndex: 15, background: "var(--ws-ground)" }}>
-        {/* On a narrow screen the score and the scoring link drop to a second line rather than squeezing the tabs to nothing. */}
-        <div role="tablist" aria-label="Report sections" onKeyDown={onKey} style={{ display: "flex", gap: 4, flex: "1 1 340px", minWidth: 0, overflowX: "auto", overflowY: "hidden", scrollbarWidth: "none" }}>
+      <div style={{ display: "flex", borderBottom: "1px solid var(--ws-hairline)", position: "sticky", top: 56, zIndex: 15, background: "var(--ws-ground)" }}>
+        <div role="tablist" aria-label="Report sections" onKeyDown={onKey} style={{ display: "flex", gap: 4, flex: "1 1 auto", minWidth: 0, overflowX: "auto", overflowY: "hidden", scrollbarWidth: "none" }}>
           {tabs.map((t) => {
             const on = active === t.id;
             return (
@@ -102,30 +88,13 @@ export function TabBar({ tabs, active, onChange, scoringActive, onOpenScoring, i
                 aria-controls={`panel-${t.id}`}
                 tabIndex={on ? 0 : -1}
                 onClick={() => onChange(t.id)}
-                style={{ padding: "12px 16px", border: "none", background: "none", font: "inherit", fontSize: 14, fontWeight: on ? 700 : 500, color: on ? "var(--ws-ink)" : "var(--ws-ink-60)", boxShadow: `inset 0 -2px 0 ${on ? "var(--ws-accent)" : "transparent"}`, cursor: "pointer", whiteSpace: "nowrap", flex: "none" }}
+                style={{ padding: "12px 18px", border: "none", background: "none", font: "inherit", fontSize: 15, fontWeight: on ? 700 : 500, color: on ? "var(--ws-ink)" : "var(--ws-ink-60)", boxShadow: `inset 0 -2px 0 ${on ? "var(--ws-accent)" : "transparent"}`, cursor: "pointer", whiteSpace: "nowrap", minHeight: 44 }}
               >
                 {t.label}
               </button>
             );
           })}
         </div>
-        {identity && showIdentity && (
-          <div aria-label={`Readiness ${identity.score} on ${identity.primaryLabel}${identity.selected ? `; ${identity.selected.label} ${identity.selected.score}` : ""}`} role="group" style={{ flex: "0 1 auto", minWidth: 0, display: "flex", alignItems: "center", gap: 8, padding: "6px 12px", fontSize: 13, whiteSpace: "nowrap" }}>
-            <span className="report-identity-title" style={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", color: "var(--ws-ink-60)" }}>{identity.title}</span>
-            <span style={{ fontWeight: 800, fontSize: 16, fontVariantNumeric: "tabular-nums", color: "var(--ws-ink)" }}>{identity.score}</span>
-            <span style={{ color: "var(--ws-ink-45)", fontSize: 12 }}>{identity.primaryLabel}{identity.selected ? "" : ""}</span>
-            {identity.selected && (
-              <span style={{ color: "var(--ws-ink-60)", fontSize: 12 }}>
-                · viewing {identity.selected.label} <b style={{ color: "var(--ws-ink)", fontVariantNumeric: "tabular-nums" }}>{identity.selected.score}</b>
-              </span>
-            )}
-          </div>
-        )}
-        {onOpenScoring && (
-          <button type="button" onClick={onOpenScoring} aria-pressed={scoringActive} style={{ flex: "none", marginLeft: "auto", padding: "6px 4px 6px 16px", border: "none", background: "none", font: "inherit", fontSize: 13, fontWeight: scoringActive ? 700 : 500, color: scoringActive ? "var(--ws-ink)" : "var(--ws-ink-60)", textDecoration: "underline", textUnderlineOffset: 4, textDecorationColor: scoringActive ? "var(--ws-accent)" : "var(--ws-hairline-strong)", cursor: "pointer", whiteSpace: "nowrap" }}>
-            Scoring &amp; evidence
-          </button>
-        )}
       </div>
     </>
   );
@@ -419,6 +388,21 @@ export function MessagingToTest({ hookLines, ctaLines, format, objective }: { ho
   );
 }
 
+// True while the screen matches the query. Read without an effect, so there is no flash of the wrong layout on a screen that matches from the start.
+const rec_type = (r: Recommendation) => (r.kind === "technical" ? "Technical requirement" : RECOMMENDATION_TYPE_LABEL[r.type]);
+
+function useMediaQuery(query: string): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      const m = window.matchMedia(query);
+      m.addEventListener("change", notify);
+      return () => m.removeEventListener("change", notify);
+    },
+    () => window.matchMedia(query).matches,
+    () => false
+  );
+}
+
 export function RecommendationsTab({
   assetId,
   recs,
@@ -454,21 +438,20 @@ export function RecommendationsTab({
   const statusOf = (id: string): RecStatus => status[id] ?? "outstanding";
   // The same brief, shown for whoever will act on it.
   const [role, setRole] = useState<ProductionRole | "all">("all");
-  // Which rows are open. The first starts open (it is the thing to do first); the rest are a title, a short summary and a priority until asked for.
-  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set(recs[0] ? [recs[0].id] : []));
-  // The row the supporting frame belongs to: the one opened last.
-  const [railId, setRailId] = useState<string | null>(recs[0]?.id ?? null);
-  // A link from the Overview opens that exact recommendation. Handled while rendering, so it needs no effect that sets state.
+  // One recommendation is selected at a time. On a wide screen the first is shown beside the list; on a narrow one nothing is open until one is chosen,
+  // so the page opens as a short list, not a wall of text.
+  const wide = useMediaQuery("(min-width: 900px)");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // A link from the Overview selects that exact recommendation. Handled while rendering, so it needs no effect that sets state.
+  // The link carries a recommendation id and a counter, so following the same one again selects it again.
   const [seenFocus, setSeenFocus] = useState<string | null>(null);
-  // The link carries a recommendation id and a counter, so following the same one again opens it again.
   const focusId = focus ? focus.split("#")[0] : null;
   if (focus && focus !== seenFocus && focusId && recs.some((r) => r.id === focusId)) {
     setSeenFocus(focus);
-    setOpenIds((p) => new Set(p).add(focusId));
-    setRailId(focusId);
+    setSelectedId(focusId);
   }
   useEffect(() => {
-    if (focusId) document.getElementById(`rec-${focusId}`)?.scrollIntoView({ block: "start" });
+    if (focusId) document.getElementById("rec-detail")?.scrollIntoView({ block: "nearest" });
   }, [focus, focusId]);
 
   async function change(id: string, next: RecStatus) {
@@ -509,73 +492,31 @@ export function RecommendationsTab({
   const groups = (["high", "medium", "low"] as const)
     .map((p) => ({ p, items: recs.map((r, i) => ({ r, i })).filter((x) => x.r.priority === p) }))
     .filter((g) => g.items.length > 0);
-  const allOpenNow = openIds.size === recs.length;
-  const railRec = recs.find((r) => r.id === railId) ?? recs[0];
-  const railFrame = railRec ? frameUrl(railRec.frameT) : null;
-  const row = (rec: Recommendation, i: number) => {
-    const rowMeta = [`${rec.priority[0].toUpperCase()}${rec.priority.slice(1)} priority`, rec.kind === "technical" ? "Technical requirement" : RECOMMENDATION_TYPE_LABEL[rec.type], rec.timestamps.length > 0 ? timestampLabel(rec.timestamps) : null, statusOf(rec.id) !== "outstanding" ? (REC_STATUSES.find((x) => x.id === statusOf(rec.id))?.label ?? null) : null].filter(Boolean);
-    const summary = rec.issue || rec.edit;
-    return (
-      <details
-        key={rec.id}
-        id={`rec-${rec.id}`}
-        className={s.recRow}
-        open={openIds.has(rec.id)}
-        onToggle={(e) => {
-          const nowOpen = (e.currentTarget as HTMLDetailsElement).open;
-          setOpenIds((p) => {
-            if (p.has(rec.id) === nowOpen) return p;
-            const n = new Set(p);
-            if (nowOpen) n.add(rec.id);
-            else n.delete(rec.id);
-            return n;
-          });
-          if (nowOpen) setRailId(rec.id);
-        }}
-        style={{ borderTop: "1px solid var(--ws-hairline)", scrollMarginTop: 72 }}
-      >
-        <summary style={{ cursor: "pointer", padding: "14px 0", display: "list-item", listStylePosition: "inside", minHeight: 32 }}>
-          <span style={{ display: "inline-flex", flexDirection: "column", gap: 3, verticalAlign: "top", minWidth: 0, maxWidth: "calc(100% - 28px)" }}>
-            <span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.35, textDecoration: statusOf(rec.id) === "resolved" ? "line-through" : "none" }}>
-              <span className={cx(s.mono, s.tabular)} style={{ fontSize: 12, color: "var(--ws-ink-45)", fontWeight: 400, marginRight: 10 }}>
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              {rec.title}
-            </span>
-            {/* The short version, shown only while the row is closed: opened, the same words appear in full below. */}
-            {summary && (
-              <span className={s.recSummaryText} style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45, marginLeft: 22 }}>
-                {summary}
-              </span>
-            )}
-            <span style={{ fontSize: 12, color: "var(--ws-ink-60)", marginLeft: 22 }}>{rowMeta.join(" · ")}</span>
-          </span>
-        </summary>
-        <RecommendationCard rec={rec} index={i} status={statusOf(rec.id)} onStatus={(next) => change(rec.id, next)} frameUrl={null} canEdit={canEdit} onViewEvidence={onViewEvidence} view={role === "all" ? null : roleView(rec, role)} hideHeader showPlacements={!samePlacements} />
-      </details>
-    );
-  };
+  const effectiveId = selectedId ?? (wide ? recs[0].id : null);
+  const selected = recs.find((r) => r.id === effectiveId) ?? null;
+  const selectedIndex = selected ? recs.indexOf(selected) : -1;
 
   return (
     <>
-      {/* One line of where the work stands, and the role selector. The counts are said once, not as a sentence, a set of counters and a bar. */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 24px", alignItems: "flex-end", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-0.015em" }}>Recommendations</h2>
-          <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>
-            {[
-              `${recs.length} editing task${recs.length === 1 ? "" : "s"}`,
-              `${open.length} outstanding`,
-              count("in_progress") > 0 ? `${count("in_progress")} in progress` : null,
-              count("resolved") > 0 ? `${count("resolved")} resolved` : null,
-              count("dismissed") > 0 ? `${count("dismissed")} dismissed` : null,
-              priorities.length > 0 ? `${priorities.map((x) => `${x.n} ${x.p}`).join(", ")} priority` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-        </div>
-        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--ws-ink-60)" }} title="The same recommendations, with a different emphasis for each role">
+      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <h2 style={{ margin: 0, fontSize: 24, fontWeight: 700, letterSpacing: "-0.015em" }}>Recommendations</h2>
+        <span style={{ fontSize: 15, color: "var(--ws-ink-60)" }}>
+          {[
+            `${recs.length} editing task${recs.length === 1 ? "" : "s"}`,
+            `${open.length} outstanding`,
+            count("in_progress") > 0 ? `${count("in_progress")} in progress` : null,
+            count("resolved") > 0 ? `${count("resolved")} resolved` : null,
+            count("dismissed") > 0 ? `${count("dismissed")} dismissed` : null,
+            priorities.length > 0 ? `${priorities.map((x) => `${x.n} ${x.p}`).join(", ")} priority` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+      </div>
+
+      {/* The worklist's own controls, in one quiet row: who the brief is for, what it would do to readiness, what "applies to". */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 24px", alignItems: "center", fontSize: 13, color: "var(--ws-ink-60)" }}>
+        <label style={{ display: "flex", alignItems: "center", gap: 8 }} title="The same recommendations, with a different emphasis for each role">
           View for
           <select className={s.input} value={role} onChange={(e) => setRole(e.target.value as ProductionRole | "all")} aria-label="View the brief for a role" style={{ width: "auto", minHeight: 34 }}>
             <option value="all">Full brief</option>
@@ -590,57 +531,76 @@ export function RecommendationsTab({
             </optgroup>
           </select>
         </label>
+        {samePlacements && placementLabels.length > 1 && <span>Every edit applies to {placementLabels.join(" and ")}.</span>}
+        {estimate && (
+          <details>
+            <summary style={{ cursor: "pointer", minHeight: 24, display: "flex", alignItems: "center" }}>Modelled effect on readiness</summary>
+            <p style={{ margin: "8px 0 0", lineHeight: 1.5, maxWidth: 560 }}>
+              If every open <i>scored</i> task were done and the creative analysed again, readiness would be around <b style={{ color: "var(--ws-ink)" }}>{estimate.estimate}</b> rather than {readiness}. A modelled estimate from the same scoring, counting each criterion once.
+              It is not a revised score, it leaves out creative refinements, and it says nothing about advertising performance.
+            </p>
+          </details>
+        )}
+        {finished > 0 && <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>“Resolved” means someone marked it done. It isn&rsquo;t checked until a revised creative is uploaded and analysed.</span>}
       </div>
-      {finished > 0 && (
-        <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
-          “Resolved” means someone marked it done. It isn&rsquo;t checked until a revised creative is uploaded and analysed.
-        </span>
-      )}
-      {estimate && (
-        <details style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
-          <summary style={{ cursor: "pointer", width: "fit-content" }}>Modelled effect on readiness</summary>
-          <p style={{ margin: "8px 0 0", lineHeight: 1.5, maxWidth: 680 }}>
-            If every open <i>scored</i> task were done and the creative analysed again, readiness would be around <b style={{ color: "var(--ws-ink)" }}>{estimate.estimate}</b> rather than {readiness}. A modelled estimate from the same scoring, counting each criterion once.
-            It is not a revised score, it leaves out creative refinements, and it says nothing about advertising performance.
-          </p>
-        </details>
-      )}
 
-      {/* The action list takes most of the width; a sticky rail beside it shows where the open item appears in the creative. */}
+      {/* The worklist on one side, the selected item on the other. */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "20px 40px", alignItems: "flex-start" }}>
-        <div style={{ flex: "1 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
-              {samePlacements && placementLabels.length > 1 ? `Every edit applies to ${placementLabels.join(" and ")}.` : "Open a recommendation for the edit, the reasoning and the evidence."}
-            </span>
-            <button type="button" onClick={() => setOpenIds(allOpenNow ? new Set() : new Set(recs.map((r) => r.id)))} aria-pressed={allOpenNow} style={{ all: "unset", cursor: "pointer", minHeight: 24, display: "inline-flex", alignItems: "center", fontSize: 13, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 3 }}>
-              {allOpenNow ? "Collapse all" : "Expand all"}
-            </button>
-          </div>
+        <div style={{ flex: "1 1 340px", minWidth: 0, maxWidth: 520, display: "flex", flexDirection: "column" }}>
           {groups.map((g) => (
             <section key={g.p} aria-label={`${g.p} priority`} style={{ display: "flex", flexDirection: "column" }}>
-              <h3 style={{ margin: "16px 0 2px", fontSize: 13, fontWeight: 600, color: "var(--ws-ink-60)" }}>
+              <h3 style={{ margin: "14px 0 4px", fontSize: 13, fontWeight: 600, color: "var(--ws-ink-60)" }}>
                 {g.p[0].toUpperCase()}
                 {g.p.slice(1)} priority · {g.items.length}
               </h3>
-              {g.items.map((x) => row(x.r, x.i))}
+              {g.items.map(({ r, i }) => {
+                const on = r.id === effectiveId;
+                const st = statusOf(r.id);
+                const meta = [rec_type(r), r.timestamps.length > 0 ? timestampLabel(r.timestamps) : null, st !== "outstanding" ? (REC_STATUSES.find((x) => x.id === st)?.label ?? null) : null].filter(Boolean).join(" · ");
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    aria-current={on ? "true" : undefined}
+                    onClick={() => {
+                      setSelectedId(r.id);
+                      requestAnimationFrame(() => {
+                        if (!wide) document.getElementById("rec-detail")?.scrollIntoView({ block: "start" });
+                      });
+                    }}
+                    style={{ all: "unset", boxSizing: "border-box", width: "100%", cursor: "pointer", display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "2px 12px", padding: "12px 12px", borderTop: "1px solid var(--ws-hairline)", background: on ? "var(--ws-surface-header)" : "transparent", boxShadow: on ? "inset 3px 0 0 var(--ws-accent)" : "none" }}
+                  >
+                    <span className={cx(s.mono, s.tabular)} style={{ fontSize: 12, color: "var(--ws-ink-45)", paddingTop: 3 }}>
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <span style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+                      <span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.35, textDecoration: st === "resolved" ? "line-through" : "none" }}>{r.title}</span>
+                      <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>{meta}</span>
+                    </span>
+                  </button>
+                );
+              })}
             </section>
           ))}
         </div>
-        {railFrame && railRec && (
-          <aside aria-label="Where this appears in the creative" style={{ flex: "0 1 28%", minWidth: 240, maxWidth: 340, position: "sticky", top: 72, display: "flex", flexDirection: "column", gap: 8 }}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL */}
-            <img src={railFrame} alt={`Sampled frame at ${formatClock(Math.floor(railRec.frameT ?? 0))}`} style={{ width: "100%", height: "auto", borderRadius: "var(--ws-radius)" }} />
-            <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
-              Sampled frame at {formatClock(Math.floor(railRec.frameT ?? 0))} for “{railRec.title}”. Frames are samples, not video playback.
-            </span>
-            {onViewEvidence && railRec.frameT !== null && (
-              <button type="button" onClick={() => onViewEvidence(railRec.frameT as number)} style={{ all: "unset", cursor: "pointer", minHeight: 24, display: "inline-flex", alignItems: "center", fontSize: 13, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 3, width: "fit-content" }}>
-                View at {formatClock(Math.floor(railRec.frameT))} in the timeline
-              </button>
-            )}
-          </aside>
-        )}
+        <div id="rec-detail" aria-live="polite" style={{ flex: "1 1 420px", minWidth: 0, position: wide ? "sticky" : "static", top: 72, scrollMarginTop: 72 }}>
+          {selected ? (
+            <RecommendationCard
+              key={selected.id}
+              rec={selected}
+              index={selectedIndex}
+              status={statusOf(selected.id)}
+              onStatus={(next) => change(selected.id, next)}
+              frameUrl={frameUrl(selected.frameT)}
+              canEdit={canEdit}
+              onViewEvidence={onViewEvidence}
+              view={role === "all" ? null : roleView(selected, role)}
+              showPlacements={!samePlacements}
+            />
+          ) : (
+            <p style={{ margin: 0, fontSize: 14, color: "var(--ws-ink-60)" }}>Choose a recommendation to see the edit, the reasoning and the evidence.</p>
+          )}
+        </div>
       </div>
 
       {upgrade && (

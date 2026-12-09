@@ -4,9 +4,7 @@ import type { ReactNode } from "react";
 import type { Assessment } from "../../methodology";
 import { placementState } from "@/lib/signal/placement-state";
 import { strategicHeadline } from "@/lib/signal/headline";
-import type { TabId } from "./report-tab-content";
 
-const link = { all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", minHeight: 24, fontSize: 14, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 3 } as const;
 
 function Section({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
   return (
@@ -22,6 +20,24 @@ function Section({ id, title, note, children }: { id: string; title: string; not
   );
 }
 
+// A section that stays closed until asked for: the title says what is inside, and it is a real button, not a hover.
+function Closed({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
+  return (
+    <details id={id} style={{ borderTop: "1px solid var(--ws-hairline)", paddingTop: 16 }}>
+      <summary style={{ cursor: "pointer", fontSize: 18, fontWeight: 700, listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, minHeight: 32 }}>
+        <span>{title}</span>
+        <span aria-hidden="true" style={{ fontWeight: 400, color: "var(--ws-ink-45)", fontSize: 13 }}>
+          Show
+        </span>
+      </summary>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 14 }}>
+        {note && <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5, maxWidth: 680 }}>{note}</span>}
+        {children}
+      </div>
+    </details>
+  );
+}
+
 // How Signal read the creative, as one argument: the strategic read, the creative's structure, how it fits the placements it was assessed for,
 // and what could be tried next. It holds no new analysis: every part is the same content that used to sit in the Overview, the Timeline, the
 // Score breakdown and the Recommendations, brought together, with the same plan access as before. Sections with nothing to show are not drawn.
@@ -31,7 +47,7 @@ export function StrategyTab({
   structure,
   placements,
   testing,
-  onOpenTab,
+  brand,
 }: {
   assessment: Assessment;
   // "How Signal read this creative": what it is, for whom, and any correction made to it.
@@ -42,7 +58,8 @@ export function StrategyTab({
   placements: ReactNode | null;
   // Alternative versions to try: test ideas, opening lines and calls to action.
   testing: ReactNode | null;
-  onOpenTab: (t: TabId) => void;
+  // The brand-alignment check: its result when it has been run, or the action to run it. Null when the workspace has no approved brand profile.
+  brand: ReactNode | null;
 }) {
   const state = placementState(assessment);
   const { headline, summary } = strategicHeadline(state, null);
@@ -66,26 +83,23 @@ export function StrategyTab({
         </Section>
       )}
 
-      {placements && (
-        <Section id="strategy-placements" title="Placement and objective fit" note="How the same creative reads for each placement it was assessed for.">
-          {placements}
+      {brand && (
+        <Section id="strategy-brand" title="Brand alignment" note="How the creative sits against the workspace's approved brand profile. It never changes the readiness score.">
+          {brand}
         </Section>
+      )}
+
+      {placements && (
+        <Closed id="strategy-placements" title="Placement and objective fit" note="How the same creative reads for each placement it was assessed for.">
+          {placements}
+        </Closed>
       )}
 
       {testing && (
-        <Section id="strategy-testing" title="Testing opportunities" note="Alternative versions to try. These are options to test, not predictions.">
+        <Closed id="strategy-testing" title="Testing opportunities" note="Alternative versions to try. These are options to test, not predictions.">
           {testing}
-        </Section>
+        </Closed>
       )}
-
-      <section aria-label="Related" style={{ display: "flex", flexWrap: "wrap", gap: "10px 32px", borderTop: "1px solid var(--ws-hairline)", paddingTop: 20 }}>
-        <button type="button" onClick={() => onOpenTab("recommendations")} style={link}>
-          What to change: Recommendations
-        </button>
-        <button type="button" onClick={() => onOpenTab("assessment")} style={link}>
-          Every check and its evidence: Deep analysis
-        </button>
-      </section>
     </div>
   );
 }

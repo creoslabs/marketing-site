@@ -8,11 +8,11 @@ const link = { color: "var(--ws-ink)", fontWeight: 600, fontSize: 14, textDecora
 // The creative's journey: each version, its score, and how that moved. Latest is not the same as approved or published: this product doesn't record
 // either for a version, so neither is shown. A version with no score is shown as not scored, never as zero. Comparing two versions is the existing
 // comparison, which sets scores against each other only when they were produced the same way.
-export function RevisionsTab({ steps }: { steps: VersionStep[] }) {
+export function RevisionsTab({ steps, heading = true }: { steps: VersionStep[]; heading?: boolean }) {
   if (steps.length < 2) {
     return (
       <section aria-label="Revisions" style={{ display: "flex", flexDirection: "column", gap: 8, maxWidth: 640 }}>
-        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-0.015em" }}>Revisions</h2>
+        {heading && <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-0.015em" }}>Revisions</h2>}
         <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: "var(--ws-ink-60)" }}>
           There are no revisions of this creative yet. When a revised file is uploaded for it, every version and its score will appear here. Use Upload revision at the top of the page.
         </p>
@@ -28,7 +28,7 @@ export function RevisionsTab({ steps }: { steps: VersionStep[] }) {
   return (
     <section aria-label="Revisions" style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 900 }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-0.015em" }}>Revisions</h2>
+        {heading && <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-0.015em" }}>Revisions</h2>}
         <p style={{ margin: 0, fontSize: 15, color: "var(--ws-ink-60)" }}>
           {steps.length} versions
           {net !== null && first.score !== null && last.score !== null ? ` · first scored ${first.score}, latest ${last.score} (${sign(net)} points)` : ""}

@@ -56,6 +56,8 @@ export function ReportHeader({
   canShare,
   share,
   canRename = false,
+  versions,
+  review,
 }: {
   asset: Asset;
   pdf: PdfOptions;
@@ -65,6 +67,10 @@ export function ReportHeader({
   // Whether this person can create share links (members and above).
   canShare?: boolean;
   share?: ShareState | null;
+  // The version selector: shown only when there is more than one version. The panel it opens is the revision history.
+  versions?: { count: number; index: number; onOpen: () => void };
+  // The human review status (never the AI assessment), opening the review panel.
+  review?: { label: string; onOpen: () => void } | null;
   // Members and above may rename a creative.
   canRename?: boolean;
 }) {
@@ -94,7 +100,7 @@ export function ReportHeader({
         <div style={{ display: "flex", gap: 8, alignItems: "center", flex: "0 1 auto" }}>
           <ReanalyzeButton assetId={asset.id} platforms={asset.platforms} size="sm" variant="ghost" />
           {canShare && <ShareButton assetId={asset.id} initial={share ?? null} size="sm" />}
-          <ReportHeaderMenu assetId={asset.id} filename={asset.filename} displayName={asset.displayName ?? null} canRename={canRename} pdf={pdf} />
+          <ReportHeaderMenu assetId={asset.id} filename={asset.filename} displayName={asset.displayName ?? null} canRename={canRename} pdf={pdf} onOpenRevisions={versions?.onOpen} />
         </div>
       </div>
 
@@ -104,6 +110,22 @@ export function ReportHeader({
         <span>{asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")}</span>
         <span aria-hidden="true">·</span>
         <span>Analysed {asset.postedAt}</span>
+        {versions && versions.count > 1 && (
+          <>
+            <span aria-hidden="true">·</span>
+            <button type="button" onClick={versions.onOpen} aria-haspopup="dialog" title="Open the revision history" style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4, minHeight: 24, fontWeight: 600, color: "var(--ws-ink)", textDecoration: "underline", textUnderlineOffset: 3 }}>
+              Version {versions.index + 1} of {versions.count}
+            </button>
+          </>
+        )}
+        {review && (
+          <>
+            <span aria-hidden="true">·</span>
+            <button type="button" onClick={review.onOpen} aria-haspopup="dialog" title="Open human review: reviewer, notes and approval" style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4, minHeight: 24, fontWeight: 600, color: "var(--ws-ink)", textDecoration: "underline", textUnderlineOffset: 3 }}>
+              Review: {review.label}
+            </button>
+          </>
+        )}
         <span aria-hidden="true">·</span>
         <button type="button" onClick={() => setDetails((v) => !v)} aria-expanded={details} style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", minHeight: 24, textDecoration: "underline", textUnderlineOffset: 3, color: "var(--ws-ink-60)" }}>
           {details ? "Hide analysis details" : "Analysis details"}
