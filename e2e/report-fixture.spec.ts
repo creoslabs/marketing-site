@@ -30,3 +30,31 @@ test("report views", async ({ page }, info) => {
   await page.locator('[role="tab"]').nth(1).click();
   expect(await widths()).toEqual(before);
 });
+
+test("overview recommendations expand inline and link to the full recommendation", async ({ page }) => {
+  await page.goto("/qa/report", { waitUntil: "networkidle" });
+  const row = page.locator('button[aria-expanded]').filter({ hasText: /^0?1/ }).first();
+  await expect(row).toHaveAttribute("aria-expanded", "false");
+  await row.click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByText("What to change.").first()).toBeVisible();
+  // Expanding stays on the Overview.
+  await expect(page.locator('[role="tab"][aria-selected="true"]')).toContainText("Overview");
+  await page.getByRole("button", { name: "Open the full recommendation" }).click();
+  await expect(page.locator('[role="tab"][aria-selected="true"]')).toContainText("Recommendations");
+});
+
+test("evidence defaults the safe zone to off", async ({ page }) => {
+  await page.goto("/qa/report?tab=analysis&mode=evidence", { waitUntil: "networkidle" });
+  await expect(page.getByRole("button", { name: /Safe zone: off/ })).toBeVisible();
+});
+
+test("all three tabs fit inside the viewport", async ({ page }) => {
+  await page.goto("/qa/report?tab=analysis&mode=strategy", { waitUntil: "networkidle" });
+  const vw = page.viewportSize()!.width;
+  const rects = await page.locator('[role="tab"]').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right }; }));
+  for (const r of rects) {
+    expect(r.l).toBeGreaterThanOrEqual(0);
+    expect(r.r).toBeLessThanOrEqual(vw);
+  }
+});

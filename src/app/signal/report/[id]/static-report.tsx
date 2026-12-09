@@ -128,7 +128,16 @@ export function StaticReport({
 
   const active = assessments.find((a) => a.platform === (isStalePlatform ? asset.platforms[0] : selectedPlatform)) ?? assessments[0];
   const recs = recommendations;
-  const openRecs = recs.filter((r) => (recStatus[r.id] ?? "outstanding") === "outstanding" || recStatus[r.id] === "in_progress").length;
+  // Where each recommendation stands. Held here so the Overview, the Recommendations view and the human-review count read the same values.
+  const [liveStatus, setLiveStatus] = useState<Record<string, string>>(recStatus);
+  const changeStatus = (id: string, next: string | null) =>
+    setLiveStatus((p) => {
+      const n = { ...p };
+      if (next === null) delete n[id];
+      else n[id] = next;
+      return n;
+    });
+  const openRecs = recs.filter((r) => (liveStatus[r.id] ?? "outstanding") === "outstanding" || liveStatus[r.id] === "in_progress").length;
 
   // The preview takes the image's own shape, so the finding markers sit on the
   // same spot as in the original.
@@ -254,6 +263,7 @@ export function StaticReport({
           onSelectPlatform={setSelectedPlatform}
           stale={isStalePlatform ? `${PLATFORM_LABEL[selectedPlatform]} hasn’t been scored with the current criteria yet, so the primary placement is shown. Upload a revision to refresh it.` : null}
           recs={recs}
+            recStatus={liveStatus}
           onOpenTab={setTab}
           onOpenRecommendation={(id) => {
             setFocusRec(`${id}#${Date.now()}`);
@@ -267,7 +277,8 @@ export function StaticReport({
           focus={focusRec}
           assetId={asset.id}
           recs={recs}
-          initialStatus={recStatus}
+          status={liveStatus}
+          onStatusChange={changeStatus}
           frames={[]}
           assessment={assessments[0]}
           readiness={exec.readiness}

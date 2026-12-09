@@ -87,8 +87,12 @@ export function TabBar({ tabs, active, onChange }: { tabs: { id: TabId; label: s
                 aria-selected={on}
                 aria-controls={`panel-${t.id}`}
                 tabIndex={on ? 0 : -1}
-                onClick={() => onChange(t.id)}
-                style={{ display: "inline-grid", flex: "none", alignItems: "center", justifyItems: "center", padding: "0 20px", height: 48, border: "none", background: "none", font: "inherit", fontSize: 15, fontWeight: on ? 700 : 500, color: on ? "var(--ws-ink)" : "var(--ws-ink-60)", boxShadow: `inset 0 -2px 0 ${on ? "var(--ws-accent)" : "transparent"}`, cursor: "pointer", whiteSpace: "nowrap" }}
+                onClick={(e) => {
+                  onChange(t.id);
+                  // On a narrow screen the row can scroll: the chosen tab is always brought fully into view.
+                  e.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest" });
+                }}
+                style={{ display: "inline-grid", flex: "none", alignItems: "center", justifyItems: "center", padding: "0 clamp(10px, 3.2vw, 20px)", height: 48, border: "none", background: "none", font: "inherit", fontSize: "clamp(13px, 3.6vw, 15px)", fontWeight: on ? 700 : 500, color: on ? "var(--ws-ink)" : "var(--ws-ink-60)", boxShadow: `inset 0 -2px 0 ${on ? "var(--ws-accent)" : "transparent"}`, cursor: "pointer", whiteSpace: "nowrap" }}
               >
                 {/* The bold label is laid over the label in the same cell, unseen, so the slot is as wide as the bold text and never changes width. */}
                 <span style={{ gridArea: "1 / 1" }}>{t.label}</span>
@@ -397,7 +401,8 @@ function useMediaQuery(query: string): boolean {
 export function RecommendationsTab({
   assetId,
   recs,
-  initialStatus,
+  status: statusIn,
+  onStatusChange,
   frames,
   assessment,
   readiness,
@@ -408,7 +413,9 @@ export function RecommendationsTab({
 }: {
   assetId: string;
   recs: Recommendation[];
-  initialStatus: Record<string, string>;
+  // Where each recommendation stands, owned by the report so the Overview and this view agree and a change survives switching tabs.
+  status: Record<string, string>;
+  onStatusChange: (id: string, status: string | null) => void;
   frames: { t: number; url: string }[];
   assessment: Assessment;
   readiness: number;
@@ -421,11 +428,8 @@ export function RecommendationsTab({
   focus?: string | null;
 }) {
   const toast = useToast();
-  const [status, setStatus] = useState<Record<string, RecStatus>>(() => {
-    const out: Record<string, RecStatus> = {};
-    for (const [k, v] of Object.entries(initialStatus)) if (REC_STATUSES.some((x) => x.id === v)) out[k] = v as RecStatus;
-    return out;
-  });
+  const status: Record<string, RecStatus> = {};
+  for (const [k, v] of Object.entries(statusIn)) if (REC_STATUSES.some((x) => x.id === v)) status[k] = v as RecStatus;
   const statusOf = (id: string): RecStatus => status[id] ?? "outstanding";
   // The same brief, shown for whoever will act on it.
   const [role, setRole] = useState<ProductionRole | "all">("all");
@@ -447,14 +451,14 @@ export function RecommendationsTab({
 
   async function change(id: string, next: RecStatus) {
     const before = status[id];
-    setStatus((p) => ({ ...p, [id]: next }));
+    onStatusChange(id, next);
     const res = await fetch(`/api/signal/assets/${assetId}/recommendations`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, status: next }),
     });
     if (!res.ok) {
-      setStatus((p) => ({ ...p, [id]: before ?? "outstanding" }));
+      onStatusChange(id, before ?? null);
       const body = await res.json().catch(() => null);
       toast(body?.error ?? "Couldn't save that.", "error");
     }
@@ -543,7 +547,7 @@ export function RecommendationsTab({
 
       {/* The worklist on one side, the selected item on the other. */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "20px 0", alignItems: "flex-start" }}>
-        <div style={{ flex: "0 1 38%", minWidth: 320, paddingRight: wide ? 32 : 0, display: wide || !selected ? "flex" : "none", flexDirection: "column" }}>
+        <div style={{ flex: wide ? "0 1 38%" : "1 1 100%", minWidth: wide ? 320 : 0, paddingRight: wide ? 32 : 0, display: wide || !selected ? "flex" : "none", flexDirection: "column" }}>
           {groups.map((g) => (
             <section key={g.p} aria-label={`${g.p} priority`} style={{ display: "flex", flexDirection: "column" }}>
               <h3 style={{ ...TYPE.group, margin: "16px 0 4px" }}>
