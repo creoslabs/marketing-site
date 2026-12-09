@@ -5,34 +5,26 @@ import { PLATFORM_LABEL, type Platform } from "../../data";
 import { readinessTier, type Assessment } from "../../methodology";
 import { readinessTone, timestampLabel, type Recommendation } from "../../presentation";
 import { Segmented } from "@/components/app/controls";
-import { appStyles as s } from "@/components/app/ui";
+import { appStyles as s, cx } from "@/components/app/ui";
 import type { VersionStep } from "../../live-data";
 import { revisionLine } from "./revision-line";
 import { Icon } from "@/components/app/icons";
 import { placementState } from "@/lib/signal/placement-state";
-import { strategicHeadline } from "@/lib/signal/headline";
+import { headlineParts, strategicHeadline } from "@/lib/signal/headline";
 import type { TabId } from "./report-tab-content";
 import { TYPE } from "./report-type";
 
 const TONE: Record<"good" | "amber" | "bad", string> = { good: "var(--ws-success)", amber: "var(--ws-amber)", bad: "var(--ws-error)" };
-// Priority is a word whose weight and colour step down with it, so High reads as more urgent than Low without colour doing the work.
-const PRIORITY_STYLE: Record<string, { color: string; fontWeight: number }> = {
-  high: { color: "var(--ws-amber)", fontWeight: 700 },
-  medium: { color: "var(--ws-ink-60)", fontWeight: 600 },
-  low: { color: "var(--ws-ink-45)", fontWeight: 500 },
-};
-const link = { all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", minHeight: 28, fontSize: 15, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 3 } as const;
 
-// The answer first, the action second, the reasoning on request.
-//   - a restrained preview of the creative
-//   - the readiness score, which placement it is for, and one plain assessment
-//   - up to three things to do, each opening its exact recommendation, and one link to all of them
-// Everything that used to sit here (the category scores, strengths and weaknesses by name, the other placements' scores, how the score is weighted and
-// the technical requirements) is in Analysis, with the full evidence. Everything shown is read from the selected placement's saved assessment: the same
-// assessment, recommendations and technical verification every other view and the shared report read. Nothing is computed again or written by a model.
+// Three things, in the order a person looks at them:
+//   1. the creative
+//   2. the readiness score, which placement it is for, and what is strongest and weakest about it
+//   3. up to three things to do, each opening its exact recommendation, and one link to all of them
+// Everything else (the category scores, the other placements' scores, how the score is weighted, the technical requirements) is in Analysis,
+// with the full evidence. Everything shown is read from the selected placement's saved assessment: the same assessment, recommendations and
+// technical verification every other view and the shared report read. Nothing is computed again or written by a model.
 export function ReportOverview({
   viewer,
-  viewerWidth,
   assessments,
   selectedPlatform,
   onSelectPlatform,
@@ -45,8 +37,6 @@ export function ReportOverview({
   revisions,
 }: {
   viewer: ReactNode;
-  // The width the creative is shown at (its shape decides it), which the preview never exceeds.
-  viewerWidth: number;
   assessments: Assessment[];
   selectedPlatform: Platform;
   onSelectPlatform: (p: Platform) => void;
@@ -69,7 +59,9 @@ export function ReportOverview({
   const primaryState = placementState(primary);
   const isPrimary = shown.platform === primary.platform;
   const tone = readinessTone(state.readiness);
-  // The assessment is the strategic headline on its own; the tally and the next action are not repeated beneath it.
+  const tier = readinessTier(state.readiness);
+  // The strongest result and the main gap, and the one-line headline they make, which stands in when there is too little to separate them.
+  const parts = headlineParts(state);
   const { headline } = strategicHeadline(state, null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const outstanding = recs.filter((r) => recStatus[r.id] !== "resolved" && recStatus[r.id] !== "dismissed");
@@ -83,116 +75,148 @@ export function ReportOverview({
   return (
     <section aria-label="Result" className={s.ovContain}>
       <div className={s.ovGrid}>
-        {/* The score, and the one sentence that says what it means. */}
-        <div className={s.ovResult} style={{ display: "flex", flexDirection: "column", gap: 8, maxWidth: 680 }}>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-            <span id="report-score" style={{ fontSize: 88, lineHeight: 0.92, fontWeight: 800, letterSpacing: "-0.045em", fontVariantNumeric: "tabular-nums" }} aria-label={`Readiness ${state.readiness} out of 100`}>
-              {state.readiness}
-            </span>
-            <span style={{ fontSize: 18, color: "var(--ws-ink-45)" }}>/100</span>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 17, fontWeight: 700, color: TONE[tone] }}>
-              <span aria-hidden="true">{tone === "good" ? "✓" : tone === "amber" ? "!" : "✕"}</span>
-              {readinessTier(state.readiness)}
-            </span>
-          </div>
-
-          {/* One compact selector for which placement the score is for; the others' scores are in Analysis. */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 15, color: "var(--ws-ink-60)" }}>
-            <span>Readiness on</span>
-            {assessments.length > 3 ? (
-              <select
-                aria-label="Placement the score is for"
-                value={shown.platform}
-                onChange={(e) => onSelectPlatform(e.target.value as Platform)}
-                style={{ font: "inherit", fontSize: 15, fontWeight: 600, color: "var(--ws-ink)", background: "var(--ws-surface)", border: "1px solid var(--ws-hairline-strong)", borderRadius: 8, padding: "4px 10px", minHeight: 36 }}
-              >
-                {assessments.map((a, i) => (
-                  <option key={a.platform} value={a.platform}>
-                    {PLATFORM_LABEL[a.platform]}
-                    {i === 0 ? " (primary)" : ""}
-                  </option>
-                ))}
-              </select>
-            ) : assessments.length > 1 ? (
-              <Segmented label="Placement the score is for" value={shown.platform} onChange={onSelectPlatform} options={assessments.map((a) => ({ value: a.platform, label: PLATFORM_LABEL[a.platform] }))} />
+        {/* The score, the placement it is for, and what is strongest and weakest. The number is the largest thing on the screen. */}
+        <div className={s.ovScore}>
+          <div className={s.ovScoreHead}>
+            <h2 className={s.ovEyebrow}>Readiness score</h2>
+            {assessments.length > 1 ? (
+              <>
+                {/* A segmented control where there is room for the names; a dropdown where there is not. Both change the same state. */}
+                {assessments.length <= 3 && (
+                  <span className={s.ovPickWide}>
+                    <Segmented label="Placement the score is for" value={shown.platform} onChange={onSelectPlatform} options={assessments.map((a) => ({ value: a.platform, label: PLATFORM_LABEL[a.platform] }))} />
+                  </span>
+                )}
+                <select
+                  aria-label={assessments.length <= 3 ? "Placement the score is for (compact)" : "Placement the score is for"}
+                  className={assessments.length <= 3 ? s.ovPickNarrow : s.ovPick}
+                  value={shown.platform}
+                  onChange={(e) => onSelectPlatform(e.target.value as Platform)}
+                >
+                  {assessments.map((a, i) => (
+                    <option key={a.platform} value={a.platform}>
+                      {PLATFORM_LABEL[a.platform]}
+                      {i === 0 ? " (primary)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </>
             ) : (
-              <b style={{ color: "var(--ws-ink)" }}>{PLATFORM_LABEL[shown.platform]}</b>
-            )}
-            {!isPrimary && (
-              <span style={{ fontSize: 14 }}>
-                The headline score, on {PLATFORM_LABEL[primary.platform]}, is {primaryState.readiness}.
-              </span>
+              <span style={{ ...TYPE.meta, color: "var(--ws-ink)", fontWeight: 600 }}>{PLATFORM_LABEL[shown.platform]}</span>
             )}
           </div>
-          {stale && <span style={{ fontSize: 14, color: "var(--ws-warn)" }}>{stale}</span>}
 
-          <h2 style={{ ...TYPE.view, marginTop: 8 }}>{headline}</h2>
+          <div>
+            <div className={s.ovNumber} aria-label={`Readiness ${state.readiness} out of 100, ${tier}`}>
+              <span id="report-score" className={s.ovNumberValue}>
+                {state.readiness}
+              </span>
+              <span className={s.ovNumberMax}>/100</span>
+            </div>
+            <div className={s.ovMeter} aria-hidden="true">
+              <span className={s.ovMeterFill} style={{ width: `${Math.max(2, Math.min(100, state.readiness))}%`, background: TONE[tone] }} />
+            </div>
+          </div>
+
+          <div className={s.ovAssess}>
+            {parts ? (
+              <>
+                {parts.strength && (
+                  <div className={s.ovPoint}>
+                    <span className={s.ovPointLabel}>Strongest</span>
+                    <p className={s.ovPointText}>{parts.strength}</p>
+                  </div>
+                )}
+                {parts.gap ? (
+                  <div className={cx(s.ovPoint, s.ovPointGap)}>
+                    <span className={s.ovPointLabel}>Main weakness</span>
+                    <p className={s.ovPointText}>{parts.gap}</p>
+                  </div>
+                ) : (
+                  <p className={s.ovNote}>Nothing flagged to change.</p>
+                )}
+              </>
+            ) : (
+              <p className={s.ovPointText}>{headline}</p>
+            )}
+          </div>
+
+          {!isPrimary && (
+            <p className={s.ovNote}>
+              The headline score, on {PLATFORM_LABEL[primary.platform]}, is {primaryState.readiness}.
+            </p>
+          )}
+          {stale && <p className={s.ovNote} style={{ color: "var(--ws-warn)" }}>{stale}</p>}
           {caveat && (
-            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: "var(--ws-ink-60)" }}>
+            <p className={s.ovNote}>
               {caveat}{" "}
-              <button type="button" onClick={() => onOpenTab("assessment")} style={{ ...link, fontSize: 14, minHeight: 24 }}>
+              <button type="button" onClick={() => onOpenTab("assessment")} className={s.ovLink} style={{ fontSize: 13, minHeight: 24 }}>
                 See the checks
               </button>
             </p>
           )}
           {revisionText && (
-            <p style={{ margin: "4px 0 0", fontSize: 14, lineHeight: 1.5, color: "var(--ws-ink-60)" }}>
+            <p className={s.ovNote}>
               {revisionText}.{" "}
-              <button type="button" onClick={revisions?.onOpen} style={{ ...link, fontSize: 14, minHeight: 24 }}>
+              <button type="button" onClick={revisions?.onOpen} className={s.ovLink} style={{ fontSize: 13, minHeight: 24 }}>
                 See every version
               </button>
             </p>
           )}
         </div>
 
-        {/* The creative: the largest thing on the page, on the left where there is room, and always after the score and before the worklist. */}
-        <div className={s.ovViewer} style={{ "--ov-max": `${viewerWidth + 80}px` } as React.CSSProperties}>
-          {viewer}
-        </div>
+        {/* The creative, on its own stage. */}
+        <div className={s.ovViewer}>{viewer}</div>
 
-        {/* What to do first: up to three, in priority order. Each row opens that exact recommendation. */}
-        <section className={s.ovWork} aria-label="What to improve next" style={{ display: "flex", flexDirection: "column", gap: 6, maxWidth: 760 }}>
-          <h3 style={TYPE.section}>What to improve next</h3>
+        {/* What to do first: up to three, in priority order. Each row opens inline to the full instructions. */}
+        <section className={s.ovWork} aria-label="Top improvements">
+          <div className={s.ovWorkHead}>
+            <h3 style={TYPE.section}>Top improvements</h3>
+            {recs.length > 0 && (
+              <button type="button" onClick={() => onOpenTab("recommendations")} className={s.ovLink}>
+                View all {recs.length} recommendation{recs.length === 1 ? "" : "s"}
+                <Icon name="chevronRight" size={12} />
+              </button>
+            )}
+          </div>
           {three.length === 0 ? (
-            <p style={{ margin: 0, fontSize: 15, color: "var(--ws-ink-60)" }}>{recs.length === 0 ? "No changes recommended. This creative meets every check it was assessed against." : "Every recommendation has been resolved or dismissed. Upload a revision to check the result."}</p>
+            <p style={{ ...TYPE.body, color: "var(--ws-ink-60)" }}>{recs.length === 0 ? "No changes recommended. This creative meets every check it was assessed against." : "Every recommendation has been resolved or dismissed. Upload a revision to check the result."}</p>
           ) : (
-            <ol style={{ margin: 0, padding: 0, listStyle: "none" }}>
-              {three.map((r) => {
+            <ol className={s.ovList}>
+              {three.map((r, i) => {
                 const isOpen = open.has(r.id);
                 // The recommended change itself: the numbered actions when there are several, otherwise the single instruction.
                 const change = r.actions.length > 1 ? null : r.edit || r.actions[0]?.text || null;
+                const at = timestampLabel(r.timestamps);
                 return (
-                  <li key={r.id} style={{ borderTop: "1px solid var(--ws-hairline)" }}>
-                    <button type="button" aria-expanded={isOpen} aria-controls={`ov-rec-${r.id}`} onClick={() => toggle(r.id)} style={{ all: "unset", boxSizing: "border-box", cursor: "pointer", width: "100%", display: "grid", gridTemplateColumns: "28px minmax(0, 1fr) 72px 16px", gap: "0 12px", alignItems: "start", padding: "16px 8px" }}>
-                      <span style={{ ...TYPE.meta, fontVariantNumeric: "tabular-nums", paddingTop: 2 }}>{String(recs.indexOf(r) + 1).padStart(2, "0")}</span>
-                      <span style={{ ...TYPE.sub, fontSize: 16, lineHeight: "24px", fontWeight: 600 }}>{r.title}</span>
-                      <span style={{ ...TYPE.meta, ...PRIORITY_STYLE[r.priority], paddingTop: 2 }}>
-                        {r.priority[0].toUpperCase()}
-                        {r.priority.slice(1)}
-                      </span>
-                      <Icon name="chevronRight" size={14} style={{ color: "var(--ws-ink-45)", marginTop: 5, transform: isOpen ? "rotate(90deg)" : "none", transition: "transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)" }} />
+                  <li key={r.id} className={cx(s.ovItem, isOpen && s.ovItemOpen)}>
+                    <button type="button" aria-expanded={isOpen} aria-controls={`ov-rec-${r.id}`} onClick={() => toggle(r.id)} className={s.ovItemBtn}>
+                      <span className={cx(s.ovRank, i === 0 && s.ovRankFirst)} aria-hidden="true">{i + 1}</span>
+                      <span className={s.ovItemTitle}>{r.title}</span>
+                      <span className={s.ovItemAt}>{at}</span>
+                      <Icon name="chevronRight" size={14} className={cx(s.ovChev, isOpen && s.ovChevOpen)} />
                     </button>
                     {isOpen && (
-                      <div id={`ov-rec-${r.id}`} style={{ padding: "0 8px 16px 48px", display: "flex", flexDirection: "column", gap: 10, maxWidth: 640 }}>
-                        <div style={TYPE.body}>
-                          <b>What to change.</b>
+                      <div id={`ov-rec-${r.id}`} className={s.ovItemBody}>
+                        <div style={{ ...TYPE.body, display: "flex", flexDirection: "column", gap: 6, maxWidth: 680 }}>
+                          <span className={s.ovItemLabel}>What to change</span>
                           {r.actions.length > 1 ? (
-                            <ol style={{ margin: "6px 0 0", paddingLeft: 20, display: "flex", flexDirection: "column", gap: 4 }}>
+                            <ol style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6 }}>
                               {r.actions.map((a) => (
                                 <li key={a.id}>{a.text}</li>
                               ))}
                             </ol>
                           ) : (
-                            <> {change ?? r.issue}</>
+                            <span>{change ?? r.issue}</span>
                           )}
                         </div>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 20px" }}>
                           {onViewEvidence && r.timestamps.length > 0 && (
-                            <button type="button" onClick={() => onViewEvidence(r.timestamps[0])} style={{ ...link, fontSize: 14, minHeight: 28 }}>
+                            <button type="button" onClick={() => onViewEvidence(r.timestamps[0])} className={s.ovLink}>
                               {r.timestamps.length <= 2 ? `View evidence at ${timestampLabel(r.timestamps)}` : "View evidence"}
                             </button>
                           )}
-                          <button type="button" onClick={() => onOpenRecommendation(r.id)} style={{ ...link, fontSize: 14, minHeight: 28 }}>
+                          <button type="button" onClick={() => onOpenRecommendation(r.id)} className={s.ovLink}>
                             Open the full recommendation
                           </button>
                         </div>
@@ -202,13 +226,6 @@ export function ReportOverview({
                 );
               })}
             </ol>
-          )}
-          {recs.length > 0 && (
-            <div style={{ borderTop: "1px solid var(--ws-hairline)", paddingTop: 12 }}>
-              <button type="button" onClick={() => onOpenTab("recommendations")} style={link}>
-                View all {recs.length} recommendation{recs.length === 1 ? "" : "s"}
-              </button>
-            </div>
           )}
         </section>
       </div>

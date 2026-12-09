@@ -12,7 +12,7 @@ import { Icon } from "@/components/app/icons";
 import { type PdfOptions } from "./report-pdf";
 import { ReportHeaderMenu } from "./report-header-menu";
 import { ReanalyzeButton } from "./reanalyze-button";
-import { ShareButton } from "./share-button";
+import { Modal } from "@/components/app/modal";
 import type { ShareState } from "@/lib/signal/shares";
 
 export type VersionLink = { id: string; filename: string; score: number } | null | undefined;
@@ -99,8 +99,7 @@ export function ReportHeader({
         </h1>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flex: "0 1 auto" }}>
           <ReanalyzeButton assetId={asset.id} platforms={asset.platforms} size="sm" variant="ghost" />
-          {canShare && <ShareButton assetId={asset.id} initial={share ?? null} size="sm" />}
-          <ReportHeaderMenu assetId={asset.id} filename={asset.filename} displayName={asset.displayName ?? null} canRename={canRename} pdf={pdf} onOpenRevisions={versions?.onOpen} />
+          <ReportHeaderMenu assetId={asset.id} filename={asset.filename} displayName={asset.displayName ?? null} canRename={canRename} pdf={pdf} onOpenRevisions={versions?.onOpen} share={canShare ? { initial: share ?? null } : null} review={review ?? null} onOpenDetails={() => setDetails(true)} />
         </div>
       </div>
 
@@ -118,33 +117,23 @@ export function ReportHeader({
             </button>
           </>
         )}
-        {review && (
-          <>
-            <span aria-hidden="true">·</span>
-            <button type="button" onClick={review.onOpen} aria-haspopup="dialog" title="Open human review: reviewer, notes and approval" style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4, minHeight: 24, fontWeight: 600, color: "var(--ws-ink)", textDecoration: "underline", textUnderlineOffset: 3 }}>
-              Review: {review.label}
-            </button>
-          </>
-        )}
-        <span aria-hidden="true">·</span>
-        <button type="button" onClick={() => setDetails((v) => !v)} aria-expanded={details} style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", minHeight: 24, textDecoration: "underline", textUnderlineOffset: 3, color: "var(--ws-ink-60)" }}>
-          {details ? "Hide analysis details" : "Analysis details"}
-        </button>
       </div>
       {details && (
-        <dl style={{ display: "flex", flexWrap: "wrap", gap: "4px 24px", margin: "4px 0 0", fontSize: 13 }}>
-          {[
-            ["Objective", objectiveLabel(asset.objective)],
-            ...(asset.campaign ? [["Campaign", asset.campaign]] : []),
-            ["Scoring method", `v${asset.methodologyVersion ?? "1.0.0"}`],
-            ["File", asset.filename],
-          ].map(([k, v]) => (
-            <div key={k} style={{ display: "flex", gap: 6, minWidth: 0 }}>
-              <dt style={muted}>{k}</dt>
-              <dd style={{ margin: 0, overflowWrap: "anywhere" }}>{v}</dd>
-            </div>
-          ))}
-        </dl>
+        <Modal title="Analysis details" width={520} onClose={() => setDetails(false)}>
+          <dl style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "10px 20px", margin: 0, fontSize: 14 }}>
+            {[
+              ["Objective", objectiveLabel(asset.objective)],
+              ...(asset.campaign ? [["Campaign", asset.campaign]] : []),
+              ["Scoring method", `v${asset.methodologyVersion ?? "1.0.0"}`],
+              ["File", asset.filename],
+            ].map(([k, v]) => (
+              <div key={k} style={{ display: "contents" }}>
+                <dt style={muted}>{k}</dt>
+                <dd style={{ margin: 0, overflowWrap: "anywhere" }}>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Modal>
       )}
       {(previousVersion || nextVersion) && (
         <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 13 }}>

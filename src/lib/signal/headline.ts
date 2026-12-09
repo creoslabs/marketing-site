@@ -74,3 +74,16 @@ export function strategicHeadline(state: PlacementState, topAction: string | nul
   const summary = [tally, topAction ? `The change most worth making first: ${topAction.charAt(0).toLowerCase()}${topAction.slice(1).replace(/[.]+$/, "")}.` : ""].filter(Boolean).join(" ");
   return { headline, summary };
 }
+
+// The same two findings the headline is made of, kept apart so a screen can label them: the strongest verified result and the most
+// important gap, in the same fixed phrases. Null where there is nothing to say (too little was assessed, or nothing was found). It reads
+// the same state as strategicHeadline and adds no judgement of its own.
+export type HeadlineParts = { strength: string | null; gap: string | null };
+
+export function headlineParts(state: PlacementState): HeadlineParts | null {
+  if (state.strategic.scored < MIN_ASSESSED_STRATEGIC) return null;
+  const best = state.strengths[0];
+  const gap = state.improvements[0];
+  if (!best && !gap) return null;
+  return { strength: best ? positive(best.name) : null, gap: gap ? negative(gap.name, gap.status as "weak" | "opportunity") : null };
+}

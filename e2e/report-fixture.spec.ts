@@ -37,7 +37,7 @@ test("overview recommendations expand inline and link to the full recommendation
   await expect(row).toHaveAttribute("aria-expanded", "false");
   await row.click();
   await expect(row).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByText("What to change.").first()).toBeVisible();
+  await expect(page.getByText("What to change", { exact: true }).first()).toBeVisible();
   // Expanding stays on the Overview.
   await expect(page.locator('[role="tab"][aria-selected="true"]')).toContainText("Overview");
   await page.getByRole("button", { name: "Open the full recommendation" }).click();

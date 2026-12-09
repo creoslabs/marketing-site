@@ -216,7 +216,7 @@ export function VideoReport({
     return (
     <div style={{ minWidth: 0, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
       {/* Sized by the viewport as well as the file: a portrait creative is capped so the controls below it stay on screen. */}
-      <div style={{ position: "relative", width: `min(100%, calc(min(${full ? "54vh" : "46vh"}, ${full ? 520 : 440}px) * ${ratio}))`, marginInline: full ? "auto" : 0 }}>
+      <div style={{ position: "relative", width: `min(100%, calc(min(${full ? "54vh" : "46vh"}, ${full ? 520 : 440}px) * ${ratio}))`, marginInline: "auto" }}>
         <div className={s.tile} style={{ aspectRatio: String(ratio), borderRadius: "var(--ws-radius)" }} role="img" aria-label={shownFrame ? `Frame at ${formatTime(shownFrame.t)}` : "No frame preview"}>
           {shownFrame ? (
             // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
@@ -336,18 +336,11 @@ export function VideoReport({
         </div>
       </div>
       )}
-      <span style={{ fontSize: 12, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
+      <span style={{ fontSize: 12, color: full ? "var(--ws-ink-60)" : "var(--ws-ink-45)", lineHeight: 1.45, textAlign: full ? undefined : "center" }}>
         {full
           ? `Sampled-frame preview · ${frames?.length ?? 0} analysed frames. Motion between frames is not available, and the original video isn’t kept.`
           : `Sampled frame · ${frames?.length ?? 0} analysed. This is not video playback.`}
       </span>
-      {!full && (
-        <div>
-          <Button variant="ghost" size="sm" onClick={() => setTab("timeline")}>
-            Inspect frames and safe zone
-          </Button>
-        </div>
-      )}
       {full && (
         <Card style={{ padding: "12px 14px", gap: 4, borderRadius: "var(--ws-radius)" }}>
           <Mono style={{ fontSize: 10, color: "var(--ws-accent)" }}>At {formatTime(t)}</Mono>
@@ -390,7 +383,6 @@ export function VideoReport({
       <TabPanel id="overview" active={tab}>
         <ReportOverview
           viewer={renderPlayer("overview")}
-          viewerWidth={playerWidth}
           assessments={assessments}
           selectedPlatform={selectedPlatform}
           onSelectPlatform={setSelectedPlatform}

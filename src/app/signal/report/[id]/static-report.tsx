@@ -32,7 +32,7 @@ import { RevisionsTab } from "./report-revisions";
 import type { Recommendation } from "../../presentation";
 import { type Assessment, type ExecSummary } from "../../methodology";
 import { findingOutcome } from "./finding-outcome";
-import { AppMain, Button, Mono, appStyles as s, cx } from "@/components/app/ui";
+import { AppMain, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { Disclosure, Segmented } from "@/components/app/controls";
 
 const MARKER_STYLE: Record<StaticFinding["marker"], { bg: string; fg: string; label: string }> = {
@@ -162,7 +162,7 @@ export function StaticReport({
   // The image alone by default; the safe-zone guide and the finding markers appear when it is inspected.
   const renderPreview = (inspect: boolean) => (
         <div style={{ minWidth: 0, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ position: "relative", width: `min(100%, calc(min(46vh, 440px) * ${staticRatio}))`, marginInline: inspect ? "auto" : 0 }}>
+          <div style={{ position: "relative", width: `min(100%, calc(min(46vh, 440px) * ${staticRatio}))`, marginInline: "auto" }}>
             <div className={s.tile} style={{ aspectRatio: String(staticRatio), borderRadius: "var(--ws-radius)" }} role="img" aria-label={asset.filename}>
               {assetUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
@@ -238,14 +238,7 @@ export function StaticReport({
               );
             })}
           </div>
-          <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.4 }}>{inspect ? "Single-frame overlay. No timeline: nothing in a static ad changes over time." : "The image as analysed."}</span>
-          {!inspect && (
-            <div>
-              <Button variant="ghost" size="sm" onClick={() => setTab("timeline")}>
-                Inspect findings and safe zone
-              </Button>
-            </div>
-          )}
+          <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.4, textAlign: inspect ? undefined : "center" }}>{inspect ? "Single-frame overlay. No timeline: nothing in a static ad changes over time." : "The image as analysed."}</span>
         </div>
   );
 
@@ -257,7 +250,6 @@ export function StaticReport({
       <TabPanel id="overview" active={tab}>
         <ReportOverview
           viewer={renderPreview(false)}
-          viewerWidth={staticWidth}
           assessments={assessments}
           selectedPlatform={selectedPlatform}
           onSelectPlatform={setSelectedPlatform}

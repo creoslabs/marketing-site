@@ -6,6 +6,8 @@ import { appStyles as s, cx } from "@/components/app/ui";
 import { SendToItems } from "@/components/integrations/send-to-menu";
 import { RenameDialog } from "../../rename-asset";
 import { ExportPdfButton, type PdfOptions } from "./report-pdf";
+import { ShareButton } from "./share-button";
+import type { ShareState } from "@/lib/signal/shares";
 
 // The report's less-used actions in one place, so the header carries a primary action, sharing, and this, not a row of equal buttons.
 // Rename and Export PDF open the same dialogs they always did; Send to lists the connected destinations and CSV export.
@@ -16,6 +18,9 @@ export function ReportHeaderMenu({
   canRename,
   pdf,
   onOpenRevisions,
+  share,
+  review,
+  onOpenDetails,
 }: {
   assetId: string;
   filename: string;
@@ -24,10 +29,16 @@ export function ReportHeaderMenu({
   pdf: PdfOptions;
   // Opens the revision history panel. Offered here so a creative with no revisions yet still has a way to it without a permanent tab.
   onOpenRevisions?: () => void;
+  // Sharing: offered when this person may create share links. `initial` is the active link, if any.
+  share?: { initial: ShareState | null } | null;
+  // Human review: its current status, and how to open it. Absent before migration 0032.
+  review?: { label: string; onOpen: () => void } | null;
+  // Opens the analysis details (objective, campaign, scoring method, file).
+  onOpenDetails?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
-  const [dialog, setDialog] = useState<null | "rename" | "export">(null);
+  const [dialog, setDialog] = useState<null | "rename" | "export" | "share">(null);
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -54,7 +65,7 @@ export function ReportHeaderMenu({
     setOpen(false);
     setSendOpen(false);
   };
-  const choose = (which: "rename" | "export") => {
+  const choose = (which: "rename" | "export" | "share") => {
     close();
     setDialog(which);
   };
@@ -84,6 +95,25 @@ export function ReportHeaderMenu({
                 Rename
               </button>
             )}
+            {share && (
+              <button type="button" role="menuitem" className={s.menuItem} onClick={() => choose("share")}>
+                Share report…
+              </button>
+            )}
+            {review && (
+              <button
+                type="button"
+                role="menuitem"
+                className={s.menuItem}
+                onClick={() => {
+                  close();
+                  review.onOpen();
+                }}
+              >
+                <span>Human review</span>
+                <span style={{ fontSize: 12, color: "var(--ws-ink-60)" }}>{review.label}</span>
+              </button>
+            )}
             <button type="button" role="menuitem" className={s.menuItem} onClick={() => choose("export")}>
               Export PDF
             </button>
@@ -100,6 +130,19 @@ export function ReportHeaderMenu({
                 Revision history
               </button>
             )}
+            {onOpenDetails && (
+              <button
+                type="button"
+                role="menuitem"
+                className={s.menuItem}
+                onClick={() => {
+                  close();
+                  onOpenDetails();
+                }}
+              >
+                Analysis details
+              </button>
+            )}
             <button type="button" role="menuitem" className={s.menuItem} aria-expanded={sendOpen} onClick={() => setSendOpen((v) => !v)}>
               <span>Send to…</span>
               <Icon name={sendOpen ? "chevronDown" : "chevronRight"} size={12} />
@@ -112,6 +155,7 @@ export function ReportHeaderMenu({
           </div>
         )}
       </div>
+      {share && <ShareButton assetId={assetId} initial={share.initial} control={{ open: dialog === "share", onClose: () => setDialog(null) }} />}
       {dialog === "rename" && <RenameDialog assetId={assetId} current={displayName} filename={filename} onClose={() => setDialog(null)} />}
       <ExportPdfButton assetId={assetId} filename={filename} options={pdf} control={{ open: dialog === "export", onClose: () => setDialog(null) }} />
     </>
