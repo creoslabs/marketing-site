@@ -1,3 +1,5 @@
+> **Status (2026-12-10).** Signal now has its own design system and project skill: `.claude/skills/signal-design/` (tokens, components, layout, accessibility, discrepancies, validation). It supersedes this file for anything Signal draws. The `--sg-*` tokens and the `.ws.ws-signal` palette in `src/app/globals.css` replace the values below for Signal (the Figma-derived graphite `#101112` and yellow `#f2dd55`; controls 7px; panels 12px with a gradient; Helvetica Now Display drawn in the file, Helvetica Neue loaded). The "Decisions in this phase" table and the heading roles below describe the earlier shared prototype and no longer apply to Signal; they still describe Outlier and `/workspace`. The "Shared-component rule" at the end still applies in full.
+
 # Shared design system (Signal, Outlier and /workspace)
 
 The file is named for the migration brief. The system itself is product-agnostic: every token and primitive below is shared by Signal, Outlier and the `/workspace` pages through the `.ws` scope. Signal-specific layouts and branding stay in Signal's own files.

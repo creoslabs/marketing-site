@@ -2514,8 +2514,8 @@ textarea.input {
 }
 
 .shell[data-product="signal"] .sidebar {
-  background: #131416;
-  border-right-color: #22242a;
+  background: var(--sg-surface-sidebar);
+  border-right-color: var(--sg-line-sidebar);
 }
 
 .shell[data-product="signal"] .sbScroll {
@@ -2538,7 +2538,7 @@ textarea.input {
   line-height: 14px;
   font-weight: 700;
   letter-spacing: 0.7px;
-  color: #a1acb9;
+  color: var(--sg-ink-label);
 }
 
 .shell[data-product="signal"] .sbItem {
@@ -2552,12 +2552,12 @@ textarea.input {
 
 .shell[data-product="signal"] .sbItem:hover {
   background: #1f2227;
-  color: #f4f5f7;
+  color: var(--sg-ink-strong);
 }
 
 .shell[data-product="signal"] .sbItemActive {
-  background: #292d32;
-  color: #f4f5f7;
+  background: var(--sg-surface-active);
+  color: var(--sg-ink-strong);
   font-weight: 700;
 }
 
@@ -2581,7 +2581,7 @@ textarea.input {
 .shell[data-product="signal"] .sbNew:hover:not(:disabled) {
   background: #1f2227;
   border-color: transparent;
-  color: #f4f5f7;
+  color: var(--sg-ink-strong);
 }
 
 .shell[data-product="signal"] .sbFoot {
@@ -2608,9 +2608,9 @@ textarea.input {
 .shell[data-product="signal"] .appbar {
   height: 68px;
   padding: 0 15px 0 36px;
-  background: rgba(13, 14, 17, 0.88);
-  backdrop-filter: blur(18px);
-  border-bottom-color: #22242a;
+  background: var(--sg-header-bg);
+  backdrop-filter: blur(var(--sg-header-blur));
+  border-bottom-color: var(--sg-line-sidebar);
   gap: 12px;
 }
 
@@ -2618,7 +2618,7 @@ textarea.input {
   width: 310px;
   margin-right: auto;
   height: 36px;
-  background: #171a1e;
+  background: var(--sg-surface-field);
   border-color: #2c323a;
   border-radius: 7px;
   font-size: 12px;
@@ -2675,7 +2675,7 @@ textarea.input {
 .shell[data-product="signal"] .pageSub {
   font-size: 12px;
   line-height: 20px;
-  color: #a7b2be;
+  color: var(--ws-ink-60);
 }
 
 
@@ -2695,7 +2695,7 @@ textarea.input {
 .shell[data-product="signal"] {
   /* The yellow glow behind the page: a soft ellipse at the top right, fading to nothing (the file's radial gradient on "App"). */
   background:
-    radial-gradient(ellipse 37.4vw 393px at 65% -106px, rgba(242, 221, 85, 0.055), rgba(242, 221, 85, 0)),
+    radial-gradient(ellipse 37.4vw 393px at 65% -106px, var(--sg-glow-page), rgba(242, 221, 85, 0)), /* sg-literal: transparent end stop of --sg-glow-page */
     var(--ws-ground);
 }
 
@@ -2727,7 +2727,7 @@ textarea.input {
 .shell[data-product="signal"] .sbSelectKicker {
   font-size: 10px;
   line-height: 15px;
-  color: #737985;
+  color: var(--ws-ink-45);
 }
 
 .shell[data-product="signal"] .sbUsageRow {
@@ -2780,7 +2780,7 @@ textarea.input {
   width: 34px;
   height: 34px;
   background: linear-gradient(145deg, rgb(200, 118, 86) 6.17%, rgb(115, 79, 67) 93.83%);
-  color: #f3f5f7;
+  color: var(--ws-ink);
   font-size: 11px;
   font-weight: 700;
 }
@@ -2803,7 +2803,7 @@ textarea.input {
   display: block;
   font-size: 10px;
   line-height: 15px;
-  color: #737985;
+  color: var(--ws-ink-45);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2839,7 +2839,7 @@ textarea.input {
   font-weight: 700;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: #a1acb9;
+  color: var(--sg-ink-label);
 }
 
 .shell[data-product="signal"] .pageHeadText {
@@ -2863,8 +2863,8 @@ textarea.input {
 }
 
 .shell[data-product="signal"] .sbNew[aria-current="page"] {
-  background: #292d32;
-  color: #f4f5f7;
+  background: var(--sg-surface-active);
+  color: var(--sg-ink-strong);
   font-weight: 700;
 }
 

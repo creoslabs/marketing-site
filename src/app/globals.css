@@ -459,6 +459,88 @@ button:hover .cta-arrow {
   --ws-btn-secondary-border: #32353d;
   --ws-btn-secondary-ink: #c9cdd3;
   --ws-btn-glow: 0 0 12px rgba(185, 242, 124, 0.08);
+
+  /* ===== Signal design tokens (--sg-*) =====
+     Every value below is taken from the Signal Design File (Figma) or measured from the screens built from it. Documentation, with the
+     Figma node each value came from: .claude/skills/signal-design/references/tokens.md. New Signal work uses these tokens and the
+     shared --ws-* ones above; it does not write colours, sizes or radii as literals. */
+
+  /* Surfaces, darkest to lightest. */
+  --sg-surface-ground: #101112; /* page ground (same as --ws-ground) */
+  --sg-surface-sidebar: #131416;
+  --sg-surface-inset: #151618; /* wells and drop zones sitting inside a panel */
+  --sg-surface-field: #171a1e; /* search and text fields */
+  --sg-surface-panel: #17191c; /* flat panel; the gradient version is --ws-card-bg */
+  --sg-surface-raised: #1a1d21; /* rows, tiles and chips sitting on a panel */
+  --sg-surface-tile: #191b1e;
+  --sg-surface-hover: #20242a;
+  --sg-surface-active: #292d32; /* selected sidebar row */
+  --sg-surface-control: #1b1d20; /* dropdowns and inputs inside a panel */
+  --sg-hover-wash: rgba(255, 255, 255, 0.025); /* row hover */
+  --sg-panel-start: #17191e; /* gradient stops of --ws-card-bg, for panels that set their own angle */
+  --sg-panel-end: #131519;
+
+  /* Lines. --ws-hairline (#303235) is the standard panel border; --ws-rule and --ws-rule-soft are the inner dividers. */
+  --sg-line-soft: #30353b;
+  --sg-line-strong: #353b43;
+  --sg-line-hover: #4a4f58;
+  --sg-line-sidebar: #22242a;
+  --sg-line-control: #34373b; /* border of inputs and dropdowns */
+  --sg-line-tab: #292b2e; /* rule under a tab strip */
+
+  /* Text. ink = --ws-ink, secondary = --ws-ink-60, file-muted = --ws-ink-45 (4.0 to 4.3:1: only where the file draws it). New text that
+     is not a heading or label uses --sg-ink-muted or lighter: it passes WCAG AA (4.9:1 or more on every Signal surface). */
+  --sg-ink-strong: #f4f5f7;
+  --sg-ink-label: #a1acb9;
+  --sg-ink-muted: #858b94;
+
+  /* Status. Always paired with an icon and a word. */
+  --sg-success-soft: #8eddb0;
+  --sg-error-dot: #d9897d; /* the unread mark on the bell */
+
+  /* Type roles as font shorthands: font: var(--sg-type-body). Letter spacing and case are set beside them (see tokens.md). */
+  --sg-font: "Helvetica Neue", Helvetica, Arial, sans-serif; /* the file draws Helvetica Now Display, which is not installed; see discrepancies.md */
+  --sg-type-display: 700 30px/38px var(--sg-font); /* tracking -0.8px */
+  --sg-type-title: 700 20px/29px var(--sg-font); /* tracking -0.5px */
+  --sg-type-heading: 700 16px/22px var(--sg-font);
+  --sg-type-body: 400 12px/18px var(--sg-font);
+  --sg-type-body-strong: 500 12px/18px var(--sg-font);
+  --sg-type-label: 500 11px/15px var(--sg-font);
+  --sg-type-control: 500 11px/16.5px var(--sg-font); /* buttons; 700 on the yellow one */
+  --sg-type-caption: 400 10px/15px var(--sg-font);
+  --sg-type-caption-strong: 700 10px/15px var(--sg-font);
+  --sg-type-micro: 400 9px/13.5px var(--sg-font);
+  --sg-type-overline: 700 9px/13.5px var(--sg-font); /* uppercase, tracking 0.7px to 1.2px */
+  --sg-type-eyebrow: 700 8px/12px var(--sg-font); /* uppercase, tracking 1px to 1.3px; the smallest text new work may use */
+  --sg-tracking-display: -0.8px;
+  --sg-tracking-title: -0.5px;
+  --sg-tracking-overline: 1px;
+
+  /* Radii. 7px controls come from --ws-radius-control; panels from --ws-radius. */
+  --sg-radius-xs: 4px; /* kbd, tag */
+  --sg-radius-item: 8px; /* sidebar rows, icon tiles */
+  --sg-radius-inset: 9px; /* drop zone, thumbnail */
+  --sg-radius-card: 10px; /* workspace tile, plan block */
+  --sg-radius-panel: 12px;
+  --sg-radius-round: 999px;
+
+  /* Layout. */
+  --sg-sidebar-w: 248px;
+  --sg-header-h: 68px;
+  --sg-page-pad-x: 36px;
+  --sg-page-pad-top: 33px;
+  --sg-page-pad-bottom: 47px;
+  --sg-panel-pad: 18px; /* 22px for a panel with a side column */
+  --sg-nav-row-h: 40px;
+  --sg-control-h: 36px;
+  --sg-field-h: 38px;
+  --sg-focused-col: 590px; /* centred header column on wizard-style screens */
+  --sg-form-max: 930px; /* widest form panel */
+
+  /* Effects. */
+  --sg-glow-page: rgba(242, 221, 85, 0.055);
+  --sg-header-bg: rgba(13, 14, 17, 0.88);
+  --sg-header-blur: 18px;
 }
 
 :where(.ws) :where(a) {

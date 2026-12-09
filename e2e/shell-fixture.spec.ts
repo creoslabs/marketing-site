@@ -20,7 +20,7 @@ test("the sidebar lists the destinations the Signal Design File shows", async ({
   await page.goto("/qa/shell", { waitUntil: "networkidle" });
   const nav = page.locator("aside, nav").first();
   for (const href of ["/signal/dashboard", "/qa/analyze", "/signal", "/signal/compare", "/signal/insights", "/signal/team"]) {
-    await expect(page.locator(`a[href="${href}"]`).first(), href).toBeVisible();
+    await expect(page.locator(`a[href="${href}"]:visible`).first(), href).toBeVisible();
   }
   void nav;
 });

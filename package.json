@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:auth": "node e2e/save-auth.mjs",
-    "qa:shots": "playwright test e2e/screenshots.spec.ts"
+    "qa:shots": "playwright test e2e/screenshots.spec.ts",
+    "check:design": "node scripts/check-signal-design.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.126.0",

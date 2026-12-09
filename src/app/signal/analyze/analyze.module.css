@@ -23,7 +23,7 @@
   font-weight: 700;
   letter-spacing: 1.3px;
   text-align: center;
-  color: #f2dd55;
+  color: var(--ws-accent);
 }
 
 .title {
@@ -34,7 +34,7 @@
   font-weight: 700;
   letter-spacing: -0.8px;
   text-align: center;
-  color: #f3f5f7;
+  color: var(--ws-ink);
 }
 
 .sub {
@@ -43,7 +43,7 @@
   font-size: 12px;
   line-height: 15px;
   text-align: center;
-  color: #a7b2be;
+  color: var(--ws-ink-60);
 }
 
 .steps {
@@ -80,18 +80,18 @@
   font-size: 10px;
   line-height: 15px;
   font-weight: 500;
-  color: #a1acb9;
+  color: var(--sg-ink-label);
 }
 
 .stepOn .stepNum {
-  background: #f2dd55;
-  border-color: #f2dd55;
+  background: var(--ws-accent);
+  border-color: var(--ws-accent);
   color: #171710;
 }
 
 .stepOn .stepLabel {
   font-weight: 700;
-  color: #f4f5f7;
+  color: var(--sg-ink-strong);
 }
 
 .stepLine {
@@ -115,8 +115,8 @@
   display: grid;
   grid-template-columns: minmax(0, 423.2fr) minmax(0, 312.8fr);
   min-height: 554px;
-  background: #17191c;
-  border: 1px solid #303235;
+  background: var(--sg-surface-panel);
+  border: 1px solid var(--ws-hairline);
   border-radius: 12px;
   overflow: hidden;
 }
@@ -151,12 +151,12 @@
 }
 
 .dropOver {
-  border-color: #f2dd55;
+  border-color: var(--ws-accent);
   background: #191a17;
 }
 
 .drop:focus-visible {
-  outline: 2px solid #f2dd55;
+  outline: 2px solid var(--ws-accent);
   outline-offset: 2px;
 }
 
@@ -175,14 +175,14 @@
   font-size: 16px;
   line-height: 22px;
   font-weight: 700;
-  color: #f3f5f7;
+  color: var(--ws-ink);
 }
 
 .dropSub {
   margin: 0;
   font-size: 11px;
   line-height: 16px;
-  color: #a7b2be;
+  color: var(--ws-ink-60);
 }
 
 .btn {
@@ -205,14 +205,14 @@
 }
 
 .btn:hover:not(:disabled) {
-  border-color: #4a4f58;
+  border-color: var(--sg-line-hover);
 }
 
 .btn:focus-visible,
 .radio:focus-visible,
 .select:focus-visible,
 .run:focus-visible {
-  outline: 2px solid #f2dd55;
+  outline: 2px solid var(--ws-accent);
   outline-offset: 2px;
 }
 
@@ -229,7 +229,7 @@
   margin: 0;
   font-size: 9px;
   line-height: 13px;
-  color: #a1acb9;
+  color: var(--sg-ink-label);
 }
 
 /* ---------- right: the settings ---------- */
@@ -237,7 +237,7 @@
 .right {
   box-sizing: border-box;
   padding: 22px;
-  border-left: 1px solid #303235;
+  border-left: 1px solid var(--ws-hairline);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -254,7 +254,7 @@
   line-height: 12px;
   font-weight: 700;
   letter-spacing: 1px;
-  color: #a1acb9;
+  color: var(--sg-ink-label);
 }
 
 .settingsSub {
@@ -264,7 +264,7 @@
   padding-top: 4px;
   font-size: 10px;
   line-height: 14px;
-  color: #a7b2be;
+  color: var(--ws-ink-60);
 }
 
 .label {
@@ -350,8 +350,8 @@
 
 .dotOn {
   border: 3px solid #2b2a20;
-  background: #f2dd55;
-  box-shadow: 0 0 0 1px #f2dd55;
+  background: var(--ws-accent);
+  box-shadow: 0 0 0 1px var(--ws-accent);
 }
 
 .select {
@@ -414,9 +414,9 @@
   padding: 0 15px;
   border: 0;
   border-radius: 7px;
-  background: #f2dd55;
+  background: var(--ws-accent);
   box-shadow: 0 0 12px rgba(185, 242, 124, 0.08);
-  color: #151811;
+  color: var(--ws-accent-ink);
   font: inherit;
   font-size: 11px;
   line-height: 16.5px;
@@ -433,7 +433,7 @@
 
 .queue {
   background: #141618;
-  border: 1px solid #303235;
+  border: 1px solid var(--ws-hairline);
   border-radius: 9px;
   padding: 4px 14px 8px;
 }
@@ -472,7 +472,7 @@
 
   .right {
     border-left: 0;
-    border-top: 1px solid #303235;
+    border-top: 1px solid var(--ws-hairline);
   }
 
   .drop {

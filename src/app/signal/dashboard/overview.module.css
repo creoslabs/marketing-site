@@ -44,7 +44,7 @@
   font-weight: 700;
   letter-spacing: 1.2px;
   text-transform: uppercase;
-  color: #858b94;
+  color: var(--sg-ink-muted);
 }
 
 .dot {
@@ -95,7 +95,7 @@
 }
 
 .tag {
-  border: 1px solid #353940;
+  border: 1px solid var(--ws-hairline-strong);
   border-radius: 4px;
   padding: 2px 5px;
   font-size: 10px;
@@ -249,7 +249,7 @@
   height: 36px;
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #353940;
+  border: 1px solid var(--ws-hairline-strong);
   border-radius: 7px;
   background: #1b1e23;
   color: #dce0e5;
@@ -259,7 +259,7 @@
 }
 
 .openBtn:hover {
-  border-color: #4a4f58;
+  border-color: var(--sg-line-hover);
 }
 
 .openBtn:focus-visible {
@@ -519,7 +519,7 @@ a.row:focus-visible {
   font-weight: 700;
   letter-spacing: 0.6px;
   text-transform: uppercase;
-  color: #a7b2be;
+  color: var(--ws-ink-60);
 }
 
 .creative {
@@ -723,7 +723,7 @@ a.row:focus-visible {
   font-weight: 700;
   letter-spacing: 1.2px;
   text-transform: uppercase;
-  color: #858b94;
+  color: var(--sg-ink-muted);
 }
 
 .insight .insightIcon {
@@ -735,7 +735,7 @@ a.row:focus-visible {
   padding: 4px 6px;
   border-radius: 5px;
   background: #302c1b;
-  color: #f2dd55;
+  color: var(--ws-accent);
   font-size: 9px;
   line-height: 13.5px;
   font-variant-numeric: tabular-nums;
