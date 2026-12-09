@@ -158,7 +158,7 @@ export async function POST(request: Request) {
       const { data: parent } = await admin.from("signal_assets").select("analysis_meta").eq("id", revisionOf).maybeSingle();
       contextCorrection = sanitiseStored(parent?.analysis_meta?.contextCorrection)?.current ?? null;
     }
-    const pipelineOptions = { objective: objective ?? "general", cache, contextCorrection, ai: { distinctId: user.id, sessionId: assetId } };
+    const pipelineOptions = { objective: objective ?? "general", cache, contextCorrection, ai: { distinctId: user.id, orgId: org?.id ?? null, sessionId: assetId } };
     const result =
       format === "video"
         ? await runVideoPipeline(tempPath, platforms, pipelineOptions)

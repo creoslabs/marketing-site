@@ -1,3 +1,4 @@
+import { opaqueId } from "@/lib/analytics";
 import { SeverityNumber, type AnyValueMap } from "@opentelemetry/api-logs";
 import { BatchLogRecordProcessor, LoggerProvider } from "@opentelemetry/sdk-logs";
 import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-http";
@@ -58,7 +59,7 @@ export function logEvent(level: Level, body: string, attributes: AnyValueMap = {
       body,
       severityNumber: SEVERITY[level].number,
       severityText: SEVERITY[level].text,
-      attributes,
+      attributes: typeof attributes.posthogDistinctId === "string" ? { ...attributes, posthogDistinctId: opaqueId(attributes.posthogDistinctId) } : attributes,
     });
   } catch {
     // Logging must never affect the request.

@@ -42,7 +42,7 @@ export function LoginForm({
       return;
     }
 
-    void identifyForAnalytics();
+    void identifyForAnalytics({ fresh: true });
 
     onSuccess();
   }

@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import posthog from "posthog-js";
-import { identifyForAnalytics } from "@/lib/analytics-client";
+import { identifyForAnalytics, resetAnalyticsIdentity } from "@/lib/analytics-client";
 import { usePathname, useRouter } from "next/navigation";
 import styles from "./app.module.css";
 import { Icon } from "./icons";
@@ -113,7 +112,7 @@ function AccountMenu({ name, email, initials, product, attention }: { name: stri
   async function signOut() {
     const supabase = createClient();
     await supabase.auth.signOut();
-    posthog.reset();
+    resetAnalyticsIdentity();
     router.push("/login");
     router.refresh();
   }

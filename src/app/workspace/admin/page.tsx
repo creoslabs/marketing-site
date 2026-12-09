@@ -7,7 +7,7 @@ import { getAllowance, getWorkspaceAllowance } from "@/lib/signal/usage";
 import { sanitiseOverrides } from "@/lib/signal/entitlements";
 import { isOrgPlan, type OrgPlan } from "@/app/signal/report-branding";
 import { AppMain, PageHeader } from "@/components/app/ui";
-import { InviteCustomerCard, InvitesCard, WorkspacesCard, type InviteRow, type WorkspaceRow } from "./admin-panels";
+import { AnalyticsLookupCard, InviteCustomerCard, InvitesCard, WorkspacesCard, type InviteRow, type WorkspaceRow } from "./admin-panels";
 
 // Module-level so render stays pure.
 const nowMs = () => Date.now();
@@ -74,6 +74,7 @@ export default async function AdminPage() {
         <InviteCustomerCard />
         <InvitesCard invites={invites} />
         <WorkspacesCard workspaces={workspaces} />
+        <AnalyticsLookupCard />
       </div>
     </AppMain>
   );

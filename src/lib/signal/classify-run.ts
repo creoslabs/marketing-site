@@ -97,7 +97,7 @@ export async function classifyAsset(admin: Db, ctx: { orgId: string; userId: str
 
   let result: Classification | null;
   try {
-    result = await (deps.classify ?? classifyFrames)(frames, { distinctId: ctx.userId, sessionId: assetId });
+    result = await (deps.classify ?? classifyFrames)(frames, { distinctId: ctx.userId, orgId: ctx.orgId, sessionId: assetId });
   } catch (e) {
     const status = typeof e === "object" && e && "status" in e ? Number((e as { status?: unknown }).status) : NaN;
     console.warn("[classify] failed:", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e instanceof Error ? e.message : e);

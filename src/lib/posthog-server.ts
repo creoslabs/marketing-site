@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { PostHog } from "posthog-node";
 import { requireServerKey } from "@/lib/server-keys";
+import { opaqueId } from "@/lib/analytics";
 import { Anthropic as PostHogAnthropic } from "@posthog/ai/anthropic";
 
 // Server-side PostHog client, used by AI Observability for the app's Claude calls.
@@ -50,11 +51,14 @@ export function createAnthropicClient(apiKey: string): PostHogAnthropic {
 
 // What ties a Claude call into a PostHog trace: the person, the session (one per piece of work, e.g. one
 // asset or one post) and the trace (one per run, shared by every call in it).
-export type AiContext = { distinctId?: string; sessionId?: string; traceId?: string };
+// distinctId and orgId are the raw ids; they are turned into the same opaque ids the rest of analytics uses, so a Claude call
+// belongs to the same person and organisation as that person's page views and events.
+export type AiContext = { distinctId?: string; orgId?: string | null; sessionId?: string; traceId?: string };
 
 export function aiParams(ai: AiContext | undefined, name: string) {
   return {
-    posthogDistinctId: ai?.distinctId,
+    posthogDistinctId: ai?.distinctId ? opaqueId(ai.distinctId) : undefined,
+    ...(ai?.orgId ? { posthogGroups: { organisation: opaqueId(ai.orgId) } } : {}),
     posthogTraceId: ai?.traceId ?? randomUUID(),
     posthogProperties: { $ai_session_id: ai?.sessionId ?? ai?.traceId ?? randomUUID(), $ai_span_name: name },
   };

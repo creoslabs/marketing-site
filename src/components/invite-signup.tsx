@@ -57,7 +57,7 @@ export function InviteSignup({
       setBusy(false);
       return setError("Your account was created, but signing in failed. Try signing in from the login page.");
     }
-    void identifyForAnalytics();
+    void identifyForAnalytics({ fresh: true });
     if (kind === "team") {
       const accept = await fetch(`/api/invites/${token}/accept`, { method: "POST" });
       if (!accept.ok) {

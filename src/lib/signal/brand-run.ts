@@ -78,7 +78,7 @@ export async function runExtraction(admin: Db, ctx: { orgId: string; userId: str
 
   let fields: BrandFields;
   try {
-    ({ fields } = await (deps.extract ?? extractProfileDraft)(page, await documentTexts(admin, ctx.clientId), trackedAnthropic({ distinctId: ctx.userId, sessionId: ctx.clientId }, "signal_brand_profile_draft")));
+    ({ fields } = await (deps.extract ?? extractProfileDraft)(page, await documentTexts(admin, ctx.clientId), trackedAnthropic({ distinctId: ctx.userId, orgId: ctx.orgId, sessionId: ctx.clientId }, "signal_brand_profile_draft")));
   } catch (e) {
     console.warn("[brand] extraction failed:", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e instanceof Error ? e.message : e);
     throw e instanceof BrandError ? e : explainProviderError(e);

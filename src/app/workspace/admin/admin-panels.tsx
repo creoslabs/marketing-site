@@ -268,3 +268,71 @@ export function WorkspacesCard({ workspaces }: { workspaces: WorkspaceRow[] }) {
     </Card>
   );
 }
+
+// ---------------------------------------------------------------------
+// Analytics lookup: who is this PostHog id?
+// ---------------------------------------------------------------------
+type LookupResult =
+  | { kind: "person"; id: string; email: string | null; name: string | null; createdAt: string | null; memberships: { organisation: string; role: string }[] }
+  | { kind: "organisation"; id: string; name: string; plan: string | null; members: number }
+  | { kind: "unknown"; id: string };
+
+export function AnalyticsLookupCard() {
+  const toast = useToast();
+  const [ids, setIds] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [results, setResults] = useState<LookupResult[] | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const { ok, data } = await call("/api/admin/analytics-lookup", "POST", { ids });
+    setBusy(false);
+    if (!ok || !Array.isArray(data?.results)) return toast(errorText(data, "Couldn’t look those up."), "error");
+    setResults(data.results as LookupResult[]);
+    setNote(data.truncated === true ? "Only the first 2,000 accounts were searched, so an unknown id may still be a real account." : null);
+  }
+
+  return (
+    <Card style={{ padding: 24, gap: 16 }}>
+      <CardHead label="Analytics lookup" />
+      <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
+        PostHog only holds anonymised ids. Paste a person or organisation id from PostHog (one per line, up to 50) to see who it is. Nothing is stored and nothing is sent to PostHog.
+      </span>
+      <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <textarea className={s.input} rows={3} required value={ids} onChange={(e) => setIds(e.target.value)} placeholder="9f3c…  (person or organisation id)" style={{ fontFamily: "var(--font-mono, monospace)", fontSize: 13 }} aria-label="PostHog ids" />
+        <div>
+          <Button type="submit" disabled={busy || ids.trim().length === 0}>
+            {busy ? "Looking up…" : "Look up"}
+          </Button>
+        </div>
+      </form>
+      {results && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {results.map((r) => (
+            <div key={r.id} style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: 10, borderTop: "1px solid var(--ws-ink-10, rgba(255,255,255,0.1))" }}>
+              <Mono>{r.id}</Mono>
+              {r.kind === "person" && (
+                <span style={{ fontSize: 14 }}>
+                  {r.name ? `${r.name} · ` : ""}
+                  {r.email ?? "No email on record"}
+                  {r.memberships.length > 0 ? ` · ${r.memberships.map((m) => `${m.organisation} (${m.role})`).join(", ")}` : " · No organisation"}
+                  {r.createdAt ? ` · joined ${fmt(r.createdAt)}` : ""}
+                </span>
+              )}
+              {r.kind === "organisation" && (
+                <span style={{ fontSize: 14 }}>
+                  Organisation: {r.name}
+                  {r.plan ? ` · ${r.plan} plan` : ""} · {r.members} member{r.members === 1 ? "" : "s"}
+                </span>
+              )}
+              {r.kind === "unknown" && <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>No matching person or organisation. It may belong to a deleted account, or to a different salt.</span>}
+            </div>
+          ))}
+          {note && <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>{note}</span>}
+        </div>
+      )}
+    </Card>
+  );
+}
