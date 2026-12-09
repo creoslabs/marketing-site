@@ -1932,6 +1932,19 @@ textarea.input {
   margin-right: auto;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+}
+
+/* The workspace the person is in, in the narrow-screen top bar. */
+.appbarContext {
+  min-width: 0;
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ws-ink);
 }
 
 /* Wide screens give the page room: the sidebar already takes the left edge. */

@@ -14,7 +14,7 @@ Branch: `signal-ui-migration`. Audit: `SIGNAL_UI_MIGRATION_AUDIT.md`. Standing r
 
 - [x] Phase 1: Application discovery and coverage audit (documents written; baseline recorded; screenshots not saved as files, see audit section 2)
 - [~] Phase 2: Unified design system (tokens, focus, reduced motion, control primitives and tests done; remaining primitives move onto tokens screen by screen; Outlier/workspace visual comparison pending a saved session)
-- [ ] Phase 3: Application shell and navigation
+- [~] Phase 3: Application shell and navigation (sidebar regrouped, mobile workspace label; verified on the shell fixture only)
 - [ ] Phase 4.1: All Workspaces
 - [ ] Phase 4.2: Workspace Overview
 - [ ] Phase 4.3: Creative Library
@@ -23,8 +23,8 @@ Branch: `signal-ui-migration`. Audit: `SIGNAL_UI_MIGRATION_AUDIT.md`. Standing r
 - [ ] Phase 5.2: Report Overview (partly done in the earlier QA pass; the brief's preview-left, score-right layout and inline-expanding recommendations are not yet done)
 - [ ] Phase 5.3: Recommendations (partly done: worklist/detail, stable split, mobile list-to-detail; role selector relocation not yet checked)
 - [ ] Phase 5.4: Strategy (partly done: structure first, selectable beats, momentum toggle, compact context and brand rows)
-- [ ] Phase 5.5: Checks
-- [ ] Phase 5.6: Evidence
+- [x] Phase 5.5: Checks (verified on the fixture; static report changed identically but not visually checked)
+- [~] Phase 5.6: Evidence (keyboard help into a disclosure, safe zone off by default, observation labels; viewer/list split already stable)
 - [ ] Phase 5.7: Report secondary workflows
 - [ ] Phase 6.1: Compare
 - [ ] Phase 6.2: Insights
@@ -80,3 +80,12 @@ Shared type roles (`report-type.ts`), fixed tab slots, scroll-to-top on view cha
 - **Done (5.2):** Overview recommendations are collapsed rows that expand inline to show the recommended change, with a link to the full recommendation; resolved and dismissed items no longer count as outstanding priorities. Recommendation status moved up into the report so the Overview, the Recommendations view and the review count agree and a change survives switching tabs (previously the view re-read stale server data when remounted). Tested on three viewports.
 - **Done (responsive):** tabs fit a 390px viewport (clamped padding and size, active tab scrolled into view); the recommendation list uses the full width below 900px. Tablet and mobile screenshots of the fixture were viewed.
 - **Still open from the brief:** Overview right column stops short of the header's right edge; beat tiles for strong beats use the paper fill and look heavy.
+
+## Phase 3 (in progress), Phase 5.5 and 5.6 changes
+
+- **Shell fixture:** `/qa/shell` (development only) wraps the report fixture in the real `SignalChrome` with made-up workspace and usage data. `e2e/shell-fixture.spec.ts` checks overflow, that every Signal destination is still reachable from the sidebar (desktop), and saves screenshots.
+- **Navigation:** primary "Workspace" group is now Overview, Creative library, Insights (the prototype's three). Comparisons, Creative opportunities and Brand profile moved to a "Workspace tools" group; Organisation group unchanged. All routes unchanged. Comparisons is also reached from library selection, the report and revision history. Brand profile and Opportunities have no other entry point yet, so they stay in the sidebar until a workspace settings page exists.
+- **Mobile:** the top bar now shows the workspace name (new optional `contextLabel` on the shared `AppShell`; Outlier does not pass it, so is unchanged).
+- **Checks (5.5):** one toolbar for analysis view and placement; summary then the checks list (defaults to "Needs improvement"); technical requirements collapsed unless one failed, with its summary line still visible; weighting is shown beside the score only when a non-standard weighting qualifies it, otherwise it and the category bars sit under "How scoring works". Disclosures show a "Show" cue.
+- **Not done in Phase 3:** the prototype's "Workspace settings" footer area and a unified settings page; consolidating Organisation items; the organisation/workspace separation beyond the existing sidebar sections.
+- **Verification status:** type-check, lint, production build clean; 21 unit tests and 37 browser tests passing (5 skipped by design: desktop-only sidebar test on tablet and mobile). All visual checks were on development fixtures, not real data.

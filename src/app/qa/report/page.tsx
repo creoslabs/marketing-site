@@ -9,12 +9,9 @@ import { videoFixture } from "./fixture";
 export const metadata: Metadata = { title: "Report fixture", robots: { index: false, follow: false } };
 
 // The video report on synthetic data, with no session or database. Development only: 404 in production.
-export default function ReportFixture() {
-  if (process.env.NODE_ENV === "production") notFound();
+export function ReportFixtureBody() {
   const live = videoFixture();
   return (
-    <div className="ws" style={{ minHeight: "100vh" }}>
-      <WsUIProvider>
       <Suspense>
         <VideoReport
           asset={live.asset}
@@ -53,6 +50,15 @@ export default function ReportFixture() {
           canApprove={false}
         />
       </Suspense>
+  );
+}
+
+export default function ReportFixture() {
+  if (process.env.NODE_ENV === "production") notFound();
+  return (
+    <div className="ws" style={{ minHeight: "100vh" }}>
+      <WsUIProvider>
+        <ReportFixtureBody />
       </WsUIProvider>
     </div>
   );

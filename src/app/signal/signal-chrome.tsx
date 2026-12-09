@@ -10,18 +10,22 @@ import type { Role } from "@/lib/signal/roles";
 function groupsFor(showOverview: boolean): SidebarGroup[] {
   return [
     {
+      // The three places people work in every day.
       label: "Workspace",
       items: [
         { href: "/signal/dashboard", label: "Overview", icon: "home" },
         { href: "/signal", label: "Creative library", icon: "grid", exact: true, alsoActiveOn: ["/signal/report"] },
-        { href: "/signal/compare", label: "Comparisons", icon: "copy" },
         { href: "/signal/insights", label: "Insights", icon: "chart" },
-        { href: "/signal/brand", label: "Brand profile", icon: "file" },
       ],
     },
     {
-      label: "Intelligence",
-      items: [{ href: "/signal/opportunities", label: "Creative opportunities", icon: "layers" as const }],
+      // Used less often, and reached in context as well: a comparison starts from selecting creatives in the library or from a report.
+      label: "Workspace tools",
+      items: [
+        { href: "/signal/compare", label: "Comparisons", icon: "copy" },
+        { href: "/signal/opportunities", label: "Creative opportunities", icon: "layers" as const },
+        { href: "/signal/brand", label: "Brand profile", icon: "file" },
+      ],
     },
     {
       label: "Organisation",
@@ -81,6 +85,7 @@ export function SignalChrome({
       canAnalyse={canAnalyse}
       newAnalysisHref={newAnalysisHref}
       scopeKey={`${scope?.orgId ?? "none"}:${scope?.scope ?? "none"}`}
+      contextLabel={scope ? (scope.clients.find((c) => c.id === scope.scope)?.name ?? scope.orgName) : undefined}
     >
       {children}
     </AppShell>

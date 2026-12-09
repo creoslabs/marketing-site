@@ -130,6 +130,7 @@ export function AppShell({
   newAnalysisHref,
   canAnalyse,
   scopeKey,
+  contextLabel,
   product = { key: "signal", name: "Signal", helpSubject: "Signal support" },
   footItem = { href: "/signal/team", label: "Organisation settings", icon: "sliders" },
   children,
@@ -146,6 +147,8 @@ export function AppShell({
   canAnalyse: boolean;
   // Changes when the workspace or organisation changes, so the page below starts clean and keeps nothing from the previous one.
   scopeKey: string;
+  // Shown in the narrow-screen top bar, where the workspace selector is inside the drawer: the workspace the person is in.
+  contextLabel?: string;
   // Which app this shell frames. One shell serves Creos Labs, Signal and Outlier, so there is one navigation system to keep consistent.
   product?: { key: "workspace" | "signal" | "outlier"; name: string; helpSubject: string };
   // The row above the profile menu, if any.
@@ -281,6 +284,7 @@ export function AppShell({
               <Icon name={drawerOpen ? "close" : "panel"} />
             </button>
             <BrandMark size={22} />
+            {contextLabel && <span className={styles.appbarContext}>{contextLabel}</span>}
           </div>
           <button type="button" className={styles.search} onClick={openPalette} style={{ width: 200 }}>
             <Icon name="searchGlass" />
