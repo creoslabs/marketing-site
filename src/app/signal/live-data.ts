@@ -413,7 +413,7 @@ async function loadAssetDetail(supabase: DbClient, id: string, options: { histor
 }
 
 // Builds and validates the revision brief from a loaded analysis. Pure: no model call, no query.
-function withRecommendations(detail: Omit<AssetDetail, "access" | "recommendations" | "integrity" | "testIdeas">): Omit<AssetDetail, "access"> {
+export function withRecommendations(detail: Omit<AssetDetail, "access" | "recommendations" | "integrity" | "testIdeas">): Omit<AssetDetail, "access"> {
   const primary = detail.assessments[0];
   const objective = detail.asset.objective ?? null;
   const built = buildRecommendations({

@@ -2055,3 +2055,8 @@ textarea.input {
 .reportMain.reportMain {
   gap: 24px;
 }
+
+/* A wrapper that has nothing inside draws nothing, not an empty ruled block. */
+.hideWhenEmpty:empty {
+  display: none;
+}

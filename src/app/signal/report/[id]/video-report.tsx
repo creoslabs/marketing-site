@@ -31,7 +31,8 @@ import { FindingsList, MessagingToTest, MethodologyTab, PlacementMatrix, Recomme
 import { StrategyTab } from "./report-strategy";
 import { RevisionsTab } from "./report-revisions";
 import type { Recommendation } from "../../presentation";
-import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
+import { type Assessment, type ExecSummary } from "../../methodology";
+import { findingOutcome } from "./finding-outcome";
 import { Button, AppMain, Card, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
 
@@ -154,7 +155,7 @@ export function VideoReport({
   // criteria-set update; treat it as unusable rather than broken.
   const [selectedPlatform, setSelectedPlatform] = useState<Platform>(asset.platforms[0]);
   // The safe-zone guide can be switched off to see the whole frame.
-  const [zoneOn, setZoneOn] = useState(true);
+  const [zoneOn, setZoneOn] = useState(false);
   const rawAltPlatform = platformScores.find((p) => p.platform === selectedPlatform);
   const altPlatform = rawAltPlatform && rawAltPlatform.criteria.length > 0 ? rawAltPlatform : null;
   const isStalePlatform = selectedPlatform !== asset.platforms[0] && !altPlatform;
@@ -180,7 +181,7 @@ export function VideoReport({
     t: f.t,
     criterion: f.criterion,
     body: f.body,
-    failure: reconcileFailure(f.criterion, f.failure, active),
+    ...findingOutcome(f.criterion, f.failure, active),
   }));
 
   // Server-built, validated and plan-limited: the one brief every surface reads.

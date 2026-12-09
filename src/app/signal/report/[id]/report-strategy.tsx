@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { Assessment } from "../../methodology";
 import { placementState } from "@/lib/signal/placement-state";
 import { strategicHeadline } from "@/lib/signal/headline";
+import { appStyles } from "@/components/app/ui";
 import { TYPE } from "./report-type";
 
 
@@ -80,7 +81,7 @@ export function StrategyTab({
       )}
 
       {/* The creative context and the brand check are each a compact row, not a section. */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 16, borderTop: "1px solid var(--ws-hairline)", paddingTop: 24 }}>
+      <div className={appStyles.hideWhenEmpty} style={{ display: "flex", flexDirection: "column", gap: 16, borderTop: "1px solid var(--ws-hairline)", paddingTop: 24 }}>
         {context}
         {brand}
       </div>

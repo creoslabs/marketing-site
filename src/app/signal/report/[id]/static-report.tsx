@@ -30,7 +30,8 @@ import { FindingsList, MessagingToTest, MethodologyTab, PlacementMatrix, Recomme
 import { StrategyTab } from "./report-strategy";
 import { RevisionsTab } from "./report-revisions";
 import type { Recommendation } from "../../presentation";
-import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
+import { type Assessment, type ExecSummary } from "../../methodology";
+import { findingOutcome } from "./finding-outcome";
 import { AppMain, Button, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
 
@@ -141,7 +142,7 @@ export function StaticReport({
     marker: f.marker === "check" ? "✓" : f.marker,
     criterion: f.criterion,
     body: f.body,
-    failure: reconcileFailure(f.criterion, f.marker === "B", active),
+    ...findingOutcome(f.criterion, f.marker === "B", active),
   }));
 
   const platformPicker =

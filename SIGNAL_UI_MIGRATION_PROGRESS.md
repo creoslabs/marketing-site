@@ -66,3 +66,15 @@ Shared type roles (`report-type.ts`), fixed tab slots, scroll-to-top on view cha
 - **Added after the sign-in problem:** local `.env.local` holds placeholder Supabase values, so no signed-in session is possible on localhost. A development-only preview sheet (`/qa/design-system`, 404 in production) renders the shared primitives on the shared `.ws` surface with no session. `e2e/design-system.spec.ts` checks control heights (36px; 44px on touch), no horizontal overflow, and a visible 2px focus outline on desktop, tablet and mobile (3 passing), and saves screenshots to `docs/ui-qa/after/<viewport>/design-system.png`. The desktop screenshot was inspected: buttons, inputs, segmented control, switch, status badges, cards, alert, empty state and skeletons render correctly.
 - **Still not verified:** Outlier and `/workspace` screens, and every real Signal screen (all need a session against real data).
 - **Acceptance:** primitives verified visually on the preview sheet; real-screen verification pending.
+
+## Report fixture (development only) and what it found
+
+- **Added:** `/qa/report` renders the real `VideoReport` on synthetic data (a made-up 60-second video run through the real assessment, summary and recommendation code; 404 in production). `e2e/report-fixture.spec.ts` checks each view for horizontal overflow and tab-width stability on desktop, tablet and mobile (3 passing) and saves screenshots to `docs/ui-qa/after/<viewport>/fixture-report/`. The fixture is not production data and proves nothing about any real creative or score.
+- **Visually inspected on desktop:** Overview, Recommendations, Strategy, Checks, Evidence. Tablet and mobile screenshots were captured but not yet looked at.
+- **Fixed from what the fixture showed:**
+  - Mobile tab widths shifted by a few pixels (tabs were shrinking): fixed with `flex: none`.
+  - The role selector ("View for") sat permanently in the Recommendations toolbar: now a disclosure ("Brief for a specific role"); behaviour unchanged.
+  - Strategy drew an empty ruled block when there was no context or brand card: hidden when empty.
+  - Safe-zone overlay defaulted to on in Evidence: now off (no stored preference exists).
+  - **Finding labels:** a finding for a check the engine had set aside as not applicable (or unverified, or not Strong) was labelled "Strength" with a tick, while its text said the opposite (for example "No text appears in the first seconds" shown as a Strength). New `finding-outcome.ts` labels those "Observation" and keeps "Strength" for Strong/Pass checks only. Display only: scoring, findings text and `reconcileFailure` are unchanged. 6 unit tests. This is the likely cause of the 0:11 and 0:08 mismatches in the QA brief; the real report should be rechecked once a session is available.
+- **Still open from the brief (5.2/5.3):** Overview recommendations should be collapsed rows that expand inline to show the recommended change (currently they open the Recommendations view); Overview right column stops short of the header's right edge; beat tiles for strong beats use the paper fill and look heavy.

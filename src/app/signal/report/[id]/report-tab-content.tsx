@@ -88,7 +88,7 @@ export function TabBar({ tabs, active, onChange }: { tabs: { id: TabId; label: s
                 aria-controls={`panel-${t.id}`}
                 tabIndex={on ? 0 : -1}
                 onClick={() => onChange(t.id)}
-                style={{ display: "inline-grid", alignItems: "center", justifyItems: "center", padding: "0 20px", height: 48, border: "none", background: "none", font: "inherit", fontSize: 15, fontWeight: on ? 700 : 500, color: on ? "var(--ws-ink)" : "var(--ws-ink-60)", boxShadow: `inset 0 -2px 0 ${on ? "var(--ws-accent)" : "transparent"}`, cursor: "pointer", whiteSpace: "nowrap" }}
+                style={{ display: "inline-grid", flex: "none", alignItems: "center", justifyItems: "center", padding: "0 20px", height: 48, border: "none", background: "none", font: "inherit", fontSize: 15, fontWeight: on ? 700 : 500, color: on ? "var(--ws-ink)" : "var(--ws-ink-60)", boxShadow: `inset 0 -2px 0 ${on ? "var(--ws-accent)" : "transparent"}`, cursor: "pointer", whiteSpace: "nowrap" }}
               >
                 {/* The bold label is laid over the label in the same cell, unseen, so the slot is as wide as the bold text and never changes width. */}
                 <span style={{ gridArea: "1 / 1" }}>{t.label}</span>
@@ -196,6 +196,9 @@ function RoleBlock({ view }: { view: RoleView }) {
   );
 }
 
+// True when two pieces of text say the same thing, ignoring case and a trailing full stop.
+const same = (a: string, b: string) => a.replace(/[.\s]+$/, "").toLowerCase() === b.replace(/[.\s]+$/, "").toLowerCase();
+
 // One recommendation in full: what it is, what to change, why, and the evidence. The text is always the same width: the thumbnail sits in the header,
 // so a recommendation with a frame and one without read the same way.
 function RecommendationCard({
@@ -278,7 +281,7 @@ function RecommendationCard({
               </ol>
             </div>
           ) : (
-            rec.edit && rec.edit.replace(/[.\s]+$/, "").toLowerCase() !== rec.title.replace(/[.\s]+$/, "").toLowerCase() && (
+            rec.edit && same(rec.edit, rec.title) === false && same(rec.edit, rec.issue ?? "") === false && (
               <p style={TYPE.body}>
                 <b>What to change.</b> {rec.edit}
               </p>
@@ -505,21 +508,25 @@ export function RecommendationsTab({
 
       {/* The worklist's own controls, in one quiet row: who the brief is for, what it would do to readiness, what "applies to". */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 24px", alignItems: "center", fontSize: 13, color: "var(--ws-ink-60)" }}>
-        <label style={{ display: "flex", alignItems: "center", gap: 8 }} title="The same recommendations, with a different emphasis for each role">
-          View for
-          <select className={s.input} value={role} onChange={(e) => setRole(e.target.value as ProductionRole | "all")} aria-label="View the brief for a role" style={{ width: "auto", minHeight: 34 }}>
-            <option value="all">Full brief</option>
-            <option value="editor">Creative production</option>
-            <option value="strategist">Creative strategy</option>
-            <optgroup label="A specific role">
-              {PRODUCTION_ROLES.filter((r) => r !== "editor" && r !== "strategist").map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_LABEL[r]}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-        </label>
+        {/* The role views are still here, one step in: a disclosure rather than a permanent control. */}
+        <details open={role !== "all"}>
+          <summary style={{ cursor: "pointer", minHeight: 24, display: "flex", alignItems: "center" }}>{role === "all" ? "Brief for a specific role" : `Brief for: ${role === "editor" ? "Creative production" : role === "strategist" ? "Creative strategy" : ROLE_LABEL[role]}`}</summary>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }} title="The same recommendations, with a different emphasis for each role">
+            View for
+            <select className={s.input} value={role} onChange={(e) => setRole(e.target.value as ProductionRole | "all")} aria-label="View the brief for a role" style={{ width: "auto" }}>
+              <option value="all">Full brief</option>
+              <option value="editor">Creative production</option>
+              <option value="strategist">Creative strategy</option>
+              <optgroup label="A specific role">
+                {PRODUCTION_ROLES.filter((r) => r !== "editor" && r !== "strategist").map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABEL[r]}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </label>
+        </details>
         {samePlacements && placementLabels.length > 1 && <span>Every edit applies to {placementLabels.join(" and ")}.</span>}
         {estimate && (
           <details>
@@ -675,6 +682,8 @@ export type FindingRow = {
   criterion: string;
   body: string;
   failure: boolean;
+  // The finding does not agree with the authoritative result for its check (set aside, unverified, or not Strong): shown as an observation.
+  note?: boolean;
 };
 
 type Filter = "all" | "strengths" | "opportunities" | "technical";
@@ -704,7 +713,7 @@ export function FindingsList({
   const categoryOf = (name: string) => catalogEntry(name)?.category ?? null;
   const techFails = assessment.technical.filter((t) => t.status === "fail");
   const shown = findings.filter((f) => {
-    if (filter === "strengths" && f.failure) return false;
+    if (filter === "strengths" && (f.failure || f.note)) return false;
     if (filter === "opportunities" && !f.failure) return false;
     if (filter === "technical") return false;
     if (category !== "all" && categoryOf(f.criterion) !== category) return false;
@@ -830,9 +839,9 @@ function FindingGroups({
                       {/* A word and a symbol, so the state is never carried by colour alone. */}
                       <span style={{ fontSize: 12, color: "var(--ws-ink-60)", display: "inline-flex", alignItems: "center", gap: 4 }}>
                         <span aria-hidden="true" style={{ color: f.failure ? "var(--ws-warn)" : "var(--ws-ink-45)" }}>
-                          {f.failure ? "▲" : "✓"}
+                          {f.failure ? "▲" : f.note ? "•" : "✓"}
                         </span>
-                        {f.failure ? "To improve" : "Strength"}
+                        {f.failure ? "To improve" : f.note ? "Observation" : "Strength"}
                         {cat ? ` · ${categoryLabel(cat)}` : ""}
                       </span>
                     </span>
