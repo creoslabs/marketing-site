@@ -2,6 +2,7 @@
 
 import { AppShell, type SidebarGroup, type SidebarUsage } from "@/components/app/AppSidebar";
 import { Suspense } from "react";
+import { usePathname } from "next/navigation";
 import { ScopeSwitcher, type WorkspaceLimits } from "./scope-switcher";
 import type { Role } from "@/lib/signal/roles";
 
@@ -74,6 +75,9 @@ export function SignalChrome({
   limits?: WorkspaceLimits | null;
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
+  // First-time setup is a full page of its own, with no sidebar or top bar (as in the file).
+  if (pathname === "/signal/welcome") return <>{children}</>;
   return (
     <AppShell
       groups={groupsFor(showOverview)}

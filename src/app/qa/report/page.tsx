@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { VideoReport } from "@/app/signal/report/[id]/video-report";
+import { FigmaReport } from "@/app/signal/report/[id]/figma-report";
 import type { VideoFinding } from "@/app/signal/data";
 import { WsUIProvider } from "@/components/ws-ui-provider";
 import { videoFixture } from "./fixture";
@@ -16,52 +16,29 @@ export function fixtureVersions(raw: string | string[] | undefined) {
 }
 
 export function ReportFixtureBody({ versions = 1 }: { versions?: number }) {
+  void versions;
   const live = videoFixture();
-  const current = live.versionTrail[0];
-  const earlier = [
-    { id: "fixture-v1", filename: "Fixture testimonial v1.mp4", score: 71, postedAt: "Dec 1", current: false },
-    { id: "fixture-v2", filename: "Fixture testimonial v2.mp4", score: 78, postedAt: "Dec 4", current: false },
-  ].slice(0, versions - 1);
-  live.versionTrail = [...earlier, current];
   return (
-      <Suspense>
-        <VideoReport
-          asset={live.asset}
-          criteria={live.criteria}
-          platformScores={live.platformScores}
-          findings={live.findings as VideoFinding[]}
-          topFix={live.topFix}
-          median={null}
-          percentile={null}
-          frames={live.frames}
-          durationSeconds={live.durationSeconds}
-          previousVersion={live.previousVersion}
-          nextVersion={live.nextVersion}
-          versionTrail={live.versionTrail}
-          clientName="Fixture workspace"
-          canShare={true}
-          share={null}
-          beats={live.beats}
-          momentum={live.momentum}
-          fixPlan={live.fixPlan}
-          creativeContext={live.creativeContext}
-          silentFile={live.silentFile}
-          contextCorrection={live.contextCorrection}
-          testIdeas={live.testIdeas}
-          assessments={live.assessments}
-          exec={live.exec}
-          safeZoneFrames={live.safeZoneFrames}
-          pdf={{ allowed: ["signal"], defaultMode: "signal", plan: "Fixture", technical: true, upgradeTo: null }}
-          access={live.access}
-          recStatus={live.recStatus}
-          recommendations={live.recommendations}
-          canEdit={false}
-          review={null}
-          brand={null}
-          canReview={false}
-          canApprove={false}
-        />
-      </Suspense>
+    <Suspense>
+      <FigmaReport
+        asset={live.asset}
+        assessments={live.assessments}
+        exec={live.exec}
+        recommendations={live.recommendations}
+        recStatus={live.recStatus}
+        frames={live.frames}
+        durationSeconds={live.durationSeconds}
+        momentum={live.momentum}
+        findings={live.findings as VideoFinding[]}
+        percentile={82}
+        testIdeas={live.testIdeas}
+        pdf={{ allowed: ["signal"], defaultMode: "signal", plan: "Fixture", technical: true, upgradeTo: null }}
+        canShare
+        share={null}
+        canEdit
+        clientName="Northline Studio"
+      />
+    </Suspense>
   );
 }
 

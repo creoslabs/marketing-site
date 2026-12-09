@@ -13,7 +13,10 @@ import { ROLE_LABEL, can, type Role } from "@/lib/signal/roles";
 
 type Account = { id: string; name: string; role: Role };
 
-const initialOf = (name: string) => (name.trim()[0] ?? "?").toUpperCase();
+const initialOf = (name: string) => {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return (words.length > 1 ? words[0][0] + words[1][0] : (words[0]?.slice(0, 2) ?? "?")).toUpperCase();
+};
 
 // A rounded tile with the workspace's initial, in the file's purple gradient.
 function Mark({ name, size = 34 }: { name: string; size?: number }) {

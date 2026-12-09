@@ -3,7 +3,7 @@ import { track } from "@/lib/analytics";
 import { requireOrg } from "@/lib/signal/org";
 import { resolveBrand } from "@/lib/signal/branding";
 import { buildReportModel } from "@/lib/signal/report-data";
-import { renderReportHtml } from "@/lib/signal/report-html";
+import { renderFigmaReportHtml } from "@/lib/signal/report-html-figma";
 import { htmlToPdf } from "@/lib/signal/report-pdf-render";
 import { getAssetDetail, getFormatScores, medianOf, peersOf, percentileWithin } from "@/app/signal/live-data";
 import { hasEnoughPeers } from "@/app/signal/methodology";
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
 
     const brand = await resolveBrand({ assetId, org: auth.org, requested });
     const model = await buildReportModel({ detail, brand, notes, comparison, options });
-    const pdf = await htmlToPdf(renderReportHtml(model));
+    const pdf = await htmlToPdf(renderFigmaReportHtml(model));
 
     track({ event: "pdf_exported", userId: auth.user.id, orgId: auth.org?.id ?? null, email: auth.user.email ?? null, properties: { report_type: options.reportType, theme: options.theme, branding_mode: brand.mode, format: detail.asset.format } });
     // A white-labelled file shouldn't carry Signal's name even in its filename.

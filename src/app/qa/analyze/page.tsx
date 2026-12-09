@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { AppMain, PageHeader } from "@/components/app/ui";
-import { UsageMeter } from "@/components/app/usage-meter";
+import { AppMain } from "@/components/app/ui";
 import { AnalyzeDropzone } from "@/app/signal/analyze/analyze-dropzone";
+import { AnalyzeHeader } from "@/app/signal/analyze/analyze-header";
+import a from "@/app/signal/analyze/analyze.module.css";
 import { SignalFrame } from "../signal-frame";
-import { FIXTURE_ALLOWANCE, FIXTURE_CAMPAIGNS, FIXTURE_CLIENTS } from "../signal-fixture";
 
 export const metadata: Metadata = { title: "Analyse fixture", robots: { index: false, follow: false } };
 
@@ -15,13 +15,9 @@ export default function AnalyzeFixture() {
   return (
     <SignalFrame>
       <AppMain>
-        <div style={{ maxWidth: 1180, width: "100%", margin: "0 auto", display: "flex", flexDirection: "column", gap: 22 }}>
-          <PageHeader
-            actions={<div style={{ width: 260 }}><UsageMeter allowance={FIXTURE_ALLOWANCE} compact /></div>}
-            line1="Analyse creative"
-            sub="Fixture Agency · Client A · The format is detected from the file, and each placement is assessed against its own requirements."
-          />
-          <AnalyzeDropzone workspaceReady workspaceId="fixture-org" remaining={FIXTURE_ALLOWANCE.remaining} clients={FIXTURE_CLIENTS} campaigns={FIXTURE_CAMPAIGNS} canCreateClients defaultClientId="c1" />
+        <div className={a.page} data-appbar="inset">
+          <AnalyzeHeader />
+          <AnalyzeDropzone workspaceId="fixture-org" remaining={958} defaultClientId="c1" />
         </div>
       </AppMain>
     </SignalFrame>

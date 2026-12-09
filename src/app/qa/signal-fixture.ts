@@ -6,7 +6,7 @@ import type { Allowance } from "@/lib/signal/usage";
 // database. Nothing here is a real customer, creative or score. Development only: the routes that use it return 404 in production.
 
 export const FIXTURE_CLIENTS: SignalClient[] = [
-  { id: "c1", name: "Client A", assetCount: 8 },
+  { id: "c1", name: "Northline Studio", assetCount: 8 },
   { id: "c2", name: "Client B", assetCount: 2 },
 ];
 

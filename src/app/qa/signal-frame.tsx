@@ -12,19 +12,19 @@ export function SignalFrame({ children, bare = false }: { children: React.ReactN
           children
         ) : (
           <SignalChrome
-            name="Fixture User"
-            email="fixture@example.com"
-            initials="FU"
+            name="Alex Morgan"
+            email="alex@northline.co"
+            initials="AM"
             scope={{
               orgId: "fixture-org",
-              orgName: "Fixture Agency",
+              orgName: "Agency workspace",
               role: "owner",
               accounts: [{ id: "fixture-org", name: "Fixture Agency", role: "owner" }],
               clients: FIXTURE_CLIENTS,
               scope: "c1",
             }}
             showOverview
-            usage={{ planLabel: "Agency Pro", used: 42, limit: 1000, remaining: 958, resetsOn: "1 Jan", state: "ok" }}
+            usage={{ planLabel: "Pro", used: 42, limit: 100, remaining: 58, resetsOn: "1 Jan", state: "ok" }}
             initialCollapsed={false}
             canAnalyse
             newAnalysisHref="/qa/analyze"
