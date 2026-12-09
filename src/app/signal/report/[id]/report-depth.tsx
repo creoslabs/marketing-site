@@ -1,9 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import type { Beat, Criterion, FixPlan, MomentumPoint, PlacementReadiness } from "../../data";
 import { PLATFORM_LABEL, projectScore, scoreOfCriteria } from "../../data";
-import type { VersionStep } from "../../live-data";
 import { useToast } from "@/components/ws-toast";
 import { Card, CardHead, Chip, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { formatTime, type TopFix } from "./report-parts";
@@ -301,78 +299,6 @@ export function FixPlanCard({
           ))}
         </div>
       )}
-    </Card>
-  );
-}
-
-// ---------------------------------------------------------------------
-// Revision trail
-// ---------------------------------------------------------------------
-
-// The whole chain of attempts at one creative with the score on each, so
-// "did that fix actually help" is one glance, not a click through reports.
-export function VersionTrail({ steps }: { steps: VersionStep[] }) {
-  if (steps.length < 2) return null;
-  const first = steps[0].score;
-  const last = steps[steps.length - 1].score;
-  const net = last - first;
-
-  return (
-    <Card style={{ gap: 12 }}>
-      <CardHead
-        label="Revision history"
-        right={
-          <Mono className={s.cardLabel} style={{ fontSize: 10, color: net > 0 ? "var(--ws-accent)" : net < 0 ? "var(--ws-warn)" : undefined }}>
-            {first} → {last} · {net > 0 ? "+" : ""}
-            {net} across {steps.length} versions
-          </Mono>
-        }
-      />
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "stretch" }}>
-        {steps.map((step, i) => {
-          const delta = i === 0 ? null : step.score - steps[i - 1].score;
-          const body = (
-            <>
-              <span className={s.mono} style={{ fontSize: 9, textTransform: "uppercase", letterSpacing: "0.04em", opacity: 0.7 }}>
-                V{i + 1}
-                {step.current ? " · this one" : ""}
-              </span>
-              <span style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                <span className={cx(s.disp, s.tabular)} style={{ fontSize: 28, letterSpacing: "-0.04em", lineHeight: 1 }}>
-                  {step.score}
-                </span>
-                {delta !== null && (
-                  <span className={cx(s.mono, s.tabular)} style={{ fontSize: 11, color: delta > 0 ? "var(--ws-accent)" : delta < 0 ? "var(--ws-warn)" : "var(--ws-ink-45)" }}>
-                    {delta > 0 ? "+" : ""}
-                    {delta}
-                  </span>
-                )}
-              </span>
-              <span style={{ fontSize: 11, color: "var(--ws-ink-45)", maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{step.postedAt}</span>
-            </>
-          );
-          const boxStyle = {
-            display: "flex",
-            flexDirection: "column" as const,
-            gap: 4,
-            padding: "10px 14px",
-            borderRadius: "var(--ws-radius)",
-            border: `1px solid ${step.current ? "var(--ws-accent)" : "var(--ws-hairline)"}`,
-            background: "var(--ws-surface)",
-            color: "var(--ws-ink)",
-            textDecoration: "none",
-          };
-          return step.current ? (
-            <div key={step.id} style={boxStyle} aria-current="page">
-              {body}
-            </div>
-          ) : (
-            <Link key={step.id} href={`/signal/report/${step.id}`} style={boxStyle} title={step.filename}>
-              {body}
-            </Link>
-          );
-        })}
-      </div>
     </Card>
   );
 }

@@ -2034,3 +2034,9 @@ textarea.input {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* A recommendation row shows a short summary while closed; opened, the full text is below, so the summary is not repeated. */
+.recRow[open] .recSummaryText {
+  display: none;
+}

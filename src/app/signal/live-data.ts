@@ -327,7 +327,8 @@ export const getSignalSummary = cache(
 type VersionLink = { id: string; filename: string; score: number };
 
 // One step in a creative's revision history, oldest first.
-export type VersionStep = { id: string; filename: string; score: number; postedAt: string; current: boolean };
+// score is null when a version has no score yet (for example, its analysis didn't finish), never 0.
+export type VersionStep = { id: string; filename: string; score: number | null; postedAt: string; current: boolean };
 
 export type AssetDetail = {
   asset: Asset;
@@ -656,7 +657,7 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
     later.push(row);
     forward = row.id;
   }
-  const toStep = (r: TrailRow, current = false): VersionStep => ({ id: r.id, filename: r.filename, score: r.score ?? 0, postedAt: formatDate(r.created_at), current });
+  const toStep = (r: TrailRow, current = false): VersionStep => ({ id: r.id, filename: r.filename, score: r.score ?? null, postedAt: formatDate(r.created_at), current });
   const versionTrail: VersionStep[] =
     earlier.length === 0 && later.length === 0
       ? []

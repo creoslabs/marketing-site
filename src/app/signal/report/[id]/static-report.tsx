@@ -6,7 +6,7 @@ import type { Asset, Criterion, FixPlan, Platform, PlatformScore, StaticFinding 
 import { PLATFORM_LABEL, SAFE_ZONE_THRESHOLDS, placementReadiness } from "../../data";
 import type { VersionStep } from "../../live-data";
 import type { ShareState } from "@/lib/signal/shares";
-import { PlacementCard, VersionTrail } from "./report-depth";
+import { PlacementCard } from "./report-depth";
 import type { PdfOptions } from "./report-pdf";
 import type { AccessFlags } from "@/lib/signal/entitlements";
 import { UpgradeCard } from "../../upgrade-card";
@@ -18,12 +18,14 @@ import type { BrandReportData } from "@/lib/signal/brand-server";
 import type { ReviewData } from "@/lib/signal/review-server";
 import type { CreativeContext } from "@/lib/signal/applicability";
 import type { StoredCorrection } from "@/lib/signal/context-correction";
-import { TestIdeasCard } from "./report-context";
+import { CreativeContextCard, TestIdeasCard } from "./report-context";
 import { CriteriaBreakdown, PlacementScoreHeader } from "./report-breakdown";
 import { ReportOverview } from "./report-overview";
 import { objectiveLabel } from "../../methodology";
 import { PRIMARY_TABS, useReportTab } from "./report-nav";
-import { FindingsList, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, type FindingRow, type TabId } from "./report-tab-content";
+import { FindingsList, MessagingToTest, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, messagingAvailable, type FindingRow, type TabId } from "./report-tab-content";
+import { StrategyTab } from "./report-strategy";
+import { RevisionsTab } from "./report-revisions";
 import { assetTitle, type Recommendation } from "../../presentation";
 import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
 import { AppMain, Mono, appStyles as s, cx } from "@/components/app/ui";
@@ -103,8 +105,10 @@ export function StaticReport({
   // Local state so switching is instant; the URL (?tab=) is synced without a
   // server round trip so a link still opens on the right tab.
   const params = useSearchParams();
-  const allowedTabs: TabId[] = ["overview", "recommendations", "assessment", "timeline", "methodology", "review", ...(brand ? (["brand"] as TabId[]) : [])];
+  const allowedTabs: TabId[] = ["overview", "recommendations", "strategy", "assessment", "timeline", "revisions", "methodology", "review", ...(brand ? (["brand"] as TabId[]) : [])];
   const [tab, setTab] = useReportTab(params.get("tab"), allowedTabs);
+  // Set when the Overview links to one recommendation, so the Recommendations tab opens it.
+  const [focusRec, setFocusRec] = useState<string | null>(null);
 
   // A row with an empty criteria array is stale data from before a criteria-set
   // update; treat it as unusable rather than broken.
@@ -227,8 +231,7 @@ export function StaticReport({
   return (
     <AppMain>
       <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} canRename={canEdit} />
-      <VersionTrail steps={versionTrail} />
-      <TabBar tabs={[...PRIMARY_TABS.filter((x) => x.id !== "review"), ...(brand ? [{ id: "brand" as TabId, label: "Brand" }] : []), ...PRIMARY_TABS.filter((x) => x.id === "review")].map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Action plan · ${openRecs}` } : x))} active={tab} onChange={setTab} identity={{ title: assetTitle(asset), score: asset.score, primaryLabel: PLATFORM_LABEL[asset.platforms[0]], selected: asset.platforms.length > 1 && !isStalePlatform && selectedPlatform !== asset.platforms[0] ? { label: PLATFORM_LABEL[selectedPlatform], score: activeScore } : null }} scoringActive={tab === "methodology"} onOpenScoring={() => setTab("methodology")} />
+      <TabBar tabs={[...PRIMARY_TABS.filter((x) => x.id !== "review"), ...(brand ? [{ id: "brand" as TabId, label: "Brand" }] : []), ...PRIMARY_TABS.filter((x) => x.id === "review")].map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Recommendations · ${openRecs}` } : x.id === "revisions" && versionTrail.length > 1 ? { ...x, label: `Revisions · ${versionTrail.length}` } : x))} active={tab} onChange={setTab} identity={{ title: assetTitle(asset), score: asset.score, primaryLabel: PLATFORM_LABEL[asset.platforms[0]], selected: asset.platforms.length > 1 && !isStalePlatform && selectedPlatform !== asset.platforms[0] ? { label: PLATFORM_LABEL[selectedPlatform], score: activeScore } : null }} scoringActive={tab === "methodology"} onOpenScoring={() => setTab("methodology")} />
 
       <TabPanel id="overview" active={tab}>
         <ReportOverview
@@ -240,47 +243,38 @@ export function StaticReport({
           stale={isStalePlatform ? `${PLATFORM_LABEL[selectedPlatform]} hasn’t been scored with the current criteria yet, so the primary placement is shown. Upload a revision to refresh it.` : null}
           recs={recs}
           frames={[]}
-          creativeContext={creativeContext}
-          contextCorrection={contextCorrection}
-          assetId={asset.id}
-          canEdit={canReview}
-          objective={asset.objective ? objectiveLabel(asset.objective) : null}
           onOpenTab={setTab}
+          onOpenRecommendation={(id) => {
+            setFocusRec(`${id}#${Date.now()}`);
+            setTab("recommendations");
+          }}
           onViewEvidence={() => setTab("assessment")}
         />
       </TabPanel>
 
       <TabPanel id="recommendations" active={tab}>
         <RecommendationsTab
+          focus={focusRec}
           assetId={asset.id}
           recs={recs}
           initialStatus={recStatus}
           frames={[]}
           assessment={assessments[0]}
           readiness={exec.readiness}
-          format="static"
-          objective={asset.objective}
-          hookLines={fixPlan?.hookLines ?? []}
-          ctaLines={fixPlan?.ctaLines ?? []}
           onViewEvidence={() => setTab("assessment")}
           upgrade={!access.detailedBriefs || !access.messagingRecommendations ? access.upgradeTo : null}
           canEdit={canEdit}
         />
-        <TestIdeasCard ideas={testIdeas} />
       </TabPanel>
 
-      <TabPanel id="assessment" active={tab}>
-        {platformPicker}
-        <PlacementScoreHeader assessment={active} isPrimary={active.platform === asset.platforms[0]} />
-        <CriteriaBreakdown results={active.strategic} />
-        <TechnicalSection results={active.technical} platform={active.platform} />
-        {assessments.length > 1 && (
-          <details style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}>
-            <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600, listStyle: "none", display: "flex", justifyContent: "space-between", gap: 12 }}>
-              <span>How the placements differ</span>
-              <span style={{ fontWeight: 400, fontSize: 13, color: "var(--ws-ink-45)" }}>{assessments.length} placements</span>
-            </summary>
-            <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 14 }}>
+      <TabPanel id="strategy" active={tab}>
+        <StrategyTab
+          assessment={active}
+          context={<CreativeContextCard context={creativeContext} objective={asset.objective ? objectiveLabel(asset.objective) : null} strategic={active.strategic} assetId={asset.id} canEdit={canReview} correction={contextCorrection} />}
+          structure={null}
+          placements={
+            assessments.length > 1 ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <PlacementCard placements={placements} />
         {access.crossPlacementComparison ? (
                 <details>
@@ -292,9 +286,26 @@ export function StaticReport({
               ) : asset.platforms.length > 1 ? (
                 <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} />
               ) : null}
-            </div>
-          </details>
-        )}
+</div>
+            ) : null
+          }
+          testing={
+            testIdeas.length > 0 || messagingAvailable(fixPlan?.hookLines ?? [], fixPlan?.ctaLines ?? [], asset.objective) ? (
+              <>
+                <TestIdeasCard ideas={testIdeas} />
+                <MessagingToTest hookLines={fixPlan?.hookLines ?? []} ctaLines={fixPlan?.ctaLines ?? []} format="static" objective={asset.objective} />
+              </>
+            ) : null
+          }
+          onOpenTab={setTab}
+        />
+      </TabPanel>
+
+      <TabPanel id="assessment" active={tab}>
+        {platformPicker}
+        <PlacementScoreHeader assessment={active} isPrimary={active.platform === asset.platforms[0]} />
+        <CriteriaBreakdown results={active.strategic} />
+        <TechnicalSection results={active.technical} platform={active.platform} />
       </TabPanel>
 
       <TabPanel id="timeline" active={tab}>
@@ -307,6 +318,10 @@ export function StaticReport({
             <FindingsList findings={rows} assessment={active} onHover={setHoveredId} sampledNote="Each marker points to the region of the image the finding is about." />
           </div>
         </div>
+      </TabPanel>
+
+      <TabPanel id="revisions" active={tab}>
+        <RevisionsTab steps={versionTrail} />
       </TabPanel>
 
       <TabPanel id="methodology" active={tab}>

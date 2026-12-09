@@ -6,16 +6,20 @@ import type { TabId } from "./report-tab-content";
 // The report's five destinations, each with one job. Internal ids are kept as
 // they were, so every existing ?tab= link keeps working; only the labels changed.
 //   overview         the result and the one thing to do next
-//   recommendations  what production should change (the action plan)
-//   assessment       why each placement scored as it did (the score breakdown)
+//   recommendations  what production should change (the revision brief)
+//   strategy         how Signal read the creative: context, structure, placement fit, what to test
+//   assessment       why each placement scored as it did: every check, with its evidence (deep analysis)
 //   timeline         the evidence, frame by frame
+//   revisions        the creative's versions, with the score on each and how it changed
 //   review           people: reviewer, approval, notes, revisions
 // "methodology" is not a tab: it is reached from "Scoring & evidence".
 export const PRIMARY_TABS: { id: TabId; label: string }[] = [
   { id: "overview", label: "Overview" },
-  { id: "recommendations", label: "Action plan" },
-  { id: "assessment", label: "Score breakdown" },
+  { id: "recommendations", label: "Recommendations" },
+  { id: "strategy", label: "Strategy" },
+  { id: "assessment", label: "Deep analysis" },
   { id: "timeline", label: "Timeline" },
+  { id: "revisions", label: "Revisions" },
   { id: "review", label: "Review" },
 ];
 
@@ -23,12 +27,15 @@ export const PRIMARY_TABS: { id: TabId; label: string }[] = [
 const ALIASES: Record<string, TabId> = {
   overview: "overview",
   recommendations: "recommendations",
+  strategy: "strategy",
   "action-plan": "recommendations",
   actions: "recommendations",
   assessment: "assessment",
   "score-breakdown": "assessment",
   score: "assessment",
   timeline: "timeline",
+  revisions: "revisions",
+  versions: "revisions",
   evidence: "timeline",
   methodology: "methodology",
   scoring: "methodology",

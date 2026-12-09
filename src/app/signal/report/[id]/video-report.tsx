@@ -6,7 +6,7 @@ import type { Asset, Beat, Criterion, FixPlan, MomentumPoint, Platform, Platform
 import { PLATFORM_LABEL, SAFE_ZONE_THRESHOLDS, placementReadiness } from "../../data";
 import type { VersionStep } from "../../live-data";
 import type { ShareState } from "@/lib/signal/shares";
-import { BeatTimeline, PlacementCard, VersionTrail } from "./report-depth";
+import { BeatTimeline, PlacementCard } from "./report-depth";
 import type { PdfOptions } from "./report-pdf";
 import type { AccessFlags } from "@/lib/signal/entitlements";
 import { UpgradeCard } from "../../upgrade-card";
@@ -18,12 +18,14 @@ import type { BrandReportData } from "@/lib/signal/brand-server";
 import type { ReviewData } from "@/lib/signal/review-server";
 import type { CreativeContext } from "@/lib/signal/applicability";
 import type { StoredCorrection } from "@/lib/signal/context-correction";
-import { TestIdeasCard } from "./report-context";
+import { CreativeContextCard, TestIdeasCard } from "./report-context";
 import { CriteriaBreakdown, PlacementScoreHeader } from "./report-breakdown";
 import { ReportOverview } from "./report-overview";
 import { objectiveLabel } from "../../methodology";
 import { PRIMARY_TABS, useReportTab } from "./report-nav";
-import { FindingsList, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, type FindingRow, type TabId } from "./report-tab-content";
+import { FindingsList, MessagingToTest, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, messagingAvailable, type FindingRow, type TabId } from "./report-tab-content";
+import { StrategyTab } from "./report-strategy";
+import { RevisionsTab } from "./report-revisions";
 import { assetTitle, type Recommendation } from "../../presentation";
 import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
 import { Button, AppMain, Card, Mono, appStyles as s, cx } from "@/components/app/ui";
@@ -123,8 +125,10 @@ export function VideoReport({
   // is kept in sync with history.replaceState (no server round trip) so a link
   // still opens on the right tab.
   const params = useSearchParams();
-  const allowedTabs: TabId[] = ["overview", "recommendations", "assessment", "timeline", "methodology", "review", ...(brand ? (["brand"] as TabId[]) : [])];
+  const allowedTabs: TabId[] = ["overview", "recommendations", "strategy", "assessment", "timeline", "revisions", "methodology", "review", ...(brand ? (["brand"] as TabId[]) : [])];
   const [tab, setTab] = useReportTab(params.get("tab"), allowedTabs);
+  // Set when the Overview links to one recommendation, so the Recommendations tab opens it.
+  const [focusRec, setFocusRec] = useState<string | null>(null);
 
   function seekTo(next: number) {
     setT(Math.max(0, Math.min(duration, next)));
@@ -275,28 +279,33 @@ export function VideoReport({
           <Button variant="ghost" size="sm" onClick={() => setZoneOn((v) => !v)} aria-pressed={zoneOn}>
             Safe zone: {zoneOn ? "on" : "off"}
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label="Previous flagged moment"
-            onClick={() => {
-              const prev = [...rows].filter((f) => f.failure && Math.round(f.t) < t).sort((x, y) => y.t - x.t)[0];
-              if (prev) setT(Math.round(prev.t));
-            }}
-          >
-            {full ? "Previous flagged" : "‹ Flagged"}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label="Next flagged moment"
-            onClick={() => {
-              const next = [...rows].filter((f) => f.failure && Math.round(f.t) > t).sort((x, y) => x.t - y.t)[0];
-              if (next) setT(Math.round(next.t));
-            }}
-          >
-            {full ? "Next flagged" : "Flagged ›"}
-          </Button>
+          {/* The previous and next flagged buttons belong to the Timeline; the Overview keeps one control. */}
+          {full && (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label="Previous flagged moment"
+                onClick={() => {
+                  const prev = [...rows].filter((f) => f.failure && Math.round(f.t) < t).sort((x, y) => y.t - x.t)[0];
+                  if (prev) setT(Math.round(prev.t));
+                }}
+              >
+                {full ? "Previous flagged" : "‹ Flagged"}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label="Next flagged moment"
+                onClick={() => {
+                  const next = [...rows].filter((f) => f.failure && Math.round(f.t) > t).sort((x, y) => x.t - y.t)[0];
+                  if (next) setT(Math.round(next.t));
+                }}
+              >
+                {full ? "Next flagged" : "Flagged ›"}
+              </Button>
+            </>
+          )}
           {full && <span style={{ fontSize: 11, color: "var(--ws-ink-45)" }}>Arrow keys step by a second, Shift by five, Page Up and Page Down jump between flagged moments.</span>}
         </div>
         <div style={{ display: full ? "flex" : "none", gap: 12, fontSize: 11, color: "var(--ws-ink-45)", flexWrap: "wrap" }}>
@@ -347,8 +356,7 @@ export function VideoReport({
   return (
     <AppMain>
       <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} canRename={canEdit} />
-      <VersionTrail steps={versionTrail} />
-      <TabBar tabs={[...PRIMARY_TABS.filter((x) => x.id !== "review"), ...(brand ? [{ id: "brand" as TabId, label: "Brand" }] : []), ...PRIMARY_TABS.filter((x) => x.id === "review")].map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Action plan · ${openRecs}` } : x))} active={tab} onChange={setTab} identity={{ title: assetTitle(asset), score: asset.score, primaryLabel: PLATFORM_LABEL[asset.platforms[0]], selected: asset.platforms.length > 1 && !isStalePlatform && selectedPlatform !== asset.platforms[0] ? { label: PLATFORM_LABEL[selectedPlatform], score: activeScore } : null }} scoringActive={tab === "methodology"} onOpenScoring={() => setTab("methodology")} />
+      <TabBar tabs={[...PRIMARY_TABS.filter((x) => x.id !== "review"), ...(brand ? [{ id: "brand" as TabId, label: "Brand" }] : []), ...PRIMARY_TABS.filter((x) => x.id === "review")].map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Recommendations · ${openRecs}` } : x.id === "revisions" && versionTrail.length > 1 ? { ...x, label: `Revisions · ${versionTrail.length}` } : x))} active={tab} onChange={setTab} identity={{ title: assetTitle(asset), score: asset.score, primaryLabel: PLATFORM_LABEL[asset.platforms[0]], selected: asset.platforms.length > 1 && !isStalePlatform && selectedPlatform !== asset.platforms[0] ? { label: PLATFORM_LABEL[selectedPlatform], score: activeScore } : null }} scoringActive={tab === "methodology"} onOpenScoring={() => setTab("methodology")} />
 
       <TabPanel id="overview" active={tab}>
         <ReportOverview
@@ -360,47 +368,38 @@ export function VideoReport({
           stale={isStalePlatform ? `${PLATFORM_LABEL[selectedPlatform]} hasn’t been scored with the current criteria yet, so the primary placement is shown. Upload a revision to refresh it.` : null}
           recs={recs}
           frames={frames}
-          creativeContext={creativeContext}
-          contextCorrection={contextCorrection}
-          assetId={asset.id}
-          canEdit={canReview}
-          objective={asset.objective ? objectiveLabel(asset.objective) : null}
           onOpenTab={setTab}
+          onOpenRecommendation={(id) => {
+            setFocusRec(`${id}#${Date.now()}`);
+            setTab("recommendations");
+          }}
           onViewEvidence={(at) => { seekTo(at); setTab("timeline"); }}
         />
       </TabPanel>
 
       <TabPanel id="recommendations" active={tab}>
         <RecommendationsTab
+          focus={focusRec}
           assetId={asset.id}
           recs={recs}
           initialStatus={recStatus}
           frames={frames ?? []}
           assessment={assessments[0]}
           readiness={exec.readiness}
-          format="video"
-          objective={asset.objective}
-          hookLines={fixPlan?.hookLines ?? []}
-          ctaLines={fixPlan?.ctaLines ?? []}
           canEdit={canEdit}
           onViewEvidence={(at) => { seekTo(at); setTab("timeline"); }}
           upgrade={!access.detailedBriefs || !access.messagingRecommendations ? access.upgradeTo : null}
         />
-        <TestIdeasCard ideas={testIdeas} />
       </TabPanel>
 
-      <TabPanel id="assessment" active={tab}>
-        {platformPicker}
-        <PlacementScoreHeader assessment={active} isPrimary={active.platform === asset.platforms[0]} />
-        <CriteriaBreakdown results={active.strategic} />
-        <TechnicalSection results={active.technical} platform={active.platform} />
-        {assessments.length > 1 && (
-          <details style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}>
-            <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600, listStyle: "none", display: "flex", justifyContent: "space-between", gap: 12 }}>
-              <span>How the placements differ</span>
-              <span style={{ fontWeight: 400, fontSize: 13, color: "var(--ws-ink-45)" }}>{assessments.length} placements</span>
-            </summary>
-            <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 14 }}>
+      <TabPanel id="strategy" active={tab}>
+        <StrategyTab
+          assessment={active}
+          context={<CreativeContextCard context={creativeContext} objective={asset.objective ? objectiveLabel(asset.objective) : null} strategic={active.strategic} assetId={asset.id} canEdit={canReview} correction={contextCorrection} />}
+          structure={access.beatByBeat ? <BeatTimeline beats={beats} momentum={momentum} duration={duration} t={t} onSeek={(at) => { seekTo(at); setTab("timeline"); }} /> : <UpgradeCard upgradeTo={access.upgradeTo} />}
+          placements={
+            assessments.length > 1 ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <PlacementCard placements={placements} />
         {access.crossPlacementComparison ? (
                 <details>
@@ -412,9 +411,26 @@ export function VideoReport({
               ) : asset.platforms.length > 1 ? (
                 <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} />
               ) : null}
-            </div>
-          </details>
-        )}
+</div>
+            ) : null
+          }
+          testing={
+            testIdeas.length > 0 || messagingAvailable(fixPlan?.hookLines ?? [], fixPlan?.ctaLines ?? [], asset.objective) ? (
+              <>
+                <TestIdeasCard ideas={testIdeas} />
+                <MessagingToTest hookLines={fixPlan?.hookLines ?? []} ctaLines={fixPlan?.ctaLines ?? []} format="video" objective={asset.objective} />
+              </>
+            ) : null
+          }
+          onOpenTab={setTab}
+        />
+      </TabPanel>
+
+      <TabPanel id="assessment" active={tab}>
+        {platformPicker}
+        <PlacementScoreHeader assessment={active} isPrimary={active.platform === asset.platforms[0]} />
+        <CriteriaBreakdown results={active.strategic} />
+        <TechnicalSection results={active.technical} platform={active.platform} />
       </TabPanel>
 
       <TabPanel id="timeline" active={tab}>
@@ -431,19 +447,6 @@ export function VideoReport({
               frames={frames}
               ratio={ratio}
             />
-            {access.beatByBeat ? (
-              <details style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}>
-                <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600, listStyle: "none", display: "flex", justifyContent: "space-between", gap: 12 }}>
-                  <span>Beat by beat</span>
-                  <span style={{ fontWeight: 400, fontSize: 13, color: "var(--ws-ink-45)" }}>{beats.length} beats</span>
-                </summary>
-                <div style={{ marginTop: 14 }}>
-                  <BeatTimeline beats={beats} momentum={momentum} duration={duration} t={t} onSeek={seekTo} />
-                </div>
-              </details>
-            ) : (
-              <UpgradeCard upgradeTo={access.upgradeTo} />
-            )}
             {frames && frames.length > 0 && (
               <details style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}>
                 <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600, listStyle: "none", display: "flex", justifyContent: "space-between", gap: 12 }}>
@@ -465,6 +468,10 @@ export function VideoReport({
             )}
           </div>
         </div>
+      </TabPanel>
+
+      <TabPanel id="revisions" active={tab}>
+        <RevisionsTab steps={versionTrail} />
       </TabPanel>
 
       <TabPanel id="methodology" active={tab}>

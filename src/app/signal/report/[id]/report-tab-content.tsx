@@ -45,7 +45,7 @@ const muted = { fontSize: 13, color: "var(--ws-ink-45)", lineHeight: 1.45 } as c
 // Tabs
 // ---------------------------------------------------------------------
 
-export type TabId = "overview" | "recommendations" | "assessment" | "timeline" | "methodology" | "review" | "brand";
+export type TabId = "overview" | "recommendations" | "strategy" | "assessment" | "timeline" | "revisions" | "methodology" | "review" | "brand";
 
 // The report's section tabs. One row, never a vertical scrollbar: the row clips
 // vertically (the active underline is an inset shadow, not a negative margin that
@@ -232,6 +232,8 @@ function RecommendationCard({
   canEdit,
   view = null,
   onViewEvidence,
+  hideHeader = false,
+  showPlacements = true,
 }: {
   rec: Recommendation;
   index: number;
@@ -239,6 +241,10 @@ function RecommendationCard({
   onStatus: (s: RecStatus) => void;
   frameUrl: string | null;
   canEdit: boolean;
+  // The title and meta line are shown by a summary row above, so they aren't repeated inside.
+  hideHeader?: boolean;
+  // Off when every task applies to the same placements, which the brief then says once.
+  showPlacements?: boolean;
   // Opens the timeline at a moment, for evidence behind a timestamp.
   onViewEvidence?: (t: number) => void;
   // When a production role is chosen, the same recommendation shown for that role.
@@ -262,36 +268,38 @@ function RecommendationCard({
   ];
   const hasDepth = !view && (Boolean(rec.benefit) || rec.criteria.length > 0 || rec.evidence.length > 0);
   return (
-    <article style={{ display: "flex", gap: 18, alignItems: "flex-start", flexWrap: "wrap", padding: "22px 0", borderTop: "1px solid var(--ws-hairline)", opacity: done ? 0.6 : 1 }}>
+    <article style={{ display: "flex", gap: 18, alignItems: "flex-start", flexWrap: "wrap", padding: hideHeader ? "4px 0 22px" : "22px 0", borderTop: hideHeader ? "none" : "1px solid var(--ws-hairline)", opacity: done ? 0.6 : 1 }}>
       {frameUrl && (
         // eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL
         <img src={frameUrl} alt="" style={{ width: 112, height: "auto", borderRadius: "var(--ws-radius-sm)", flex: "none" }} />
       )}
       <div style={{ flex: "1 1 360px", minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
         {/* The task: its name, then one plain line of what kind and when. Priority and type are words, not badges. */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-          <span style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.3, textDecoration: status === "resolved" ? "line-through" : "none" }}>
-            <span className={cx(s.mono, s.tabular)} style={{ fontSize: 12, color: "var(--ws-ink-45)", fontWeight: 400, marginRight: 10 }}>
-              {String(index + 1).padStart(2, "0")}
+        {!hideHeader && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+            <span style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.3, textDecoration: status === "resolved" ? "line-through" : "none" }}>
+              <span className={cx(s.mono, s.tabular)} style={{ fontSize: 12, color: "var(--ws-ink-45)", fontWeight: 400, marginRight: 10 }}>
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              {rec.title}
             </span>
-            {rec.title}
-          </span>
-          <span style={{ fontSize: 13, color: "var(--ws-ink-60)", display: "flex", flexWrap: "wrap", gap: "2px 8px", alignItems: "center" }}>
-            <span>{meta.join(" · ")}</span>
-            {rec.timestamps.length > 0 && (
-              <>
-                <span aria-hidden="true">·</span>
-                {onViewEvidence ? (
-                  <button type="button" onClick={() => onViewEvidence(rec.timestamps[0])} aria-label={`View ${timestampLabel(rec.timestamps)} in the timeline`} style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", minHeight: 24, textDecoration: "underline", textUnderlineOffset: 3, color: "var(--ws-ink)", fontWeight: 600 }}>
-                    {timestampLabel(rec.timestamps)}
-                  </button>
-                ) : (
-                  <span>{timestampLabel(rec.timestamps)}</span>
-                )}
-              </>
-            )}
-          </span>
-        </div>
+            <span style={{ fontSize: 13, color: "var(--ws-ink-60)", display: "flex", flexWrap: "wrap", gap: "2px 8px", alignItems: "center" }}>
+              <span>{meta.join(" · ")}</span>
+              {rec.timestamps.length > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  {onViewEvidence ? (
+                    <button type="button" onClick={() => onViewEvidence(rec.timestamps[0])} aria-label={`View ${timestampLabel(rec.timestamps)} in the timeline`} style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", minHeight: 24, textDecoration: "underline", textUnderlineOffset: 3, color: "var(--ws-ink)", fontWeight: 600 }}>
+                      {timestampLabel(rec.timestamps)}
+                    </button>
+                  ) : (
+                    <span>{timestampLabel(rec.timestamps)}</span>
+                  )}
+                </>
+              )}
+            </span>
+          </div>
+        )}
         {view ? (
           <RoleBlock view={view} />
         ) : (
@@ -320,7 +328,7 @@ function RecommendationCard({
                 </p>
               )
             )}
-            {rec.placements.length > 0 && (
+            {showPlacements && rec.placements.length > 0 && (
               <p style={{ margin: 0, fontSize: 13, color: "var(--ws-ink-60)" }}>
                 <b style={{ color: "var(--ws-ink)", fontWeight: 600 }}>Applies to</b> {rec.placements.map((p) => PLATFORM_LABEL[p]).join(", ")}
               </p>
@@ -371,6 +379,46 @@ function RecommendationCard({
   );
 }
 
+// Opening lines and calls to action to try as separate versions. They are options to test, not results; the same two lists the brief used to
+// carry at its foot, now with the rest of the strategy.
+// True when there is anything for MessagingToTest to show.
+export function messagingAvailable(hookLines: string[], ctaLines: string[], objective: Objective | null | undefined): boolean {
+  return hookLines.length > 0 || (showCtaSuggestions(objective) && ctaLines.length > 0);
+}
+
+export function MessagingToTest({ hookLines, ctaLines, format, objective }: { hookLines: string[]; ctaLines: string[]; format: Format; objective: Objective | null | undefined }) {
+  const showCta = showCtaSuggestions(objective) && ctaLines.length > 0;
+  const showHooks = hookLines.length > 0;
+  if (!showHooks && !showCta) return null;
+  return (
+      <Card style={{ padding: 22, gap: 14 }}>
+        <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
+          Messaging to test
+        </Mono>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 24 }}>
+          {showHooks && (
+            <div style={{ flex: "1 1 280px", display: "flex", flexDirection: "column", gap: 8 }}>
+              <span style={muted}>{format === "video" ? "Opening lines" : "Headlines"}</span>
+              {hookLines.map((l) => (
+                <CopyLine key={l} text={l} />
+              ))}
+            </div>
+          )}
+          {showCta && (
+            <div style={{ flex: "1 1 280px", display: "flex", flexDirection: "column", gap: 8 }}>
+              <span style={muted}>Calls to action</span>
+              {ctaLines.map((l) => (
+                <CopyLine key={l} text={l} />
+              ))}
+            </div>
+          )}
+        </div>
+        {!showCta && ctaLines.length > 0 && <span style={{ ...muted, fontSize: 12 }}>Call-to-action suggestions appear when the campaign objective is Traffic, Lead generation, Sales or Retargeting.</span>}
+      </Card>
+
+  );
+}
+
 export function RecommendationsTab({
   assetId,
   recs,
@@ -378,13 +426,10 @@ export function RecommendationsTab({
   frames,
   assessment,
   readiness,
-  format,
-  objective,
-  hookLines,
-  ctaLines,
   canEdit,
   upgrade = null,
   onViewEvidence,
+  focus = null,
 }: {
   assetId: string;
   recs: Recommendation[];
@@ -392,15 +437,13 @@ export function RecommendationsTab({
   frames: { t: number; url: string }[];
   assessment: Assessment;
   readiness: number;
-  format: Format;
-  objective: Objective | null | undefined;
-  hookLines: string[];
-  ctaLines: string[];
   canEdit: boolean;
   // The plan to point at when the detailed brief or the messaging options aren't included.
   upgrade?: string | null;
   // Opens the timeline at a moment.
   onViewEvidence?: (t: number) => void;
+  // A recommendation to open and scroll to, set when the Overview links to one.
+  focus?: string | null;
 }) {
   const toast = useToast();
   const [status, setStatus] = useState<Record<string, RecStatus>>(() => {
@@ -411,6 +454,22 @@ export function RecommendationsTab({
   const statusOf = (id: string): RecStatus => status[id] ?? "outstanding";
   // The same brief, shown for whoever will act on it.
   const [role, setRole] = useState<ProductionRole | "all">("all");
+  // Which rows are open. The first starts open (it is the thing to do first); the rest are a title, a short summary and a priority until asked for.
+  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set(recs[0] ? [recs[0].id] : []));
+  // The row the supporting frame belongs to: the one opened last.
+  const [railId, setRailId] = useState<string | null>(recs[0]?.id ?? null);
+  // A link from the Overview opens that exact recommendation. Handled while rendering, so it needs no effect that sets state.
+  const [seenFocus, setSeenFocus] = useState<string | null>(null);
+  // The link carries a recommendation id and a counter, so following the same one again opens it again.
+  const focusId = focus ? focus.split("#")[0] : null;
+  if (focus && focus !== seenFocus && focusId && recs.some((r) => r.id === focusId)) {
+    setSeenFocus(focus);
+    setOpenIds((p) => new Set(p).add(focusId));
+    setRailId(focusId);
+  }
+  useEffect(() => {
+    if (focusId) document.getElementById(`rec-${focusId}`)?.scrollIntoView({ block: "start" });
+  }, [focus, focusId]);
 
   async function change(id: string, next: RecStatus) {
     const before = status[id];
@@ -430,8 +489,6 @@ export function RecommendationsTab({
   const open = recs.filter((r) => statusOf(r.id) === "outstanding" || statusOf(r.id) === "in_progress");
   const estimate = estimateAfter(assessment, open, readiness);
   const frameUrl = (t: number | null) => (t === null ? null : (frames.find((f) => f.t === t)?.url ?? null));
-  const showCta = showCtaSuggestions(objective) && ctaLines.length > 0;
-  const showHooks = hookLines.length > 0;
 
   if (recs.length === 0) {
     return (
@@ -444,13 +501,67 @@ export function RecommendationsTab({
   const count = (st: RecStatus) => recs.filter((r) => statusOf(r.id) === st).length;
   const finished = count("resolved") + count("dismissed");
   const priorities = (["high", "medium", "low"] as const).map((p) => ({ p, n: open.filter((r) => r.priority === p).length })).filter((x) => x.n > 0);
+  // "Applies to" is said once when every task is for the same placements, instead of under every task.
+  const placementKey = (r: Recommendation) => [...r.placements].sort().join(",");
+  const samePlacements = recs.length > 1 && recs[0].placements.length > 0 && recs.every((r) => placementKey(r) === placementKey(recs[0]));
+  const placementLabels = samePlacements ? recs[0].placements.map((p) => PLATFORM_LABEL[p]) : [];
+  // Grouped by the priority the analysis already gave each one; the order within a group, and each number, are unchanged.
+  const groups = (["high", "medium", "low"] as const)
+    .map((p) => ({ p, items: recs.map((r, i) => ({ r, i })).filter((x) => x.r.priority === p) }))
+    .filter((g) => g.items.length > 0);
+  const allOpenNow = openIds.size === recs.length;
+  const railRec = recs.find((r) => r.id === railId) ?? recs[0];
+  const railFrame = railRec ? frameUrl(railRec.frameT) : null;
+  const row = (rec: Recommendation, i: number) => {
+    const rowMeta = [`${rec.priority[0].toUpperCase()}${rec.priority.slice(1)} priority`, rec.kind === "technical" ? "Technical requirement" : RECOMMENDATION_TYPE_LABEL[rec.type], rec.timestamps.length > 0 ? timestampLabel(rec.timestamps) : null, statusOf(rec.id) !== "outstanding" ? (REC_STATUSES.find((x) => x.id === statusOf(rec.id))?.label ?? null) : null].filter(Boolean);
+    const summary = rec.issue || rec.edit;
+    return (
+      <details
+        key={rec.id}
+        id={`rec-${rec.id}`}
+        className={s.recRow}
+        open={openIds.has(rec.id)}
+        onToggle={(e) => {
+          const nowOpen = (e.currentTarget as HTMLDetailsElement).open;
+          setOpenIds((p) => {
+            if (p.has(rec.id) === nowOpen) return p;
+            const n = new Set(p);
+            if (nowOpen) n.add(rec.id);
+            else n.delete(rec.id);
+            return n;
+          });
+          if (nowOpen) setRailId(rec.id);
+        }}
+        style={{ borderTop: "1px solid var(--ws-hairline)", scrollMarginTop: 72 }}
+      >
+        <summary style={{ cursor: "pointer", padding: "14px 0", display: "list-item", listStylePosition: "inside", minHeight: 32 }}>
+          <span style={{ display: "inline-flex", flexDirection: "column", gap: 3, verticalAlign: "top", minWidth: 0, maxWidth: "calc(100% - 28px)" }}>
+            <span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.35, textDecoration: statusOf(rec.id) === "resolved" ? "line-through" : "none" }}>
+              <span className={cx(s.mono, s.tabular)} style={{ fontSize: 12, color: "var(--ws-ink-45)", fontWeight: 400, marginRight: 10 }}>
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              {rec.title}
+            </span>
+            {/* The short version, shown only while the row is closed: opened, the same words appear in full below. */}
+            {summary && (
+              <span className={s.recSummaryText} style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45, marginLeft: 22 }}>
+                {summary}
+              </span>
+            )}
+            <span style={{ fontSize: 12, color: "var(--ws-ink-60)", marginLeft: 22 }}>{rowMeta.join(" · ")}</span>
+          </span>
+        </summary>
+        <RecommendationCard rec={rec} index={i} status={statusOf(rec.id)} onStatus={(next) => change(rec.id, next)} frameUrl={null} canEdit={canEdit} onViewEvidence={onViewEvidence} view={role === "all" ? null : roleView(rec, role)} hideHeader showPlacements={!samePlacements} />
+      </details>
+    );
+  };
 
   return (
     <>
       {/* One line of where the work stands, and the role selector. The counts are said once, not as a sentence, a set of counters and a bar. */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 24px", alignItems: "flex-end", justifyContent: "space-between" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-0.015em" }}>Revision brief</h2>
+          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-0.015em" }}>Recommendations</h2>
           <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>
             {[
               `${recs.length} editing task${recs.length === 1 ? "" : "s"}`,
@@ -495,36 +606,43 @@ export function RecommendationsTab({
         </details>
       )}
 
-      {recs.map((rec, i) => (
-        <RecommendationCard key={rec.id} rec={rec} index={i} status={statusOf(rec.id)} onStatus={(next) => change(rec.id, next)} frameUrl={frameUrl(rec.frameT)} canEdit={canEdit} onViewEvidence={onViewEvidence} view={role === "all" ? null : roleView(rec, role)} />
-      ))}
-
-      {(showHooks || showCta) && (
-        <Card style={{ padding: 22, gap: 14 }}>
-          <Mono className={s.cardLabel} style={{ fontSize: 11 }}>
-            Messaging to test
-          </Mono>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 24 }}>
-            {showHooks && (
-              <div style={{ flex: "1 1 280px", display: "flex", flexDirection: "column", gap: 8 }}>
-                <span style={muted}>{format === "video" ? "Opening lines" : "Headlines"}</span>
-                {hookLines.map((l) => (
-                  <CopyLine key={l} text={l} />
-                ))}
-              </div>
-            )}
-            {showCta && (
-              <div style={{ flex: "1 1 280px", display: "flex", flexDirection: "column", gap: 8 }}>
-                <span style={muted}>Calls to action</span>
-                {ctaLines.map((l) => (
-                  <CopyLine key={l} text={l} />
-                ))}
-              </div>
-            )}
+      {/* The action list takes most of the width; a sticky rail beside it shows where the open item appears in the creative. */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "20px 40px", alignItems: "flex-start" }}>
+        <div style={{ flex: "1 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
+              {samePlacements && placementLabels.length > 1 ? `Every edit applies to ${placementLabels.join(" and ")}.` : "Open a recommendation for the edit, the reasoning and the evidence."}
+            </span>
+            <button type="button" onClick={() => setOpenIds(allOpenNow ? new Set() : new Set(recs.map((r) => r.id)))} aria-pressed={allOpenNow} style={{ all: "unset", cursor: "pointer", minHeight: 24, display: "inline-flex", alignItems: "center", fontSize: 13, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 3 }}>
+              {allOpenNow ? "Collapse all" : "Expand all"}
+            </button>
           </div>
-          {!showCta && ctaLines.length > 0 && <span style={{ ...muted, fontSize: 12 }}>Call-to-action suggestions appear when the campaign objective is Traffic, Lead generation, Sales or Retargeting.</span>}
-        </Card>
-      )}
+          {groups.map((g) => (
+            <section key={g.p} aria-label={`${g.p} priority`} style={{ display: "flex", flexDirection: "column" }}>
+              <h3 style={{ margin: "16px 0 2px", fontSize: 13, fontWeight: 600, color: "var(--ws-ink-60)" }}>
+                {g.p[0].toUpperCase()}
+                {g.p.slice(1)} priority · {g.items.length}
+              </h3>
+              {g.items.map((x) => row(x.r, x.i))}
+            </section>
+          ))}
+        </div>
+        {railFrame && railRec && (
+          <aside aria-label="Where this appears in the creative" style={{ flex: "0 1 28%", minWidth: 240, maxWidth: 340, position: "sticky", top: 72, display: "flex", flexDirection: "column", gap: 8 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL */}
+            <img src={railFrame} alt={`Sampled frame at ${formatClock(Math.floor(railRec.frameT ?? 0))}`} style={{ width: "100%", height: "auto", borderRadius: "var(--ws-radius)" }} />
+            <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
+              Sampled frame at {formatClock(Math.floor(railRec.frameT ?? 0))} for “{railRec.title}”. Frames are samples, not video playback.
+            </span>
+            {onViewEvidence && railRec.frameT !== null && (
+              <button type="button" onClick={() => onViewEvidence(railRec.frameT as number)} style={{ all: "unset", cursor: "pointer", minHeight: 24, display: "inline-flex", alignItems: "center", fontSize: 13, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 3, width: "fit-content" }}>
+                View at {formatClock(Math.floor(railRec.frameT))} in the timeline
+              </button>
+            )}
+          </aside>
+        )}
+      </div>
+
       {upgrade && (
         <UpgradeCard
           upgradeTo={upgrade}
@@ -679,69 +797,98 @@ export function FindingsList({
       ) : shown.length === 0 ? (
         <span style={muted}>Nothing matches this filter.</span>
       ) : (
-        shown.map((f, idx) => {
-          // Findings at the same moment are one group, and only the group nearest
-          // the current time is marked, so scrubbing never highlights several
-          // unrelated cards as if each were separately selected.
-          const times = [...new Set(shown.filter((x) => x.t !== null).map((x) => x.t as number))];
-          const nearest = activeT === undefined || times.length === 0 ? null : times.reduce((c, x) => (Math.abs(x - activeT) < Math.abs(c - activeT) ? x : c));
-          const active = f.t !== null && nearest !== null && f.t === nearest && Math.abs(f.t - (activeT as number)) <= 1;
-          const clickable = f.t !== null && !!onSeek;
-          const sameMoment = shown.filter((x) => x.t === f.t).length;
-          const startsGroup = f.t !== null && (idx === 0 || shown[idx - 1].t !== f.t);
-          return (
-            <div key={f.id} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              {startsGroup && sameMoment > 1 && (
-                <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
-                  {formatClock(Math.floor(f.t as number))} · {sameMoment} findings
-                </Mono>
-              )}
-            <button
-              key={f.id}
-              type="button"
-              disabled={!clickable && !onHover}
-              onClick={() => f.t !== null && onSeek?.(f.t)}
-              onMouseEnter={() => onHover?.(f.id)}
-              onMouseLeave={() => onHover?.(null)}
-              style={{
-                display: "flex",
-                gap: 12,
-                width: "100%",
-                textAlign: "left",
-                padding: "10px 12px",
-                borderRadius: "var(--ws-radius)",
-                border: `1px solid ${active ? "var(--ws-accent)" : "var(--ws-hairline)"}`,
-                boxShadow: active ? "0 0 0 1px var(--ws-accent)" : "none",
-                background: "var(--ws-surface)",
-                color: "var(--ws-ink)",
-                font: "inherit",
-                cursor: clickable ? "pointer" : "default",
-              }}
-            >
-              {(() => {
-                const near = f.t !== null && frames && frames.length > 0 ? frames.reduce((c, x) => (Math.abs(x.t - (f.t as number)) < Math.abs(c.t - (f.t as number)) ? x : c)) : null;
-                return near ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
-                  <img src={near.url} alt={`Frame at ${formatClock(Math.floor(near.t))}`} loading="lazy" style={{ width: 46, aspectRatio: String(ratio), objectFit: "cover", borderRadius: 6, flex: "none", alignSelf: "flex-start" }} />
-                ) : null;
-              })()}
-              <span style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-                <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <span className={cx(s.mono, s.tabular)} style={{ fontSize: 11, padding: "2px 6px", borderRadius: "var(--ws-radius-sm)", background: "var(--ws-surface-header)", color: "var(--ws-ink)" }}>
-                    {f.t !== null ? formatClock(Math.floor(f.t)) : f.marker}
-                  </span>
-                  <span style={{ fontSize: 13, fontWeight: 700 }}>{displayName(f.criterion)}</span>
-                  {/* A word as well as a colour: the state is never carried by colour alone. */}
-                  <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 7px", borderRadius: 999, border: `1px solid ${f.failure ? "var(--ws-warn)" : "var(--ws-hairline-strong)"}`, color: f.failure ? "var(--ws-warn)" : "var(--ws-ink-60)" }}>{f.failure ? "To improve" : "Strength"}</span>
-                  {categoryOf(f.criterion) && <span style={{ fontSize: 11, color: "var(--ws-ink-45)" }}>{categoryLabel(categoryOf(f.criterion) as Category)}</span>}
-                </span>
-                <span style={{ fontSize: 12, color: "var(--ws-ink-60)", lineHeight: 1.4 }}>{f.body}</span>
-              </span>
-            </button>
-            </div>
-          );
-        })
+        <FindingGroups shown={shown} frames={frames} ratio={ratio} activeT={activeT} onSeek={onSeek} onHover={onHover} categoryOf={categoryOf} />
       )}
+    </div>
+  );
+}
+
+// The findings as one flat list grouped by moment, not a card for each. Only the group nearest the current time is marked,
+// with a single accent bar, so scrubbing never highlights several things at once. The state is a word and a symbol,
+// not a pill; the category is plain muted text.
+function FindingGroups({
+  shown,
+  frames,
+  ratio,
+  activeT,
+  onSeek,
+  onHover,
+  categoryOf,
+}: {
+  shown: FindingRow[];
+  frames?: { t: number; url: string }[];
+  ratio: number;
+  activeT?: number;
+  onSeek?: (t: number) => void;
+  onHover?: (id: string | null) => void;
+  categoryOf: (name: string) => Category | null;
+}) {
+  const groups: { key: string; t: number | null; items: FindingRow[] }[] = [];
+  for (const f of shown) {
+    const last = groups[groups.length - 1];
+    if (last && last.t === f.t) last.items.push(f);
+    else groups.push({ key: f.id, t: f.t, items: [f] });
+  }
+  const times = [...new Set(shown.filter((x) => x.t !== null).map((x) => x.t as number))];
+  const nearest = activeT === undefined || times.length === 0 ? null : times.reduce((c, x) => (Math.abs(x - activeT) < Math.abs(c - activeT) ? x : c));
+  const frameNear = (at: number) => (frames && frames.length > 0 ? frames.reduce((c, x) => (Math.abs(x.t - at) < Math.abs(c.t - at) ? x : c)) : null);
+  return (
+    <div style={{ border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", background: "var(--ws-surface)", overflow: "hidden" }}>
+      {groups.map((g, gi) => {
+        const active = g.t !== null && nearest !== null && g.t === nearest && Math.abs(g.t - (activeT as number)) <= 1;
+        return (
+          <div key={g.key} style={{ borderTop: gi === 0 ? "none" : "1px solid var(--ws-hairline)", boxShadow: active ? "inset 3px 0 0 var(--ws-accent)" : "none", background: active ? "var(--ws-surface-header)" : "transparent" }}>
+            {g.items.length > 1 && g.t !== null && (
+              <div style={{ padding: "10px 16px 0", fontSize: 12, color: "var(--ws-ink-60)" }}>
+                <span className={cx(s.mono, s.tabular)} style={{ color: "var(--ws-ink)" }}>
+                  {formatClock(Math.floor(g.t))}
+                </span>{" "}
+                · {g.items.length} findings
+              </div>
+            )}
+            {g.items.map((f, i) => {
+              const clickable = f.t !== null && !!onSeek;
+              const near = f.t !== null ? frameNear(f.t) : null;
+              const cat = categoryOf(f.criterion);
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  disabled={!clickable && !onHover}
+                  onClick={() => f.t !== null && onSeek?.(f.t)}
+                  onMouseEnter={() => onHover?.(f.id)}
+                  onMouseLeave={() => onHover?.(null)}
+                  style={{ display: "flex", gap: 12, width: "100%", textAlign: "left", padding: "10px 16px", border: 0, borderTop: i === 0 ? "none" : "1px solid var(--ws-hairline)", background: "transparent", color: "var(--ws-ink)", font: "inherit", cursor: clickable ? "pointer" : "default" }}
+                >
+                  {near && (
+                    // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
+                    <img src={near.url} alt={`Frame at ${formatClock(Math.floor(near.t))}`} loading="lazy" style={{ width: 46, aspectRatio: String(ratio), objectFit: "cover", borderRadius: 6, flex: "none", alignSelf: "flex-start" }} />
+                  )}
+                  <span style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+                    <span style={{ display: "flex", alignItems: "baseline", gap: "2px 10px", flexWrap: "wrap" }}>
+                      {g.items.length === 1 && (
+                        <span className={cx(s.mono, s.tabular)} style={{ fontSize: 12, color: "var(--ws-ink-60)" }}>
+                          {f.t !== null ? formatClock(Math.floor(f.t)) : f.marker}
+                        </span>
+                      )}
+                      <span style={{ fontSize: 14, fontWeight: 600 }}>{displayName(f.criterion)}</span>
+                      {/* A word and a symbol, so the state is never carried by colour alone. */}
+                      <span style={{ fontSize: 12, color: "var(--ws-ink-60)", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        <span aria-hidden="true" style={{ color: f.failure ? "var(--ws-warn)" : "var(--ws-ink-45)" }}>
+                          {f.failure ? "▲" : "✓"}
+                        </span>
+                        {f.failure ? "To improve" : "Strength"}
+                        {cat ? ` · ${categoryLabel(cat)}` : ""}
+                      </span>
+                    </span>
+                    <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>{f.body}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        );
+      })}
     </div>
   );
 }
