@@ -19,13 +19,13 @@ These need an owner decision or change the scope of later phases.
 
 | Check | Result |
 |---|---|
-| `npx tsc --noEmit` | Clean (run on the working tree before the branch was cut, including the uncommitted report QA changes). |
+| `npx tsc --noEmit` | Clean (run on the tree that became `b8158c5`). |
 | `npx eslint src` | Clean (same tree). |
 | `npx next build` | Exit 0, same tree. |
 | Automated tests | None exist. |
 | Baseline screenshots | **Not captured as files.** The browser pane returns screenshots to me but does not save them to disk, and localhost has no signed-in session. The live site (signal.creos-labs.com) was inspected in the pane with measured DOM values for the report screens (section 6). File-based before/after screenshots need a way to save captures, or the owner capturing them. |
 
-The baseline tree already contains the uncommitted report work from the previous QA pass (shared type roles, stable tab slots, Overview/Recommendations/Strategy refinements). That is committed as the first commit on this branch so the migration starts from a known state.
+The baseline already includes the report work from the previous QA pass (shared type roles, stable tab slots, Overview/Recommendations/Strategy refinements), committed by the owner as `b8158c5` before this branch was cut.
 
 ## 3. Production screen inventory
 

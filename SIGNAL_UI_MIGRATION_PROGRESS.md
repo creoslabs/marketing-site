@@ -50,6 +50,6 @@ Branch: `signal-ui-migration`. Audit: `SIGNAL_UI_MIGRATION_AUDIT.md`. Standing r
 - **Outstanding:** baseline screenshots as files (limitation); the four decisions above; the prototype was read for structure and tokens, not yet screen by screen. Each screen's prototype detail is read when its phase starts.
 - **Acceptance:** met for discovery and classification. The "baseline screenshots" deliverable is not met and is documented as a limitation.
 
-## Already on this branch before Phase 2 (from the report QA pass, uncommitted at branch creation)
+## Already in the branch history before Phase 2 (report QA pass, committed by the owner as `b8158c5`)
 
 Shared type roles (`report-type.ts`), fixed tab slots, scroll-to-top on view change, 24px report rhythm, Overview action rows and secondary inspect button, Recommendations 38/62 split and mobile list-to-detail, Strategy restructure (structure first, selectable beats, momentum toggle, compact context and brand rows). Verified by `tsc`, `eslint` and `next build` only. **Not visually verified.**
