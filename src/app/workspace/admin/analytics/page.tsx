@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requirePlatformAdmin } from "@/lib/platform-admin";
 import { opaqueId } from "@/lib/analytics";
-import { posthogQueryConfig } from "@/lib/posthog-query";
+import { posthogQueryConfig, posthogQueryStatus } from "@/lib/posthog-query";
 import { loadDashboard, parseRange } from "@/lib/analytics-dashboard";
 import { AppMain, PageHeader } from "@/components/app/ui";
 import { DashboardView, SetupNotice } from "./dashboard-view";
@@ -25,7 +25,7 @@ export default async function AnalyticsPage(props: { searchParams: Promise<Recor
 
   let body;
   if (!connected) {
-    body = <SetupNotice />;
+    body = <SetupNotice status={posthogQueryStatus()} />;
   } else {
     const data = await loadDashboard(days);
     // PostHog holds anonymised ids; match them to organisation names here, on the server, for the operator only.

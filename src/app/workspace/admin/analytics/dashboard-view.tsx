@@ -42,11 +42,16 @@ export function RangeLinks({ days, base }: { days: Range; base: string }) {
   );
 }
 
-export function SetupNotice() {
+export function SetupNotice({ status }: { status?: { key: "set" | "missing"; projectId: "ok" | "missing" | "not a number" } }) {
   return (
     <Card style={{ padding: 24, gap: 12 }} as="section">
       <CardHead label="Connect PostHog for reading" />
       <p style={{ ...sub, margin: 0 }}>This dashboard reads from PostHog. Sending events only needs the public project token, which is already set. Reading needs two more settings in Vercel, then a redeploy:</p>
+      {status && (
+        <p role="status" style={{ ...sub, margin: 0 }}>
+          <strong>What this server sees right now:</strong> API key {status.key === "set" ? "is set" : "is missing"}; project id {status.projectId === "ok" ? "looks right" : status.projectId === "missing" ? "is missing" : "is set but isn’t a plain number (use just the digits)"}. If both look right, the setting is probably on Preview only, or this deployment was built before it was added.
+        </p>
+      )}
       <ol style={{ ...sub, margin: 0, paddingLeft: 22, display: "flex", flexDirection: "column", gap: 6, listStyle: "decimal" }}>
         <li>
           <Mono>POSTHOG_PERSONAL_API_KEY</Mono>: a personal API key created in PostHog (account settings, Personal API keys) with the <strong>query:read</strong> scope only, limited to this project. Store it as a <strong>Secret</strong>, never with a <Mono>NEXT_PUBLIC_</Mono> name.

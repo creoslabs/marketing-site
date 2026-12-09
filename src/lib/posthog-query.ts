@@ -16,6 +16,13 @@ export function posthogQueryConfig(): PostHogQueryConfig | null {
   return { appHost: host.replace(/\/+$/, ""), projectId, key };
 }
 
+// Which setting is the problem, for the setup notice. Reports only whether each is present and well formed, never a value.
+export function posthogQueryStatus(): { key: "set" | "missing"; projectId: "ok" | "missing" | "not a number" } {
+  const key = process.env.POSTHOG_PERSONAL_API_KEY?.trim();
+  const projectId = process.env.POSTHOG_PROJECT_ID?.trim();
+  return { key: key ? "set" : "missing", projectId: !projectId ? "missing" : /^\d+$/.test(projectId) ? "ok" : "not a number" };
+}
+
 export class PostHogQueryError extends Error {}
 
 export type HogRows = { columns: string[]; rows: unknown[][] };
