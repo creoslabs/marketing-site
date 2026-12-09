@@ -5,7 +5,7 @@ import { UpgradeCard } from "../../upgrade-card";
 import { PRODUCTION_ROLES, ROLE_LABEL, roleView, type ProductionRole, type RoleView } from "@/lib/signal/role-views";
 import { useToast } from "@/components/ws-toast";
 import { Button, Card, Chip, Mono, StatusBadge, appStyles as s, cx } from "@/components/app/ui";
-import { Segmented } from "@/components/app/controls";
+import { Disclosure, Segmented } from "@/components/app/controls";
 import { PLATFORM_LABEL, type Beat, type Format, type Platform } from "../../data";
 import { formatClock } from "../../format";
 import {
@@ -87,8 +87,12 @@ export function TabBar({ tabs, active, onChange }: { tabs: { id: TabId; label: s
                 aria-selected={on}
                 aria-controls={`panel-${t.id}`}
                 tabIndex={on ? 0 : -1}
-                onClick={() => onChange(t.id)}
-                style={{ display: "inline-grid", alignItems: "center", justifyItems: "center", padding: "0 20px", height: 48, border: "none", background: "none", font: "inherit", fontSize: 15, fontWeight: on ? 700 : 500, color: on ? "var(--ws-ink)" : "var(--ws-ink-60)", boxShadow: `inset 0 -2px 0 ${on ? "var(--ws-accent)" : "transparent"}`, cursor: "pointer", whiteSpace: "nowrap" }}
+                onClick={(e) => {
+                  onChange(t.id);
+                  // On a narrow screen the row can scroll: the chosen tab is always brought fully into view.
+                  e.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest" });
+                }}
+                style={{ display: "inline-grid", flex: "none", alignItems: "center", justifyItems: "center", padding: "0 clamp(10px, 3.2vw, 20px)", height: 48, border: "none", background: "none", font: "inherit", fontSize: "clamp(13px, 3.6vw, 15px)", fontWeight: on ? 700 : 500, color: on ? "var(--ws-ink)" : "var(--ws-ink-60)", boxShadow: `inset 0 -2px 0 ${on ? "var(--ws-accent)" : "transparent"}`, cursor: "pointer", whiteSpace: "nowrap" }}
               >
                 {/* The bold label is laid over the label in the same cell, unseen, so the slot is as wide as the bold text and never changes width. */}
                 <span style={{ gridArea: "1 / 1" }}>{t.label}</span>
@@ -191,10 +195,13 @@ function RoleBlock({ view }: { view: RoleView }) {
           <b style={{ color: "var(--ws-ink)" }}>{c.label}.</b> {c.text}
         </p>
       ))}
-      {view.elsewhere > 0 && <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>{view.elsewhere} other action{view.elsewhere === 1 ? "" : "s"} in this task {view.elsewhere === 1 ? "is" : "are"} for other roles. Choose “Everyone” to see the whole task.</span>}
+      {view.elsewhere > 0 && <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>{view.elsewhere} other action{view.elsewhere === 1 ? "" : "s"} in this task {view.elsewhere === 1 ? "is" : "are"} for other roles. Choose “Full brief” to see the whole task.</span>}
     </div>
   );
 }
+
+// True when two pieces of text say the same thing, ignoring case and a trailing full stop.
+const same = (a: string, b: string) => a.replace(/[.\s]+$/, "").toLowerCase() === b.replace(/[.\s]+$/, "").toLowerCase();
 
 // One recommendation in full: what it is, what to change, why, and the evidence. The text is always the same width: the thumbnail sits in the header,
 // so a recommendation with a frame and one without read the same way.
@@ -278,7 +285,7 @@ function RecommendationCard({
               </ol>
             </div>
           ) : (
-            rec.edit && rec.edit.replace(/[.\s]+$/, "").toLowerCase() !== rec.title.replace(/[.\s]+$/, "").toLowerCase() && (
+            rec.edit && same(rec.edit, rec.title) === false && same(rec.edit, rec.issue ?? "") === false && (
               <p style={TYPE.body}>
                 <b>What to change.</b> {rec.edit}
               </p>
@@ -290,8 +297,7 @@ function RecommendationCard({
             </p>
           )}
           {hasDepth && (
-            <details>
-              <summary style={{ ...TYPE.meta, cursor: "pointer", width: "fit-content", minHeight: 28, display: "flex", alignItems: "center" }}>Why this matters, and the evidence</summary>
+            <Disclosure inline summary="Why this matters, and the evidence" summaryStyle={TYPE.meta}>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8, lineHeight: 1.5, color: "var(--ws-ink-60)", fontSize: 14 }}>
                 {rec.benefit && (
                   <p style={{ margin: 0 }}>
@@ -309,7 +315,7 @@ function RecommendationCard({
                   </p>
                 )}
               </div>
-            </details>
+            </Disclosure>
           )}
         </div>
       )}
@@ -394,7 +400,8 @@ function useMediaQuery(query: string): boolean {
 export function RecommendationsTab({
   assetId,
   recs,
-  initialStatus,
+  status: statusIn,
+  onStatusChange,
   frames,
   assessment,
   readiness,
@@ -405,7 +412,9 @@ export function RecommendationsTab({
 }: {
   assetId: string;
   recs: Recommendation[];
-  initialStatus: Record<string, string>;
+  // Where each recommendation stands, owned by the report so the Overview and this view agree and a change survives switching tabs.
+  status: Record<string, string>;
+  onStatusChange: (id: string, status: string | null) => void;
   frames: { t: number; url: string }[];
   assessment: Assessment;
   readiness: number;
@@ -418,11 +427,8 @@ export function RecommendationsTab({
   focus?: string | null;
 }) {
   const toast = useToast();
-  const [status, setStatus] = useState<Record<string, RecStatus>>(() => {
-    const out: Record<string, RecStatus> = {};
-    for (const [k, v] of Object.entries(initialStatus)) if (REC_STATUSES.some((x) => x.id === v)) out[k] = v as RecStatus;
-    return out;
-  });
+  const status: Record<string, RecStatus> = {};
+  for (const [k, v] of Object.entries(statusIn)) if (REC_STATUSES.some((x) => x.id === v)) status[k] = v as RecStatus;
   const statusOf = (id: string): RecStatus => status[id] ?? "outstanding";
   // The same brief, shown for whoever will act on it.
   const [role, setRole] = useState<ProductionRole | "all">("all");
@@ -444,14 +450,14 @@ export function RecommendationsTab({
 
   async function change(id: string, next: RecStatus) {
     const before = status[id];
-    setStatus((p) => ({ ...p, [id]: next }));
+    onStatusChange(id, next);
     const res = await fetch(`/api/signal/assets/${assetId}/recommendations`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, status: next }),
     });
     if (!res.ok) {
-      setStatus((p) => ({ ...p, [id]: before ?? "outstanding" }));
+      onStatusChange(id, before ?? null);
       const body = await res.json().catch(() => null);
       toast(body?.error ?? "Couldn't save that.", "error");
     }
@@ -503,11 +509,11 @@ export function RecommendationsTab({
         </span>
       </div>
 
-      {/* The worklist's own controls, in one quiet row: who the brief is for, what it would do to readiness, what "applies to". */}
+      {/* The worklist's own controls: who the brief is for and which placements it covers, on one row. The modelled-effect note sits on its own line so opening it never reflows the row. */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 24px", alignItems: "center", fontSize: 13, color: "var(--ws-ink-60)" }}>
         <label style={{ display: "flex", alignItems: "center", gap: 8 }} title="The same recommendations, with a different emphasis for each role">
           View for
-          <select className={s.input} value={role} onChange={(e) => setRole(e.target.value as ProductionRole | "all")} aria-label="View the brief for a role" style={{ width: "auto", minHeight: 34 }}>
+          <select className={s.input} value={role} onChange={(e) => setRole(e.target.value as ProductionRole | "all")} aria-label="View the brief for a role" style={{ width: "auto" }}>
             <option value="all">Full brief</option>
             <option value="editor">Creative production</option>
             <option value="strategist">Creative strategy</option>
@@ -521,22 +527,21 @@ export function RecommendationsTab({
           </select>
         </label>
         {samePlacements && placementLabels.length > 1 && <span>Every edit applies to {placementLabels.join(" and ")}.</span>}
-        {estimate && (
-          <details>
-            <summary style={{ cursor: "pointer", minHeight: 24, display: "flex", alignItems: "center" }}>Modelled effect on readiness</summary>
-            <p style={{ margin: "8px 0 0", lineHeight: 1.5, maxWidth: 560 }}>
-              If every open <i>scored</i> task were done and the creative analysed again, readiness would be around <b style={{ color: "var(--ws-ink)" }}>{estimate.estimate}</b> rather than {readiness}. A modelled estimate from the same scoring, counting each criterion once.
-              It is not a revised score, it leaves out creative refinements, and it says nothing about advertising performance.
-            </p>
-          </details>
-        )}
         {finished > 0 && <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>“Resolved” means someone marked it done. It isn&rsquo;t checked until a revised creative is uploaded and analysed.</span>}
       </div>
+      {estimate && (
+        <Disclosure inline style={{ fontSize: 13, color: "var(--ws-ink-60)" }} summary="Modelled effect on readiness">
+          <p style={{ margin: "8px 0 0", lineHeight: 1.5, maxWidth: 560 }}>
+            If every open <i>scored</i> task were done and the creative analysed again, readiness would be around <b style={{ color: "var(--ws-ink)" }}>{estimate.estimate}</b> rather than {readiness}. A modelled estimate from the same scoring, counting each criterion once.
+            It is not a revised score, it leaves out creative refinements, and it says nothing about advertising performance.
+          </p>
+        </Disclosure>
+      )}
       </div>
 
       {/* The worklist on one side, the selected item on the other. */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "20px 0", alignItems: "flex-start" }}>
-        <div style={{ flex: "0 1 38%", minWidth: 320, paddingRight: wide ? 32 : 0, display: wide || !selected ? "flex" : "none", flexDirection: "column" }}>
+        <div style={{ flex: wide ? "0 1 38%" : "1 1 100%", minWidth: wide ? 320 : 0, paddingRight: wide ? 32 : 0, display: wide || !selected ? "flex" : "none", flexDirection: "column" }}>
           {groups.map((g) => (
             <section key={g.p} aria-label={`${g.p} priority`} style={{ display: "flex", flexDirection: "column" }}>
               <h3 style={{ ...TYPE.group, margin: "16px 0 4px" }}>
@@ -675,6 +680,8 @@ export type FindingRow = {
   criterion: string;
   body: string;
   failure: boolean;
+  // The finding does not agree with the authoritative result for its check (set aside, unverified, or not Strong): shown as an observation.
+  note?: boolean;
 };
 
 type Filter = "all" | "strengths" | "opportunities" | "technical";
@@ -704,7 +711,7 @@ export function FindingsList({
   const categoryOf = (name: string) => catalogEntry(name)?.category ?? null;
   const techFails = assessment.technical.filter((t) => t.status === "fail");
   const shown = findings.filter((f) => {
-    if (filter === "strengths" && f.failure) return false;
+    if (filter === "strengths" && (f.failure || f.note)) return false;
     if (filter === "opportunities" && !f.failure) return false;
     if (filter === "technical") return false;
     if (category !== "all" && categoryOf(f.criterion) !== category) return false;
@@ -830,9 +837,9 @@ function FindingGroups({
                       {/* A word and a symbol, so the state is never carried by colour alone. */}
                       <span style={{ fontSize: 12, color: "var(--ws-ink-60)", display: "inline-flex", alignItems: "center", gap: 4 }}>
                         <span aria-hidden="true" style={{ color: f.failure ? "var(--ws-warn)" : "var(--ws-ink-45)" }}>
-                          {f.failure ? "▲" : "✓"}
+                          {f.failure ? "▲" : f.note ? "•" : "✓"}
                         </span>
-                        {f.failure ? "To improve" : "Strength"}
+                        {f.failure ? "To improve" : f.note ? "Observation" : "Strength"}
                         {cat ? ` · ${categoryLabel(cat)}` : ""}
                       </span>
                     </span>

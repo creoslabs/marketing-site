@@ -31,9 +31,10 @@ import { FindingsList, MessagingToTest, MethodologyTab, PlacementMatrix, Recomme
 import { StrategyTab } from "./report-strategy";
 import { RevisionsTab } from "./report-revisions";
 import type { Recommendation } from "../../presentation";
-import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
+import { type Assessment, type ExecSummary } from "../../methodology";
+import { findingOutcome } from "./finding-outcome";
 import { Button, AppMain, Card, Mono, appStyles as s, cx } from "@/components/app/ui";
-import { Segmented } from "@/components/app/controls";
+import { Disclosure, Segmented } from "@/components/app/controls";
 
 type Tick = "fail" | "good" | "neutral";
 
@@ -154,7 +155,7 @@ export function VideoReport({
   // criteria-set update; treat it as unusable rather than broken.
   const [selectedPlatform, setSelectedPlatform] = useState<Platform>(asset.platforms[0]);
   // The safe-zone guide can be switched off to see the whole frame.
-  const [zoneOn, setZoneOn] = useState(true);
+  const [zoneOn, setZoneOn] = useState(false);
   const rawAltPlatform = platformScores.find((p) => p.platform === selectedPlatform);
   const altPlatform = rawAltPlatform && rawAltPlatform.criteria.length > 0 ? rawAltPlatform : null;
   const isStalePlatform = selectedPlatform !== asset.platforms[0] && !altPlatform;
@@ -180,12 +181,21 @@ export function VideoReport({
     t: f.t,
     criterion: f.criterion,
     body: f.body,
-    failure: reconcileFailure(f.criterion, f.failure, active),
+    ...findingOutcome(f.criterion, f.failure, active),
   }));
 
   // Server-built, validated and plan-limited: the one brief every surface reads.
   const recs = recommendations;
-  const openRecs = recs.filter((r) => (recStatus[r.id] ?? "outstanding") === "outstanding" || recStatus[r.id] === "in_progress").length;
+  // Where each recommendation stands. Held here so the Overview, the Recommendations view and the human-review count read the same values.
+  const [liveStatus, setLiveStatus] = useState<Record<string, string>>(recStatus);
+  const changeStatus = (id: string, next: string | null) =>
+    setLiveStatus((p) => {
+      const n = { ...p };
+      if (next === null) delete n[id];
+      else n[id] = next;
+      return n;
+    });
+  const openRecs = recs.filter((r) => (liveStatus[r.id] ?? "outstanding") === "outstanding" || liveStatus[r.id] === "in_progress").length;
 
 
   const playerWidth = (() => {
@@ -313,7 +323,11 @@ export function VideoReport({
               </Button>
             </>
           )}
-          {full && <span style={{ fontSize: 11, color: "var(--ws-ink-45)" }}>Arrow keys step by a second, Shift by five, Page Up and Page Down jump between flagged moments.</span>}
+          {full && (
+            <Disclosure inline style={{ fontSize: 13, color: "var(--ws-ink-60)" }} summary="Keyboard shortcuts">
+              <span style={{ display: "block", marginTop: 4, lineHeight: 1.5 }}>Arrow keys step by a second, Shift by five, Page Up and Page Down jump between flagged moments.</span>
+            </Disclosure>
+          )}
         </div>
         <div style={{ display: full ? "flex" : "none", gap: 12, fontSize: 11, color: "var(--ws-ink-45)", flexWrap: "wrap" }}>
           <span><span style={{ color: "var(--ws-grey)" }}>■</span> Strength</span>
@@ -322,18 +336,11 @@ export function VideoReport({
         </div>
       </div>
       )}
-      <span style={{ fontSize: 12, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
+      <span style={{ fontSize: 12, color: full ? "var(--ws-ink-60)" : "var(--ws-ink-45)", lineHeight: 1.45, textAlign: full ? undefined : "center" }}>
         {full
           ? `Sampled-frame preview · ${frames?.length ?? 0} analysed frames. Motion between frames is not available, and the original video isn’t kept.`
           : `Sampled frame · ${frames?.length ?? 0} analysed. This is not video playback.`}
       </span>
-      {!full && (
-        <div>
-          <Button variant="ghost" size="sm" onClick={() => setTab("timeline")}>
-            Inspect frames and safe zone
-          </Button>
-        </div>
-      )}
       {full && (
         <Card style={{ padding: "12px 14px", gap: 4, borderRadius: "var(--ws-radius)" }}>
           <Mono style={{ fontSize: 10, color: "var(--ws-accent)" }}>At {formatTime(t)}</Mono>
@@ -376,17 +383,19 @@ export function VideoReport({
       <TabPanel id="overview" active={tab}>
         <ReportOverview
           viewer={renderPlayer("overview")}
-          viewerWidth={playerWidth}
           assessments={assessments}
           selectedPlatform={selectedPlatform}
           onSelectPlatform={setSelectedPlatform}
           stale={isStalePlatform ? `${PLATFORM_LABEL[selectedPlatform]} hasn’t been scored with the current criteria yet, so the primary placement is shown. Upload a revision to refresh it.` : null}
           recs={recs}
+            recStatus={liveStatus}
           onOpenTab={setTab}
           onOpenRecommendation={(id) => {
             setFocusRec(`${id}#${Date.now()}`);
             setTab("recommendations");
           }}
+          onViewEvidence={(at) => { seekTo(at); setTab("timeline"); }}
+          revisions={{ steps: versionTrail, onOpen: () => setPanel("revisions") }}
         />
       </TabPanel>
 
@@ -395,7 +404,8 @@ export function VideoReport({
           focus={focusRec}
           assetId={asset.id}
           recs={recs}
-          initialStatus={recStatus}
+          status={liveStatus}
+          onStatusChange={changeStatus}
           frames={frames ?? []}
           assessment={assessments[0]}
           readiness={exec.readiness}
@@ -414,7 +424,11 @@ export function VideoReport({
 
       {isAnalysis(tab) && (
         <div role="tabpanel" id="panel-analysis" aria-labelledby="tab-analysis" style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-          <Segmented label="Analysis view" value={tab} onChange={setTab} options={MODES.map((m) => ({ value: m.section, label: m.label }))} />
+          {/* One toolbar: which view of the analysis, and (for the checks) which placement they are for. */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "12px 24px", alignItems: "center" }}>
+            <Segmented label="Analysis view" value={tab} onChange={setTab} options={MODES.map((m) => ({ value: m.section, label: m.label }))} />
+            {tab === "assessment" && platformPicker}
+          </div>
           {tab === "strategy" && (
             <>
         <StrategyTab
@@ -426,12 +440,11 @@ export function VideoReport({
               <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <PlacementCard placements={placements} />
         {access.crossPlacementComparison ? (
-                <details>
-                  <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600 }}>Compare every placement side by side</summary>
+                <Disclosure inline summary="Compare every placement side by side" summaryStyle={{ fontSize: 15, fontWeight: 600 }}>
                   <div style={{ marginTop: 12 }}>
                     <PlacementMatrix assessments={assessments} />
                   </div>
-                </details>
+                </Disclosure>
               ) : asset.platforms.length > 1 ? (
                 <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} />
               ) : null}
@@ -452,14 +465,12 @@ export function VideoReport({
           )}
           {tab === "assessment" && (
             <>
-        {platformPicker}
-        <CategoryStrip assessment={active} />
         <PlacementScoreHeader assessment={active} isPrimary={active.platform === asset.platforms[0]} />
         <CriteriaBreakdown results={active.strategic} />
         <TechnicalSection results={active.technical} platform={active.platform} />
-        <details style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}>
-          <summary style={{ cursor: "pointer", fontSize: 16, fontWeight: 700, minHeight: 32, display: "flex", alignItems: "center" }}>How scoring works</summary>
-          <div style={{ marginTop: 14 }}>
+        <Disclosure style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }} summaryStyle={{ fontSize: 16, fontWeight: 700 }} summary="How scoring works">
+          <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 24 }}>
+            <CategoryStrip assessment={active} />
             <MethodologyTab
           assessments={assessments}
           objective={asset.objective ?? "general"}
@@ -471,7 +482,7 @@ export function VideoReport({
         />
 
           </div>
-        </details>
+        </Disclosure>
             </>
           )}
           {tab === "timeline" && (
@@ -490,11 +501,16 @@ export function VideoReport({
               ratio={ratio}
             />
             {frames && frames.length > 0 && (
-              <details style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}>
-                <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600, listStyle: "none", display: "flex", justifyContent: "space-between", gap: 12 }}>
-                  <span>Frames analysed</span>
-                  <span style={{ fontWeight: 400, fontSize: 13, color: "var(--ws-ink-45)" }}>{frames.length} sampled frames</span>
-                </summary>
+              <Disclosure
+                style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}
+                summaryStyle={{ fontSize: 15, fontWeight: 600 }}
+                summary={
+                  <>
+                    <span>Frames analysed</span>
+                    <span style={{ fontWeight: 400, fontSize: 13, color: "var(--ws-ink-45)" }}>{frames.length} sampled frames</span>
+                  </>
+                }
+              >
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))", gap: 10, marginTop: 14 }}>
                   {frames.map((f) => (
                     <button key={f.t} type="button" onClick={() => showEvidence(f.t)} style={{ all: "unset", cursor: "pointer", display: "flex", flexDirection: "column", gap: 4 }}>
@@ -506,7 +522,7 @@ export function VideoReport({
                     </button>
                   ))}
                 </div>
-              </details>
+              </Disclosure>
             )}
           </div>
         </div>

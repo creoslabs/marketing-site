@@ -1,0 +1,242 @@
+# Signal: what the Figma build removed or replaced
+
+The Signal Design File (Figma, fileKey `mFtNWiPtaZmsyctFe9MYSo`) is the reference. Where the file has an element, the build copies it. Where the product had something the file does not show, it is removed and listed here so it can be put back.
+
+**How to restore anything:** the Overview as built is in commit `1abff13`, and everything not yet rebuilt is unchanged in it. The old code for any screen is `git show 1abff13:<path>` (for the Overview itself, use `f4451d3`). Everything below says which file it came from.
+
+**Rule used while building:** the file's layout, colours, type, spacing and wording are copied exactly. Where the file shows something the product has no data for (for example "Top 18% of beauty ads"), it is not invented; it is listed under "In the file, not built" so it can be decided.
+
+## Overview (`/signal/dashboard`, fixture `/qa/overview`)
+
+### Removed (decided)
+
+| ID | What was removed | Where it was | What it did |
+|---|---|---|---|
+| OV-1 | "Assessed" date-range dropdown (Any time, 90 days, 30 days) | `dashboard-view.tsx`, `page.tsx` | Filtered every figure on the page by assessment date. Also read `?range=` from the address. |
+| OV-2 | "Campaign" dropdown and Apply button | `dashboard-view.tsx`, `page.tsx` | Filtered by campaign. Also read `?campaign=` from the address. |
+| OV-3 | "Clear filters" link | `dashboard-view.tsx` | Reset the two filters. |
+| OV-4 | "N analyses are running now" notice, and its `getPendingCount` call | `dashboard-view.tsx`, `page.tsx` | Said how many analyses were in progress. |
+| OV-5 | Subtitle "Client A · 8 creatives assessed. Readiness rates creative against best practice; it is not a prediction of results." | `dashboard-view.tsx` | Gave the workspace, the count and the disclaimer. Now "Here's how your creative is performing." |
+| OV-6 | Wording that only existed for the filters: "in this view", ", counted across the whole workspace", "Recurring weaknesses are counted across the whole workspace, not only this view." | `dashboard-view.tsx` | Explained filtered figures. |
+| OV-7 | Workspace name above the heading (the old `eyebrow`) | `dashboard-view.tsx` | Showed which client workspace you were in. Now the file's date line. |
+| OV-8 | Old "Recently assessed" card | `dashboard-view.tsx` | Five recent creatives as a small list. Replaced by the file's "Recent analyses" table. |
+
+### Replaced with real data (the file's version had no data behind it)
+
+| ID | In the file | Built as |
+|---|---|---|
+| OV-R1 | "Top opportunity" card: "+12 pts", "Move your key message into the first 2 seconds", "TikTok best practice", "Save" | "Most common weakness": count chip, the weakness, "Assessed on N creatives", "View these". |
+| OV-R2 | "Agency benchmark": "+8.4%", "Across 38 creatives this month" | "Readiness trend" or "Readiness by month", using the real 30-day change and monthly averages. |
+| OV-R3 | "Strong performer", "Top 18% of beauty ads" | The product's readiness band ("Ready for review" and so on). |
+| OV-R4 | Three sub-scores: Best practice, Technical, Creative | Two: Strategic and Technical. |
+| OV-R5 | Status chips Strong / Improve / Excellent | Ready / Minor fixes / Revise / Major revision. |
+| OV-R6 | Column names Platform, Score, Status, Analyzed | Placement, Readiness, Band, Assessed. |
+| OV-R7 | "Analyzed 24 minutes ago", "Today, 10:42 AM", "Yesterday" | The assessed date ("Dec 6"). |
+
+### In the file, not built (no data, or not in the product)
+
+Light/dark toggle, "⌘N" on New analysis, the hero "•••" menu, "Export report", the bell's unread dot, the drop zone ("Drop an ad here, or browse files" and the file-type line), a LinkedIn tile, "Compare" as a nav label, and the "Account" group (Settings, Help & resources).
+
+### Still on the page, not in the file (decision pending)
+
+Sidebar: collapse button, app switcher menu, workspace menu, "Workspace tools" and "Organisation" groups, "Organisation settings", the plan block's "left · resets" line, the profile menu. Hero: "Readiness" label and note, "TikTok +1", the "Video ·" tag, empty-card text. Right column and table: the extras listed as groups A, C, D, E in the review. The whole "Workspace health" section (F1 to F11). These stay until a decision is made.
+
+
+## New analysis (`/signal/analyze`, fixture `/qa/analyze`)
+
+Files: `analyze/page.tsx`, `analyze/analyze-dropzone.tsx` (layout replaced, upload and run logic kept), new `analyze/analyze.module.css`, `analyze/analyze-header.tsx`.
+
+### Removed (not in the file)
+
+| ID | What was removed | What it did |
+|---|---|---|
+| NA-1 | "Workspace and campaign" section: the workspace dropdown, the inline "create workspace" option, and the remembered last workspace | Let you pick which client workspace an upload was filed under. Now an upload goes to the workspace chosen in the sidebar (or to none when "all workspaces" is selected). |
+| NA-2 | Campaign field (with suggestions from existing campaigns) | Tagged an upload with a campaign. Uploads no longer carry one. |
+| NA-3 | Page header "Analyse creative" with organisation and workspace names and the sentence about format detection | Replaced by the file's centred header. |
+| NA-4 | The monthly allowance meter beside the header ("Analyses this month 42 of 1,000, resets…") | Showed credits used and left. The over-limit message still appears if you go over. |
+| NA-5 | The sentence under the objective dropdown describing the chosen objective | Explained how each objective changes scoring. |
+| NA-6 | "Where it will run": the three preset chips (All Meta placements, All YouTube placements, Short-form video), every individual placement chip (Reels, Stories, Feed, Shorts, Demand Gen, In-Stream, TikTok, Snapchat, Pinterest), and the "Primary placement" dropdown with its explanation | Let you mix any placements. Replaced by the file's three platform cards, each standing for a fixed set (below). Snapchat and Pinterest can no longer be chosen at upload, and placements across platforms can no longer be mixed. |
+| NA-7 | The remembered placement choice | Now the chosen platform card is remembered instead. |
+| NA-8 | The sticky bottom bar: the summary ("2 creatives · 3 placements"), the "Uses N analysis credits" tag, and "One credit per creative, however many placements. Re-analysing a file you've already analysed is free, and failed analyses aren't counted." | Showed what a run would cost. |
+| NA-9 | Wording: "Videos and images · several at once · up to 500 MB each", "Choose files", "Analyse creative" | Now the file's "MP4, MOV, JPG, PNG or GIF · Up to 500 MB", "Choose file", "Run analysis". Several files can still be chosen at once. |
+
+### Mapping used for the platform cards (not drawn in the file)
+
+Meta = Reels, Stories and Feed (Reels is primary). TikTok = TikTok. YouTube = In-Stream, Demand Gen and Shorts (In-Stream is primary). The first placement listed is the primary one, as before.
+
+### Kept although the file does not draw them (needed for the page to work)
+
+The list of chosen files with per-file progress and retry, the results scorecard, "Analyse more" and "Go to library", the aspect-ratio heads-up, the over-allowance message, and the "used its analyses for the month" and view-only cards. They are restyled with the file's colours.
+
+### Different from the file on purpose
+
+The objective dropdown starts on "General best practices" (the product's scoring default); the file shows "Conversions". The three steps change with progress (Upload, then Configure once a file is chosen, then Analyze while running); the file draws only step 1. "Run analysis" with no file chosen opens the file picker.
+
+### In the file, not built
+
+"⌘N" on the sidebar's New analysis row, the light/dark toggle, the bell's unread dot (shell items, as on the Overview).
+
+
+## Creative library (`/signal`, fixture `/qa/library`)
+
+Files: `signal/page.tsx` (rewritten), new `signal/library-view.tsx` and `signal/library-view.module.css`. The old `library-grid.tsx`, `library-table.tsx` and `setup-checklist.tsx` are still in the code, unused, so putting any of this back means switching the page to them again (`git show 1abff13:src/app/signal/page.tsx` has the old page). `Thumb` from `library-grid.tsx` is still used.
+
+### Removed (not in the file)
+
+| ID | What was removed | What it did |
+|---|---|---|
+| LB-1 | The summary line under the heading ("Client A · 8 creatives (10 analyses) · 3 need revision · Median video readiness 78 …") and the Export button beside the page actions | Counts and medians at a glance, and CSV or summary-PDF export of the whole library. |
+| LB-2 | The setup checklist at the top for owners who haven't finished setup | Reminded new accounts what to do next. |
+| LB-3 | The "most common weakness" banner with "View these creatives", and the "Showing the N creatives where X is weak. Show everything" banner (the `?issue=` filter) | Filtered the library to creatives sharing one weakness. |
+| LB-4 | The integrations prompt bar | Suggested connecting Slack, Email, Sheets or Notion. |
+| LB-5 | The Video / Static filter, and the whole "Filters" panel: placement, campaign, readiness, date range, review status, messaging angle, hook tactic, funnel stage, tag, score range, "unclassified only" | Narrowed the grid. Also removed the address filters `?readiness=`, `?review=` and `?classified=no`. |
+| LB-6 | The sort dropdown (Most recent, Highest readiness, Lowest readiness, Needs attention first) | Now always newest first. |
+| LB-7 | The list (table) view, its column chooser, sortable columns, and the remembered view | A spreadsheet-style view of the library. |
+| LB-8 | Selecting creatives: the per-card checkbox, select all, and the bulk bar (set review status, set campaign, add tag, archive or restore, export, start a comparison) | Acted on many creatives at once, and was the main way to start a comparison from the library. |
+| LB-9 | The per-card "…" menu (Open report, Rename, Delete) | Renamed or deleted a creative from the library. |
+| LB-10 | Card extras: the review-status tag, campaign tag, version tag, revision chips ("+13 vs original", "2 revisions"), "other analyses of this file" grouped under the card, workspace name, the video duration pill, and the readiness pill over the picture | Extra context on each card. |
+| LB-11 | "Show archived" and the archived count | Archived creatives are now hidden and can't be restored from the library. |
+| LB-12 | Search matching on campaign and tags | Search now matches the name and the client name. |
+
+### Different from the file because the product cannot match it
+
+The platform chips are All plus whichever of Meta, TikTok, YouTube, Snapchat and Pinterest have creatives (the file shows Meta, TikTok and LinkedIn; LinkedIn is not a supported placement). The folder button is drawn but does nothing, because the product has no folder or collection view. The score colour follows the product's readiness bands, so a 71 shows yellow where the file shows amber. The footer label is the band ("Ready", "Minor fixes", "Revise") in place of "Strong / Needs work / Excellent". The meta line is "Platform · Placement · ratio" with no ad type ("In-feed", "Carousel"), which the product does not record. The card picture is the creative's own image (the file draws sample art). A "Show more" button was kept after 60 creatives. Spelling follows the file ("Analyze creative", "organize", "analyzed"), where the product used Australian English.
+
+### Consequences to know about
+
+The Overview's tiles and "weakness" links still point at `/signal?readiness=…`, `/signal?review=…` and `/signal?issue=…`, which now show the whole library. Compare can still be started from a report, but no longer from the library. Rename and delete are no longer reachable from the library.
+
+
+## Integrations (`/signal/integrations`, fixture `/qa/integrations`)
+
+Files: `signal/integrations/page.tsx` (rewritten), new `signal-integrations.tsx`, `signal-integrations.module.css`, `integrations-intro.tsx`. The shared `components/integrations/integrations-view.tsx` is unchanged, so the Outlier and Workspace integrations pages still show every provider. Old Signal page: `git show 1abff13:src/app/signal/integrations/page.tsx`.
+
+### Removed from the Signal page (not in the file)
+
+| ID | What was removed | What it did |
+|---|---|---|
+| IN-1 | The **Email** card (alerts and weekly digests to any inbox; address confirmation) | Connected an email address for digests and alerts. |
+| IN-2 | The **Google Sheets** card and its "Connect Google Sheets" dialog (sheet name) | Appended one row per result to a Sheet. |
+| IN-3 | The "Export" row (download the Signal library or the Outlier feed as CSV) | The only remaining way to get a CSV of the library. With the library's Export menu also gone (LB-1), **no CSV export is reachable from the Signal screens now.** |
+| IN-4 | The note "Integrations only send results out. None of them read from or connect to your Instagram, TikTok, Meta or YouTube accounts." | A privacy reassurance. The file's note ("Review access before connecting…") replaces it. |
+| IN-5 | The old heading ("Settings · Integrations / Integrations. Where results go. / Send results to the tools your team already use.") | Replaced by the file's heading. |
+| IN-6 | Extra lines on a connected card: the Slack channel name under the description, "Database: …" for Notion, "Choose where pages are created." | The connected name now shows in the status line ("Connected to #channel"). |
+
+If someone already connected Email or Sheets, those connections keep delivering results but cannot be managed or disconnected from the Signal page. They can still be managed from the Outlier or Workspace integrations pages.
+
+### Different from the file on purpose
+
+Slack and Notion connect, show their connected state, open the existing manage panel, and report errors for real. Google Drive, Dropbox, Asana and Zapier are drawn exactly as in the file, but the product has no connection for them, so their Connect button shows "… isn't available yet". The "Connected" tab counts real connections (Slack and Notion only). Search and the two tabs work. The OAuth success toast and the error and "not set up on this server" alerts were kept because the file does not draw those states. The header's right padding is 36px on this screen, as in the file.
+
+### In the file, not built
+
+The sidebar's "Settings" item as the active row (the product's sidebar has no Settings page; Integrations is the active row instead).
+
+
+## First-time setup (`/signal/welcome`, fixture `/qa/welcome?step=1` to `?step=4`)
+
+Files: `signal/welcome/welcome.tsx` (rewritten), `welcome.module.css` (new), `welcome/page.tsx`, and `signal-chrome.tsx` (hides the sidebar and top bar on this route). Old version: `git show 1abff13:src/app/signal/welcome/welcome.tsx`.
+
+### Removed (not in the file)
+
+| ID | What was removed | What it did |
+|---|---|---|
+| OB-1 | The **"First client"** step (name your first client workspace; it was created and selected) | New accounts started with a client workspace. Now they start with none and add one from the workspace menu. Until then uploads are not filed under a client. |
+| OB-2 | The **"Your team"** step (invite up to five teammates by email, with a role of member, viewer or admin; "Send invites and start") | Invites from setup. They can still be sent from Organisation settings. |
+| OB-3 | The welcome line ("Welcome, {first name}"), "Three quick steps and you're ready to score your first creative.", and the old three-step bar (Your agency, First client, Your team) | Replaced by the file's header and four-step bar. |
+| OB-4 | The old step 1 wording: "What should we call your agency?", "Agency or company name", and the note that the name appears on exported reports | The field still saves the organisation's name, now worded as the file's "Workspace name". |
+| OB-5 | The sidebar and top bar around setup | Setup is now a full page of its own, as in the file. |
+
+### Different from the file on purpose
+
+The workspace name saves to the organisation, as before. The chosen primary platform is remembered and becomes the default platform card on New analysis. On the Integrations step, Slack and Notion go to their real connect flow (which leaves setup; setup stays open until finished), and Google Drive says it isn't available yet. Setup is marked complete only when "Go to overview" or "Upload first creative" is used; "Go to overview" goes to `/signal/dashboard`. A save or finish error shows as red text under the buttons (the file does not draw errors). The preview panels are the file's illustrations ("Solace · Spring Serum", "84 / 100", "Meta Reels"), labelled "Example" there, not the person's data.
+
+### In the file, not built
+
+Nothing from these four frames is missing.
+
+
+## Report (`/signal/report/[id]`, fixtures `/qa/report` and `/qa/shell`)
+
+Files: `report/[id]/page.tsx` (now renders one new view for video and static), new `figma-report.tsx` and `figma-report.module.css`. The old `video-report.tsx`, `static-report.tsx` and the parts they use (`report-overview.tsx`, `report-tab-content.tsx`, `report-assessment.tsx`, `report-breakdown.tsx`, `report-strategy.tsx`, `report-parts.tsx`, `report-revisions.tsx`, `report-review.tsx`, `report-brand.tsx` and so on) are still in the code, unused, so putting a view back means pointing the page at it again (`git show 1abff13:src/app/signal/report/[id]/page.tsx`). This is the largest change in the build.
+
+### Removed (the file has four tabs and none of this)
+
+| ID | What was removed | What it did |
+|---|---|---|
+| RP-1 | The **Recommendations** tab | The full worklist: each recommendation's complete instructions ("What to change"), the benefit, the evidence behind it, the review notes, which placements it matters for, and a link to the moment in the video. The new lists show only the title and one sentence. |
+| RP-2 | The **Analysis** tab and its three modes: **Strategy** (story beats, momentum chart, "creative structure"), **Checks** (every strategic check and technical requirement with its evidence, sources and score weighting), **Evidence** (a frame viewer with findings pinned to moments, the safe-zone toggle, keyboard shortcuts) | The deep detail behind the score. |
+| RP-3 | Recommendation **status controls**: outstanding, in progress, resolved, dismissed | Tracked each fix. Now one button: "Add to action list" sets "in progress" and a second click clears it. Resolved or dismissed recommendations stay hidden from the lists but can no longer be set. |
+| RP-4 | The **placement selector** (switch the whole report between placements) | The report now leads with the first placement; the others appear under Platform readiness and the Platform tab. |
+| RP-5 | The explanations around the score: how it is weighted, "this rests on too little evidence", the provisional-score note, the "scored with older criteria" note, and the derived-score difference note | Told people how far to trust a number. The disclaimer about readiness not being a prediction is no longer on this page. |
+| RP-6 | **Revision tools**: "Version 2 of 3", previous and next version links, the "+13 vs original" line, the revision history panel, and the Compare button | "Upload revision" is kept. History, comparison from the report and version links are gone. |
+| RP-7 | The header's **"…" menu**: Rename, Send to (Slack, Notion, Email, Sheets, CSV), the review-status entry, "Analysis details" (objective, campaign, scoring method, file name) and Revision history | Rename and send-out actions from the report. Share and Export PDF are kept as the file's buttons. |
+| RP-8 | The **human review** panel (status, reviewer, notes, approve for testing) and the **brand** panel (per-client report branding) | Review workflow and branding controls. |
+| RP-9 | The breadcrumb's workspace step (Creative library > client) and the header's objective, campaign and "YouTube In-Stream + Demand Gen" line | Now "Analyses > title", with the first placement only. |
+| RP-10 | Creative context and its correction ("what the model understood"), the silent-file notice, the fix plan (hook lines, call-to-action lines), test ideas beyond the first three, the sampled-frame caveat, and the beat timeline | Extra guidance and corrections. |
+| RP-11 | Upgrade prompts for plan-gated parts (beat-by-beat view, technical PDF notes) | Prompts to upgrade. |
+| RP-12 | The median readiness chip and the old benchmark card | Replaced by the file's "Performance benchmark" bar, shown only on plans with advanced benchmarking and enough comparable creatives. |
+| RP-13 | The separate static-ad report | Static ads now use the same four tabs (no play button, duration or timeline). |
+
+### Built from real data in place of the file's sample text
+
+Score band and sentence: the readiness band and the assessment's own first sentences (the file shows "Strong performer", "Well positioned to launch with a few high-impact improvements"). Sub-scores: "Best practice" is the strategic score with "n / total checks strong"; "Technical" is the technical pass rate with the number of requirements not met. The findings lists are the report's own recommendations (title, one-sentence summary, impact from priority, the moment or the criterion as the label), split by type: Creative (all non-technical), Technical (technical), Platform (those tied to a placement). Each list ends with one "Passed" card from a real strength or met requirement. The "5 opportunities found" counts are real. The right column: Platform readiness uses the real placements and their requirement checks; the Attention timeline uses sampled frames, the strongest moment (highest momentum) and the first weak finding; "Present to client" opens the share dialog; "Next creative test" shows the report's own test ideas. The creative score box shows the strategic score. The technical preview overlay is the file's illustration drawn over the real frame.
+
+### In the file, not built
+
+"Analyzed today at 10:42 AM · Updated against May 2025 platform guidance" (no guidance date is recorded), "Compared with 2,840 beauty creatives analyzed in the last 90 days" (the product knows only how the creative ranks among your own), the "Creative" and "Platform fit" sub-scores (no such scores exist), the "+8 pts" gain on each finding (no per-recommendation estimate), the sample "CTA at risk" box and its "SHOP THE NEW SERUM" label on the technical overlay, a 1080 × 1920 line under each placement, the "Delivery" and "Export" category labels (the criterion name is used), and the "Automated policy scan passed" card (no policy scan exists; the Platform tab ends with the file's own "An automated scan is not platform approval" note).
+
+
+## Report PDF (`/api/signal/report-pdf`, preview at `/qa/pdf`)
+
+Files: new `lib/signal/report-html-figma.ts` (the three pages), `app/api/signal/report-pdf/route.ts` (now calls it). The old renderer `lib/signal/report-html.ts` is still in the code, unused: `git show 1abff13:src/app/api/signal/report-pdf/route.ts` shows the old call. The file draws three A4 pages; the new PDF is exactly three pages.
+
+### Removed (not in the file)
+
+| ID | What was removed | What it did |
+|---|---|---|
+| PD-1 | The **technical report** type and everything only it carried: the criteria-by-placement matrix, per-placement sections, the full findings list, methodology, sources and "specs verified" appendix | A long report for engineers. The export dialog still offers "client" and "technical", but both now produce the same three pages. |
+| PD-2 | The **light or dark theme** choice | The PDF is always the file's light page with the dark masthead. |
+| PD-3 | **Include evidence** (sampled frames and findings with pictures) | The frame-by-frame evidence pages. The dialog option now has no effect. |
+| PD-4 | **Notes** (the free-text note added to a report) | Printed on the report. It is no longer printed. |
+| PD-5 | The custom **accent colour**, the footer line, the contact line and the "powered by" mark of white-label reports | Branding beyond the masthead. The masthead still uses the agency's name and logo when white-labelled; the yellow rule and accents are the file's. |
+| PD-6 | **Running headers, footers and page numbers by page margin**, and automatic pagination | Replaced by the file's fixed footer ("title" and "01 / 03"). **Anything that does not fit its page is cut off**, so a report with many recommendations shows only the first three creative changes, two next steps and three readings. |
+| PD-7 | Every page past the third: the cover, recommendation detail, evidence frames, platform sections and sources | |
+
+### Built from real data in place of the file's sample text
+
+The title, the platform and shape line, "Platform guidance verified {date}", the cover still (the creative's own frame), the readiness number, band and assessment sentence, the benchmark ("Top n%", shown only when the comparison exists), the category boxes (the report's own bars: best practice and technical), the first two recommendations as next steps, the creative recommendations as "Recommended changes" with one "Keep" card from a real strength, the timeline from the sampled frames (the first recommendation's moment as the edit range), the placement table from the real assessments (status "Ready" when readiness is 85 or more and nothing is unmet, otherwise "Review"), the export readings from the recorded technical rows, and the notes at the foot from the first technical recommendations or priorities. The Meta Reels safe-area diagram is the file's illustration.
+
+### In the file, not built
+
+"Strong performer", "Compared with 2,840 beauty creatives analyzed in the last 90 days", the separate "Creative" and "Platform fit" scores, "2 export fixes", the "Compare two openings" test plan (the first suggested change is shown there instead), the bitrate (3.8 Mbps) and audio peak (−5.2 dBFS) readings (the product does not measure these; the recorded technical rows are shown), the "CTA at risk" box and label on the diagram, and "Automated policy scan passed".
+
+## Side menu (every Signal page)
+
+Files: `src/app/signal/signal-chrome.tsx` (the menu's list), `src/components/app/AppSidebar.tsx`, the Signal block at the end of `components/app/app.module.css`, icons in `public/brand/signal/nav/`. The menu is now exactly the file's: **Workspace** (Overview, New analysis with a "⌘ N" hint, Creative library, Compare, Insights) and **Account** (Settings, Help & resources), then the plan block and the profile. Old menu: `git show 4ff677e:src/app/signal/signal-chrome.tsx`.
+
+### Removed from the menu (not in the file)
+
+| ID | What was removed | Where it goes now |
+|---|---|---|
+| SM-1 | **Creative opportunities** (`/signal/opportunities`) | No link anywhere. The page still exists at its address. |
+| SM-2 | **Brand profile** (`/signal/brand`) | No link anywhere. The page still exists. |
+| SM-3 | **All workspaces** (`/signal/overview`, owners and admins) | No link anywhere. The page still exists. |
+| SM-4 | **Integrations** (`/signal/integrations`) | No link anywhere. The page still exists. |
+| SM-5 | The "Workspace tools" and "Organisation" group headings, and the **Organisation settings** row at the bottom | "Settings" now opens the same organisation settings page (`/signal/team`). |
+| SM-6 | The yellow **New analysis button** above the list | Now a row in the Workspace group. |
+| SM-7 | The **collapse sidebar button** and the collapsed (icons only) state | Hidden on Signal. The narrow-screen drawer still works. |
+| SM-8 | Plan block wording "58 left · resets 1 Jan" | Now "{n} analyses used this month", as in the file. |
+| SM-9 | The profile menu's small chevron | Now the file's "•••". The menu itself (Your account, Help and support, Sign out) is unchanged. |
+
+### Different from the file on purpose
+
+"Help & resources" opens an email to Creos Labs support (the product has no help centre). "Settings" is the organisation settings page. The "⌘ N" hint is drawn and wired, but browsers usually keep Cmd+N for a new window, so it may not reach the page. The workspace tile shows two initials from the workspace's name ("NS" for Northline Studio; the file shows "NL", which cannot be derived from the name).
+
+### Shell icons (kept from before)
+
+The search, bell and plus icons in the top bar, and the workspace chevron, keep the product's icons.
+
+## Things true across every screen
+
+Spelling follows the file (US: "Analyze", "organize", "analyzed") on the text the file draws; text the product wrote keeps Australian English. Text sizes and greys are the file's, including 7 to 10px labels and low-contrast greys (accepted, see the project notes). The file's light/dark toggle, "⌘N" hints, bell unread dot, Settings and Help rows, and "•••" menus are not built because the product has nothing behind them.

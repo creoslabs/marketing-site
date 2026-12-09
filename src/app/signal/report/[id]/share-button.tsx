@@ -23,10 +23,13 @@ function when(iso: string | null) {
 // Sends a read-only copy of this report to someone without an account: a link
 // the client opens in their browser. It can be switched off at any time, and
 // shows how many times it has been opened.
-export function ShareButton({ assetId, initial, size }: { assetId: string; initial: ShareState | null; size?: "sm" }) {
+// With `control`, the dialog is opened from elsewhere (the report's overflow menu) and no button is drawn.
+export function ShareButton({ assetId, initial, size, control }: { assetId: string; initial: ShareState | null; size?: "sm"; control?: { open: boolean; onClose: () => void } }) {
   const toast = useToast();
   const confirm = useConfirm();
-  const [open, setOpen] = useState(false);
+  const [openLocal, setOpen] = useState(false);
+  const open = control ? control.open : openLocal;
+  const closeDialog = () => (control ? control.onClose() : setOpen(false));
   const [share, setShare] = useState<ShareState | null>(initial);
   const [expiry, setExpiry] = useState("");
   const [busy, setBusy] = useState(false);
@@ -82,11 +85,13 @@ export function ShareButton({ assetId, initial, size }: { assetId: string; initi
 
   return (
     <>
-      <Button variant="ghost" size={size} icon="external" onClick={() => setOpen(true)}>
-        {share ? "Shared" : "Share"}
-      </Button>
+      {!control && (
+        <Button variant="ghost" size={size} icon="external" onClick={() => setOpen(true)}>
+          {share ? "Shared" : "Share"}
+        </Button>
+      )}
       {open && (
-        <Modal title="Share this report" onClose={() => setOpen(false)} busy={busy} width={520}>
+        <Modal title="Share this report" onClose={closeDialog} busy={busy} width={520}>
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             {share ? (
               <>

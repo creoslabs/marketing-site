@@ -7,12 +7,12 @@ import { dimensionsLabel, formatClock, ratioLabel } from "../../format";
 import { assetTitle, displayName, readableTitle } from "../../presentation";
 import { objectiveLabel } from "../../methodology";
 import { Button, Card, Chip, Mono, Status, appStyles as s, cx, statusEmoji, type StatusKind } from "@/components/app/ui";
-import { Segmented } from "@/components/app/controls";
+import { Segmented, Disclosure } from "@/components/app/controls";
 import { Icon } from "@/components/app/icons";
 import { type PdfOptions } from "./report-pdf";
 import { ReportHeaderMenu } from "./report-header-menu";
 import { ReanalyzeButton } from "./reanalyze-button";
-import { ShareButton } from "./share-button";
+import { Modal } from "@/components/app/modal";
 import type { ShareState } from "@/lib/signal/shares";
 
 export type VersionLink = { id: string; filename: string; score: number } | null | undefined;
@@ -99,8 +99,7 @@ export function ReportHeader({
         </h1>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flex: "0 1 auto" }}>
           <ReanalyzeButton assetId={asset.id} platforms={asset.platforms} size="sm" variant="ghost" />
-          {canShare && <ShareButton assetId={asset.id} initial={share ?? null} size="sm" />}
-          <ReportHeaderMenu assetId={asset.id} filename={asset.filename} displayName={asset.displayName ?? null} canRename={canRename} pdf={pdf} onOpenRevisions={versions?.onOpen} />
+          <ReportHeaderMenu assetId={asset.id} filename={asset.filename} displayName={asset.displayName ?? null} canRename={canRename} pdf={pdf} onOpenRevisions={versions?.onOpen} share={canShare ? { initial: share ?? null } : null} review={review ?? null} onOpenDetails={() => setDetails(true)} />
         </div>
       </div>
 
@@ -118,33 +117,23 @@ export function ReportHeader({
             </button>
           </>
         )}
-        {review && (
-          <>
-            <span aria-hidden="true">·</span>
-            <button type="button" onClick={review.onOpen} aria-haspopup="dialog" title="Open human review: reviewer, notes and approval" style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4, minHeight: 24, fontWeight: 600, color: "var(--ws-ink)", textDecoration: "underline", textUnderlineOffset: 3 }}>
-              Review: {review.label}
-            </button>
-          </>
-        )}
-        <span aria-hidden="true">·</span>
-        <button type="button" onClick={() => setDetails((v) => !v)} aria-expanded={details} style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", minHeight: 24, textDecoration: "underline", textUnderlineOffset: 3, color: "var(--ws-ink-60)" }}>
-          {details ? "Hide analysis details" : "Analysis details"}
-        </button>
       </div>
       {details && (
-        <dl style={{ display: "flex", flexWrap: "wrap", gap: "4px 24px", margin: "4px 0 0", fontSize: 13 }}>
-          {[
-            ["Objective", objectiveLabel(asset.objective)],
-            ...(asset.campaign ? [["Campaign", asset.campaign]] : []),
-            ["Scoring method", `v${asset.methodologyVersion ?? "1.0.0"}`],
-            ["File", asset.filename],
-          ].map(([k, v]) => (
-            <div key={k} style={{ display: "flex", gap: 6, minWidth: 0 }}>
-              <dt style={muted}>{k}</dt>
-              <dd style={{ margin: 0, overflowWrap: "anywhere" }}>{v}</dd>
-            </div>
-          ))}
-        </dl>
+        <Modal title="Analysis details" width={520} onClose={() => setDetails(false)}>
+          <dl style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "10px 20px", margin: 0, fontSize: 14 }}>
+            {[
+              ["Objective", objectiveLabel(asset.objective)],
+              ...(asset.campaign ? [["Campaign", asset.campaign]] : []),
+              ["Scoring method", `v${asset.methodologyVersion ?? "1.0.0"}`],
+              ["File", asset.filename],
+            ].map(([k, v]) => (
+              <div key={k} style={{ display: "contents" }}>
+                <dt style={muted}>{k}</dt>
+                <dd style={{ margin: 0, overflowWrap: "anywhere" }}>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Modal>
       )}
       {(previousVersion || nextVersion) && (
         <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 13 }}>
@@ -281,13 +270,18 @@ export function TierList({ title, criteria }: { title: string; criteria: Criteri
   if (criteria.length === 0) return null;
   const passing = criteria.filter((c) => c.verdict === "pass").length;
   return (
-    <details open style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "18px 22px" }}>
-      <summary style={{ cursor: "pointer", listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-        <Mono style={{ fontSize: 11 }}>{title}</Mono>
-        <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>
-          {passing} / {criteria.length} pass
-        </span>
-      </summary>
+    <Disclosure
+      open
+      style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "18px 22px" }}
+      summary={
+        <>
+          <Mono style={{ fontSize: 11 }}>{title}</Mono>
+          <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>
+            {passing} / {criteria.length} pass
+          </span>
+        </>
+      }
+    >
       <div style={{ marginTop: 10 }}>
         {criteria.map((c) => (
           <div key={c.name} style={{ display: "flex", gap: 14, padding: "13px 0", borderTop: "1px solid var(--ws-hairline)" }}>
@@ -302,7 +296,7 @@ export function TierList({ title, criteria }: { title: string; criteria: Criteri
           </div>
         ))}
       </div>
-    </details>
+    </Disclosure>
   );
 }
 

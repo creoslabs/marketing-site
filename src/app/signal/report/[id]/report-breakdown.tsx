@@ -4,7 +4,9 @@ import { TYPE } from "./report-type";
 import { useState } from "react";
 import { PLATFORM_LABEL } from "../../data";
 import { PROVENANCE_LABEL, readinessTier, type Assessment, type StrategicResult } from "../../methodology";
-import { categoryLabel, displayName, STRAT_WORD, readinessTone } from "../../presentation";
+import { categoryLabel, displayName, STRAT_BADGE_TONE, STRAT_WORD, readinessTone } from "../../presentation";
+import { Disclosure } from "@/components/app/controls";
+import { StatusBadge } from "@/components/app/ui";
 import { placementState, TECH_STATUS_LABEL } from "@/lib/signal/placement-state";
 
 const TONE = { good: "var(--ws-success)", amber: "var(--ws-amber)", bad: "var(--ws-error)" } as const;
@@ -44,13 +46,16 @@ export function PlacementScoreHeader({ assessment, isPrimary }: { assessment: As
             {st.strategic.unverified} unable to verify · {st.strategic.setAside} not scored for this creative
           </dd>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <dt style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>How this score was weighted</dt>
-          <dd style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
-            {st.weighting.effective.strategic}% strategic · {st.weighting.effective.technical}% technical
-          </dd>
-          <dd style={{ margin: 0, ...muted, fontSize: 12 }}>{st.weighting.reason ?? `The standard ${st.weighting.default.strategic}/${st.weighting.default.technical} weighting.`}</dd>
-        </div>
+        {/* The standard weighting is explained under "How scoring works". It is shown here only when this score was weighted differently, because then it qualifies the score. */}
+        {st.weighting.reason && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <dt style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>How this score was weighted</dt>
+            <dd style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
+              {st.weighting.effective.strategic}% strategic · {st.weighting.effective.technical}% technical
+            </dd>
+            <dd style={{ margin: 0, ...muted, fontSize: 12 }}>{st.weighting.reason}</dd>
+          </div>
+        )}
       </dl>
       {st.technical.basis.note && <p style={{ margin: 0, ...muted, flexBasis: "100%" }}>{st.technical.basis.note}</p>}
     </section>
@@ -65,10 +70,6 @@ const FILTERS: { id: FilterId; label: string; keep: (r: StrategicResult) => bool
   { id: "na", label: "Not applicable", keep: (r) => r.status === "na" },
   { id: "all", label: "All", keep: () => true },
 ];
-
-// A word and a mark for every status, so colour is never the only signal.
-const STATUS_MARK = { weak: "✕", opportunity: "!", strong: "✓", na: "–", unverified: "?" } as const;
-const STATUS_COLOUR = { weak: "var(--ws-warn-text)", opportunity: "var(--ws-amber)", strong: "var(--ws-success)", na: "var(--ws-ink-45)", unverified: "var(--ws-ink-45)" } as const;
 
 // Every strategic result for the selected placement, filtered. Opens on what needs improving (or on everything when nothing does).
 // Each result is one row: its name, its status, and the start of the evidence; the full evidence and where it came from open under it.
@@ -97,22 +98,22 @@ export function CriteriaBreakdown({ results }: { results: StrategicResult[] }) {
             const word = r.applicability === "optional" ? "Optional technique" : STRAT_WORD[r.status];
             return (
               <li key={r.name} style={{ borderTop: "1px solid var(--ws-hairline)" }}>
-                <details>
-                  <summary style={{ cursor: "pointer", listStyle: "none", padding: "11px 0", display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: "2px 16px", alignItems: "baseline" }}>
-                    <span style={{ fontSize: 15, fontWeight: 600 }}>{displayName(r.name)}</span>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: STATUS_COLOUR[r.status], whiteSpace: "nowrap" }}>
-                      <span aria-hidden="true">{STATUS_MARK[r.status]} </span>
-                      {word}
+                <Disclosure
+                  summary={
+                    <span style={{ flex: 1, minWidth: 0, display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: "4px 16px", alignItems: "center", padding: "7px 0" }}>
+                      <span style={{ fontSize: 15, fontWeight: 600 }}>{displayName(r.name)}</span>
+                      <StatusBadge tone={r.applicability === "optional" ? "neutral" : STRAT_BADGE_TONE[r.status]} unverified={r.status === "unverified" && r.applicability !== "optional"}>{word}</StatusBadge>
+                      <span data-closed-only style={{ ...muted, gridColumn: "1 / -1", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical" }}>{r.evidence}</span>
                     </span>
-                    <span style={{ ...muted, gridColumn: "1 / -1", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical" }}>{r.evidence}</span>
-                  </summary>
+                  }
+                >
                   <div style={{ padding: "0 0 14px", display: "flex", flexDirection: "column", gap: 4 }}>
                     <span style={{ ...muted, maxWidth: 760 }}>{r.evidence}</span>
                     <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>
                       {categoryLabel(r.category)} · {PROVENANCE_LABEL[r.source]}
                     </span>
                   </div>
-                </details>
+                </Disclosure>
               </li>
             );
           })}

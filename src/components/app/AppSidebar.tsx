@@ -9,6 +9,7 @@ import { Icon, type IconName } from "./icons";
 import { Avatar, cx } from "./ui";
 import { useOutside, useProductEntries } from "./AppHeader";
 import { BrandMark } from "@/components/brand";
+import { SignalLogo } from "./signal-logo";
 import { NotificationBell } from "@/components/notification-bell";
 import { useCommandPalette } from "@/components/ws-command-palette";
 import { createClient } from "@/lib/supabase/client";
@@ -20,6 +21,9 @@ export type SidebarItem = {
   href: string;
   label: string;
   icon: IconName;
+  // Signal: an icon drawn from an SVG file (used as a mask, so it takes the item's text colour) and a small hint chip, as in the design file.
+  maskIcon?: string;
+  hint?: string;
   // Active only on this exact path.
   exact?: boolean;
   // Also active on these path prefixes (a report belongs to the library it came from).
@@ -61,8 +65,9 @@ function NavLink({ item, pathname }: { item: SidebarItem; pathname: string }) {
   const active = itemActive(item, pathname);
   return (
     <Link href={item.href} className={cx(styles.sbItem, styles.sbTip, active && styles.sbItemActive)} aria-current={active ? "page" : undefined} data-tip={item.label} data-nav>
-      <Icon name={item.icon} size={18} />
+      {item.maskIcon ? <span className={styles.sbMask} style={{ WebkitMaskImage: `url(${item.maskIcon})`, maskImage: `url(${item.maskIcon})` }} aria-hidden="true" /> : <Icon name={item.icon} size={18} />}
       <span className={styles.sbLabel}>{item.label}</span>
+      {item.hint && <span className={styles.sbHint}>{item.hint}</span>}
     </Link>
   );
 }
@@ -76,8 +81,16 @@ function ProductMenu({ showOutlier, current, name }: { showOutlier: boolean; cur
   return (
     <div ref={ref} className={styles.sbProduct}>
       <button type="button" className={cx(styles.sbProductBtn, styles.sbTip)} data-tip={`${name} · switch app`} aria-haspopup="menu" aria-expanded={open} aria-label={`${name}${current === "workspace" ? "" : " by Creos Labs"}. Switch app`} onClick={() => { setPos(menuPosition(ref.current)); setOpen((v) => !v); }}>
-        <BrandMark size={24} />
-        <span className={styles.sbName}>{name}</span>
+        {current === "signal" ? (
+          <span className={styles.sbLogo}>
+            <SignalLogo />
+          </span>
+        ) : (
+          <>
+            <BrandMark size={24} />
+            <span className={styles.sbName}>{name}</span>
+          </>
+        )}
         <Icon name="chevronDown" size={14} className={styles.sbChevron} style={{ color: "var(--ws-ink-45)", marginLeft: "auto" }} />
       </button>
       {open && (
@@ -97,7 +110,7 @@ function ProductMenu({ showOutlier, current, name }: { showOutlier: boolean; cur
   );
 }
 
-function UsageBlock({ usage }: { usage: SidebarUsage }) {
+function UsageBlock({ usage, signal }: { usage: SidebarUsage; signal?: boolean }) {
   const billingHref = useProductHref("root", "/workspace/billing");
   const fraction = usage.limit ? Math.min(1, usage.used / usage.limit) : 0;
   const resets = new Date(usage.resetsOn).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
@@ -107,14 +120,22 @@ function UsageBlock({ usage }: { usage: SidebarUsage }) {
       <span className={styles.sbUsageMini}>{usage.limit === null ? usage.used : `${Math.round(fraction * 100)}%`}</span>
       <div className={cx(styles.sbUsageRow, styles.sbUsageFull)}>
         <span>{usage.planLabel} plan</span>
-        <span className={styles.sbUsageNum}>{usage.limit === null ? usage.used : `${usage.used}/${usage.limit.toLocaleString("en-AU")}`}</span>
+        <span className={styles.sbUsageNum}>{usage.limit === null ? usage.used : `${usage.used}${signal ? " / " : "/"}${usage.limit.toLocaleString("en-AU")}`}</span>
       </div>
       <div className={styles.sbBar} role="progressbar" aria-valuemin={0} aria-valuemax={usage.limit ?? undefined} aria-valuenow={usage.used} aria-label="Analyses used this month">
         <div className={cx(styles.sbBarFill, usage.state !== "ok" && styles.sbBarWarn)} style={{ width: usage.limit === null ? "0%" : `${Math.round(fraction * 100)}%` }} />
       </div>
       <div className={cx(styles.sbUsageNote, styles.sbUsageFull)}>
-        {usage.state === "exhausted" ? "Limit reached" : usage.remaining === null ? "Shared across your workspaces" : `${usage.remaining.toLocaleString("en-AU")} left`} · resets {resets}
+        {signal
+          ? usage.state === "exhausted"
+            ? "Limit reached"
+            : `${usage.used.toLocaleString("en-AU")} ${usage.used === 1 ? "analysis" : "analyses"} used this month`
+          : `${usage.state === "exhausted" ? "Limit reached" : usage.remaining === null ? "Shared across your workspaces" : `${usage.remaining.toLocaleString("en-AU")} left`} · resets ${resets}`}
       </div>
+      <span className={styles.sbManage}>
+        Manage plan
+        <Icon name="arrowRight" size={14} />
+      </span>
     </Link>
   );
 }
@@ -130,6 +151,7 @@ export function AppShell({
   newAnalysisHref,
   canAnalyse,
   scopeKey,
+  contextLabel,
   product = { key: "signal", name: "Signal", helpSubject: "Signal support" },
   footItem = { href: "/signal/team", label: "Organisation settings", icon: "sliders" },
   children,
@@ -146,6 +168,8 @@ export function AppShell({
   canAnalyse: boolean;
   // Changes when the workspace or organisation changes, so the page below starts clean and keeps nothing from the previous one.
   scopeKey: string;
+  // Shown in the narrow-screen top bar, where the workspace selector is inside the drawer: the workspace the person is in.
+  contextLabel?: string;
   // Which app this shell frames. One shell serves Creos Labs, Signal and Outlier, so there is one navigation system to keep consistent.
   product?: { key: "workspace" | "signal" | "outlier"; name: string; helpSubject: string };
   // The row above the profile menu, if any.
@@ -214,10 +238,23 @@ export function AppShell({
     router.refresh();
   }
 
+  // The New analysis row shows ⌘ N in Signal. Browsers may keep Cmd+N for themselves; where the page does receive it, it opens New analysis.
+  useEffect(() => {
+    if (product.key !== "signal" || !canAnalyse) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        router.push(newAnalysisHref);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [product.key, canAnalyse, newAnalysisHref, router]);
+
   const dialog = mobile && drawerOpen;
 
   return (
-    <div className={styles.shell} data-collapsed={collapsed}>
+    <div className={styles.shell} data-collapsed={collapsed} data-product={product.key}>
       <aside
         ref={asideRef}
         className={styles.sidebar}
@@ -260,9 +297,9 @@ export function AppShell({
         </div>
 
         <div className={styles.sbFoot}>
-          {usage && <UsageBlock usage={usage} />}
+          {usage && <UsageBlock usage={usage} signal={product.key === "signal"} />}
           {footItem && <NavLink item={footItem} pathname={pathname} />}
-          <ProfileMenu user={user} onSignOut={signOut} helpSubject={product.helpSubject} />
+          <ProfileMenu user={user} onSignOut={signOut} helpSubject={product.helpSubject} signal={product.key === "signal"} />
         </div>
       </aside>
 
@@ -281,16 +318,23 @@ export function AppShell({
               <Icon name={drawerOpen ? "close" : "panel"} />
             </button>
             <BrandMark size={22} />
+            {contextLabel && <span className={styles.appbarContext}>{contextLabel}</span>}
           </div>
-          <button type="button" className={styles.search} onClick={openPalette} style={{ width: 200 }}>
+          <button type="button" className={styles.search} onClick={openPalette} style={product.key === "signal" ? undefined : { width: 200 }}>
             <Icon name="searchGlass" />
-            <span>Search</span>
-            <span className={cx(styles.mono, styles.kbd)}>⌘K</span>
+            <span>{product.key === "signal" ? "Search creatives, clients..." : "Search"}</span>
+            <span className={cx(styles.mono, styles.kbd)}>{product.key === "signal" ? "⌘ K" : "⌘K"}</span>
           </button>
           <NotificationBell />
           {canAnalyse && (
             <Link href={newAnalysisHref} className={cx(styles.btn, styles.btnPrimary, styles.btnSm)} style={{ display: mobile ? "inline-flex" : "none" }} aria-label="New analysis">
               <Icon name="plus" size={16} />
+            </Link>
+          )}
+          {canAnalyse && product.key === "signal" && (
+            <Link href={newAnalysisHref} className={cx(styles.btn, styles.btnPrimary, styles.appbarNew)}>
+              <Icon name="plus" size={16} />
+              New analysis
             </Link>
           )}
         </div>
@@ -301,7 +345,7 @@ export function AppShell({
 }
 
 // The person's own menu: account, help and sign out live here rather than as three rows of their own.
-function ProfileMenu({ user, onSignOut, helpSubject }: { user: { name: string; email: string; initials: string }; onSignOut: () => void; helpSubject: string }) {
+function ProfileMenu({ user, onSignOut, helpSubject, signal }: { user: { name: string; email: string; initials: string }; onSignOut: () => void; helpSubject: string; signal?: boolean }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<React.CSSProperties>({});
   const ref = useRef<HTMLDivElement>(null);
@@ -310,9 +354,20 @@ function ProfileMenu({ user, onSignOut, helpSubject }: { user: { name: string; e
   return (
     <div ref={ref} style={{ position: "relative" }}>
       <button type="button" className={cx(styles.sbItem, styles.sbTip)} data-tip={user.name} aria-haspopup="menu" aria-expanded={open} aria-label={`${user.name}. Open your menu`} onClick={() => { setPos(menuPosition(ref.current, "up")); setOpen((v) => !v); }}>
-        <Avatar initials={user.initials.slice(0, 1)} size={22} paper />
-        <span className={styles.sbLabel}>{user.name}</span>
-        <Icon name="chevronDown" size={13} className={styles.sbChevron} style={{ marginLeft: "auto", color: "var(--ws-ink-45)", transform: "rotate(180deg)" }} />
+        <span className={styles.sbAvatar}>
+          <Avatar initials={user.initials.slice(0, 1)} size={22} paper />
+        </span>
+        <span className={styles.sbWho}>
+          <span className={styles.sbLabel}>{user.name}</span>
+          <span className={styles.sbEmail}>{user.email}</span>
+        </span>
+        {signal ? (
+          <span className={styles.sbDots} aria-hidden="true">
+            •••
+          </span>
+        ) : (
+          <Icon name="chevronDown" size={13} className={styles.sbChevron} style={{ marginLeft: "auto", color: "var(--ws-ink-45)", transform: "rotate(180deg)" }} />
+        )}
       </button>
       {open && (
         <div className={styles.sbMenu} style={pos} role="menu" aria-label="Your menu">

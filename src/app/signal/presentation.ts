@@ -41,6 +41,10 @@ export function categoryLabel(c: Category): string {
 // "Fail" is reserved for a requirement that is objectively not met.
 export const TECH_WORD: Record<TechnicalStatus, string> = { pass: "Pass", fail: "Fail", na: "Not applicable", unverified: "Unable to verify" };
 export const STRAT_WORD: Record<StrategicStatus, string> = { strong: "Strong", opportunity: "Opportunity", weak: "Weak", na: "Not applicable", unverified: "Unable to verify" };
+// The tone each status is drawn in, so every screen colours a status the same way.
+export type StatusToneName = "good" | "amber" | "bad" | "neutral";
+export const TECH_BADGE_TONE: Record<TechnicalStatus, StatusToneName> = { pass: "good", fail: "bad", na: "neutral", unverified: "neutral" };
+export const STRAT_BADGE_TONE: Record<StrategicStatus, StatusToneName> = { strong: "good", opportunity: "amber", weak: "bad", na: "neutral", unverified: "neutral" };
 
 // A clean title from an upload name: no extension, separators turned into
 // spaces. The raw filename stays available as metadata.

@@ -362,8 +362,46 @@ button:hover .cta-arrow {
   /* Corner radii. One for every surface (cards, panels, dialogs, menus,
      thumbnails), a smaller one for elements nested inside them. Buttons, badges
      and avatars are fully round and don't use these. */
-  --ws-radius: 16px;
+  --ws-radius: 12px;
   --ws-radius-sm: 8px;
+  /* Controls (buttons, inputs, selects, segmented controls, search, workspace switcher) share one radius. Set it to 999px to return to pills. */
+  --ws-radius-control: 8px;
+  --ws-radius-control-inner: 6px;
+
+  /* Control heights: 36px by default, 32px compact. Touch devices get 44px (see the pointer: coarse rule below). */
+  --ws-control-h: 36px;
+  --ws-control-h-sm: 32px;
+
+  /* Type scale. Sizes and line heights are paired; weights are 400, 500, 600, 700. */
+  --ws-text-xs: 12px;
+  --ws-text-sm: 13px;
+  --ws-text-md: 14px;
+  --ws-text-lg: 16px;
+  --ws-text-xl: 18px;
+  --ws-text-2xl: 24px;
+  --ws-text-3xl: 32px;
+  --ws-leading-tight: 1.25;
+  --ws-leading-normal: 1.5;
+
+  /* Spacing steps (4px base). */
+  --ws-space-1: 4px;
+  --ws-space-2: 8px;
+  --ws-space-3: 12px;
+  --ws-space-4: 16px;
+  --ws-space-5: 24px;
+  --ws-space-6: 32px;
+  --ws-space-7: 48px;
+
+  /* Page frame: one content column, one gutter. */
+  --ws-page-max: 1240px;
+  --ws-page-gutter: clamp(16px, 3.2vw, 40px);
+
+  /* Elevation (overlays only; surfaces are flat and separated by hairlines). */
+  --ws-shadow-pop: 0 12px 32px -12px rgba(0, 0, 0, 0.7);
+
+  /* Motion. */
+  --ws-duration: 150ms;
+  --ws-ease: ease;
 
   /* Semantic status colours, used with an icon and a word (never colour alone).
      Strong: green. Opportunity: amber. Weak or confirmed issue: red.
@@ -388,6 +426,41 @@ button:hover .cta-arrow {
   min-height: 100vh;
 }
 
+/* Signal's own palette, taken from the Signal Design File (Figma). It overrides the shared tokens only where a page carries both classes
+   (.ws .ws-signal), so Outlier and the workspace pages keep the shared palette. Radii, spacing and motion stay shared. */
+.ws.ws-signal {
+  --ws-ground: #101112;
+  --ws-surface: #16181c;
+  --ws-surface-header: #1b1e23;
+  --ws-ink: #f3f5f7;
+  --ws-ink-60: #a7b2be;
+  --ws-ink-45: #737985;
+  --ws-hairline: #303235;
+  --ws-hairline-strong: #353940;
+  --ws-accent: #f2dd55;
+  --ws-accent-hover: #f6e67c;
+  --ws-accent-ink: #151811;
+  --ws-accent-text: #f2dd55;
+  --ws-accent-text-hover: #f6e67c;
+  --ws-accent-tint: #302c1b;
+  --ws-accent-tint-border: rgba(242, 221, 85, 0.4);
+  --ws-eyebrow: #f2dd55;
+  --ws-success: #71d2a4;
+  --ws-success-tint: #1c312a;
+  --ws-amber: #e9c271;
+  --ws-amber-tint: #342c1b;
+  --ws-radius-control: 7px;
+
+  /* Signal-only surfaces named in the file. */
+  --ws-card-bg: linear-gradient(154deg, #17191e 7.7%, #131519 92.3%);
+  --ws-rule: #272a30;
+  --ws-rule-soft: #292c32;
+  --ws-btn-secondary-bg: #181a1f;
+  --ws-btn-secondary-border: #32353d;
+  --ws-btn-secondary-ink: #c9cdd3;
+  --ws-btn-glow: 0 0 12px rgba(185, 242, 124, 0.08);
+}
+
 :where(.ws) :where(a) {
   color: inherit;
   text-decoration: none;
@@ -401,6 +474,32 @@ button:hover .cta-arrow {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
+}
+
+/* One visible focus treatment for every interactive element in every product. */
+.ws :focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+/* Touch devices: controls are never smaller than 44px. */
+@media (pointer: coarse) {
+  .ws {
+    --ws-control-h: 44px;
+    --ws-control-h-sm: 44px;
+  }
+}
+
+/* Motion is removed for people who ask for less of it. */
+@media (prefers-reduced-motion: reduce) {
+  .ws *,
+  .ws *::before,
+  .ws *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .ws summary::-webkit-details-marker {

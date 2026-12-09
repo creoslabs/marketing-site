@@ -1,0 +1,644 @@
+"use client";
+
+import NextImage from "next/image";
+import Link from "next/link";
+import { useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ws-toast";
+import { AppMain } from "@/components/app/ui";
+import { placementState } from "@/lib/signal/placement-state";
+import { analyzeOne } from "../../analyze/analyze-dropzone";
+import { PLATFORM_LABEL, type Asset, type MomentumPoint, type Platform, type VideoFinding } from "../../data";
+import { formatClock } from "../../format";
+import type { Assessment, ExecSummary } from "../../methodology";
+import { assetTitle, timestampLabel, type Recommendation } from "../../presentation";
+import { bandOf, ratioLabel } from "../../dashboard/overview-helpers";
+import { PlatformTile } from "../../dashboard/platform-tile";
+import { ExportPdfButton, type PdfOptions } from "./report-pdf";
+import { ShareButton } from "./share-button";
+import type { ShareState } from "@/lib/signal/shares";
+import r from "./figma-report.module.css";
+
+// The report as drawn in the Signal Design File: a header, four tabs (Overview, Creative, Technical, Platform), and in each a hero above a
+// list of findings with a column of context beside it. Every number and sentence in the findings comes from the saved assessment and its
+// recommendations; the headings and the explanatory lines that frame a tab are the file's own wording.
+
+type Tab = "overview" | "creative" | "technical" | "platform";
+const ICON = "/brand/signal/report";
+
+export type FigmaReportProps = {
+  asset: Asset;
+  assessments: Assessment[];
+  exec: ExecSummary;
+  recommendations: Recommendation[];
+  recStatus: Record<string, string>;
+  frames?: { t: number; url: string }[];
+  durationSeconds?: number | null;
+  momentum?: MomentumPoint[];
+  findings?: VideoFinding[];
+  percentile: number | null;
+  testIdeas: string[];
+  assetUrl?: string | null;
+  pdf: PdfOptions;
+  canShare: boolean;
+  share: ShareState | null;
+  canEdit: boolean;
+  clientName?: string | null;
+};
+
+const IMPACT: Record<Recommendation["priority"], string> = { high: "High impact", medium: "Medium impact", low: "Low impact" };
+const ORDER: Record<Recommendation["priority"], number> = { high: 0, medium: 1, low: 2 };
+
+function Icon({ name, w, h }: { name: string; w: number; h: number }) {
+  return <NextImage src={`${ICON}/${name}.svg`} alt="" width={w} height={h} unoptimized />;
+}
+
+function whereOf(rec: Recommendation): string {
+  const ts = rec.primaryTimestamps.length ? rec.primaryTimestamps : rec.timestamps;
+  if (ts.length) return timestampLabel(ts);
+  if (rec.placements[0]) return PLATFORM_LABEL[rec.placements[0]];
+  return rec.criteria[0] ?? "Full creative";
+}
+
+function Finding({ index, rec, status, onAdd, passed }: { index: number; rec?: Recommendation; status?: string; onAdd?: (r: Recommendation) => void; passed?: { where: string; title: string; body: string } }) {
+  if (passed) {
+    return (
+      <article className={r.finding} style={{ background: "linear-gradient(171.45deg, #191b1e 7.735%, #151618 92.265%)" }}>
+        <span className={`${r.num} ${r.passedNum}`}>
+          <Icon name="check" w={15} h={15} />
+        </span>
+        <div className={r.findText}>
+          <div className={r.meta}>
+            <span className={`${r.impact} ${r.impactPassed}`}>Passed</span>
+            <span className={r.where2}>{passed.where}</span>
+          </div>
+          <h3 className={r.findTitle}>{passed.title}</h3>
+          <p className={r.findBody}>{passed.body}</p>
+        </div>
+        <span className={`${r.pts} ${r.ptsPassed}`}>Passed</span>
+      </article>
+    );
+  }
+  const rr = rec!;
+  const added = status === "in_progress";
+  return (
+    <article className={r.finding}>
+      <span className={r.num}>{index}</span>
+      <div className={r.findText}>
+        <div className={r.meta}>
+          <span className={r.impact}>{IMPACT[rr.priority]}</span>
+          <span className={r.where2}>{whereOf(rr)}</span>
+        </div>
+        <h3 className={r.findTitle}>{rr.title}</h3>
+        <p className={r.findBody}>{rr.summary}</p>
+        <button type="button" className={r.act} onClick={() => onAdd?.(rr)} aria-pressed={added}>
+          {added ? "In action list" : "Add to action list"}
+          <Icon name="arrow" w={13} h={13} />
+        </button>
+      </div>
+      <span />
+    </article>
+  );
+}
+
+function stateOf(a: Assessment): { label: string; cls: string } {
+  const s = placementState(a);
+  if (s.technical.status === "failed") return { label: "Overlap risk", cls: r.stateRisk };
+  if (s.technical.status === "partial" || s.technical.status === "incomplete") return { label: "Review", cls: r.stateReview };
+  if (a.readiness >= 85) return { label: "Ready", cls: r.stateReady };
+  return { label: "Review", cls: r.stateReview };
+}
+
+export function FigmaReport(p: FigmaReportProps) {
+  const router = useRouter();
+  const toast = useToast();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [shareOpen, setShareOpen] = useState(false);
+  const [pdfOpen, setPdfOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [status, setStatus] = useState<Record<string, string>>(p.recStatus);
+
+  const { asset, assessments, exec } = p;
+  const primary = assessments[0];
+  const state = placementState(primary);
+  const isVideo = asset.format === "video";
+  const duration = p.durationSeconds ?? null;
+  const title = assetTitle(asset);
+  const band = bandOf(primary.readiness);
+
+  const open = p.recommendations.filter((x) => !["resolved", "dismissed"].includes(status[x.id] ?? "outstanding")).sort((a, b) => ORDER[a.priority] - ORDER[b.priority]);
+  const technicalRecs = open.filter((x) => x.kind === "technical");
+  const creativeRecs = open.filter((x) => x.kind !== "technical");
+  const platformRecs = open.filter((x) => x.placements.length > 0);
+
+  async function addToActionList(rec: Recommendation) {
+    const next = status[rec.id] === "in_progress" ? "outstanding" : "in_progress";
+    setStatus((s) => ({ ...s, [rec.id]: next }));
+    const res = await fetch(`/api/signal/assets/${asset.id}/recommendations`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: rec.id, status: next }) }).catch(() => null);
+    if (!res || !res.ok) {
+      setStatus((s) => ({ ...s, [rec.id]: status[rec.id] ?? "outstanding" }));
+      toast("Couldn’t update the action list.", "error");
+    }
+  }
+
+  async function uploadRevision(file: File | undefined) {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const { assetId } = await analyzeOne(file, asset.id, asset.platforms);
+      router.push(`/signal/report/${assetId}`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Couldn’t analyse that revision.", "error");
+      setUploading(false);
+    }
+  }
+
+  // ----- the moments the timeline names -----
+  const peak = (p.momentum ?? []).reduce<MomentumPoint | null>((best, m) => (!best || m.momentum > best.momentum ? m : best), null);
+  const weak = (p.findings ?? []).find((f) => f.failure);
+  const editRec = creativeRecs.find((x) => x.timestamps.length > 0);
+  const frameUrl = (p.frames ?? [])[0]?.url ?? p.assetUrl ?? asset.assetUrl ?? null;
+  const pct = (t: number) => (duration ? `${Math.max(0, Math.min(100, (t / duration) * 100))}%` : "0%");
+  const strip = (() => {
+    const f = p.frames ?? [];
+    if (f.length <= 4) return f;
+    return [0, 1, 2, 3].map((i) => f[Math.round((i * (f.length - 1)) / 3)]);
+  })();
+
+  const strategicChecks = state.strategic.scored;
+  const sevenNote = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const passedStrategic = state.strengths[0];
+  const passedTechnical = primary.technical.find((t) => t.status === "pass");
+
+  const hero = (
+    <div className={r.preview}>
+      <div className={r.previewImg}>
+        {frameUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a signed storage URL or a data URL, not a static asset next/image can optimize
+          <img src={frameUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+        ) : null}
+      </div>
+      <span className={r.previewShade} aria-hidden="true" />
+      {isVideo && (
+        <>
+          <span className={r.play} aria-hidden="true">
+            <Icon name="play" w={20} h={20} />
+          </span>
+          <span className={r.time}>0:00 / {formatClock(duration ?? 0)}</span>
+        </>
+      )}
+    </div>
+  );
+
+  const present = (
+    <button type="button" className={r.present} onClick={() => setShareOpen(true)} disabled={!p.canShare}>
+      <span className={r.presentText}>
+        <Icon name="present" w={17} h={17} />
+        <span className={r.presentTitle}>Present to client</span>
+        <span className={r.presentNote}>Open a clean, branded report</span>
+      </span>
+      <Icon name="present-arrow" w={16} h={16} />
+    </button>
+  );
+
+  const count = (n: number) => `${n} ${n === 1 ? "opportunity" : "opportunities"} found`;
+  const list = (items: Recommendation[], passed: { where: string; title: string; body: string } | null, kicker: string, heading: string, countText: string) => (
+    <div>
+      <div className={r.listHead}>
+        <div>
+          <p className={r.kicker}>{kicker}</p>
+          <h2 className={r.h2}>{heading}</h2>
+        </div>
+        <p className={r.count}>{countText}</p>
+      </div>
+      <div className={r.list}>
+        {items.length === 0 && !passed && <p className={r.empty}>Nothing to improve here.</p>}
+        {items.map((rec, i) => (
+          <Finding key={rec.id} index={i + 1} rec={rec} status={status[rec.id]} onAdd={addToActionList} />
+        ))}
+        {passed && <Finding index={0} passed={passed} />}
+      </div>
+    </div>
+  );
+
+  const placementCard = (
+    <aside className={`${r.sideCard} ${r.readiness}`} aria-label="Platform readiness">
+      <div className={r.sideHead}>
+        <p className={r.sideKicker}>PLATFORM READINESS</p>
+        <span className={r.sideCount}>
+          {assessments.filter((a) => stateOf(a).label === "Ready").length} of {assessments.length} ready
+        </span>
+      </div>
+      {assessments.map((a) => {
+        const s = stateOf(a);
+        const ps = placementState(a);
+        return (
+          <div key={a.platform} className={r.pl}>
+            <PlatformTile platform={a.platform} size={26} />
+            <span className={r.plText}>
+              <span className={r.plName}>{PLATFORM_LABEL[a.platform]}</span>
+              <span className={r.plNote}>
+                {ps.technical.failed > 0 ? `${ps.technical.failed} requirement${ps.technical.failed === 1 ? "" : "s"} not met` : ps.technical.verified > 0 ? `${ps.technical.met} of ${ps.technical.applicable} requirements met` : "Requirements not verified"}
+              </span>
+            </span>
+            <span className={`${r.state} ${s.cls}`}>{s.label}</span>
+          </div>
+        );
+      })}
+    </aside>
+  );
+
+  const timelineCard = isVideo && strip.length > 0 && (
+    <aside className={`${r.sideCard} ${r.timeline}`} aria-label="Attention timeline">
+      <div className={r.sideHead}>
+        <p className={r.sideKicker} style={{ letterSpacing: "1.15px" }}>
+          ATTENTION TIMELINE
+        </p>
+        <span className={r.sideCount}>{duration ? `${Math.round(duration)} sec` : ""}</span>
+      </div>
+      <div className={r.strip}>
+        {strip.map((f) => (
+          <span key={f.t} className={r.thumbBtn}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a signed storage URL or a data URL */}
+            <img src={f.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+          </span>
+        ))}
+        {weak && duration && (
+          <span className={r.mark} style={{ left: `calc(${pct(weak.t)} - 7px)` }} aria-label={`Weak moment at ${formatClock(weak.t)}`}>
+            !
+          </span>
+        )}
+      </div>
+      {duration && (
+        <div className={r.axis} aria-hidden="true">
+          <span>0:00</span>
+          <span>{formatClock(duration / 3)}</span>
+          <span>{formatClock((2 * duration) / 3)}</span>
+          <span>{formatClock(duration)}</span>
+        </div>
+      )}
+      {peak && (
+        <div className={r.strongest}>
+          <b aria-hidden="true">✦</b>
+          Strongest visual moment at {formatClock(peak.t)}
+        </div>
+      )}
+    </aside>
+  );
+
+  const overview = (
+    <>
+      <div className={r.hero}>
+        {hero}
+        <div className={r.card}>
+          <div className={r.scoreTop}>
+            <div className={r.scoreText}>
+              <p className={r.eyebrow}>OVERALL READINESS</p>
+              <p className={r.band}>{exec.tier}</p>
+              <p className={r.assess}>{exec.assessment}</p>
+            </div>
+            <div className={r.ring} role="img" aria-label={`Readiness ${Math.round(primary.readiness)} out of 100`}>
+              <svg width="128" height="70.3929" viewBox="0 0 128 70.3929" fill="none" aria-hidden="true">
+                <path d="M9.60547 63.9936A54.395 54.395 0 0 1 118.395 63.9936" stroke="#30343A" strokeWidth="11.1989" strokeLinecap="round" />
+                <path d="M9.60547 63.9936A54.395 54.395 0 0 1 118.395 63.9936" stroke="#F2DD55" strokeWidth="11.1989" strokeLinecap="round" pathLength={100} strokeDasharray={`${Math.max(0, Math.min(100, Math.round(primary.readiness)))} 100`} />
+              </svg>
+              <span className={r.ringNum}>{Math.round(primary.readiness)}</span>
+              <span className={r.ringOf}>/ 100</span>
+            </div>
+          </div>
+          {p.percentile !== null && (
+            <div className={r.bench}>
+              <span className={r.benchLabel}>Performance benchmark</span>
+              <span className={r.benchValue}>Top {Math.max(1, 100 - p.percentile)}%</span>
+              <div className={r.benchBar} role="img" aria-label={`Scores higher than ${p.percentile}% of your other ${asset.format} creatives`}>
+                <span className={r.benchFill} style={{ display: "block", width: `${p.percentile}%` }} />
+                <span className={r.you} style={{ left: `${p.percentile}%` }}>
+                  YOU
+                </span>
+              </div>
+              <p className={r.benchNote}>Higher than {p.percentile}% of your other {asset.format} creatives in this workspace</p>
+            </div>
+          )}
+          <div className={r.subs}>
+            <div className={r.sub}>
+              <span className={r.subName}>Best practice</span>
+              <span className={r.subValue}>{Math.round(state.strategicScore)}</span>
+              <span className={r.subBar}>
+                <i style={{ width: `${Math.max(0, Math.min(100, state.strategicScore))}%` }} />
+              </span>
+              <span className={r.subNote}>{strategicChecks > 0 ? `${state.strategic.strong} / ${strategicChecks} checks strong` : "No checks scored"}</span>
+            </div>
+            <div className={r.sub}>
+              <span className={r.subName}>Technical</span>
+              <span className={r.subValue}>{state.technicalScore === null ? "—" : Math.round(state.technicalScore)}</span>
+              <span className={r.subBar}>
+                <i style={{ width: `${state.technicalScore === null ? 0 : Math.max(0, Math.min(100, state.technicalScore))}%` }} />
+              </span>
+              <span className={r.subNote}>{state.technical.failed > 0 ? sevenNote(state.technical.failed, "requirement not met", "requirements not met") : state.technical.verified > 0 ? "All verified requirements met" : "Not verified"}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className={r.body}>
+        {list(
+          open,
+          exec.strengths[0] ? { where: "Full creative", title: exec.strengths[0].name, body: exec.strengths[0].detail } : null,
+          "OVERVIEW FINDINGS",
+          "What to improve before launch",
+          count(open.length),
+        )}
+        <div className={r.side}>
+          {placementCard}
+          {timelineCard}
+          {present}
+        </div>
+      </div>
+    </>
+  );
+
+  const creative = (
+    <>
+      <div className={r.hero}>
+        {hero}
+        <div className={r.review}>
+          <p className={r.reviewKicker}>CREATIVE REVIEW</p>
+          <h2 className={r.reviewTitle}>How the cut holds attention</h2>
+          <p className={r.reviewLede}>Review the opening, strongest moment, and the midpoint edit.</p>
+          <div className={r.scoreBox}>
+            <b>{Math.round(state.strategicScore)}</b>
+            <span>CREATIVE</span>
+          </div>
+          {isVideo && duration ? (
+            <>
+              <div className={r.rule} />
+              <div className={r.tlHead}>
+                <b>ATTENTION TIMELINE</b>
+                <span>{Math.round(duration)} sec</span>
+              </div>
+              <div className={r.bar}>
+                {editRec && editRec.timestamps.length > 0 && <span className={r.barRange} style={{ left: pct(Math.min(...editRec.timestamps)), width: `max(8px, calc(${pct(Math.max(...editRec.timestamps))} - ${pct(Math.min(...editRec.timestamps))}))` }} />}
+                {peak && <span className={r.barMark} style={{ left: pct(peak.t) }} />}
+              </div>
+              <div className={r.ticks} aria-hidden="true">
+                <span>0:00</span>
+                <span>{formatClock(duration / 3)}</span>
+                <span>{formatClock((2 * duration) / 3)}</span>
+                <span>{formatClock(duration)}</span>
+              </div>
+              {peak && (
+                <div className={r.line}>
+                  <span className={`${r.lineChip} ${r.lineGreen}`}>{formatClock(peak.t)}</span>
+                  <span className={r.lineText}>Strongest visual moment</span>
+                </div>
+              )}
+              {editRec && (
+                <div className={r.line}>
+                  <span className={`${r.lineChip} ${r.lineYellow}`}>{timestampLabel(editRec.timestamps)}</span>
+                  <span className={r.lineText}>{editRec.title}</span>
+                </div>
+              )}
+            </>
+          ) : null}
+        </div>
+      </div>
+      <div className={r.body}>
+        {list(
+          creativeRecs,
+          passedStrategic ? { where: "Brand system", title: passedStrategic.name, body: passedStrategic.evidence } : null,
+          "CREATIVE FINDINGS",
+          "Creative analysis",
+          count(creativeRecs.length),
+        )}
+        <div className={r.side}>
+          {p.testIdeas[0] && (
+            <aside className={`${r.sideCard} ${r.note2}`}>
+              <p className={r.sideKicker} style={{ color: "#f2dd55" }}>
+                NEXT CREATIVE TEST
+              </p>
+              <p className={r.noteTitle}>{p.testIdeas[0]}</p>
+              {p.testIdeas[1] && <p className={r.noteBody}>{p.testIdeas[1]}</p>}
+              {p.testIdeas[2] && <p className={r.noteRule}>{p.testIdeas[2]}</p>}
+            </aside>
+          )}
+          {present}
+        </div>
+      </div>
+    </>
+  );
+
+  const platformNotes = assessments.map((a) => {
+    const failed = a.technical.find((t) => t.status === "fail");
+    const unverified = a.technical.find((t) => t.status === "unverified");
+    const s = stateOf(a);
+    return { a, s, title: failed ? failed.name : unverified ? unverified.name : "Requirements met", body: failed ? failed.evidence : unverified ? unverified.evidence : `${PLATFORM_LABEL[a.platform]} meets the requirements that could be checked.` };
+  });
+
+  const technical = (
+    <>
+      <div className={r.hero}>
+        <div className={r.overlayCard}>
+          <p className={r.overlayKicker}>PLACEMENT PREVIEW</p>
+          <p className={r.overlayTitle}>
+            {PLATFORM_LABEL[primary.platform]} · {ratioLabel(asset)}
+          </p>
+          <div className={r.phone}>
+            {frameUrl && (
+              // eslint-disable-next-line @next/next/no-img-element -- a signed storage URL or a data URL
+              <img src={frameUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+            )}
+            <span className={r.phoneShade} />
+            <span className={r.safeArea} />
+            <span className={r.sideArea} />
+            <span className={r.ctl} style={{ top: 119 }} />
+            <span className={r.ctl} style={{ top: 148 }} />
+            <span className={r.ctl} style={{ top: 177 }} />
+            <span className={r.bottomArea} />
+            <span className={r.bottomEdge} />
+          </div>
+          <p className={r.overlayNote}>Illustrative overlay, not a template.</p>
+        </div>
+        <div className={r.techCard}>
+          <p className={r.overlayKicker}>TECHNICAL REVIEW</p>
+          <h2 className={r.techTitle}>Safe areas &amp; crop checks</h2>
+          <p className={r.techLede}>Check that interface controls and crops don’t hide key content.</p>
+          {platformNotes.map(({ a, s, title, body }) => (
+            <div key={a.platform} className={r.placementNote}>
+              <p className={r.pk}>{PLATFORM_LABEL[a.platform].toUpperCase()}</p>
+              <p className={r.pt}>{title}</p>
+              <p className={r.pb}>{body}</p>
+              <span className={`${r.state} ${s.cls}`}>{s.label}</span>
+            </div>
+          ))}
+          <div className={r.legend}>
+            <i />
+            Illustrative safe area
+            <i className={r.risk} />
+            Potential CTA overlap
+          </div>
+        </div>
+      </div>
+      <div className={r.body}>
+        {list(
+          technicalRecs,
+          passedTechnical ? { where: "Requirements", title: passedTechnical.name, body: passedTechnical.evidence } : null,
+          "SECONDARY CHECKS",
+          "Export details",
+          `${technicalRecs.length} ${technicalRecs.length === 1 ? "export recommendation" : "export recommendations"}`,
+        )}
+        <div className={r.side}>
+          <aside className={`${r.sideCard} ${r.note2}`}>
+            <p className={r.sideKicker} style={{ color: "#f2dd55" }}>
+              PLACEMENT QA
+            </p>
+            <p className={r.noteTitle}>Before sign-off</p>
+            <p className={r.noteBody}>Open each placement preview. Check the call to action, text, and product framing on a smaller screen.</p>
+            <p className={r.noteRule}>Recheck after the final crop or export.</p>
+          </aside>
+          {present}
+        </div>
+      </div>
+    </>
+  );
+
+  const readyCount = assessments.filter((a) => stateOf(a).label === "Ready").length;
+  const platform = (
+    <>
+      <div className={r.hero}>
+        <div className={r.matrix}>
+          <div className={r.matrixHead}>
+            <div>
+              <p className={r.overlayKicker}>PLATFORM REVIEW</p>
+              <h2 className={r.techTitle}>Placement readiness</h2>
+              <p className={r.techLede}>Compare by placement and see what to adjust before publishing.</p>
+            </div>
+            <div className={r.matrixChips}>
+              <span className={`${r.matrixChip} ${r.stateReady}`}>
+                {readyCount} of {assessments.length} ready
+              </span>
+              {assessments.length - readyCount > 0 && (
+                <span className={`${r.matrixChip} ${r.stateReview}`}>
+                  {assessments.length - readyCount} needs review
+                </span>
+              )}
+            </div>
+          </div>
+          <div className={r.table} role="table" aria-label="Placement readiness">
+            <div className={`${r.tr} ${r.th}`} role="row">
+              <span role="columnheader">PLACEMENT</span>
+              <span role="columnheader">FORMAT / GUIDANCE</span>
+              <span role="columnheader">STATUS</span>
+            </div>
+            {platformNotes.map(({ a, s, title, body }) => (
+              <div key={a.platform} className={r.tr} role="row">
+                <span className={r.trName} role="cell">
+                  {PLATFORM_LABEL[a.platform]}
+                </span>
+                <span className={r.trGuide} role="cell">
+                  <b>{title}</b>
+                  <span>{body}</span>
+                </span>
+                <span role="cell">
+                  <span className={`${r.state} ${s.cls}`} style={{ display: "block" }}>
+                    {s.label}
+                  </span>
+                </span>
+              </div>
+            ))}
+          </div>
+          <p className={r.matrixNote}>Placement status and publishing recommendations are listed separately.</p>
+        </div>
+      </div>
+      <div className={r.body}>
+        {list(
+          platformRecs.length ? platformRecs : technicalRecs,
+          null,
+          "PLATFORM FINDINGS",
+          "Platform analysis",
+          count(platformRecs.length ? platformRecs.length : technicalRecs.length),
+        )}
+        <div className={r.side}>
+          <aside className={`${r.sideCard} ${r.note2}`}>
+            <p className={r.sideKicker} style={{ color: "#f2dd55" }}>
+              BEFORE PUBLISHING
+            </p>
+            <p className={r.noteTitle}>Preview the placements</p>
+            <p className={r.noteBody}>Check the CTA against Reels controls and inspect the TikTok crop. Preview the caption with sound off.</p>
+            <p className={r.noteRule}>An automated scan is not platform approval.</p>
+          </aside>
+          {present}
+        </div>
+      </div>
+    </>
+  );
+
+  const techBadge = technicalRecs.length;
+  const tabs: { id: Tab; label: string; badge?: number }[] = [
+    { id: "overview", label: "Overview" },
+    { id: "creative", label: "Creative" },
+    { id: "technical", label: "Technical", badge: techBadge || undefined },
+    { id: "platform", label: "Platform" },
+  ];
+
+  const bodies: Record<Tab, ReactNode> = { overview, creative, technical, platform };
+  const first = asset.platforms[0];
+
+  return (
+    <AppMain>
+    <div className={r.page} data-appbar="report">
+      <nav className={r.crumbs} aria-label="Breadcrumb">
+        <Link href="/signal">Analyses</Link>
+        <Icon name="crumb" w={12} h={12} />
+        <span>{title}</span>
+      </nav>
+
+      <div className={r.titleRow}>
+        <div className={r.titleBlock}>
+          <div className={r.chips}>
+            <span className={r.where}>
+              {first && <PlatformTile platform={first} size={17} />}
+              {first ? PLATFORM_LABEL[first] : ""}
+            </span>
+            <span className={r.chip}>{ratioLabel(asset)}</span>
+            <span className={r.chip}>{isVideo ? "Video" : "Static"}</span>
+            {isVideo && duration ? <span className={r.chip}>Duration · {Math.round(duration)}s</span> : null}
+          </div>
+          <h1 className={r.h1} title={asset.filename}>
+            {title}
+          </h1>
+          <p className={r.sub}>Analyzed {asset.postedAt} · {band.label}</p>
+        </div>
+        <div className={r.actions}>
+          <input ref={fileRef} type="file" accept="video/*,image/*" style={{ display: "none" }} onChange={(e) => void uploadRevision(e.target.files?.[0])} />
+          <button type="button" className={r.btn} onClick={() => fileRef.current?.click()} disabled={uploading || !p.canEdit}>
+            {uploading ? "Analysing…" : "Upload revision"}
+          </button>
+          <button type="button" className={r.btn} onClick={() => setShareOpen(true)} disabled={!p.canShare}>
+            Share report
+          </button>
+          <button type="button" className={`${r.btn} ${r.btnPrimary}`} onClick={() => setPdfOpen(true)}>
+            Export PDF
+            <Icon name="export" w={14} h={14} />
+          </button>
+        </div>
+      </div>
+
+      <div className={r.tabs} role="tablist" aria-label="Report sections">
+        {tabs.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`${r.tab} ${tab === t.id ? r.tabOn : ""}`} onClick={() => setTab(t.id)}>
+            {t.label}
+            {t.badge ? <span className={r.badge}>{t.badge}</span> : null}
+          </button>
+        ))}
+      </div>
+
+      <div role="tabpanel">{bodies[tab]}</div>
+
+      <ExportPdfButton assetId={asset.id} filename={asset.filename} options={p.pdf} control={{ open: pdfOpen, onClose: () => setPdfOpen(false) }} />
+      {p.canShare && <ShareButton assetId={asset.id} initial={p.share} control={{ open: shareOpen, onClose: () => setShareOpen(false) }} />}
+    </div>
+    </AppMain>
+  );
+}
+
+export type { Platform };

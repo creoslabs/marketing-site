@@ -6,6 +6,11 @@ import { assetTitle } from "../presentation";
 import { Thumb } from "../library-grid";
 import { DASH_RECENT, averagesByFormat, health, insights, monthlyAverages, readinessChange, revisionImprovement, scoreDistribution, uniqueCreatives } from "@/lib/signal/dashboard";
 import { REVIEW_LABEL } from "@/lib/signal/review";
+import { Greeting, TodayLine } from "./greeting";
+import { PlatformTile } from "./platform-tile";
+import { RecentAnalyses } from "./recent-analyses";
+import { aspectOf, bandOf, placementLabel, ratioLabel } from "./overview-helpers";
+import o from "./overview.module.css";
 
 // What the overview shows for a workspace. Every figure comes with the number of creatives behind it, and a section with too little
 // to show is a single line saying what unlocks it, not an empty chart.
@@ -58,9 +63,76 @@ function Trend({ points }: { points: { month: string; average: number; n: number
   );
 }
 
-export type DashboardFilters = { range: "all" | "30" | "90"; campaign: string | null; campaigns: string[] };
+// The readiness score as a half-ring, 0 to 100. The number and "of 100" sit inside it; the ring is the same figure drawn, not extra data.
+function Gauge({ score }: { score: number }) {
+  const value = Math.max(0, Math.min(100, Math.round(score)));
+  const arc = "M 8.40479 55.9944 A 47.595 47.595 0 0 1 103.595 55.9944";
+  return (
+    <div className={o.gauge} role="img" aria-label={`Readiness ${value} out of 100`}>
+      <svg width="112" height="61.5938" viewBox="0 0 112 61.5938" fill="none" aria-hidden="true">
+        <path d={arc} stroke="#30343A" strokeWidth="9.79901" strokeLinecap="round" />
+        {value > 0 && <path d={arc} stroke="#F2DD55" strokeWidth="9.79901" strokeLinecap="round" pathLength={100} strokeDasharray={`${value} 100`} />}
+      </svg>
+      <span className={o.gaugeNum}>{value}</span>
+      <span className={o.gaugeOf}>/ 100</span>
+    </div>
+  );
+}
 
-export function DashboardView({ assets, weaknesses, pending, workspace, filters, filtered }: { assets: Asset[]; weaknesses: { name: string; label: string; weak: number; applicable: number }[]; pending: number; workspace: string | null; filters?: DashboardFilters; filtered?: boolean }) {
+// The monthly average as a small line, with its first and last month named. The full chart, with every value, is below.
+function Spark({ points }: { points: { month: string; average: number; n: number }[] }) {
+  const W = 246;
+  const H = 46;
+  const lo = Math.min(...points.map((p) => p.average));
+  const hi = Math.max(...points.map((p) => p.average));
+  const x = (i: number) => (i / Math.max(1, points.length - 1)) * W;
+  const y = (v: number) => (hi === lo ? 22 : 38.3 - ((v - lo) / (hi - lo)) * (38.3 - 4.6));
+  const pts = points.map((p, i) => ({ x: x(i), y: y(p.average) }));
+  // A smooth line through the points (Catmull-Rom turned into Bezier curves).
+  let line = `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] ?? p2;
+    const c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 };
+    const c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 };
+    line += ` C${c1.x.toFixed(1)},${c1.y.toFixed(1)} ${c2.x.toFixed(1)},${c2.y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+  }
+  const month = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-AU", { month: "short", timeZone: "UTC" });
+  return (
+    <div className={o.spark}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Average readiness by month: ${points.map((p) => `${month(p.month)} ${p.average} from ${p.n} creatives`).join(", ")}`} preserveAspectRatio="none" style={{ height: H }}>
+        <defs>
+          <linearGradient id="overview-spark-fill" x1="0" y1="4.6" x2="0" y2={H} gradientUnits="userSpaceOnUse">
+            <stop stopColor="#F2DD55" stopOpacity="0.24" />
+            <stop offset="1" stopColor="#F2DD55" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={`${line} L${W},${H} L0,${H} Z`} fill="url(#overview-spark-fill)" />
+        <path d={line} fill="none" stroke="#F2DD55" strokeWidth="1.64143" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <div className={o.sparkAxis} aria-hidden="true">
+        <span>{month(points[0].month)}</span>
+        <span>{month(points[points.length - 1].month)}</span>
+      </div>
+    </div>
+  );
+}
+
+export function DashboardView({
+  assets,
+  weaknesses,
+  firstName,
+  canUpload = true,
+  analyseHref = "/signal/analyze",
+}: {
+  assets: Asset[];
+  weaknesses: { name: string; label: string; weak: number; applicable: number }[];
+  firstName?: string | null;
+  canUpload?: boolean;
+  analyseHref?: string;
+}) {
   const h = health(assets);
   const change = readinessChange(assets);
   const months = monthlyAverages(assets);
@@ -74,6 +146,9 @@ export function DashboardView({ assets, weaknesses, pending, workspace, filters,
   const recent = [...live].sort((a, b) => new Date(b.createdAtIso).getTime() - new Date(a.createdAtIso).getTime()).slice(0, DASH_RECENT);
   const attention = uniqueCreatives(live).filter((a) => (a.reviewStatus ?? "assessment_complete") === "revision_required" || a.score < 50).sort((a, b) => a.score - b.score).slice(0, 4);
   const primaryAvg = byFormat[0];
+  const latest = recent[0] ?? null;
+  const latestBand = latest ? bandOf(latest.score) : null;
+  const topWeakness = weaknesses[0] ?? null;
 
   // What cannot be drawn yet, said once.
   const notYet: string[] = [];
@@ -82,187 +157,267 @@ export function DashboardView({ assets, weaknesses, pending, workspace, filters,
   if (!change) notYet.push("The 30-day change appears once each of two 30-day periods has at least 3 creatives.");
   if (h.averageN < 3) notYet.push("The readiness distribution appears from 3 creatives.");
 
+  const subScores = latest
+    ? [
+        { label: "Strategic", value: latest.strategicScore },
+        { label: "Technical", value: latest.technicalScore },
+      ]
+    : [];
+
   return (
     <>
       <PageHeader
-        eyebrow={workspace ?? "Workspace"}
-        line1="Overview"
-        sub={`${h.unique} creative${h.unique === 1 ? "" : "s"} assessed${filtered ? " in this view" : ""}. Readiness rates creative against best practice; it is not a prediction of results.`}
+        eyebrow={<TodayLine />}
+        line1={<Greeting firstName={firstName} />}
+        sub="Here’s how your creative is performing."
       />
 
-      {filters && (
-        <form method="get" style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "end" }} aria-label="Filter the overview">
-          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, color: "var(--ws-ink-60)" }}>
-            Assessed
-            <select name="range" defaultValue={filters.range} className={s.input} style={{ width: "auto" }}>
-              <option value="all">Any time</option>
-              <option value="90">Last 90 days</option>
-              <option value="30">Last 30 days</option>
-            </select>
-          </label>
-          {filters.campaigns.length > 0 && (
-            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, color: "var(--ws-ink-60)" }}>
-              Campaign
-              <select name="campaign" defaultValue={filters.campaign ?? ""} className={s.input} style={{ width: "auto" }}>
-                <option value="">All campaigns</option>
-                {filters.campaigns.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <button type="submit" className={`${s.btn} ${s.btnSm} ${s.btnGhost}`}>
-            Apply
-          </button>
-          {filtered && (
-            <Link href="/signal/dashboard" style={{ fontSize: 13, fontWeight: 600, color: "var(--ws-accent)", alignSelf: "center" }}>
-              Clear filters
+      <section className={o.top} aria-label="Latest analysis and what to look at">
+        {latest && latestBand ? (
+          <article className={`${o.panel} ${o.latest}`} aria-label="Latest analysis">
+            <h2 className={o.cardTitle}>
+              <span className={o.dot} aria-hidden="true" />
+              Latest analysis
+            </h2>
+            <div className={o.latestBody}>
+              <Link href={`/signal/report/${latest.id}`} className={o.previewLink} aria-label={`Open the report for ${assetTitle(latest)}`}>
+                <Thumb asset={latest} fit="cover" frame={{ width: "100%", aspectRatio: String(aspectOf(latest)) }} />
+                <span className={o.previewShade} aria-hidden="true" />
+                {latest.format === "video" && (
+                  <span className={o.play} aria-hidden="true">
+                    <Icon name="play" size={18} />
+                  </span>
+                )}
+              </Link>
+              <div className={o.details}>
+                <div className={o.meta}>
+                  {latest.platforms[0] && <PlatformTile platform={latest.platforms[0]} size={17} />}
+                  <span>{placementLabel(latest)}</span>
+                  <span className={o.tag}>{latest.format === "video" ? "Video" : "Static"} · {ratioLabel(latest)}</span>
+                </div>
+                <h3 className={o.latestTitle}>{assetTitle(latest)}</h3>
+                <p className={o.latestSub}>Assessed {latest.postedAt}</p>
+                <div className={o.scoreRow}>
+                  <Gauge score={latest.score} />
+                  <div className={o.tier}>
+                    <span className={o.tierLabel}>Readiness</span>
+                    <span className={o.tierName}>{latestBand.label}</span>
+                    <span className={o.tierNote}>Against best practice for this placement. Not an approval.</span>
+                  </div>
+                </div>
+                <div className={o.subs}>
+                  {subScores.map((sc) => (
+                    <div key={sc.label} className={o.sub}>
+                      <span className={o.subName}>{sc.label}</span>
+                      <span className={o.subValue}>{sc.value == null ? "—" : Math.round(sc.value)}</span>
+                      <span className={o.bar} aria-hidden="true">
+                        <span className={o.barFill} style={{ width: `${sc.value == null ? 0 : Math.max(0, Math.min(100, sc.value))}%` }} />
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className={o.openRow}>
+                  <Link href={`/signal/report/${latest.id}`} className={o.openBtn}>
+                    View full analysis
+                    <Icon name="arrowRight" size={14} />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </article>
+        ) : (
+          <article className={o.panel}>
+            <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>No creative to show</h2>
+            <p className={o.insightBody} style={{ marginTop: 6 }}>Archived creative is not shown here.</p>
+          </article>
+        )}
+
+        <div className={o.side}>
+          {canUpload && (
+            <Link href={analyseHref} className={o.analyse}>
+              <span className={o.analyseIcon}>
+                <Icon name="upload" size={18} />
+              </span>
+              <span className={o.analyseText}>
+                <span className={o.analyseTitle}>Analyse a new creative</span>
+                <span className={o.analyseNote}>Choose a video or an image to assess</span>
+                <span className={o.analyseFine}>Up to 500 MB each</span>
+              </span>
             </Link>
           )}
-        </form>
-      )}
 
-      <section aria-label="Creative health" className={s.dashTiles}>
-        <Tile
-          primary
-          label="Average readiness"
-          icon="chart"
-          value={primaryAvg ? String(primaryAvg.average) : "—"}
-          note={primaryAvg ? byFormat.map((f) => `${f.format === "video" ? "Video" : "Static"} ${f.average} (${f.n})`).join(" · ") + `. Placements and objectives vary. Method v${primaryAvg.method}` : "Not enough yet"}
-        />
-        <Tile label="Creatives assessed" icon="layers" value={String(h.unique)} note={h.analyses !== h.unique ? `${h.analyses} analyses of ${h.unique} unique files` : "Unique files"} href="/signal" />
-        <Tile label="Ready to test" icon="check" value={String(h.readyToTest)} note="Readiness 85 or more. An assessment, not an approval" href="/signal?readiness=ready" />
-        <Tile label="Need revision" icon="alert" value={String(h.needRevision)} note="Under 70, or marked revision required" href="/signal?readiness=revise" />
-        <Tile label="Under review" icon="user" value={String(h.underReview)} note={h.approved > 0 ? `${h.approved} approved for testing` : "Open human reviews"} href="/signal?review=open" />
-        <Tile label="Change, last 30 days" icon="refresh" value={change ? `${change.delta >= 0 ? "+" : ""}${change.delta}` : "—"} note={change ? `${change.current} now vs ${change.previous} before (${change.nCurrent} and ${change.nPrevious} creatives)` : "Needs 3 creatives in each of two 30-day periods"} />
-      </section>
-      {pending > 0 && (
-        <div style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
-          {pending} analys{pending === 1 ? "is is" : "es are"} running now.
-        </div>
-      )}
-
-      <section aria-label="What stands out" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <Mono className={s.cardLabel}>What stands out</Mono>
-        {found.length === 0 ? (
-          <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>Nothing stands out yet. Observations appear when there is enough assessed creative to support them, and each says how many creatives it rests on.</span>
-        ) : (
-          <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))" }}>
-            {found.map((i) => (
-              <Card key={i.id} style={{ padding: 16, gap: 8 }}>
-                <span style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 14, lineHeight: 1.5 }}>
-                  <Icon name={i.tone === "attention" ? "alert" : i.tone === "positive" ? "check" : "layers"} size={16} style={{ marginTop: 3, flex: "none", color: i.tone === "attention" ? "var(--ws-amber)" : i.tone === "positive" ? "var(--ws-success)" : "var(--ws-ink-60)" }} />
-                  <span>{i.text}</span>
+          {topWeakness && (
+            <article className={`${o.panel} ${o.insight} ${o.opportunity}`} aria-label="Most common weakness">
+              <div className={o.labelRow}>
+                <span className={o.label}>
+                  <Icon name="alert" size={12} className={o.insightIcon} />
+                  Most common weakness
                 </span>
-                <span style={{ fontSize: 12, color: "var(--ws-ink-45)", display: "flex", gap: 12 }}>
-                  Based on {i.basis} creative{i.basis === 1 ? "" : "s"}
-                  {i.href && (
-                    <Link href={i.href} style={{ fontWeight: 600, color: "var(--ws-accent)" }}>
-                      View these
-                    </Link>
-                  )}
+                <span className={o.chipAccent}>
+                  {topWeakness.weak} of {topWeakness.applicable}
                 </span>
-              </Card>
-            ))}
-          </div>
-        )}
-        {filtered && weaknesses.length > 0 && <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>Recurring weaknesses are counted across the whole workspace, not only this view.</span>}
-        {withheld.length > 0 && (
-          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.6 }}>
-            {withheld.map((w) => (
-              <li key={w}>{w}</li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {(months || h.averageN >= 3 || weaknesses.length > 0 || rev) && (
-        <section aria-label="Quality trends" style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", alignItems: "start" }}>
-          {months && (
-            <Card style={{ padding: 18, gap: 10 }}>
-              <Mono className={s.cardLabel}>Average readiness by month</Mono>
-              <Trend points={months} />
-              <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>One point per month. Readiness is a rating against best practice, not measured results.</span>
-            </Card>
-          )}
-          {h.averageN >= 3 && (
-            <Card style={{ padding: 18, gap: 12 }}>
-              <Mono className={s.cardLabel}>Readiness distribution ({h.averageN} creatives)</Mono>
-              <div role="img" aria-label={`Readiness distribution: ${dist.map((d) => `${d.label} ${d.count}`).join(", ")}`} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {dist.map((d) => (
-                  <div key={d.label} style={{ display: "grid", gridTemplateColumns: "92px 1fr 28px", gap: 10, alignItems: "center", fontSize: 13 }}>
-                    <span style={{ color: "var(--ws-ink-60)" }}>{d.label}</span>
-                    <span style={{ height: 10, borderRadius: 5, background: "var(--ws-surface-header)", overflow: "hidden" }}>
-                      <span style={{ display: "block", height: "100%", width: `${(d.count / distMax) * 100}%`, background: "var(--ws-accent)" }} />
-                    </span>
-                    <b className={s.tabular}>{d.count}</b>
-                  </div>
-                ))}
               </div>
-            </Card>
+              <h2 className={o.insightTitle} style={{ paddingTop: 14 }}>
+                {topWeakness.label}
+              </h2>
+              <p className={o.insightBody}>
+                Weak in {topWeakness.weak} of {topWeakness.applicable} creatives it was assessed on.
+              </p>
+              <div className={o.cardFoot}>
+                <span className={o.footNote}>Assessed on {topWeakness.applicable} creatives</span>
+                <Link href={`/signal?issue=${encodeURIComponent(topWeakness.name)}`} className={o.cardLink}>
+                  View these
+                  <Icon name="arrowRight" size={12} />
+                </Link>
+              </div>
+            </article>
           )}
-          {weaknesses.length > 0 && (
-            <Card style={{ padding: 18, gap: 10 }}>
-              <Mono className={s.cardLabel}>Most common weaknesses</Mono>
-              <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-                {weaknesses.map((w) => (
-                  <li key={w.name} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 14 }}>
-                    <Link href={`/signal?issue=${encodeURIComponent(w.name)}`} style={{ fontWeight: 600 }}>
-                      {w.label}
-                    </Link>
-                    <span style={{ color: "var(--ws-ink-60)", whiteSpace: "nowrap" }}>
-                      {w.weak} of {w.applicable}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>Creatives where the check is weak, out of those it was assessed on.</span>
-            </Card>
+
+          <article className={`${o.panel} ${o.insight} ${o.trend}`} aria-label="Readiness trend">
+            <div className={o.labelRow}>
+              <span className={o.label}>{change ? "Readiness trend" : "Readiness by month"}</span>
+              {change && change.delta !== 0 && (
+                <span className={`${o.delta} ${change.delta > 0 ? o.deltaUp : o.deltaDown}`}>
+                  {change.delta > 0 ? "+" : "−"}
+                  {Math.abs(change.delta)} pts
+                </span>
+              )}
+            </div>
+            <h2 className={o.insightTitle} style={{ paddingTop: 10 }}>
+              {change ? `Average readiness is ${change.delta === 0 ? "level" : change.delta > 0 ? "up" : "down"}${change.delta === 0 ? "" : ` ${Math.abs(change.delta)} point${Math.abs(change.delta) === 1 ? "" : "s"}`}` : months ? "Average readiness by month" : "No trend yet"}
+            </h2>
+            <p className={o.insightBody}>
+              {change
+                ? `${change.current} now against ${change.previous} the 30 days before, across ${change.nCurrent} and ${change.nPrevious} creatives.`
+                : months
+                  ? `${months.length} months of assessed creative.`
+                  : "A trend appears once creative has been assessed in three different months."}
+            </p>
+            {months && <Spark points={months} />}
+          </article>
+        </div>
+      </section>
+
+      <RecentAnalyses assets={recent} />
+
+      <section className={o.health} aria-label="Workspace health">
+        <h2 className={o.sectionTitle}>Workspace health</h2>
+        <section aria-label="Creative health" className={s.dashTiles}>
+          <Tile
+            primary
+            label="Average readiness"
+            icon="chart"
+            value={primaryAvg ? String(primaryAvg.average) : "—"}
+            note={primaryAvg ? byFormat.map((f) => `${f.format === "video" ? "Video" : "Static"} ${f.average} (${f.n})`).join(" · ") + `. Placements and objectives vary. Method v${primaryAvg.method}` : "Not enough yet"}
+          />
+          <Tile label="Creatives assessed" icon="layers" value={String(h.unique)} note={h.analyses !== h.unique ? `${h.analyses} analyses of ${h.unique} unique files` : "Unique files"} href="/signal" />
+          <Tile label="Ready to test" icon="check" value={String(h.readyToTest)} note="Readiness 85 or more. An assessment, not an approval" href="/signal?readiness=ready" />
+          <Tile label="Need revision" icon="alert" value={String(h.needRevision)} note="Under 70, or marked revision required" href="/signal?readiness=revise" />
+          <Tile label="Under review" icon="user" value={String(h.underReview)} note={h.approved > 0 ? `${h.approved} approved for testing` : "Open human reviews"} href="/signal?review=open" />
+          <Tile label="Change, last 30 days" icon="refresh" value={change ? `${change.delta >= 0 ? "+" : ""}${change.delta}` : "—"} note={change ? `${change.current} now vs ${change.previous} before (${change.nCurrent} and ${change.nPrevious} creatives)` : "Needs 3 creatives in each of two 30-day periods"} />
+        </section>
+
+        <section aria-label="What stands out" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <Mono className={s.cardLabel}>What stands out</Mono>
+          {found.length === 0 ? (
+            <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>Nothing stands out yet. Observations appear when there is enough assessed creative to support them, and each says how many creatives it rests on.</span>
+          ) : (
+            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))" }}>
+              {found.map((i) => (
+                <Card key={i.id} style={{ padding: 16, gap: 8 }}>
+                  <span style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 14, lineHeight: 1.5 }}>
+                    <Icon name={i.tone === "attention" ? "alert" : i.tone === "positive" ? "check" : "layers"} size={16} style={{ marginTop: 3, flex: "none", color: i.tone === "attention" ? "var(--ws-amber)" : i.tone === "positive" ? "var(--ws-success)" : "var(--ws-ink-60)" }} />
+                    <span>{i.text}</span>
+                  </span>
+                  <span style={{ fontSize: 12, color: "var(--ws-ink-45)", display: "flex", gap: 12 }}>
+                    Based on {i.basis} creative{i.basis === 1 ? "" : "s"}
+                    {i.href && (
+                      <Link href={i.href} style={{ fontWeight: 600, color: "var(--ws-accent)" }}>
+                        View these
+                      </Link>
+                    )}
+                  </span>
+                </Card>
+              ))}
+            </div>
           )}
-          {rev && (
-            <Card style={{ padding: 18, gap: 8 }}>
-              <Mono className={s.cardLabel}>Original against revision</Mono>
-              <span style={{ fontSize: 28, fontWeight: 800 }}>
-                {rev.meanDelta >= 0 ? "+" : ""}
-                {rev.meanDelta}
-              </span>
-              <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
-                Average change across {rev.pairs} revision{rev.pairs === 1 ? "" : "s"}; {rev.improved} improved. Only revisions scored under the same method as their original are compared.{rev.pairs < 3 ? " Too few to call a pattern." : ""}
-              </span>
-            </Card>
+          {withheld.length > 0 && (
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.6 }}>
+              {withheld.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
           )}
         </section>
-      )}
-      {notYet.length > 0 && (
-        <details style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
-          <summary style={{ cursor: "pointer" }}>What appears here as you analyse more ({notYet.length})</summary>
-          <ul style={{ margin: "8px 0 0", paddingLeft: 18, lineHeight: 1.6 }}>
-            {notYet.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
-        </details>
-      )}
 
-      <section aria-label="Recent activity" style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", alignItems: "start" }}>
-        <Card style={{ padding: 18, gap: 12 }}>
-          <Mono className={s.cardLabel}>Recently assessed</Mono>
-          <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 12 }}>
-            {recent.map((a) => (
-              <li key={a.id}>
-                <Link href={`/signal/report/${a.id}`} style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 14 }}>
-                  <Thumb asset={a} frame={{ width: 56, height: 36, flex: "none", borderRadius: 6 }} />
-                  <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{assetTitle(a)}</span>
-                  <span style={{ color: "var(--ws-ink-60)", whiteSpace: "nowrap" }}>
-                    <b>{Math.round(a.score)}</b> · {a.postedAt}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        {(months || h.averageN >= 3 || weaknesses.length > 0 || rev) && (
+          <section aria-label="Quality trends" style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", alignItems: "start" }}>
+            {months && (
+              <Card style={{ padding: 18, gap: 10 }}>
+                <Mono className={s.cardLabel}>Average readiness by month</Mono>
+                <Trend points={months} />
+                <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>One point per month. Readiness is a rating against best practice, not measured results.</span>
+              </Card>
+            )}
+            {h.averageN >= 3 && (
+              <Card style={{ padding: 18, gap: 12 }}>
+                <Mono className={s.cardLabel}>Readiness distribution ({h.averageN} creatives)</Mono>
+                <div role="img" aria-label={`Readiness distribution: ${dist.map((d) => `${d.label} ${d.count}`).join(", ")}`} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {dist.map((d) => (
+                    <div key={d.label} style={{ display: "grid", gridTemplateColumns: "92px 1fr 28px", gap: 10, alignItems: "center", fontSize: 13 }}>
+                      <span style={{ color: "var(--ws-ink-60)" }}>{d.label}</span>
+                      <span style={{ height: 10, borderRadius: 5, background: "var(--ws-surface-header)", overflow: "hidden" }}>
+                        <span style={{ display: "block", height: "100%", width: `${(d.count / distMax) * 100}%`, background: "var(--ws-accent)" }} />
+                      </span>
+                      <b className={s.tabular}>{d.count}</b>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+            {weaknesses.length > 0 && (
+              <Card style={{ padding: 18, gap: 10 }}>
+                <Mono className={s.cardLabel}>Most common weaknesses</Mono>
+                <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+                  {weaknesses.map((w) => (
+                    <li key={w.name} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 14 }}>
+                      <Link href={`/signal?issue=${encodeURIComponent(w.name)}`} style={{ fontWeight: 600 }}>
+                        {w.label}
+                      </Link>
+                      <span style={{ color: "var(--ws-ink-60)", whiteSpace: "nowrap" }}>
+                        {w.weak} of {w.applicable}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>Creatives where the check is weak, out of those it was assessed on.</span>
+              </Card>
+            )}
+            {rev && (
+              <Card style={{ padding: 18, gap: 8 }}>
+                <Mono className={s.cardLabel}>Original against revision</Mono>
+                <span style={{ fontSize: 28, fontWeight: 800 }}>
+                  {rev.meanDelta >= 0 ? "+" : ""}
+                  {rev.meanDelta}
+                </span>
+                <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
+                  Average change across {rev.pairs} revision{rev.pairs === 1 ? "" : "s"}; {rev.improved} improved. Only revisions scored under the same method as their original are compared.{rev.pairs < 3 ? " Too few to call a pattern." : ""}
+                </span>
+              </Card>
+            )}
+          </section>
+        )}
+        {notYet.length > 0 && (
+          <details style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
+            <summary style={{ cursor: "pointer" }}>What appears here as you analyse more ({notYet.length})</summary>
+            <ul style={{ margin: "8px 0 0", paddingLeft: 18, lineHeight: 1.6 }}>
+              {notYet.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+
         <Card style={{ padding: 18, gap: 12 }}>
           <Mono className={s.cardLabel}>Needs attention</Mono>
           {attention.length === 0 ? (

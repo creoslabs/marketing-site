@@ -1,0 +1,306 @@
+import fs from "node:fs";
+import path from "node:path";
+import { placementState } from "@/lib/signal/placement-state";
+import { timestampLabel } from "@/app/signal/presentation";
+import type { ReportModel } from "./report-data";
+
+// The PDF as drawn in the Signal Design File: three A4 pages (Executive summary, Creative findings, Technical & platform checks), each
+// with the dark masthead, the yellow rule and the footer. The file draws each page at 595 x 842; the pages are laid out at that size and
+// scaled up to A4. One self-contained document (inline SVG and CSS, system fonts, images as data: URLs) so the headless browser fetches
+// nothing. Every string from the database or the model is escaped.
+
+const esc = (s: string | number | null | undefined): string => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+const MARK = [
+  "M9.60372 0V7.87402L2.78354 3.9383",
+  "M0.453183 7.97241L7.27336 11.9107L0.453183 15.849",
+  "M2.78354 19.8831L9.60372 15.9474V23.8214",
+  "M14.2644 23.8214V15.9474L21.0846 19.8831",
+  "M23.415 15.849L16.5948 11.9107L23.415 7.97241",
+  "M21.0846 3.9383L14.2644 7.87402V0",
+];
+
+function markSvg(): string {
+  const g = (clip: string, colour: string) => `<g clip-path="url(#${clip})" stroke="${colour}" stroke-width="1.8125" stroke-miterlimit="8" fill="none">${MARK.map((d) => `<path d="${d}"/>`).join("")}</g>`;
+  return `<svg width="29" height="29" viewBox="-2.566 -2.589 29 29" aria-hidden="true"><defs><clipPath id="t"><rect x="-4" y="-4" width="32" height="15.91"/></clipPath><clipPath id="b"><rect x="-4" y="11.91" width="32" height="16"/></clipPath></defs>${g("t", "#ECEBE7")}${g("b", "#F5C400")}</svg>`;
+}
+
+let wordmark: string | null | undefined;
+function wordmarkUri(): string | null {
+  if (wordmark !== undefined) return wordmark;
+  try {
+    wordmark = `data:image/png;base64,${fs.readFileSync(path.join(process.cwd(), "public/brand/signal/creos-labs-wordmark.png")).toString("base64")}`;
+  } catch {
+    wordmark = null;
+  }
+  return wordmark;
+}
+
+let previewUri: string | null | undefined;
+function illustrationUri(): string | null {
+  if (previewUri !== undefined) return previewUri;
+  try {
+    previewUri = `data:image/png;base64,${fs.readFileSync(path.join(process.cwd(), "public/brand/signal/pdf-placement-preview.png")).toString("base64")}`;
+  } catch {
+    previewUri = null;
+  }
+  return previewUri;
+}
+
+const IMPACT = { high: ["HIGH IMPACT", "#faf7e9", "#675509"], medium: ["MEDIUM IMPACT", "#f6f7f9", "#384550"], low: ["LOW IMPACT", "#f6f7f9", "#384550"] } as const;
+
+function arc(value: number): string {
+  const v = Math.max(0, Math.min(100, Math.round(value)));
+  const d = "M11 53A43 43 0 0 1 97 53";
+  return `<svg width="108" height="58" viewBox="0 0 108 58" fill="none" aria-hidden="true"><path d="${d}" stroke="#515960" stroke-width="6" stroke-linecap="round"/>${v > 0 ? `<path d="${d}" stroke="#F2DD55" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="${v} 100"/>` : ""}</svg>`;
+}
+
+function mastheadHtml(m: ReportModel): string {
+  const showSignal = m.brand.showSignal;
+  const mark = showSignal
+    ? `<div class="lock">${markSvg()}<div class="lockText"><span class="lockName">Signal</span>${wordmarkUri() ? `<img class="wm" src="${wordmarkUri()}" alt="">` : ""}</div></div>`
+    : `<div class="lock">${m.brand.logoDataUrl ? `<img class="logo" src="${esc(m.brand.logoDataUrl)}" alt="">` : ""}<span class="lockName">${esc(m.brand.displayName)}</span></div>`;
+  const who = m.brand.clientName ?? m.brand.displayName;
+  return `<header class="mast">${mark}<div class="ident"><span class="identKicker">CREATIVE ANALYSIS REPORT</span><span class="identName">${esc(who)}</span></div></header><div class="rule"></div>`;
+}
+
+function footerHtml(m: ReportModel, n: number): string {
+  return `<footer class="foot"><div class="footRule"></div><div class="footRow"><span>${esc(m.title)}</span><b>0${n} / 03</b></div></footer>`;
+}
+
+const page = (m: ReportModel, n: number, body: string) => `<section class="page">${mastheadHtml(m)}<div class="body">${body}</div>${footerHtml(m, n)}</section>`;
+
+function intro(kicker: string, title: string, size: number, sub?: string, extra = ""): string {
+  return `<div class="intro"><p class="kick">${esc(kicker)}</p>${extra ? `<div class="introRow"><h1 style="font-size:${size}px;line-height:${size + 6}px">${esc(title)}</h1>${extra}</div>` : `<h1 style="font-size:${size}px;line-height:${size + 6}px">${esc(title)}</h1>`}${sub ? `<p class="lede">${esc(sub)}</p>` : ""}</div>`;
+}
+
+function statusOf(a: ReportModel["platforms"][number]): { word: string; bg: string; ink: string } {
+  const s = placementState(a.assessment);
+  if (s.technical.status === "failed" || s.technical.status === "partial" || s.technical.status === "incomplete" || a.readiness < 85) return { word: "Review", bg: "#faf7e9", ink: "#675509" };
+  return { word: "Ready", bg: "#e6f4ec", ink: "#17614a" };
+}
+
+export function renderFigmaReportHtml(m: ReportModel): string {
+  const readiness = Math.round(m.exec.readiness);
+  const primary = m.platforms[0];
+  const state = primary ? placementState(primary.assessment) : null;
+  const creative = m.recs.filter((r) => r.kind !== "technical");
+  const technical = m.recs.filter((r) => r.kind === "technical");
+  const cover = m.hero?.dataUrl ?? m.cover?.dataUrl ?? null;
+  const pct = m.comparison?.percentile ?? null;
+
+  // ---- 1. Executive summary ----
+  const bars = m.bars.slice(0, 4);
+  const steps = m.recs.slice(0, 2);
+  const label = (r: ReportModel["recs"][number]) => (r.timestamps.length ? `${(r.criteria[0] ?? "Full creative").toUpperCase()} · ${timestampLabel(r.timestamps)}` : (r.criteria[0] ?? "Full creative").toUpperCase());
+  const p1 = page(
+    m,
+    1,
+    `${intro("01 / EXECUTIVE SUMMARY", m.title, 37, undefined)}
+    <p class="line1">${esc([m.file.platforms, m.file.summaryLine].filter(Boolean).join("  ·  "))}</p>
+    <p class="line2">Platform guidance verified ${esc(m.specsVerifiedOn)}</p>
+    <div class="summary">
+      <div class="still">${cover ? `<img src="${esc(cover)}" alt="">` : ""}<span class="stillShade"></span></div>
+      <div class="score">
+        <p class="scoreKick">OVERALL READINESS</p>
+        <div class="scoreRow"><div class="arc">${arc(readiness)}<b>${readiness}</b><i>/ 100</i></div><div class="assess"><p class="tier">${esc(m.exec.tier)}</p><p class="assessText">${esc(m.exec.assessment)}</p></div></div>
+        <div class="hr"></div>
+        ${pct !== null ? `<div class="bench"><div class="benchRow"><b>Performance benchmark</b><span class="top">Top ${Math.max(1, 100 - pct)}%</span></div><p>Higher than ${pct}% of the ${esc(m.file.kind)} creatives in this workspace.</p></div>` : `<div class="bench"><p>${esc(m.file.objective)}</p></div>`}
+      </div>
+    </div>
+    ${bars.length ? `<div class="cats"><p class="kick">CATEGORY SCORES</p><div class="catRow">${bars.map((b) => `<div class="cat"><b>${esc(b.label)}</b><strong>${Math.round(b.score)}</strong><span>${esc(b.note)}</span></div>`).join("")}</div></div>` : ""}
+    <div class="steps"><div><p class="kick">NEXT STEPS</p><h2>What to improve before launch</h2></div>${
+      steps.length
+        ? steps.map((r, i) => `<div class="step"><span class="stepNum">0${i + 1}</span><div><p class="kick small">${esc(label(r))}</p><p class="stepTitle">${esc(r.title)}</p><p class="stepBody">${esc(r.summary)}</p></div></div>`).join("")
+        : `<p class="lede">Nothing to improve before launch.</p>`
+    }</div>`,
+  );
+
+  // ---- 2. Creative findings ----
+  const frames = m.frames;
+  const duration = frames.length > 1 ? frames[frames.length - 1].t + (frames[1].t - frames[0].t) : 0;
+  const x = (t: number) => 10 + (duration ? Math.max(0, Math.min(1, t / duration)) * 468 : 0);
+  const edit = creative.find((r) => r.timestamps.length > 0);
+  const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, "0")}`;
+  const timeline =
+    m.file.kind === "video" && duration
+      ? `<div class="timeline"><div class="tlHead"><b>Attention timeline</b><span>${Math.round(duration)} SEC</span></div><div class="chart"><i class="track"></i>${edit ? `<i class="range" style="left:${x(Math.min(...edit.timestamps))}px;width:${Math.max(6, x(Math.max(...edit.timestamps)) - x(Math.min(...edit.timestamps)))}px"></i>` : ""}${[0, duration / 3, (2 * duration) / 3, duration].map((t, i) => `<i class="tick" style="left:${x(t)}px"></i><span class="tickLabel" style="left:${x(t) - (i === 3 ? 18 : 0)}px">${fmt(t)}</span>`).join("")}</div>${edit ? `<div class="callouts"><div class="callout amber"><b>${esc(timestampLabel(edit.timestamps))}</b><span>Suggested edit range</span></div></div>` : ""}</div>`
+      : "";
+  const strength = m.exec.strengths[0];
+  const p2 = page(
+    m,
+    2,
+    `${intro("02 / CREATIVE REVIEW", "Creative findings", 34, "Review the opening, strongest moment, and the midpoint edit.", state ? `<span class="pill"><i>CREATIVE</i><b>${Math.round(state.strategicScore)} / 100</b></span>` : "")}
+    ${timeline}
+    <div class="recs"><h2 class="h2b">Recommended changes</h2>${
+      creative.length || strength
+        ? creative
+            .slice(0, 3)
+            .map((r) => {
+              const [w, bg, ink] = IMPACT[r.priority];
+              return `<div class="rec"><span class="badge" style="background:${bg};color:${ink}">${w}</span><div><p class="recTitle">${esc(r.title)}</p><p class="recBody">${esc(r.summary)}</p></div></div>`;
+            })
+            .join("") + (strength ? `<div class="rec"><span class="badge" style="background:#e6f4ec;color:#17614a">KEEP</span><div><p class="recTitle">${esc(strength.name)}</p><p class="recBody">${esc(strength.detail)}</p></div></div>` : "")
+        : `<p class="lede">Nothing to change in the creative.</p>`
+    }</div>
+    ${m.fixChanges[0] ? `<div class="test"><p class="kick" style="color:#675509">NEXT CREATIVE TEST</p><p class="testTitle">${esc(m.fixChanges[0].target)}</p><p class="recBody">${esc(m.fixChanges[0].instruction)}</p></div>` : ""}`,
+  );
+
+  // ---- 3. Technical & platform checks ----
+  const ready = m.platforms.filter((p) => statusOf(p).word === "Ready").length;
+  const techFirst = m.techByPlatform[0];
+  const rows = m.platforms.map((p) => {
+    const st = statusOf(p);
+    const a = p.assessment;
+    const issue = a.technical.find((t) => t.status === "fail") ?? a.technical.find((t) => t.status === "unverified");
+    return `<div class="trow"><b class="tname">${esc(p.label)}</b><div class="tguide"><b>${esc(issue ? issue.name : "Requirements met")}</b><span>${esc(issue ? issue.evidence : "Meets the requirements that could be checked.")}</span></div><span class="status" style="background:${st.bg};color:${st.ink}">${st.word}</span></div>`;
+  });
+  const illo = illustrationUri();
+  const readings = (techFirst?.rows ?? []).slice(0, 3);
+  const notes = [...technical.slice(0, 2).map((r) => ({ t: r.title, b: r.summary })), ...m.exec.priorities.slice(0, 2).map((r) => ({ t: r.name, b: r.detail }))].slice(0, 2);
+  const p3 = page(
+    m,
+    3,
+    `${intro("03 / PUBLISHING REVIEW", "Technical & platform checks", 33, "Check cropping, overlays, and export settings before publishing.")}
+    <div class="block"><div class="blockHead"><h2 class="h2b">Placement readiness</h2><span class="pill2" style="background:#e6f4ec;color:#17614a">${ready} of ${m.platforms.length} ready</span></div>
+      <div class="table"><div class="thead"><span style="width:115px">PLACEMENT</span><span style="width:277px">FORMAT / GUIDANCE</span><span style="width:70px">STATUS</span></div>${rows.join('<div class="trule"></div>').replace(/^/, '<div class="trule"></div>')}</div></div>
+    <div class="block"><h2 class="h2b" style="font-size:19px">Safe areas &amp; export details</h2>
+      <div class="two">
+        <div class="diagram"><div class="phone">${illo ? `<img src="${illo}" alt="">` : ""}<i class="pShade"></i><i class="pSafe"></i><i class="pSide"></i><i class="pBottom"></i><i class="pEdge"></i></div><div class="diagText"><b>${esc(techFirst?.label ?? "Placement")}</b><span>Bottom controls may cover the call to action on smaller screens.</span><em>Illustrative overlay, not a template.</em></div></div>
+        <div class="readings">${
+          readings.length
+            ? readings.map((r) => `<div class="reading"><div class="readingTop"><b>${esc(r.name)}</b><span>${esc(r.word)}</span></div><p>${esc(r.evidence)}</p></div>`).join('<div class="trule"></div>')
+            : `<div class="reading"><p>No technical readings were recorded.</p></div>`
+        }</div>
+      </div></div>
+    ${notes.length ? `<div class="notes">${notes.map((n) => `<div class="note"><b>${esc(n.t)}</b><span>${esc(n.b)}</span></div>`).join("")}</div>` : ""}`,
+  );
+
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(m.title)}</title><style>${CSS}</style></head><body>${p1}${p2}${p3}</body></html>`;
+}
+
+const CSS = `
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #171a1e; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+p, h1, h2 { margin: 0; }
+.page { width: 595px; height: 842px; zoom: 1.3333; background: #fff; display: flex; flex-direction: column; break-after: page; page-break-after: always; overflow: hidden; }
+.page:last-child { break-after: auto; page-break-after: auto; }
+.mast { height: 74px; background: #171a1e; display: flex; align-items: center; justify-content: space-between; padding: 0 36px; flex: none; }
+.lock { display: flex; align-items: center; gap: 7px; }
+.lockText { display: flex; flex-direction: column; gap: 1px; }
+.lockName { font-size: 20px; font-weight: 700; color: #f4f5f7; line-height: normal; }
+.wm { width: 70px; height: auto; opacity: .7; display: block; }
+.logo { max-height: 29px; max-width: 120px; }
+.ident { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.identKicker { font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: 1px; color: #f2dd55; }
+.identName { font-size: 11px; line-height: 15px; font-weight: 500; color: #dfe3e8; }
+.rule { height: 3px; background: #f2dd55; flex: none; }
+.body { flex: 1; min-height: 0; padding: 26px 36px 17px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+.foot { height: 54px; padding: 0 36px; flex: none; display: flex; flex-direction: column; gap: 10px; }
+.footRule { height: 1px; background: #dadee4; }
+.footRow { display: flex; justify-content: space-between; align-items: center; font-size: 10px; line-height: 14px; color: #4c5762; }
+.footRow span { font-weight: 500; }
+.intro { display: flex; flex-direction: column; gap: 5px; }
+.kick { font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: .85px; color: #53616c; }
+.kick.small { margin-bottom: 0; }
+h1 { font-weight: 700; color: #171a1e; overflow-wrap: anywhere; }
+.introRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lede { font-size: 13px; line-height: 18px; color: #384550; }
+.line1 { font-size: 13px; line-height: 18px; font-weight: 500; color: #384550; margin-top: -9px; }
+.line2 { font-size: 11px; line-height: 15px; color: #53616c; margin-top: -11px; }
+.pill { display: inline-flex; align-items: center; gap: 5px; background: #faf7e9; padding: 6px 10px; border-radius: 5px; flex: none; }
+.pill i { font-style: normal; font-size: 9px; line-height: 12px; font-weight: 700; color: #675509; }
+.pill b { font-size: 13px; line-height: 17px; font-weight: 700; color: #171a1e; }
+.summary { display: flex; gap: 15px; height: 220px; }
+.still { position: relative; width: 124px; height: 100%; flex: none; border-radius: 8px; overflow: hidden; background: #9f9688; }
+.still img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.stillShade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12,8,4,.42), rgba(12,8,4,0) 50%, rgba(12,8,4,.5)); }
+.score { flex: 1; min-width: 0; height: 100%; background: #faf7e9; border: 1px solid #e6dfc9; border-radius: 8px; padding: 17px 18px; display: flex; flex-direction: column; justify-content: space-between; }
+.scoreKick { font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: .85px; color: #675509; }
+.scoreRow { display: flex; align-items: center; gap: 15px; }
+.arc { position: relative; width: 116px; height: 82px; flex: none; background: #171a1e; border-radius: 8px; }
+.arc svg { position: absolute; left: 4px; top: 3px; }
+.arc b { position: absolute; left: 0; right: 0; top: 25px; text-align: center; font-size: 30px; line-height: 34px; font-weight: 700; color: #fff; }
+.arc i { position: absolute; left: 0; right: 0; top: 60px; text-align: center; font-style: normal; font-size: 10px; line-height: 13px; font-weight: 500; color: #d3d9e0; }
+.assess { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.tier { font-size: 22px; line-height: 26px; font-weight: 700; }
+.assessText { font-size: 12px; line-height: 16px; color: #384550; }
+.hr { height: 1px; background: #dde2e7; }
+.bench { display: flex; flex-direction: column; gap: 5px; }
+.benchRow { display: flex; align-items: center; justify-content: space-between; }
+.benchRow b { font-size: 12px; line-height: 16px; }
+.top { background: #f2dd55; padding: 3px 8px; border-radius: 4px; font-size: 11px; line-height: 14px; font-weight: 700; }
+.bench p { font-size: 11px; line-height: 15px; color: #53616c; }
+.cats { display: flex; flex-direction: column; gap: 8px; }
+.catRow { display: flex; gap: 8px; }
+.cat { flex: 1; min-width: 0; background: #f6f7f9; border: 1px solid #dde2e7; border-radius: 5px; padding: 10px; display: flex; flex-direction: column; gap: 3px; }
+.cat b { font-size: 11px; line-height: 14px; color: #384550; }
+.cat strong { font-size: 23px; line-height: 24px; }
+.cat span { font-size: 10px; line-height: 13px; color: #53616c; }
+.steps { display: flex; flex-direction: column; gap: 9px; }
+.steps h2 { font-size: 21px; line-height: 25px; font-weight: 700; margin-top: 4px; }
+.step { display: flex; gap: 10px; background: #f6f7f9; border-radius: 5px; padding: 9px 10px; }
+.stepNum { width: 28px; height: 26px; flex: none; display: grid; place-items: center; background: #f2dd55; border-radius: 4px; font-size: 11px; line-height: 14px; font-weight: 700; }
+.stepTitle { font-size: 13px; line-height: 16px; font-weight: 700; }
+.stepBody { font-size: 11px; line-height: 15px; color: #384550; }
+.timeline { background: #f6f7f9; border: 1px solid #dde2e7; border-radius: 7px; padding: 13px 15px; display: flex; flex-direction: column; gap: 8px; }
+.tlHead { display: flex; justify-content: space-between; align-items: center; }
+.tlHead b { font-size: 16px; line-height: 21px; }
+.tlHead span { font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: .85px; color: #53616c; }
+.chart { position: relative; height: 55px; }
+.chart .track { position: absolute; left: 10px; top: 19px; width: 468px; height: 3px; border-radius: 1.5px; background: #c9d0d7; }
+.chart .range { position: absolute; top: 18px; height: 5px; border-radius: 2.5px; background: #c4a91c; }
+.chart .tick { position: absolute; top: 24px; width: 1px; height: 5px; background: #9ba7b3; }
+.tickLabel { position: absolute; top: 34px; font-size: 10px; line-height: 14px; font-weight: 500; color: #53616c; }
+.callouts { display: flex; gap: 10px; }
+.callout { flex: 1; display: flex; gap: 7px; align-items: center; padding: 5px 8px; border-radius: 4px; font-size: 10px; line-height: 14px; }
+.callout b { font-weight: 700; }
+.callout span { font-weight: 500; color: #384550; }
+.callout.amber { background: #faf7e9; } .callout.amber b { color: #675509; }
+.recs { display: flex; flex-direction: column; gap: 8px; }
+.h2b { font-size: 20px; line-height: 25px; font-weight: 700; }
+.rec { display: flex; gap: 12px; border: 1px solid #dde2e7; border-radius: 5px; padding: 10px 12px; }
+.badge { width: 105px; height: 22px; flex: none; display: grid; place-items: center; border-radius: 4px; font-size: 9px; line-height: 12px; font-weight: 700; }
+.recTitle { font-size: 13px; line-height: 17px; font-weight: 700; }
+.recBody { font-size: 11px; line-height: 15px; color: #384550; }
+.test { background: #faf7e9; border: 1px solid #e6dfc9; border-radius: 6px; padding: 12px 13px; display: flex; flex-direction: column; gap: 4px; }
+.testTitle { font-size: 15px; line-height: 19px; font-weight: 700; }
+.block { display: flex; flex-direction: column; gap: 8px; }
+.blockHead { display: flex; align-items: center; justify-content: space-between; }
+.pill2 { padding: 4px 8px; border-radius: 4px; font-size: 11px; line-height: 15px; font-weight: 700; }
+.table { background: #f6f7f9; border: 1px solid #dde2e7; border-radius: 7px; overflow: hidden; }
+.thead { display: flex; gap: 10px; padding: 8px 12px; font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: .85px; color: #53616c; }
+.trule { height: 1px; background: #dde2e7; }
+.trow { display: flex; gap: 10px; align-items: center; padding: 8px 12px; }
+.tname { width: 115px; font-size: 12px; line-height: 16px; }
+.tguide { width: 277px; display: flex; flex-direction: column; gap: 2px; font-size: 11px; line-height: 14px; }
+.tguide b { font-weight: 500; }
+.tguide span { color: #384550; }
+.status { width: 70px; flex: none; padding: 3px 7px; border-radius: 4px; font-size: 10px; line-height: 13px; font-weight: 700; width: auto; }
+.two { display: flex; gap: 10px; height: 180px; }
+.diagram { width: 205px; height: 100%; flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #f6f7f9; border: 1px solid #dde2e7; border-radius: 6px; }
+.phone { position: relative; width: 91px; height: 161.84px; flex: none; border-radius: 5.18px; overflow: hidden; background: #2a2724; }
+.phone img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.phone i { position: absolute; }
+.pShade { inset: 0; background: rgba(18,14,10,.26); }
+.pSafe { left: 5.18px; top: 12.67px; width: 68.54px; height: 115.77px; border: .576px dashed #8eddb0; border-radius: 1.73px; }
+.pSide { left: 76.03px; top: 0; width: 14.98px; height: 134.77px; background: rgba(15,21,28,.58); }
+.pBottom { left: 0; top: 132.47px; width: 91px; height: 29.37px; background: rgba(35,21,17,.77); }
+.pEdge { left: 0; top: 132.47px; width: 91px; height: .576px; background: rgba(255,193,162,.8); }
+.diagText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.diagText b { font-size: 13px; line-height: 17px; }
+.diagText span { font-size: 11px; line-height: 15px; color: #384550; }
+.diagText em { font-style: normal; font-size: 9px; line-height: 12px; font-weight: 500; color: #53616c; }
+.readings { flex: 1; min-width: 0; height: 100%; background: #f6f7f9; border: 1px solid #dde2e7; border-radius: 6px; padding: 9px 11px; display: flex; flex-direction: column; justify-content: space-between; }
+.reading { display: flex; flex-direction: column; gap: 1px; }
+.readingTop { display: flex; justify-content: space-between; gap: 8px; line-height: 14px; }
+.readingTop b { font-size: 11px; }
+.readingTop span { font-size: 10px; font-weight: 500; color: #53616c; }
+.reading p { font-size: 10px; line-height: 14px; color: #384550; }
+.notes { display: flex; gap: 10px; }
+.note { flex: 1; min-width: 0; background: #faf7e9; border: 1px solid #e6dfc9; border-radius: 5px; padding: 9px 10px; display: flex; flex-direction: column; gap: 3px; }
+.note b { font-size: 11px; line-height: 15px; }
+.note span { font-size: 10px; line-height: 14px; color: #384550; }
+`;

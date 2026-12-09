@@ -1,9 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Disclosure } from "@/components/app/controls";
 import type { Assessment } from "../../methodology";
 import { placementState } from "@/lib/signal/placement-state";
 import { strategicHeadline } from "@/lib/signal/headline";
+import { appStyles } from "@/components/app/ui";
 import { TYPE } from "./report-type";
 
 
@@ -24,18 +26,12 @@ function Section({ id, title, note, children }: { id: string; title: string; not
 // A section that stays closed until asked for: the title says what is inside, and it is a real button, not a hover.
 function Closed({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
   return (
-    <details id={id} style={{ borderTop: "1px solid var(--ws-hairline)", paddingTop: 16 }}>
-      <summary style={{ cursor: "pointer", ...TYPE.section, listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, minHeight: 32 }}>
-        <span>{title}</span>
-        <span aria-hidden="true" style={{ fontWeight: 400, color: "var(--ws-ink-45)", fontSize: 13 }}>
-          Show
-        </span>
-      </summary>
+    <Disclosure id={id} style={{ borderTop: "1px solid var(--ws-hairline)", paddingTop: 16 }} summaryStyle={TYPE.section} summary={<span>{title}</span>}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 14 }}>
         {note && <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5, maxWidth: 680 }}>{note}</span>}
         {children}
       </div>
-    </details>
+    </Disclosure>
   );
 }
 
@@ -80,7 +76,7 @@ export function StrategyTab({
       )}
 
       {/* The creative context and the brand check are each a compact row, not a section. */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 16, borderTop: "1px solid var(--ws-hairline)", paddingTop: 24 }}>
+      <div className={appStyles.hideWhenEmpty} style={{ display: "flex", flexDirection: "column", gap: 16, borderTop: "1px solid var(--ws-hairline)", paddingTop: 24 }}>
         {context}
         {brand}
       </div>
@@ -92,7 +88,7 @@ export function StrategyTab({
       )}
 
       {testing && (
-        <Closed id="strategy-testing" title="Testing opportunities" note="Alternative versions to try. These are options to test, not predictions.">
+        <Closed id="strategy-testing" title="Ideas to test" note="Alternative versions to try. These are options to test, not predictions.">
           {testing}
         </Closed>
       )}

@@ -1,30 +1,28 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { explainRequestError, fetchWithTimeout, readJson, serverMessage } from "@/lib/request";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { ASPECT_TARGETS, PLATFORM_GROUPS, PLATFORM_LABEL, type Format, type Platform, type SignalClient } from "../data";
-import { ClientPicker } from "../client-picker";
+import NextImage from "next/image";
+import { ASPECT_TARGETS, PLATFORM_LABEL, type Format, type Platform } from "../data";
 import { OBJECTIVES, isObjective, type Objective } from "../methodology";
 import { formatClock, ratioLabel } from "../format";
-import { Button, Card, Mono, StatusBadge, Tag, appStyles as s, cx } from "@/components/app/ui";
+import { Button, Card, Mono, StatusBadge, appStyles as s, cx } from "@/components/app/ui";
+import a from "./analyze.module.css";
 import { Icon } from "@/components/app/icons";
 import { Segmented } from "@/components/app/controls";
 
-// Meta splits into Reels / Stories / Feed because each has different UI chrome,
-// pacing and accepted ratios; everything else is a single surface.
-const CHIP_LABEL: Partial<Record<Platform, string>> = { Meta: "Reels", "Meta Stories": "Stories", "Meta Feed": "Feed" };
-
 const MAX_BYTES = 500 * 1024 * 1024;
 
-// Quick selections of placements. A preset only sets the selection; it never
-// implies every creative suits every placement (see the notes under the picker).
-const PRESETS: { id: string; label: string; platforms: Platform[] }[] = [
-  { id: "meta", label: "All Meta placements", platforms: ["Meta", "Meta Stories", "Meta Feed"] },
-  { id: "youtube", label: "All YouTube placements", platforms: ["YouTube Shorts", "YouTube Demand Gen", "YouTube In-Stream"] },
-  { id: "short", label: "Short-form video", platforms: ["TikTok", "Meta", "YouTube Shorts"] },
+// The file's "Primary platform" cards. Each card stands for the placements the product already assesses on that platform, from the same
+// analysis, so choosing a card still drives the existing placement scoring. The first placement listed is the primary one.
+type GroupId = "meta" | "tiktok" | "youtube";
+const GROUPS: { id: GroupId; name: string; note: string; mark: string; markW: number; markH: number; platforms: Platform[] }[] = [
+  { id: "meta", name: "Meta", note: "Feed, Stories, Reels", mark: "/brand/signal/platforms/meta.svg", markW: 17.5, markH: 11.689, platforms: ["Meta", "Meta Stories", "Meta Feed"] },
+  { id: "tiktok", name: "TikTok", note: "In-feed, Spark Ads", mark: "/brand/signal/platforms/tiktok.svg", markW: 13.241, markH: 15, platforms: ["TikTok"] },
+  { id: "youtube", name: "YouTube", note: "Feed, Video ads", mark: "/brand/signal/platforms/youtube.svg", markW: 16, markH: 11.333, platforms: ["YouTube In-Stream", "YouTube Demand Gen", "YouTube Shorts"] },
 ];
 
 type Meta = { width: number; height: number; duration: number | null };
@@ -273,36 +271,25 @@ async function analyzeSteps(
   return { assetId: analyzeData.assetId, score: analyzeData.score, counts: analyzeData.counts };
 }
 
-const LAST_CLIENT_KEY = "signal:last-client";
 
 export function AnalyzeDropzone({
-  workspaceReady,
   workspaceId,
-  clients: initialClients,
-  campaigns,
-  canCreateClients,
   defaultClientId,
   remaining,
 }: {
-  workspaceReady: boolean;
   // Keys the remembered settings, so each workspace keeps its own.
   workspaceId: string | null;
-  clients: SignalClient[];
-  campaigns: string[];
-  canCreateClients: boolean;
+  // The workspace the person is working in; new analyses are filed under it.
   defaultClientId: string | null;
   // Analyses left this month, or null when there's no limit to show.
   remaining: number | null;
 }) {
   const router = useRouter();
-  const [clients, setClients] = useState<SignalClient[]>(initialClients);
-  const [clientId, setClientId] = useState<string | null>(defaultClientId);
-  const [campaign, setCampaign] = useState("");
+  const clientId = defaultClientId;
+  const campaign = "";
   const [objective, setObjective] = useState<Objective>("general");
-  // Ordered: the first placement picked is the primary one (its score is the
-  // headline number in the library); the rest are scored alongside it from the
-  // same analysis at no extra cost.
-  const [platforms, setPlatforms] = useState<Platform[]>(["Meta"]);
+  const [group, setGroup] = useState<GroupId>("meta");
+  const platforms = GROUPS.find((g) => g.id === group)?.platforms ?? GROUPS[0].platforms;
   const [staged, setStaged] = useState<Staged[]>([]);
   const [runs, setRuns] = useState<Record<string, Run>>({});
   const [running, setRunning] = useState(false);
@@ -318,27 +305,20 @@ export function AnalyzeDropzone({
   const settingsKey = `signal:defaults:${workspaceId ?? "none"}`;
   useEffect(() => {
     try {
-      const saved = JSON.parse(window.localStorage.getItem(settingsKey) ?? "null") as { objective?: unknown; platforms?: unknown } | null;
+      const saved = JSON.parse(window.localStorage.getItem(settingsKey) ?? "null") as { objective?: unknown; group?: unknown } | null;
       if (saved && isObjective(saved.objective)) setObjective(saved.objective);
-      if (saved && Array.isArray(saved.platforms)) {
-        const valid = saved.platforms.filter((p): p is Platform => typeof p === "string" && p in PLATFORM_LABEL);
-        if (valid.length > 0) setPlatforms(valid);
-      }
-      if (!defaultClientId) {
-        const last = window.localStorage.getItem(LAST_CLIENT_KEY);
-        if (last && initialClients.some((c) => c.id === last)) setClientId(last);
-      }
+      if (saved && GROUPS.some((g) => g.id === saved.group)) setGroup(saved.group as GroupId);
     } catch {
       // Remembering settings is a convenience, never required.
     }
-  }, [settingsKey, defaultClientId, initialClients]);
+  }, [settingsKey]);
   useEffect(() => {
     try {
-      window.localStorage.setItem(settingsKey, JSON.stringify({ objective, platforms }));
+      window.localStorage.setItem(settingsKey, JSON.stringify({ objective, group }));
     } catch {
       // As above.
     }
-  }, [settingsKey, objective, platforms]);
+  }, [settingsKey, objective, group]);
 
   // Free the object URLs when leaving the page.
   useEffect(
@@ -347,20 +327,6 @@ export function AnalyzeDropzone({
     },
     []
   );
-
-  function chooseClient(id: string | null) {
-    setClientId(id);
-    try {
-      if (id) window.localStorage.setItem(LAST_CLIENT_KEY, id);
-      else window.localStorage.removeItem(LAST_CLIENT_KEY);
-    } catch {
-      // Remembering the choice is a convenience, never required.
-    }
-  }
-
-  function togglePlatform(p: Platform) {
-    setPlatforms((prev) => (prev.includes(p) ? (prev.length > 1 ? prev.filter((x) => x !== p) : prev) : [...prev, p]));
-  }
 
   async function addFiles(files: FileList | File[] | null) {
     const list = Array.from(files ?? []);
@@ -450,69 +416,38 @@ export function AnalyzeDropzone({
     void addFiles(e.dataTransfer.files);
   }
 
-  const section = (title: string, hint: string | null, children: React.ReactNode) => (
-    <section style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title}</h2>
-        {hint && <p style={{ margin: 0, fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>{hint}</p>}
-      </div>
-      {children}
-    </section>
-  );
-
-  const placementChip = (p: Platform, text: string) => {
-    const on = platforms.includes(p);
-    const isPrimary = platforms[0] === p;
-    return (
-      <button
-        key={p}
-        type="button"
-        role="checkbox"
-        aria-checked={on}
-        disabled={running}
-        onClick={() => togglePlatform(p)}
-        title={isPrimary && platforms.length > 1 ? "Primary: its score is the headline number" : PLATFORM_LABEL[p]}
-        style={{
-          padding: "6px 12px",
-          borderRadius: 999,
-          border: `1px solid ${on ? "var(--ws-accent)" : "var(--ws-hairline-strong)"}`,
-          background: on ? "var(--ws-accent)" : "transparent",
-          color: on ? "var(--ws-accent-ink)" : "var(--ws-ink)",
-          font: "inherit",
-          fontSize: 13,
-          fontWeight: 600,
-          cursor: running ? "default" : "pointer",
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 5,
-        }}
-      >
-        {on && <Icon name="check" size={12} />}
-        {text}
-        {isPrimary && platforms.length > 1 ? <span style={{ fontWeight: 500, opacity: 0.75 }}> · primary</span> : null}
-      </button>
-    );
-  };
-  // Platforms with several placements get their own block; the single-surface
-  // ones share one, so every row lines up the same way.
-  const multiGroups = PLATFORM_GROUPS.filter((g) => g.targets.length > 1);
-  const singleTargets = PLATFORM_GROUPS.filter((g) => g.targets.length === 1).map((g) => ({ p: g.targets[0], text: g.name }));
-
-  const summaryText =
-    toRun.length === 0
-      ? staged.length === 0
-        ? "Add creative to begin."
-        : "Nothing left to analyse."
-      : `${toRun.length} creative${toRun.length === 1 ? "" : "s"} · ${platforms.length} placement${platforms.length === 1 ? "" : "s"}`;
   const canRun = !(toRun.length === 0 || running || overAllowance || staged.some((i) => !i.problem && !i.meta));
   const empty = staged.length === 0;
+  // Upload until something is chosen, Configure while it waits to run, Analyze once it is running or done.
+  const step = running || finished ? 3 : empty ? 1 : 2;
+  const chosen = GROUPS.find((g) => g.id === group) ?? GROUPS[0];
+
+  function pickFiles() {
+    if (!running) inputRef.current?.click();
+  }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "stretch" }}>
+    <>
+      <ol className={a.steps} aria-label="Progress">
+        {["Upload", "Configure", "Analyze"].map((name, i) => (
+          <Fragment key={name}>
+            {i > 0 && <li className={a.stepLine} aria-hidden="true" />}
+            <li className={cx(a.step, i + 1 <= step && a.stepOn)} aria-current={i + 1 === step ? "step" : undefined}>
+              <span className={a.stepNum}>{i + 1}</span>
+              <span className={a.stepLabel}>{name}</span>
+            </li>
+          </Fragment>
+        ))}
+      </ol>
+
+      <section className={a.card} aria-label="Analyse a creative">
         {/* Left: the creative */}
-        <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div className={a.left}>
           <div
+            className={cx(a.drop, !empty && a.dropSmall, dragOver && a.dropOver)}
+            role="button"
+            tabIndex={0}
+            aria-label={empty ? "Drop your creative here, or choose a file" : "Add more creative"}
             onDragOver={(e) => {
               e.preventDefault();
               setDragOver(true);
@@ -521,50 +456,38 @@ export function AnalyzeDropzone({
             onDrop={handleDrop}
             onClick={(e) => {
               if (running || (e.target as HTMLElement).closest("button")) return;
-              inputRef.current?.click();
+              pickFiles();
             }}
-            style={{
-              border: `1.5px dashed ${dragOver ? "var(--ws-accent)" : "var(--ws-hairline-strong)"}`,
-              borderRadius: "var(--ws-radius)",
-              // Empty, it is a clear place to drop without stretching to match the
-              // (much taller) settings column beside it.
-              flex: "none",
-              minHeight: empty ? 260 : undefined,
-              padding: empty ? "32px 28px" : "20px 24px",
-              display: "flex",
-              flexDirection: empty ? "column" : "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: empty ? 14 : 16,
-              textAlign: empty ? "center" : "left",
-              background: dragOver ? "var(--ws-surface-header)" : "var(--ws-surface)",
-              cursor: running ? "default" : "pointer",
-              transition: "background-color 0.15s ease, border-color 0.15s ease",
+            onKeyDown={(e) => {
+              if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
+                e.preventDefault();
+                pickFiles();
+              }
             }}
           >
             <input ref={inputRef} type="file" multiple accept="video/*,image/*" style={{ display: "none" }} onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
-            <span style={{ width: empty ? 64 : 44, height: empty ? 64 : 44, flex: "none", borderRadius: "50%", background: "var(--ws-surface-header)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--ws-accent)" }}>
-              <Icon name="upload" size={empty ? 26 : 20} />
+            <span className={a.dropIcon}>
+              <NextImage src="/brand/signal/icons/upload.svg" alt="" width={25} height={25} unoptimized />
             </span>
-            <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: empty ? "center" : "flex-start", flex: empty ? "none" : 1 }}>
-              <span style={{ fontSize: empty ? 20 : 15, fontWeight: 700 }}>{empty ? "Drop your creative here" : "Add more creative"}</span>
-              <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>{empty ? "or choose files from your computer" : "Drop more files, or choose them"}</span>
-              {empty && <span style={{ fontSize: 13, color: "var(--ws-ink-45)", marginTop: 6 }}>Videos and images · several at once · up to 500 MB each</span>}
+            <h2 className={a.dropTitle}>{empty ? "Drop your creative here" : "Add more creative"}</h2>
+            <p className={a.dropSub}>{empty ? "or click to browse from your computer" : "Drop more files, or choose them"}</p>
+            <div className={a.chooseWrap}>
+              <button type="button" className={a.btn} onClick={pickFiles} disabled={running}>
+                Choose file
+              </button>
             </div>
-            <Button variant={empty ? "primary" : "ghost"} onClick={() => inputRef.current?.click()} disabled={running}>
-              Choose files
-            </Button>
+            <p className={a.dropNote}>MP4, MOV, JPG, PNG or GIF · Up to 500 MB</p>
           </div>
 
           {staged.length > 0 && (
-            <Card style={{ padding: "8px 20px 12px", gap: 0 }}>
+            <div className={a.queue}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0" }}>
-                <span style={{ fontSize: 14, fontWeight: 600 }}>
+                <span style={{ fontSize: 12, fontWeight: 600 }}>
                   {staged.length} file{staged.length === 1 ? "" : "s"}
                   {staged.some((i) => i.problem) ? <span style={{ fontWeight: 400, color: "var(--ws-ink-60)" }}> · {staged.filter((i) => i.problem).length} can’t be analysed</span> : null}
                 </span>
                 {running && (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--ws-ink-60)" }}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--ws-ink-60)" }}>
                     <Spinner /> {doneCount + failedCount} of {ready.length} processed
                   </span>
                 )}
@@ -572,7 +495,78 @@ export function AnalyzeDropzone({
               {rows.map(({ item, run }) => (
                 <QueueRow key={item.id} item={item} run={run} locked={running || run.stage === "done"} onRemove={() => remove(item.id)} onRetry={() => void runItems([item])} />
               ))}
-            </Card>
+            </div>
+          )}
+        </div>
+
+        {/* Right: how to analyse it */}
+        <div className={a.right}>
+          <div className={a.settingsHead}>
+            <h2 className={a.settingsTitle}>ANALYSIS SETTINGS</h2>
+            <p className={a.settingsSub}>Help Signal score against the right platform guidance.</p>
+          </div>
+
+          <div className={a.label} id="analysis-platform-label">
+            Primary platform
+          </div>
+          <div className={a.radios} role="radiogroup" aria-labelledby="analysis-platform-label">
+            {GROUPS.map((g) => {
+              const on = g.id === group;
+              return (
+                <button key={g.id} type="button" role="radio" aria-checked={on} disabled={running} className={cx(a.radio, on && a.radioOn)} onClick={() => setGroup(g.id)}>
+                  <span className={a.radioIcon} aria-hidden="true">
+                    <NextImage src={g.mark} alt="" width={g.markW} height={g.markH} unoptimized />
+                  </span>
+                  <span>
+                    <span className={a.radioName}>{g.name}</span>
+                    <span className={a.radioNote}>{g.note}</span>
+                  </span>
+                  <span className={cx(a.dot, on && a.dotOn)} aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+
+          <div className={cx(a.label, a.labelGap)} id="analysis-objective-label">
+            Campaign objective
+          </div>
+          <select className={a.select} value={objective} onChange={(e) => setObjective(e.target.value as Objective)} aria-labelledby="analysis-objective-label" disabled={running}>
+            {OBJECTIVES.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+
+          <div className={a.note}>
+            <NextImage className={a.noteIcon} src="/brand/signal/icons/sparkle.svg" alt="" width={14.5078} height={15} unoptimized />
+            <div>
+              <p className={a.noteTitle}>Platform intelligence included</p>
+              <p className={a.noteBody}>Scored against current {chosen.name} specifications and delivery best practices.</p>
+            </div>
+          </div>
+
+          <button type="button" className={a.run} disabled={running || (!empty && !canRun)} onClick={() => (empty ? pickFiles() : void runItems(toRun))}>
+            {running ? "Analysing…" : failedCount > 0 && toRun.length === failedCount ? "Retry failed" : "Run analysis"}
+            <NextImage src="/brand/signal/icons/arrow-right.svg" alt="" width={15} height={15} unoptimized />
+          </button>
+          {overAllowance && remaining !== null && (
+            <p className={a.error}>
+              This would use {toRun.length} credits but only {remaining} {remaining === 1 ? "is" : "are"} left this month. Remove some files, or contact us to raise the limit.
+            </p>
+          )}
+        </div>
+      </section>
+
+      {(shapeNotes.length > 0 || started || finished) && (
+        <div className={a.below}>
+          {shapeNotes.length > 0 && (
+            <div role="note" className={a.alert}>
+              <Icon name="alert" size={16} style={{ color: "var(--ws-amber)", marginTop: 2, flex: "none" }} />
+              <span>
+                {shapeNotes.join(" ")} They&rsquo;ll still be analysed, and the report will say how that affects the result.
+              </span>
+            </div>
           )}
 
           <Scorecard rows={rows} sort={scorecardSort} onSortChange={setScorecardSort} />
@@ -588,120 +582,7 @@ export function AnalyzeDropzone({
             </div>
           )}
         </div>
-
-        {/* Right: how to analyse it */}
-        <Card style={{ flex: "1 1 380px", maxWidth: 540, minWidth: 0, padding: 24, gap: 0 }}>
-          {workspaceReady &&
-            section(
-              "Workspace and campaign",
-              null,
-              <ClientPicker clients={clients} onClientsChange={setClients} clientId={clientId} onClientId={chooseClient} campaign={campaign} onCampaign={setCampaign} campaigns={campaigns} canCreate={canCreateClients} disabled={running} />
-            )}
-          {workspaceReady && <hr style={{ border: 0, borderTop: "1px solid var(--ws-hairline)", margin: "22px 0" }} />}
-          {section(
-            "Campaign objective",
-            OBJECTIVES.find((o) => o.id === objective)?.blurb ?? null,
-            <select className={s.input} value={objective} onChange={(e) => setObjective(e.target.value as Objective)} aria-label="Campaign objective" disabled={running}>
-              {OBJECTIVES.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          )}
-          <hr style={{ border: 0, borderTop: "1px solid var(--ws-hairline)", margin: "22px 0" }} />
-          {section(
-            "Where it will run",
-            "Each placement is assessed against its own requirements and guidance, from the same analysis.",
-            <>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label="Placement presets">
-                {PRESETS.map((p) => {
-                  const on = p.platforms.length === platforms.length && p.platforms.every((x) => platforms.includes(x));
-                  return (
-                    <button key={p.id} type="button" aria-pressed={on} disabled={running} onClick={() => setPlatforms(p.platforms)} className={cx(s.mono, s.chip, s.chipButton, on ? s.chipPaper : s.chipOutline)} style={{ textTransform: "none", letterSpacing: 0, fontSize: 12 }}>
-                      {p.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <div role="group" aria-label="Placements" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "16px 20px", marginTop: 4 }}>
-                {multiGroups.map((g) => (
-                  <div key={g.name} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ws-ink-60)" }}>{g.name}</span>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{g.targets.map((p) => placementChip(p, CHIP_LABEL[p] ?? PLATFORM_LABEL[p].replace(/^YouTube /, "")))}</div>
-                  </div>
-                ))}
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ws-ink-60)" }}>Other platforms</span>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{singleTargets.map((t) => placementChip(t.p, t.text))}</div>
-                </div>
-              </div>
- {platforms.length > 1 && (
-                // The first placement in the list is the primary one. Presets pick an arbitrary
-                // order, so the person chooses it here rather than inheriting whichever is first.
-                <label style={{ display: "flex", flexDirection: "column", gap: 6, maxWidth: 360, marginTop: 4 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ws-ink-60)" }}>Primary placement</span>
-                  <select
-                    className={s.input}
-                    value={platforms[0]}
-                    disabled={running}
-                    onChange={(e) => setPlatforms((prev) => [e.target.value as Platform, ...prev.filter((x) => x !== e.target.value)])}
-                  >
-                    {platforms.map((p) => (
-                      <option key={p} value={p}>
-                        {PLATFORM_LABEL[p]}
-                      </option>
-                    ))}
-                  </select>
-                  <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
-                    The primary placement&rsquo;s result is the headline readiness score on the report and in the library. Every selected placement is still assessed.
-                  </span>
-                </label>
-              )}
-              {shapeNotes.length > 0 && (
-                <div role="note" style={{ display: "flex", gap: 10, padding: "10px 12px", borderRadius: "var(--ws-radius-sm)", background: "var(--ws-amber-tint)", color: "var(--ws-ink)", fontSize: 13, lineHeight: 1.45 }}>
-                  <Icon name="alert" size={16} style={{ color: "var(--ws-amber)", marginTop: 2 }} />
-                  <span>
-                    {shapeNotes.join(" ")} They&rsquo;ll still be analysed, and the report will say how that affects the result.
-                  </span>
-                </div>
-              )}
-            </>
-          )}
-        </Card>
-      </div>
-
-      {/* The action stays in reach while the settings scroll. */}
-      <div style={{ position: "sticky", bottom: 16, zIndex: 5 }}>
-        <Card style={{ padding: "14px 20px", gap: 6, boxShadow: "0 8px 30px rgba(0,0,0,0.45)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", justifyContent: "space-between" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-              <span style={{ fontSize: 15, fontWeight: 600, color: toRun.length === 0 ? "var(--ws-ink-60)" : "var(--ws-ink)" }}>{summaryText}</span>
-              {toRun.length > 0 && (
-                <Tag>
-                  Uses {toRun.length} analysis credit{toRun.length === 1 ? "" : "s"}
-                </Tag>
-              )}
-            </div>
-            {canRun ? (
-              <Button variant="primary" icon="upload" onClick={() => void runItems(toRun)}>
-                {failedCount > 0 && toRun.length === failedCount ? "Retry failed" : "Analyse creative"}
-              </Button>
-            ) : (
-              <Button variant="ghost" icon="upload" disabled>
-                {running ? "Analysing…" : "Analyse creative"}
-              </Button>
-            )}
-          </div>
-          {overAllowance && remaining !== null ? (
-            <span style={{ fontSize: 13, color: "var(--ws-error)", lineHeight: 1.4 }}>
-              This would use {toRun.length} credits but only {remaining} {remaining === 1 ? "is" : "are"} left this month. Remove some files, or contact us to raise the limit.
-            </span>
-          ) : (
-            <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>One credit per creative, however many placements. Re-analysing a file you&rsquo;ve already analysed is free, and failed analyses aren&rsquo;t counted.</span>
-          )}
-        </Card>
-      </div>
-    </div>
+      )}
+    </>
   );
 }

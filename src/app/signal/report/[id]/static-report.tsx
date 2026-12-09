@@ -30,9 +30,10 @@ import { FindingsList, MessagingToTest, MethodologyTab, PlacementMatrix, Recomme
 import { StrategyTab } from "./report-strategy";
 import { RevisionsTab } from "./report-revisions";
 import type { Recommendation } from "../../presentation";
-import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
-import { AppMain, Button, Mono, appStyles as s, cx } from "@/components/app/ui";
-import { Segmented } from "@/components/app/controls";
+import { type Assessment, type ExecSummary } from "../../methodology";
+import { findingOutcome } from "./finding-outcome";
+import { AppMain, Mono, appStyles as s, cx } from "@/components/app/ui";
+import { Disclosure, Segmented } from "@/components/app/controls";
 
 const MARKER_STYLE: Record<StaticFinding["marker"], { bg: string; fg: string; label: string }> = {
   B: { bg: "var(--ws-warn)", fg: "var(--ws-warn-ink)", label: "B" },
@@ -127,7 +128,16 @@ export function StaticReport({
 
   const active = assessments.find((a) => a.platform === (isStalePlatform ? asset.platforms[0] : selectedPlatform)) ?? assessments[0];
   const recs = recommendations;
-  const openRecs = recs.filter((r) => (recStatus[r.id] ?? "outstanding") === "outstanding" || recStatus[r.id] === "in_progress").length;
+  // Where each recommendation stands. Held here so the Overview, the Recommendations view and the human-review count read the same values.
+  const [liveStatus, setLiveStatus] = useState<Record<string, string>>(recStatus);
+  const changeStatus = (id: string, next: string | null) =>
+    setLiveStatus((p) => {
+      const n = { ...p };
+      if (next === null) delete n[id];
+      else n[id] = next;
+      return n;
+    });
+  const openRecs = recs.filter((r) => (liveStatus[r.id] ?? "outstanding") === "outstanding" || liveStatus[r.id] === "in_progress").length;
 
   // The preview takes the image's own shape, so the finding markers sit on the
   // same spot as in the original.
@@ -141,7 +151,7 @@ export function StaticReport({
     marker: f.marker === "check" ? "✓" : f.marker,
     criterion: f.criterion,
     body: f.body,
-    failure: reconcileFailure(f.criterion, f.marker === "B", active),
+    ...findingOutcome(f.criterion, f.marker === "B", active),
   }));
 
   const platformPicker =
@@ -228,14 +238,7 @@ export function StaticReport({
               );
             })}
           </div>
-          <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.4 }}>{inspect ? "Single-frame overlay. No timeline: nothing in a static ad changes over time." : "The image as analysed."}</span>
-          {!inspect && (
-            <div>
-              <Button variant="ghost" size="sm" onClick={() => setTab("timeline")}>
-                Inspect findings and safe zone
-              </Button>
-            </div>
-          )}
+          <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.4, textAlign: inspect ? undefined : "center" }}>{inspect ? "Single-frame overlay. No timeline: nothing in a static ad changes over time." : "The image as analysed."}</span>
         </div>
   );
 
@@ -247,17 +250,19 @@ export function StaticReport({
       <TabPanel id="overview" active={tab}>
         <ReportOverview
           viewer={renderPreview(false)}
-          viewerWidth={staticWidth}
           assessments={assessments}
           selectedPlatform={selectedPlatform}
           onSelectPlatform={setSelectedPlatform}
           stale={isStalePlatform ? `${PLATFORM_LABEL[selectedPlatform]} hasn’t been scored with the current criteria yet, so the primary placement is shown. Upload a revision to refresh it.` : null}
           recs={recs}
+            recStatus={liveStatus}
           onOpenTab={setTab}
           onOpenRecommendation={(id) => {
             setFocusRec(`${id}#${Date.now()}`);
             setTab("recommendations");
           }}
+          onViewEvidence={() => setTab("assessment")}
+          revisions={{ steps: versionTrail, onOpen: () => setPanel("revisions") }}
         />
       </TabPanel>
 
@@ -266,7 +271,8 @@ export function StaticReport({
           focus={focusRec}
           assetId={asset.id}
           recs={recs}
-          initialStatus={recStatus}
+          status={liveStatus}
+          onStatusChange={changeStatus}
           frames={[]}
           assessment={assessments[0]}
           readiness={exec.readiness}
@@ -285,7 +291,11 @@ export function StaticReport({
 
       {isAnalysis(tab) && (
         <div role="tabpanel" id="panel-analysis" aria-labelledby="tab-analysis" style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-          <Segmented label="Analysis view" value={tab} onChange={setTab} options={MODES.map((m) => ({ value: m.section, label: m.id === "evidence" ? "Findings" : m.label }))} />
+          {/* One toolbar: which view of the analysis, and (for the checks) which placement they are for. */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "12px 24px", alignItems: "center" }}>
+            <Segmented label="Analysis view" value={tab} onChange={setTab} options={MODES.map((m) => ({ value: m.section, label: m.id === "evidence" ? "Findings" : m.label }))} />
+            {tab === "assessment" && platformPicker}
+          </div>
           {tab === "strategy" && (
             <>
         <StrategyTab
@@ -297,12 +307,11 @@ export function StaticReport({
               <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <PlacementCard placements={placements} />
         {access.crossPlacementComparison ? (
-                <details>
-                  <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600 }}>Compare every placement side by side</summary>
+                <Disclosure inline summary="Compare every placement side by side" summaryStyle={{ fontSize: 15, fontWeight: 600 }}>
                   <div style={{ marginTop: 12 }}>
                     <PlacementMatrix assessments={assessments} />
                   </div>
-                </details>
+                </Disclosure>
               ) : asset.platforms.length > 1 ? (
                 <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} />
               ) : null}
@@ -323,14 +332,12 @@ export function StaticReport({
           )}
           {tab === "assessment" && (
             <>
-        {platformPicker}
-        <CategoryStrip assessment={active} />
         <PlacementScoreHeader assessment={active} isPrimary={active.platform === asset.platforms[0]} />
         <CriteriaBreakdown results={active.strategic} />
         <TechnicalSection results={active.technical} platform={active.platform} />
-        <details style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}>
-          <summary style={{ cursor: "pointer", fontSize: 16, fontWeight: 700, minHeight: 32, display: "flex", alignItems: "center" }}>How scoring works</summary>
-          <div style={{ marginTop: 14 }}>
+        <Disclosure style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }} summaryStyle={{ fontSize: 16, fontWeight: 700 }} summary="How scoring works">
+          <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 24 }}>
+            <CategoryStrip assessment={active} />
             <MethodologyTab
           assessments={assessments}
           objective={asset.objective ?? "general"}
@@ -341,7 +348,7 @@ export function StaticReport({
         />
 
           </div>
-        </details>
+        </Disclosure>
             </>
           )}
           {tab === "timeline" && (

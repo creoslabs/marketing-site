@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Disclosure } from "@/components/app/controls";
 import { useRouter } from "next/navigation";
 import { Button, Card, Chip } from "@/components/app/ui";
 import { useToast } from "@/components/ws-toast";
@@ -127,10 +128,7 @@ export function SetAsideCriteria({ strategic }: { strategic: Strategic }) {
   const set = setAsideCriteria(strategic);
   if (set.length === 0) return null;
   return (
-    <details style={{ border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius-sm)", padding: "10px 14px" }}>
-      <summary style={{ cursor: "pointer", fontSize: 14, fontWeight: 600 }}>
-        Not scored for this creative ({set.length})
-      </summary>
+    <Disclosure style={{ border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius-sm)", padding: "10px 14px" }} summaryStyle={{ fontSize: 14, fontWeight: 600 }} summary={`Not scored for this creative (${set.length})`}>
       <ul style={{ listStyle: "none", margin: "10px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
         {set.map((s) => (
           <li key={s.name} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -142,7 +140,7 @@ export function SetAsideCriteria({ strategic }: { strategic: Strategic }) {
           </li>
         ))}
       </ul>
-    </details>
+    </Disclosure>
   );
 }
 

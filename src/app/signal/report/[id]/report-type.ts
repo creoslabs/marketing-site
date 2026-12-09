@@ -6,9 +6,9 @@ export const TYPE = {
   // The asset's own name at the top of the page.
   title: { margin: 0, fontSize: 24, lineHeight: "30px", fontWeight: 700, letterSpacing: "-0.02em" },
   // The heading of a view: Overview's assessment and Recommendations.
-  view: { margin: 0, fontSize: 24, lineHeight: "32px", fontWeight: 700, letterSpacing: "-0.015em" },
+  view: { margin: 0, fontSize: 24, lineHeight: "32px", fontWeight: 700, letterSpacing: "-0.015em", textWrap: "balance" },
   // A section inside a view: "What to improve next", "Creative structure", "Strategic best practices", "Findings".
-  section: { margin: 0, fontSize: 18, lineHeight: "26px", fontWeight: 700, letterSpacing: "-0.01em" },
+  section: { margin: 0, fontSize: 18, lineHeight: "26px", fontWeight: 700, letterSpacing: "-0.01em", textWrap: "balance" },
   // A card or sub-section title.
   sub: { margin: 0, fontSize: 15, lineHeight: "22px", fontWeight: 600 },
   // Reading text.

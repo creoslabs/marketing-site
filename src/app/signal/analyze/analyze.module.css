@@ -1,0 +1,485 @@
+/* New analysis, from the Signal Design File (frame "New analysis"). Sizes, colours, radii and spacing are the file's values. */
+
+.page {
+  /* The shell gives 33 / 15 / 47 / 36; the file's AnalysisView is 45 / 36 / 50 / 36. */
+  padding: 12px 21px 3px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 590px;
+}
+
+.kicker {
+  margin: 0;
+  font-size: 8px;
+  line-height: 12px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+  text-align: center;
+  color: #f2dd55;
+}
+
+.title {
+  margin: 0;
+  padding-top: 8px;
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+  text-align: center;
+  color: #f3f5f7;
+}
+
+.sub {
+  margin: 0;
+  padding-top: 5px;
+  font-size: 12px;
+  line-height: 15px;
+  text-align: center;
+  color: #a7b2be;
+}
+
+.steps {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 470px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stepNum {
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid #393c40;
+  font-size: 8px;
+  line-height: 12px;
+  font-weight: 700;
+  color: #626870;
+}
+
+.stepLabel {
+  font-size: 10px;
+  line-height: 15px;
+  font-weight: 500;
+  color: #a1acb9;
+}
+
+.stepOn .stepNum {
+  background: #f2dd55;
+  border-color: #f2dd55;
+  color: #171710;
+}
+
+.stepOn .stepLabel {
+  font-weight: 700;
+  color: #f4f5f7;
+}
+
+.stepLine {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 10px;
+}
+
+.stepLine::before {
+  content: "";
+  display: block;
+  height: 1px;
+  background: #313338;
+}
+
+.card {
+  width: 100%;
+  max-width: 930px;
+  margin-top: 24px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 423.2fr) minmax(0, 312.8fr);
+  min-height: 554px;
+  background: #17191c;
+  border: 1px solid #303235;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+/* ---------- left: the creative ---------- */
+
+.left {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.drop {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 520px;
+  padding: 24px;
+  background: #141618;
+  border: 1px dashed #46494d;
+  border-radius: 9px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.dropSmall {
+  min-height: 150px;
+}
+
+.dropOver {
+  border-color: #f2dd55;
+  background: #191a17;
+}
+
+.drop:focus-visible {
+  outline: 2px solid #f2dd55;
+  outline-offset: 2px;
+}
+
+.dropIcon {
+  width: 53px;
+  height: 53px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: #2c2a1d;
+}
+
+.dropTitle {
+  margin: 0;
+  padding: 15px 0 4px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+  color: #f3f5f7;
+}
+
+.dropSub {
+  margin: 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: #a7b2be;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 13px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  background: #181a1f;
+  border: 1px solid #32353d;
+  color: #c9cdd3;
+  font: inherit;
+  font-size: 11px;
+  line-height: 16.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: #4a4f58;
+}
+
+.btn:focus-visible,
+.radio:focus-visible,
+.select:focus-visible,
+.run:focus-visible {
+  outline: 2px solid #f2dd55;
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.chooseWrap {
+  padding: 17px 0 10px;
+}
+
+.dropNote {
+  margin: 0;
+  font-size: 9px;
+  line-height: 13px;
+  color: #a1acb9;
+}
+
+/* ---------- right: the settings ---------- */
+
+.right {
+  box-sizing: border-box;
+  padding: 22px;
+  border-left: 1px solid #303235;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.settingsHead {
+  padding-bottom: 15px;
+  border-bottom: 1px solid #2b2d30;
+}
+
+.settingsTitle {
+  margin: 0;
+  font-size: 8px;
+  line-height: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #a1acb9;
+}
+
+.settingsSub {
+  margin: 0;
+  min-height: 19px;
+  box-sizing: border-box;
+  padding-top: 4px;
+  font-size: 10px;
+  line-height: 14px;
+  color: #a7b2be;
+}
+
+.label {
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 16px 0 0;
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 500;
+  color: #b4b8bd;
+}
+
+.labelGap {
+  min-height: 40px;
+  padding-bottom: 8px;
+}
+
+.radios {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+}
+
+.radio {
+  display: grid;
+  grid-template-columns: 27px minmax(0, 1fr) 14px;
+  column-gap: 8px;
+  align-items: center;
+  min-height: 50px;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  background: #1b1d20;
+  border: 1px solid #303338;
+  border-radius: 7px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.radio:disabled {
+  cursor: default;
+}
+
+.radioOn {
+  background: #252419;
+  border-color: #77703d;
+}
+
+.radioIcon {
+  position: relative;
+  width: 25px;
+  height: 25px;
+  border-radius: 5px;
+  background: #2b2e32;
+  display: grid;
+  place-items: center;
+}
+
+.radioName {
+  display: block;
+  font-size: 9px;
+  line-height: 13.5px;
+  color: #cdd0d5;
+}
+
+.radioNote {
+  display: block;
+  padding-top: 2px;
+  font-size: 7px;
+  line-height: 10.5px;
+  color: #666c74;
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  border: 1px solid #4a4d51;
+}
+
+.dotOn {
+  border: 3px solid #2b2a20;
+  background: #f2dd55;
+  box-shadow: 0 0 0 1px #f2dd55;
+}
+
+.select {
+  width: 100%;
+  height: 38px;
+  box-sizing: border-box;
+  padding: 0 40px 0 14px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: #1b1d20 url("/brand/signal/icons/chevron-down.svg") no-repeat right 16px center;
+  border: 1px solid #34373b;
+  border-radius: 7px;
+  color: #c4c8cd;
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 17px;
+  padding: 11px;
+  background: #222117;
+  border-radius: 7px;
+}
+
+.noteIcon {
+  flex: none;
+}
+
+.noteTitle {
+  margin: 0;
+  font-size: 8px;
+  line-height: 12px;
+  font-weight: 700;
+  color: #c8c5ad;
+}
+
+.noteBody {
+  margin: 0;
+  min-height: 22.594px;
+  box-sizing: border-box;
+  padding-top: 3px;
+  font-size: 7px;
+  line-height: 9.8px;
+  color: #777568;
+}
+
+.run {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  height: 36px;
+  margin-top: 17px;
+  box-sizing: border-box;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 7px;
+  background: #f2dd55;
+  box-shadow: 0 0 12px rgba(185, 242, 124, 0.08);
+  color: #151811;
+  font: inherit;
+  font-size: 11px;
+  line-height: 16.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.run:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* ---------- states the file does not draw (kept so the page still works) ---------- */
+
+.queue {
+  background: #141618;
+  border: 1px solid #303235;
+  border-radius: 9px;
+  padding: 4px 14px 8px;
+}
+
+.below {
+  width: 100%;
+  max-width: 930px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.alert {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: var(--ws-amber-tint);
+  color: var(--ws-ink);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.error {
+  margin: 10px 0 0;
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--ws-error);
+}
+
+@media (max-width: 860px) {
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .right {
+    border-left: 0;
+    border-top: 1px solid #303235;
+  }
+
+  .drop {
+    min-height: 320px;
+  }
+
+  .page {
+    padding-right: 0;
+  }
+}
