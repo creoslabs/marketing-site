@@ -2040,3 +2040,9 @@ textarea.input {
 .recRow[open] .recSummaryText {
   display: none;
 }
+
+
+/* The report page: a 24px rhythm between the header, the tabs and the content, instead of the page-wide 28px. */
+.reportMain.reportMain {
+  gap: 24px;
+}

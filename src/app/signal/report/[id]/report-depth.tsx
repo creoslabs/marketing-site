@@ -3,7 +3,9 @@
 import type { Beat, Criterion, FixPlan, MomentumPoint, PlacementReadiness } from "../../data";
 import { PLATFORM_LABEL, projectScore, scoreOfCriteria } from "../../data";
 import { useToast } from "@/components/ws-toast";
-import { Card, CardHead, Chip, Mono, appStyles as s, cx } from "@/components/app/ui";
+import { useState } from "react";
+import { Button, Card, CardHead, Chip, Mono, appStyles as s, cx } from "@/components/app/ui";
+import { Segmented } from "@/components/app/controls";
 import { formatTime, type TopFix } from "./report-parts";
 
 // ---------------------------------------------------------------------
@@ -24,36 +26,36 @@ const TONE_STYLE: Record<BeatTone, { background: string; color: string }> = {
   weak: { background: "var(--ws-warn)", color: "var(--ws-warn-ink)" },
 };
 
-// The ad broken into the jobs it does, each scored on how well it does it,
-// with Signal's estimate of how well every sampled moment holds a viewer
-// drawn underneath. Clicking a beat or the curve jumps the player.
+// The ad broken into the jobs it does, each scored on how well it does it. One beat is selected at a time and its own description is shown
+// beneath; the strip of beats and Signal's momentum estimate are two views of the same ad, shown one at a time, not stacked.
+// Momentum is an AI reading of the sampled frames, never measured viewer retention.
 export function BeatTimeline({
   beats,
   momentum,
   duration,
-  t,
   onSeek,
 }: {
   beats: Beat[];
   momentum: MomentumPoint[];
   duration: number;
-  t: number;
+  // Opens the evidence at a moment.
   onSeek: (seconds: number) => void;
 }) {
+  const [rep, setRep] = useState<"beats" | "momentum">("beats");
+  const [picked, setPicked] = useState<number | null>(null);
   if (beats.length === 0) {
     return (
-      <Card style={{ gap: 8 }}>
-        <CardHead label="Beat by beat" />
-        <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
-          This ad was analysed before beat-by-beat scoring existed. Upload a revision and it will be split into its beats, each scored on its own job,
-          with the weakest one called out.
-        </span>
-      </Card>
+      <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
+        This ad was analysed before beat-by-beat scoring existed. Upload a revision and it will be split into its beats, each scored on its own job, with the weakest one called out.
+      </span>
     );
   }
 
   const weakest = beats.reduce((lowest, b) => (b.score < lowest.score ? b : lowest), beats[0]);
   const weakestIsProblem = weakest.score < 70;
+  // Starts on the weakest beat when something is genuinely weak: that is the one worth reading first.
+  const selIndex = picked ?? (weakestIsProblem ? beats.indexOf(weakest) : 0);
+  const sel = beats[selIndex];
 
   // Curve geometry in a 100×40 box, stretched to the strip's width.
   const points = momentum.length >= 2 ? momentum : null;
@@ -61,112 +63,94 @@ export function BeatTimeline({
   const y = (m: number) => 36 - (Math.max(0, Math.min(100, m)) / 100) * 32;
   const path = points ? points.map((p, i) => `${i === 0 ? "M" : "L"}${x(p.t).toFixed(2)},${y(p.momentum).toFixed(2)}`).join(" ") : "";
   const area = points ? `${path} L${x(points[points.length - 1].t).toFixed(2)},40 L${x(points[0].t).toFixed(2)},40 Z` : "";
+  const span = (b: Beat) => (b.end > b.start ? `${formatTime(b.start)}–${formatTime(b.end)}` : formatTime(b.start));
 
   return (
-    <Card style={{ gap: 14 }}>
-      <CardHead
-        label="Beat by beat"
-        right={
-          <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
-            Click to jump
-          </Mono>
-        }
-      />
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      {points && <Segmented label="Show" value={rep} onChange={setRep} options={[{ value: "beats", label: "Beat scores" }, { value: "momentum", label: "Momentum" }]} />}
 
-      <div style={{ display: "flex", gap: 4 }}>
-        {beats.map((b) => {
-          const tone = b === weakest && weakestIsProblem ? "weak" : toneFor(b.score);
-          const active = t >= b.start && t < b.end + (b === beats[beats.length - 1] ? 1 : 0);
-          return (
-            <button
-              key={`${b.name}-${b.start}`}
-              type="button"
-              onClick={() => onSeek(Math.round(b.start))}
-              aria-label={`${b.name}, ${formatTime(b.start)} to ${formatTime(b.end)}, scored ${b.score}`}
-              aria-current={active ? "true" : undefined}
-              style={{
-                flex: `${Math.max(0.5, b.end - b.start)} 1 0`,
-                minWidth: 0,
-                display: "flex",
-                flexDirection: "column",
-                gap: 4,
-                padding: "10px 10px 11px",
-                borderRadius: "var(--ws-radius-sm)",
-                border: "none",
-                textAlign: "left",
-                cursor: "pointer",
-                font: "inherit",
-                boxShadow: active ? "0 0 0 2px var(--ws-accent)" : "none",
-                ...TONE_STYLE[tone],
-              }}
-            >
-              <span className={cx(s.mono)} style={{ fontSize: 9, letterSpacing: "0.04em", textTransform: "uppercase", opacity: 0.75, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                {b.name}
-              </span>
-              <span className={cx(s.disp, s.tabular)} style={{ fontSize: 26, lineHeight: 1, letterSpacing: "-0.04em" }}>
-                {b.score}
-              </span>
-              <span className={cx(s.mono, s.tabular)} style={{ fontSize: 9, opacity: 0.7, whiteSpace: "nowrap" }}>
-                {formatTime(b.start)}–{formatTime(b.end)}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {points && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-            <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
-              Creative momentum
-            </Mono>
-            <Mono className={s.cardLabel} style={{ fontSize: 9 }}>
-              An AI reading of the frames. Not measured viewer retention.
-            </Mono>
-          </div>
+      {rep === "beats" || !points ? (
+        <div role="group" aria-label="Beats of the ad" style={{ display: "flex", gap: 4 }}>
+          {beats.map((b, i) => {
+            const tone = b === weakest && weakestIsProblem ? "weak" : toneFor(b.score);
+            const on = i === selIndex;
+            return (
+              <button
+                key={`${b.name}-${b.start}`}
+                type="button"
+                onClick={() => setPicked(i)}
+                aria-label={`${b.name}, ${span(b)}, scored ${b.score}`}
+                aria-pressed={on}
+                title={`${b.name} · ${span(b)} · ${b.score}`}
+                style={{
+                  flex: `${Math.max(0.6, b.end - b.start)} 1 0`,
+                  minWidth: 56,
+                  minHeight: 76,
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                  gap: 4,
+                  padding: "8px 8px 9px",
+                  borderRadius: "var(--ws-radius-sm)",
+                  border: "none",
+                  textAlign: "left",
+                  cursor: "pointer",
+                  font: "inherit",
+                  boxShadow: on ? "0 0 0 2px var(--ws-accent)" : "none",
+                  ...TONE_STYLE[tone],
+                }}
+              >
+                {/* The name wraps to two lines at most, whole words, so it is never cut off mid-heading; the full name is in the label. */}
+                <span style={{ fontSize: 12, lineHeight: "15px", fontWeight: 600, overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{b.name}</span>
+                <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 4 }}>
+                  <span className={cx(s.disp, s.tabular)} style={{ fontSize: 22, lineHeight: 1, letterSpacing: "-0.03em" }}>
+                    {b.score}
+                  </span>
+                  <span className={cx(s.mono, s.tabular)} style={{ fontSize: 10, opacity: 0.75, whiteSpace: "nowrap" }}>
+                    {formatTime(b.start)}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <svg
             viewBox="0 0 100 40"
             preserveAspectRatio="none"
             role="img"
             aria-label="Creative momentum across the ad: an AI reading of the sampled frames, not measured viewer retention"
-            style={{ width: "100%", height: 64, display: "block", cursor: "pointer", borderRadius: "var(--ws-radius-sm)", background: "var(--ws-surface-header)" }}
-            onClick={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              onSeek(Math.round(((e.clientX - rect.left) / rect.width) * duration));
-            }}
+            style={{ width: "100%", height: 96, display: "block", borderRadius: "var(--ws-radius-sm)", background: "var(--ws-surface-header)" }}
           >
             {beats.slice(1).map((b) => (
               <line key={b.start} x1={x(b.start)} x2={x(b.start)} y1="0" y2="40" stroke="var(--ws-hairline-strong)" strokeWidth="1" vectorEffect="non-scaling-stroke" strokeDasharray="2 3" />
             ))}
             <path d={area} fill="var(--ws-accent)" opacity="0.14" />
             <path d={path} fill="none" stroke="var(--ws-accent)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
-            <line x1={x(t)} x2={x(t)} y1="0" y2="40" stroke="var(--ws-ink)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+            <rect x={x(sel.start)} y="0" width={Math.max(0.6, x(sel.end) - x(sel.start))} height="40" fill="var(--ws-ink)" opacity="0.1" />
           </svg>
+          <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>An AI reading of the sampled frames. It is not measured viewer retention. The shaded band is the selected beat.</span>
         </div>
       )}
 
-      <div style={{ display: "flex", flexDirection: "column" }}>
-        {beats.map((b) => {
-          const isWeakest = b === weakest && weakestIsProblem;
-          return (
-            <button
-              key={`row-${b.name}-${b.start}`}
-              type="button"
-              onClick={() => onSeek(Math.round(b.start))}
-              style={{ display: "flex", gap: 12, alignItems: "baseline", padding: "11px 0", border: "none", borderTop: "1px solid var(--ws-hairline)", background: "none", color: "var(--ws-ink)", font: "inherit", textAlign: "left", cursor: "pointer" }}
-            >
-              <span style={{ flex: "none", width: 108, fontSize: 13, fontWeight: 700 }}>{b.name}</span>
-              <span style={{ flex: 1, fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>{b.summary}</span>
-              {isWeakest && (
-                <Chip variant="fail" style={{ flex: "none" }}>
-                  Weakest
-                </Chip>
-              )}
-            </button>
-          );
-        })}
+      {/* The selected beat, in full: what it does, how it scored, and where to see it. */}
+      <div aria-live="polite" style={{ display: "flex", flexDirection: "column", gap: 6, maxWidth: 680 }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+          <h4 style={{ margin: 0, fontSize: 16, lineHeight: "24px", fontWeight: 700 }}>{sel.name}</h4>
+          <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
+            {span(sel)} · scored {sel.score}
+            {sel === weakest && weakestIsProblem ? " · weakest beat" : ""}
+          </span>
+        </div>
+        <p style={{ margin: 0, fontSize: 15, lineHeight: "22px", color: "var(--ws-ink-60)" }}>{sel.summary}</p>
+        <div>
+          <Button variant="ghost" size="sm" onClick={() => onSeek(Math.round(sel.start))}>
+            View frames at {formatTime(sel.start)}
+          </Button>
+        </div>
       </div>
-    </Card>
+    </div>
   );
 }
 

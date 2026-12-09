@@ -35,6 +35,7 @@ import { EVIDENCE_LABEL, RECOMMENDATION_TYPE_LABEL,
   type Recommendation,
 } from "../../presentation";
 import { CopyLine } from "./report-depth";
+import { TYPE } from "./report-type";
 import { placementState } from "@/lib/signal/placement-state";
 import { PracticesSection } from "./report-assessment";
 import { SPECS_VERIFIED_ON } from "../../specs";
@@ -73,7 +74,6 @@ export function TabBar({ tabs, active, onChange }: { tabs: { id: TabId; label: s
   };
   return (
     <>
-      <div id="report-tabs" aria-hidden="true" style={{ height: 0 }} />
       <div style={{ display: "flex", borderBottom: "1px solid var(--ws-hairline)", position: "sticky", top: 56, zIndex: 15, background: "var(--ws-ground)" }}>
         <div role="tablist" aria-label="Report sections" onKeyDown={onKey} style={{ display: "flex", gap: 4, flex: "1 1 auto", minWidth: 0, overflowX: "auto", overflowY: "hidden", scrollbarWidth: "none" }}>
           {tabs.map((t) => {
@@ -88,9 +88,13 @@ export function TabBar({ tabs, active, onChange }: { tabs: { id: TabId; label: s
                 aria-controls={`panel-${t.id}`}
                 tabIndex={on ? 0 : -1}
                 onClick={() => onChange(t.id)}
-                style={{ padding: "12px 18px", border: "none", background: "none", font: "inherit", fontSize: 15, fontWeight: on ? 700 : 500, color: on ? "var(--ws-ink)" : "var(--ws-ink-60)", boxShadow: `inset 0 -2px 0 ${on ? "var(--ws-accent)" : "transparent"}`, cursor: "pointer", whiteSpace: "nowrap", minHeight: 44 }}
+                style={{ display: "inline-grid", alignItems: "center", justifyItems: "center", padding: "0 20px", height: 48, border: "none", background: "none", font: "inherit", fontSize: 15, fontWeight: on ? 700 : 500, color: on ? "var(--ws-ink)" : "var(--ws-ink-60)", boxShadow: `inset 0 -2px 0 ${on ? "var(--ws-accent)" : "transparent"}`, cursor: "pointer", whiteSpace: "nowrap" }}
               >
-                {t.label}
+                {/* The bold label is laid over the label in the same cell, unseen, so the slot is as wide as the bold text and never changes width. */}
+                <span style={{ gridArea: "1 / 1" }}>{t.label}</span>
+                <span aria-hidden="true" style={{ gridArea: "1 / 1", visibility: "hidden", fontWeight: 700, height: 0, overflow: "hidden" }}>
+                  {t.label}
+                </span>
               </button>
             );
           })}
@@ -192,6 +196,8 @@ function RoleBlock({ view }: { view: RoleView }) {
   );
 }
 
+// One recommendation in full: what it is, what to change, why, and the evidence. The text is always the same width: the thumbnail sits in the header,
+// so a recommendation with a frame and one without read the same way.
 function RecommendationCard({
   rec,
   index,
@@ -201,7 +207,6 @@ function RecommendationCard({
   canEdit,
   view = null,
   onViewEvidence,
-  hideHeader = false,
   showPlacements = true,
 }: {
   rec: Recommendation;
@@ -210,14 +215,12 @@ function RecommendationCard({
   onStatus: (s: RecStatus) => void;
   frameUrl: string | null;
   canEdit: boolean;
-  // The title and meta line are shown by a summary row above, so they aren't repeated inside.
-  hideHeader?: boolean;
-  // Off when every task applies to the same placements, which the brief then says once.
-  showPlacements?: boolean;
-  // Opens the timeline at a moment, for evidence behind a timestamp.
+  // Opens the evidence at a moment.
   onViewEvidence?: (t: number) => void;
   // When a production role is chosen, the same recommendation shown for that role.
   view?: RoleView | null;
+  // Off when every task applies to the same placements, which the list says once.
+  showPlacements?: boolean;
 }) {
   const done = status === "resolved" || status === "dismissed";
   const toast = useToast();
@@ -231,125 +234,110 @@ function RecommendationCard({
       toast("Couldn’t copy. Your browser blocked clipboard access.", "error");
     }
   }
-  const meta = [
-    `${rec.priority[0].toUpperCase()}${rec.priority.slice(1)} priority`,
-    rec.kind === "technical" ? "Technical requirement" : RECOMMENDATION_TYPE_LABEL[rec.type],
-  ];
+  // One short line: how important, and what kind. Where it is in the creative belongs behind "View evidence", not across the header.
+  const meta = [`${rec.priority[0].toUpperCase()}${rec.priority.slice(1)} priority`, rec.kind === "technical" ? "Technical requirement" : RECOMMENDATION_TYPE_LABEL[rec.type]].join(" · ");
   const hasDepth = !view && (Boolean(rec.benefit) || rec.criteria.length > 0 || rec.evidence.length > 0);
+  const evidenceLabel = rec.timestamps.length > 0 ? (rec.timestamps.length <= 2 ? `View evidence at ${timestampLabel(rec.timestamps)}` : "View evidence") : null;
+  const rowStyle = { minHeight: 36 } as const;
   return (
-    <article style={{ display: "flex", gap: 18, alignItems: "flex-start", flexWrap: "wrap", padding: hideHeader ? "4px 0 22px" : "22px 0", borderTop: hideHeader ? "none" : "1px solid var(--ws-hairline)", opacity: done ? 0.6 : 1 }}>
-      {frameUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL
-        <img src={frameUrl} alt="" style={{ width: 112, height: "auto", borderRadius: "var(--ws-radius-sm)", flex: "none" }} />
-      )}
-      <div style={{ flex: "1 1 360px", minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
-        {/* The task: its name, then one plain line of what kind and when. Priority and type are words, not badges. */}
-        {!hideHeader && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-            <span style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.3, textDecoration: status === "resolved" ? "line-through" : "none" }}>
-              <span className={cx(s.mono, s.tabular)} style={{ fontSize: 12, color: "var(--ws-ink-45)", fontWeight: 400, marginRight: 10 }}>
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              {rec.title}
+    <article style={{ display: "flex", flexDirection: "column", gap: 16, opacity: done ? 0.6 : 1 }}>
+      <div style={{ display: "flex", gap: 16, alignItems: "flex-start", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+          <h3 style={{ ...TYPE.section, textDecoration: status === "resolved" ? "line-through" : "none" }}>
+            <span className={cx(s.mono, s.tabular)} style={{ fontSize: 12, color: "var(--ws-ink-45)", fontWeight: 400, marginRight: 10 }}>
+              {String(index + 1).padStart(2, "0")}
             </span>
-            <span style={{ fontSize: 13, color: "var(--ws-ink-60)", display: "flex", flexWrap: "wrap", gap: "2px 8px", alignItems: "center" }}>
-              <span>{meta.join(" · ")}</span>
-              {rec.timestamps.length > 0 && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  {onViewEvidence ? (
-                    <button type="button" onClick={() => onViewEvidence(rec.timestamps[0])} aria-label={`View ${timestampLabel(rec.timestamps)} in the timeline`} style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", minHeight: 24, textDecoration: "underline", textUnderlineOffset: 3, color: "var(--ws-ink)", fontWeight: 600 }}>
-                      {timestampLabel(rec.timestamps)}
-                    </button>
-                  ) : (
-                    <span>{timestampLabel(rec.timestamps)}</span>
-                  )}
-                </>
-              )}
-            </span>
-          </div>
-        )}
-        {view ? (
-          <RoleBlock view={view} />
-        ) : (
-          <>
-            {rec.issue && (
-              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, maxWidth: 680, color: "var(--ws-ink-60)" }}>
-                <b style={{ color: "var(--ws-ink)" }}>Issue.</b> {rec.issue}
-              </p>
-            )}
-            {rec.actions.length > 1 ? (
-              <div style={{ fontSize: 14, lineHeight: 1.55, maxWidth: 680 }}>
-                <b>Recommended edits.</b>
-                <ol style={{ margin: "4px 0 0", paddingLeft: 20, display: "flex", flexDirection: "column", gap: 3 }}>
-                  {rec.actions.map((a) => (
-                    <li key={a.id}>
-                      {a.text}
-                      {a.source === "standard" && <span style={{ ...muted, fontSize: 12 }}> (standard guidance)</span>}
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            ) : (
-              rec.edit && rec.edit.replace(/[.\s]+$/, "").toLowerCase() !== rec.title.replace(/[.\s]+$/, "").toLowerCase() && (
-                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, maxWidth: 680 }}>
-                  <b>Recommended edit.</b> {rec.edit}
-                </p>
-              )
-            )}
-            {showPlacements && rec.placements.length > 0 && (
-              <p style={{ margin: 0, fontSize: 13, color: "var(--ws-ink-60)" }}>
-                <b style={{ color: "var(--ws-ink)", fontWeight: 600 }}>Applies to</b> {rec.placements.map((p) => PLATFORM_LABEL[p]).join(", ")}
-              </p>
-            )}
-            {hasDepth && (
-              <details style={{ fontSize: 13 }}>
-                <summary style={{ cursor: "pointer", color: "var(--ws-ink-60)", width: "fit-content", minHeight: 24, display: "flex", alignItems: "center" }}>Why it helps and what it addresses</summary>
-                <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8, lineHeight: 1.5, color: "var(--ws-ink-60)", maxWidth: 680 }}>
-                  {rec.benefit && (
-                    <p style={{ margin: 0 }}>
-                      <b style={{ color: "var(--ws-ink)" }}>Why it helps.</b> {rec.benefit}
-                    </p>
-                  )}
-                  {rec.criteria.length > 0 && (
-                    <p style={{ margin: 0 }}>
-                      <b style={{ color: "var(--ws-ink)" }}>Addresses {rec.criteria.length} check{rec.criteria.length === 1 ? "" : "s"}.</b> {rec.criteria.join(" · ")}
-                    </p>
-                  )}
-                  {rec.evidence.length > 0 && (
-                    <p style={{ margin: 0 }}>
-                      <b style={{ color: "var(--ws-ink)" }}>Evidence.</b> {rec.evidence.map((e) => EVIDENCE_LABEL[e]).join(" · ")}
-                    </p>
-                  )}
-                </div>
-              </details>
-            )}
-          </>
-        )}
-        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center", paddingTop: 2 }}>
-          {!view && rec.actions.length > 0 && (
-            <Button variant="ghost" size="sm" icon="copy" onClick={copyBrief}>
-              Copy instructions
-            </Button>
-          )}
-          <select className={s.input} value={status} disabled={!canEdit} onChange={(e) => onStatus(e.target.value as RecStatus)} aria-label={`Status of ${rec.title}`} style={{ minHeight: 32, padding: "4px 10px", fontSize: 13 }}>
-            {REC_STATUSES.map((st) => (
-              <option key={st.id} value={st.id}>
-                {st.label}
-              </option>
-            ))}
-          </select>
+            {rec.title}
+          </h3>
+          <span style={TYPE.meta}>{meta}</span>
         </div>
-        {status === "resolved" && (
-          <span style={{ ...muted, fontSize: 12 }}>Marked resolved by your team. It is verified only when a revision is analysed and the check now passes.</span>
+        {frameUrl && (
+          // eslint-disable-next-line @next/next/no-img-element -- signed Supabase Storage URL
+          <img src={frameUrl} alt="" style={{ width: 96, height: "auto", borderRadius: "var(--ws-radius-sm)", flex: "none" }} />
         )}
       </div>
+      {view ? (
+        <RoleBlock view={view} />
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 680 }}>
+          {rec.issue && (
+            <p style={{ ...TYPE.body, color: "var(--ws-ink-60)" }}>
+              <b style={{ color: "var(--ws-ink)" }}>Issue.</b> {rec.issue}
+            </p>
+          )}
+          {rec.actions.length > 1 ? (
+            <div style={TYPE.body}>
+              <b>What to change.</b>
+              <ol style={{ margin: "6px 0 0", paddingLeft: 20, display: "flex", flexDirection: "column", gap: 4 }}>
+                {rec.actions.map((a) => (
+                  <li key={a.id}>
+                    {a.text}
+                    {a.source === "standard" && <span style={{ ...muted, fontSize: 12 }}> (standard guidance)</span>}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : (
+            rec.edit && rec.edit.replace(/[.\s]+$/, "").toLowerCase() !== rec.title.replace(/[.\s]+$/, "").toLowerCase() && (
+              <p style={TYPE.body}>
+                <b>What to change.</b> {rec.edit}
+              </p>
+            )
+          )}
+          {showPlacements && rec.placements.length > 0 && (
+            <p style={TYPE.meta}>
+              <b style={{ color: "var(--ws-ink)", fontWeight: 600 }}>Applies to</b> {rec.placements.map((p) => PLATFORM_LABEL[p]).join(", ")}
+            </p>
+          )}
+          {hasDepth && (
+            <details>
+              <summary style={{ ...TYPE.meta, cursor: "pointer", width: "fit-content", minHeight: 28, display: "flex", alignItems: "center" }}>Why this matters, and the evidence</summary>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8, lineHeight: 1.5, color: "var(--ws-ink-60)", fontSize: 14 }}>
+                {rec.benefit && (
+                  <p style={{ margin: 0 }}>
+                    <b style={{ color: "var(--ws-ink)" }}>Why.</b> {rec.benefit}
+                  </p>
+                )}
+                {rec.criteria.length > 0 && (
+                  <p style={{ margin: 0 }}>
+                    <b style={{ color: "var(--ws-ink)" }}>Addresses {rec.criteria.length} check{rec.criteria.length === 1 ? "" : "s"}.</b> {rec.criteria.join(" · ")}
+                  </p>
+                )}
+                {rec.evidence.length > 0 && (
+                  <p style={{ margin: 0 }}>
+                    <b style={{ color: "var(--ws-ink)" }}>Evidence.</b> {rec.evidence.map((e) => EVIDENCE_LABEL[e]).join(" · ")}
+                  </p>
+                )}
+              </div>
+            </details>
+          )}
+        </div>
+      )}
+      {/* The actions, in one row of equal height. */}
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+        {evidenceLabel && onViewEvidence && (
+          <Button variant="ghost" size="sm" onClick={() => onViewEvidence(rec.timestamps[0])} aria-label={`${evidenceLabel} in the timeline`} style={rowStyle}>
+            {evidenceLabel}
+          </Button>
+        )}
+        {!view && rec.actions.length > 0 && (
+          <Button variant="ghost" size="sm" icon="copy" onClick={copyBrief} style={rowStyle}>
+            Copy instructions
+          </Button>
+        )}
+        <select className={s.input} value={status} disabled={!canEdit} onChange={(e) => onStatus(e.target.value as RecStatus)} aria-label={`Status of ${rec.title}`} style={{ ...rowStyle, padding: "4px 10px", fontSize: 13, width: "auto" }}>
+          {REC_STATUSES.map((st) => (
+            <option key={st.id} value={st.id}>
+              {st.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      {status === "resolved" && <span style={{ ...muted, fontSize: 12 }}>Marked resolved by your team. It is verified only when a revision is analysed and the check now passes.</span>}
     </article>
   );
 }
 
-// Opening lines and calls to action to try as separate versions. They are options to test, not results; the same two lists the brief used to
-// carry at its foot, now with the rest of the strategy.
 // True when there is anything for MessagingToTest to show.
 export function messagingAvailable(hookLines: string[], ctaLines: string[], objective: Objective | null | undefined): boolean {
   return hookLines.length > 0 || (showCtaSuggestions(objective) && ctaLines.length > 0);
@@ -498,9 +486,10 @@ export function RecommendationsTab({
 
   return (
     <>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <h2 style={{ margin: 0, fontSize: 24, fontWeight: 700, letterSpacing: "-0.015em" }}>Recommendations</h2>
-        <span style={{ fontSize: 15, color: "var(--ws-ink-60)" }}>
+        <h2 style={TYPE.view}>Recommendations</h2>
+        <span style={{ ...TYPE.body, color: "var(--ws-ink-60)" }}>
           {[
             `${recs.length} editing task${recs.length === 1 ? "" : "s"}`,
             `${open.length} outstanding`,
@@ -543,13 +532,14 @@ export function RecommendationsTab({
         )}
         {finished > 0 && <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>“Resolved” means someone marked it done. It isn&rsquo;t checked until a revised creative is uploaded and analysed.</span>}
       </div>
+      </div>
 
       {/* The worklist on one side, the selected item on the other. */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "20px 40px", alignItems: "flex-start" }}>
-        <div style={{ flex: "1 1 340px", minWidth: 0, maxWidth: 520, display: "flex", flexDirection: "column" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "20px 0", alignItems: "flex-start" }}>
+        <div style={{ flex: "0 1 38%", minWidth: 320, paddingRight: wide ? 32 : 0, display: wide || !selected ? "flex" : "none", flexDirection: "column" }}>
           {groups.map((g) => (
             <section key={g.p} aria-label={`${g.p} priority`} style={{ display: "flex", flexDirection: "column" }}>
-              <h3 style={{ margin: "14px 0 4px", fontSize: 13, fontWeight: 600, color: "var(--ws-ink-60)" }}>
+              <h3 style={{ ...TYPE.group, margin: "16px 0 4px" }}>
                 {g.p[0].toUpperCase()}
                 {g.p.slice(1)} priority · {g.items.length}
               </h3>
@@ -574,7 +564,7 @@ export function RecommendationsTab({
                       {String(i + 1).padStart(2, "0")}
                     </span>
                     <span style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-                      <span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.35, textDecoration: st === "resolved" ? "line-through" : "none" }}>{r.title}</span>
+                      <span style={{ ...TYPE.sub, fontSize: 16, lineHeight: "24px", textDecoration: st === "resolved" ? "line-through" : "none" }}>{r.title}</span>
                       <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>{meta}</span>
                     </span>
                   </button>
@@ -583,7 +573,12 @@ export function RecommendationsTab({
             </section>
           ))}
         </div>
-        <div id="rec-detail" aria-live="polite" style={{ flex: "1 1 420px", minWidth: 0, position: wide ? "sticky" : "static", top: 72, scrollMarginTop: 72 }}>
+        <div id="rec-detail" aria-live="polite" style={{ flex: "1 1 440px", minWidth: 0, paddingLeft: wide ? 32 : 0, borderLeft: wide ? "1px solid var(--ws-hairline)" : "none", display: wide || selected ? "block" : "none", position: wide ? "sticky" : "static", top: 72, scrollMarginTop: 72 }}>
+          {!wide && selected && (
+            <button type="button" onClick={() => setSelectedId(null)} style={{ all: "unset", cursor: "pointer", minHeight: 36, display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 600, marginBottom: 12, textDecoration: "underline", textUnderlineOffset: 3 }}>
+              ← All recommendations
+            </button>
+          )}
           {selected ? (
             <RecommendationCard
               key={selected.id}

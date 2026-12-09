@@ -1,5 +1,6 @@
 "use client";
 
+import { TYPE } from "./report-type";
 import { useState } from "react";
 import { PLATFORM_LABEL } from "../../data";
 import { PROVENANCE_LABEL, readinessTier, type Assessment, type StrategicResult } from "../../methodology";
@@ -80,7 +81,7 @@ export function CriteriaBreakdown({ results }: { results: StrategicResult[] }) {
   const shown = results.filter(active.keep).sort((a, b) => rank[a.status] - rank[b.status] || b.weight - a.weight);
   return (
     <section aria-label="Strategic best practices" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Strategic best practices</h3>
+      <h3 style={TYPE.section}>Strategic best practices</h3>
       <div role="group" aria-label="Filter the checks" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {FILTERS.map((f) => (
           <button key={f.id} type="button" onClick={() => setFilter(f.id)} aria-pressed={filter === f.id} disabled={counts[f.id] === 0 && f.id !== "all"} style={{ cursor: "pointer", font: "inherit", fontSize: 13, padding: "5px 12px", minHeight: 30, borderRadius: 999, border: `1px solid ${filter === f.id ? "var(--ws-ink)" : "var(--ws-hairline-strong)"}`, background: "none", color: filter === f.id ? "var(--ws-ink)" : "var(--ws-ink-60)", fontWeight: filter === f.id ? 700 : 500, opacity: counts[f.id] === 0 && f.id !== "all" ? 0.45 : 1 }}>

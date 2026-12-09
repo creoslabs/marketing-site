@@ -4,13 +4,14 @@ import type { ReactNode } from "react";
 import type { Assessment } from "../../methodology";
 import { placementState } from "@/lib/signal/placement-state";
 import { strategicHeadline } from "@/lib/signal/headline";
+import { TYPE } from "./report-type";
 
 
 function Section({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} style={{ display: "flex", flexDirection: "column", gap: 12, borderTop: "1px solid var(--ws-hairline)", paddingTop: 22 }}>
+    <section id={id} aria-labelledby={`${id}-h`} style={{ display: "flex", flexDirection: "column", gap: 12, borderTop: "1px solid var(--ws-hairline)", paddingTop: 24 }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <h3 id={`${id}-h`} style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>
+        <h3 id={`${id}-h`} style={TYPE.section}>
           {title}
         </h3>
         {note && <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.5, maxWidth: 680 }}>{note}</span>}
@@ -24,7 +25,7 @@ function Section({ id, title, note, children }: { id: string; title: string; not
 function Closed({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
   return (
     <details id={id} style={{ borderTop: "1px solid var(--ws-hairline)", paddingTop: 16 }}>
-      <summary style={{ cursor: "pointer", fontSize: 18, fontWeight: 700, listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, minHeight: 32 }}>
+      <summary style={{ cursor: "pointer", ...TYPE.section, listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, minHeight: 32 }}>
         <span>{title}</span>
         <span aria-hidden="true" style={{ fontWeight: 400, color: "var(--ws-ink-45)", fontSize: 13 }}>
           Show
@@ -64,30 +65,25 @@ export function StrategyTab({
   const state = placementState(assessment);
   const { headline, summary } = strategicHeadline(state, null);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 28, maxWidth: 880 }}>
-      <section aria-label="Strategic read" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <h2 style={{ margin: 0, fontSize: 24, lineHeight: 1.25, letterSpacing: "-0.015em", fontWeight: 700 }}>{headline}</h2>
-        <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: "var(--ws-ink-60)", maxWidth: 680 }}>{summary}</p>
-        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: "var(--ws-ink-45)", maxWidth: 680 }}>
-          What the creative contains comes from its frames. The reading of it is Signal&rsquo;s assessment against best practice, and the ideas to test are hypotheses. None of it is a measured advertising result.
-        </p>
+    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+      <section aria-label="Strategic read" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <h2 style={TYPE.view}>{headline}</h2>
+        <p style={{ ...TYPE.body, color: "var(--ws-ink-60)", maxWidth: 680 }}>{summary}</p>
+        <p style={{ ...TYPE.meta, maxWidth: 680 }}>Contents come from the frames; the reading is Signal&rsquo;s assessment against best practice; ideas to test are hypotheses, not measured results.</p>
       </section>
 
-      <Section id="strategy-read" title="How Signal read this creative">
-        {context}
-      </Section>
-
+      {/* The structure is the main thing this view shows, so it comes first. */}
       {structure && (
-        <Section id="strategy-structure" title="Creative structure" note="How the creative is built over its runtime, beat by beat.">
+        <Section id="strategy-structure" title="Creative structure" note="How the creative is built over its runtime. Select a beat to read it.">
           {structure}
         </Section>
       )}
 
-      {brand && (
-        <Section id="strategy-brand" title="Brand alignment" note="How the creative sits against the workspace's approved brand profile. It never changes the readiness score.">
-          {brand}
-        </Section>
-      )}
+      {/* The creative context and the brand check are each a compact row, not a section. */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 16, borderTop: "1px solid var(--ws-hairline)", paddingTop: 24 }}>
+        {context}
+        {brand}
+      </div>
 
       {placements && (
         <Closed id="strategy-placements" title="Placement and objective fit" note="How the same creative reads for each placement it was assessed for.">

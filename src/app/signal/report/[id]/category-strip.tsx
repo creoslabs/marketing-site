@@ -1,5 +1,6 @@
 "use client";
 
+import { TYPE } from "./report-type";
 import { PLATFORM_LABEL } from "../../data";
 import type { Assessment } from "../../methodology";
 import { categoryScores } from "../../presentation";
@@ -11,7 +12,7 @@ export function CategoryStrip({ assessment }: { assessment: Assessment }) {
   if (cats.length === 0) return null;
   return (
     <section aria-label={`Category scores, ${PLATFORM_LABEL[assessment.platform]}`} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>How it scores by category</h3>
+      <h3 style={TYPE.section}>How it scores by category</h3>
       <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "14px 24px" }}>
         {cats.map((c) => (
           <li key={c.category} title={`${c.strong} of ${c.total} checks strong`} aria-label={`${c.label}: ${c.score} out of 100, ${c.strong} of ${c.total} checks strong`} style={{ display: "flex", flexDirection: "column", gap: 5 }}>

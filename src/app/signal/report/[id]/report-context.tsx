@@ -85,7 +85,7 @@ export function CreativeContextCard({ context, objective, strategic, assetId, ca
   return (
     <Card style={{ padding: 16, gap: 10 }} as="section">
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-        <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Creative context</h3>
+        <h3 style={{ margin: 0, fontSize: 15, lineHeight: "22px", fontWeight: 600 }}>Creative context</h3>
         <span style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
           {confidence === "low" && <span style={{ fontSize: 12, color: "var(--ws-ink-60)" }}>Low confidence: nothing has been set aside because of this reading</span>}
           {editable && (

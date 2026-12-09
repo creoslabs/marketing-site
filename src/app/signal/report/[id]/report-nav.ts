@@ -111,8 +111,9 @@ export function useReportView(search: string, hasReview: boolean) {
     setView(next);
     if (isAnalysis(next.section)) setLastMode(next.section);
     write(next);
-    // The evidence view is a workspace: it opens with the tab row at the top so the viewer and its controls fit on screen.
-    scrollToTabs(next.section === "timeline");
+    // Every view opens at its top, header in sight, wherever the last one was scrolled to. Choosing a finding or a recommendation inside
+    // a view is a different thing: it moves the selection, not the page.
+    scrollToTop();
   }, []);
 
   // Any tab id, current or old. Panels open over the view the person is on; every other id changes the view and closes a panel.
@@ -146,7 +147,7 @@ export function useReportView(search: string, hasReview: boolean) {
       const next = parseView(new URLSearchParams(window.location.search), hasReview);
       setView(next);
       if (isAnalysis(next.section)) setLastMode(next.section);
-      scrollToTabs();
+      scrollToTop();
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -155,14 +156,7 @@ export function useReportView(search: string, hasReview: boolean) {
   return { section: view.section, panel: view.panel, setTab, setPanel } as const;
 }
 
-// Brings the top of the tab content into view under the sticky bars, only if the
-// page has been scrolled past it. Instant, so there is no animation to fight.
-export function scrollToTabs(force = false) {
-  requestAnimationFrame(() => {
-    const el = document.getElementById("report-tabs");
-    if (!el) return;
-    const top = el.getBoundingClientRect().top;
-    // The sticky tab row sits 56px down; only scroll when it has been left behind.
-    if (top < 56 || (force && Math.abs(top - 56) > 1)) window.scrollTo({ top: window.scrollY + top - 56, behavior: "auto" });
-  });
+// A new view starts at the top of the page, so the asset header is in sight and the sticky tab row sits just below it.
+export function scrollToTop() {
+  requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "auto" }));
 }

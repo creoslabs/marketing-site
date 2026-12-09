@@ -1,5 +1,6 @@
 "use client";
 
+import { TYPE } from "./report-type";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Asset, Beat, Criterion, FixPlan, MomentumPoint, Platform, PlatformScore, VideoFinding } from "../../data";
@@ -196,23 +197,27 @@ export function VideoReport({
 
   // The creative as sampled frames (never as video): on the Overview a light version (frame, strip, two controls, one honest line);
   // on the Timeline the full evidence viewer.
+  // The Overview preview always shows the first sampled frame, a defined default: a frame chosen in Evidence stays there and never turns up here unannounced.
+  const firstFrame = frames && frames.length > 0 ? frames.reduce((a, b) => (b.t < a.t ? b : a)) : null;
   const renderPlayer = (variant: "overview" | "timeline") => {
     const full = variant === "timeline";
+    const shownFrame = full ? currentFrame : firstFrame;
+    const shownAt = full ? t : (firstFrame?.t ?? 0);
     return (
     <div style={{ minWidth: 0, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
       {/* Sized by the viewport as well as the file: a portrait creative is capped so the controls below it stay on screen. */}
       <div style={{ position: "relative", width: `min(100%, calc(min(${full ? "54vh" : "46vh"}, ${full ? 520 : 440}px) * ${ratio}))`, marginInline: "auto" }}>
-        <div className={s.tile} style={{ aspectRatio: String(ratio), borderRadius: "var(--ws-radius)" }} role="img" aria-label={currentFrame ? `Frame at ${formatTime(currentFrame.t)}` : "No frame preview"}>
-          {currentFrame ? (
+        <div className={s.tile} style={{ aspectRatio: String(ratio), borderRadius: "var(--ws-radius)" }} role="img" aria-label={shownFrame ? `Frame at ${formatTime(shownFrame.t)}` : "No frame preview"}>
+          {shownFrame ? (
             // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
-            <img src={currentFrame.url} alt="" className={s.tileImg} />
+            <img src={shownFrame.url} alt="" className={s.tileImg} />
           ) : (
             <span className={cx(s.emo, s.tileEmoji)} style={{ fontSize: 104 }} aria-hidden="true">
               🎬
             </span>
           )}
           <span className={cx(s.mono, s.tileChip)}>
-            {formatTime(t)} / {formatTime(duration)}
+            {formatTime(shownAt)} / {formatTime(duration)}
           </span>
           {full && zoneOn && <span className={cx(s.mono, s.tileLabel)}>Safe zone · {PLATFORM_LABEL[selectedPlatform]}</span>}
           {full && inViolation && (
@@ -323,9 +328,11 @@ export function VideoReport({
           : `Sampled frame · ${frames?.length ?? 0} analysed. This is not video playback.`}
       </span>
       {!full && (
-        <button type="button" onClick={() => setTab("timeline")} style={{ all: "unset", cursor: "pointer", minHeight: 28, display: "inline-flex", alignItems: "center", fontSize: 14, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 3, width: "fit-content", marginInline: "auto" }}>
-          Inspect frames and safe zone
-        </button>
+        <div>
+          <Button variant="ghost" size="sm" onClick={() => setTab("timeline")}>
+            Inspect frames and safe zone
+          </Button>
+        </div>
       )}
       {full && (
         <Card style={{ padding: "12px 14px", gap: 4, borderRadius: "var(--ws-radius)" }}>
@@ -362,7 +369,7 @@ export function VideoReport({
     ) : null;
 
   return (
-    <AppMain>
+    <AppMain className={s.reportMain}>
       <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} canRename={canEdit} versions={{ count: versionTrail.length, index: Math.max(0, versionTrail.findIndex((v) => v.current)), onOpen: () => setPanel("revisions") }} review={review ? { label: REVIEW_LABEL[review.status], onOpen: () => setPanel("review") } : null} />
       <TabBar tabs={VISIBLE_TABS.map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Recommendations · ${openRecs}` } : x))} active={visibleTabOf(tab)} onChange={setTab} />
 
@@ -413,7 +420,7 @@ export function VideoReport({
         <StrategyTab
           assessment={active}
           context={<CreativeContextCard context={creativeContext} objective={asset.objective ? objectiveLabel(asset.objective) : null} strategic={active.strategic} assetId={asset.id} canEdit={canReview} correction={contextCorrection} />}
-          structure={access.beatByBeat ? <BeatTimeline beats={beats} momentum={momentum} duration={duration} t={t} onSeek={(at) => { seekTo(at); setTab("timeline"); }} /> : <UpgradeCard upgradeTo={access.upgradeTo} />}
+          structure={access.beatByBeat ? <BeatTimeline beats={beats} momentum={momentum} duration={duration} onSeek={(at) => { seekTo(at); setTab("timeline"); }} /> : <UpgradeCard upgradeTo={access.upgradeTo} />}
           placements={
             assessments.length > 1 ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -473,7 +480,7 @@ export function VideoReport({
         <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start", minHeight: "calc(100vh - 56px)" }}>
           <div id="timeline-viewer" style={{ position: "sticky", top: 72, flex: `0 1 ${playerWidth}px`, width: playerWidth, minWidth: 0 }}>{renderPlayer("timeline")}</div>
           <div style={{ flex: "1 1 460px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
-            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, letterSpacing: "-0.015em" }}>Findings</h2>
+            <h3 style={TYPE.section}>Findings</h3>
             <FindingsList
               findings={rows}
               assessment={active}

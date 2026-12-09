@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, Mono, StatusBadge, appStyles as s } from "@/components/app/ui";
+import { Button, StatusBadge } from "@/components/app/ui";
+import { TYPE } from "./report-type";
 import { useToast } from "@/components/ws-toast";
 import type { AlignmentStatus } from "@/lib/signal/brand";
 import type { BrandReportData } from "@/lib/signal/brand-server";
@@ -24,36 +25,37 @@ export function BrandTab({ assetId, data, canCheck }: { assetId: string; data: B
     if (!res.ok) return toast(j?.error ?? "That didn’t work.", "error");
     router.refresh();
   }
+  const checked = data.checkedAt ? new Date(data.checkedAt).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" }) : null;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 820 }}>
-      <Card style={{ padding: 18, gap: 8 }}>
-        <Mono className={s.cardLabel}>Brand alignment</Mono>
-        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "var(--ws-ink-60)" }}>
-          Whether this creative is consistent with the approved brand profile (version {data.version}). It is a separate result from platform readiness and from the strategic assessment, and it does not change the readiness score. It is checked from the sampled frames, so anything they don&rsquo;t show is marked unable to verify, not failed.
-        </p>
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      {/* One compact row: the title, the state, and the action. Nothing is checked until someone asks. */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+          <h3 style={TYPE.sub}>Brand alignment</h3>
+          <span style={TYPE.meta}>
+            {data.result ? `Against brand profile v${data.version}${checked ? `, checked ${checked}` : ""}` : `Not checked · brand profile v${data.version}. Separate from the readiness score.`}
+          </span>
+        </div>
         {canCheck && (
-          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-            <Button variant={data.result ? "ghost" : "primary"} disabled={busy} onClick={() => check(Boolean(data.result))}>
-              {busy ? "Checking…" : data.result ? "Check again" : "Check brand alignment"}
-            </Button>
-            {data.checkedAt && <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>Last checked {new Date(data.checkedAt).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" })} against version {data.result?.profileVersion ?? data.version}. One check uses one model call.</span>}
-          </div>
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => check(Boolean(data.result))}>
+            {busy ? "Checking…" : data.result ? "Check again" : "Check brand alignment"}
+          </Button>
         )}
-      </Card>
+      </div>
       {data.result && (
-        <Card style={{ padding: "6px 18px" }}>
+        <div>
           {data.result.dimensions.map((d) => (
-            <div key={d.key} style={{ display: "flex", gap: 14, padding: "13px 0", borderTop: "1px solid var(--ws-hairline)" }}>
-              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-                <span style={{ fontSize: 14, fontWeight: 600 }}>{d.label}</span>
-                <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>{d.evidence}</span>
+            <div key={d.key} style={{ display: "flex", gap: 14, padding: "12px 0", borderTop: "1px solid var(--ws-hairline)" }}>
+              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                <span style={TYPE.sub}>{d.label}</span>
+                <span style={{ ...TYPE.meta, lineHeight: "20px" }}>{d.evidence}</span>
               </div>
               <StatusBadge tone={TONE[d.status]} unverified={d.status === "unverified" || d.status === "na"}>
                 {WORD[d.status]}
               </StatusBadge>
             </div>
           ))}
-        </Card>
+        </div>
       )}
     </div>
   );

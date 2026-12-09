@@ -31,7 +31,7 @@ import { StrategyTab } from "./report-strategy";
 import { RevisionsTab } from "./report-revisions";
 import type { Recommendation } from "../../presentation";
 import { reconcileFailure, type Assessment, type ExecSummary } from "../../methodology";
-import { AppMain, Mono, appStyles as s, cx } from "@/components/app/ui";
+import { AppMain, Button, Mono, appStyles as s, cx } from "@/components/app/ui";
 import { Segmented } from "@/components/app/controls";
 
 const MARKER_STYLE: Record<StaticFinding["marker"], { bg: string; fg: string; label: string }> = {
@@ -230,15 +230,17 @@ export function StaticReport({
           </div>
           <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.4 }}>{inspect ? "Single-frame overlay. No timeline: nothing in a static ad changes over time." : "The image as analysed."}</span>
           {!inspect && (
-            <button type="button" onClick={() => setTab("timeline")} style={{ all: "unset", cursor: "pointer", minHeight: 28, display: "inline-flex", alignItems: "center", fontSize: 14, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 3, width: "fit-content", marginInline: "auto" }}>
-              Inspect findings and safe zone
-            </button>
+            <div>
+              <Button variant="ghost" size="sm" onClick={() => setTab("timeline")}>
+                Inspect findings and safe zone
+              </Button>
+            </div>
           )}
         </div>
   );
 
   return (
-    <AppMain>
+    <AppMain className={s.reportMain}>
       <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} canRename={canEdit} versions={{ count: versionTrail.length, index: Math.max(0, versionTrail.findIndex((v) => v.current)), onOpen: () => setPanel("revisions") }} review={review ? { label: REVIEW_LABEL[review.status], onOpen: () => setPanel("review") } : null} />
       <TabBar tabs={VISIBLE_TABS.map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Recommendations · ${openRecs}` } : x))} active={visibleTabOf(tab)} onChange={setTab} />
 
