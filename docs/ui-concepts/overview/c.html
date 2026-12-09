@@ -6,93 +6,53 @@
 <title>Concept C: Workbench</title>
 <link rel="stylesheet" href="shared.css">
 <style>
-/* Concept C, Workbench. Three panes that share edges instead of floating as cards: the worklist, the creative at the frame the selected change is about, and the record (score, placement, details). Picking a change moves the creative to its evidence. */
-body { background: var(--bg); }
+/* Concept C. Three panes that share edges, as in a review tool: the worklist, the creative at the frame the selected change is about, and the record (score, placement, details). Picking a change moves the creative to its evidence. */
 .col { height: 100vh; }
 .rec-h { display: flex; align-items: center; gap: 14px; padding: 14px 24px 0; }
-.fmt { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; color: var(--ink-2); background: var(--bg-raise); box-shadow: 0 0 0 1px var(--hair-2); flex: none; }
-.rec-h h1 { font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.018em; }
-.meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; font-size: 12.5px; line-height: 18px; color: var(--ink-3); }
+.fmt { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; color: var(--ink-2); background: var(--bg-raise); box-shadow: 0 0 0 1px var(--hair-2); flex: none; }
+.rec-h h1 { font-size: 18px; line-height: 24px; font-weight: 700; letter-spacing: -0.018em; }
+.rec-h .tags { margin-top: 4px; }
 .rec-h .grow { flex: 1; }
-.rec-h .btn { height: 30px; }
-.tabs { display: inline-flex; gap: 2px; margin: 14px 24px 12px; padding: 2px; border-radius: var(--r); background: var(--bg-side); box-shadow: inset 0 0 0 1px var(--hair); align-self: flex-start; }
-[data-theme="light"] .tabs { background: rgba(22, 21, 15, 0.05); box-shadow: none; }
-.tab { height: 26px; padding: 0 12px; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--ink-3); transition: color 120ms var(--ease), background 120ms var(--ease); }
+.tabs { display: inline-flex; gap: 2px; margin: 14px 24px 12px; padding: 2px; border-radius: var(--r); background: var(--bg-well); box-shadow: inset 0 0 0 1px var(--hair); align-self: flex-start; }
+[data-theme="light"] .tabs { background: rgba(22, 21, 15, 0.055); box-shadow: none; }
+.tab { height: 26px; padding: 0 12px; border-radius: 6px; display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink-3); transition: color 120ms var(--ease), background 120ms var(--ease); }
 .tab:hover { color: var(--ink); }
-.tab[aria-selected="true"] { background: var(--bg-raise); color: var(--ink); box-shadow: 0 0 0 1px var(--hair-2), 0 1px 2px rgba(0, 0, 0, 0.2); }
-.tab .ct { font-size: 12px; color: var(--ink-3); }
-.panes { flex: 1; min-height: 0; display: grid; grid-template-columns: 318px minmax(0, 1fr) 312px; border-top: 1px solid var(--hair); }
+.tab[aria-selected="true"] { background: var(--bg-raise); color: var(--ink); box-shadow: 0 0 0 1px var(--hair-2), 0 1px 2px var(--card-shadow); }
+.panes { flex: 1; min-height: 0; display: grid; grid-template-columns: 316px minmax(0, 1fr) 308px; border-top: 1px solid var(--hair); }
 .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.pane-h { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 20px; flex: none; }
-.pane-h h2 { font-size: 13px; font-weight: 500; letter-spacing: -0.003em; display: flex; align-items: center; gap: 8px; }
-.pane-h h2 span { color: var(--ink-3); font-weight: 400; }
-
-/* worklist */
-.p-l { border-right: 1px solid var(--hair); background: var(--bg); }
-.list { padding: 0 8px; }
-.item { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 0 12px; align-items: start; width: 100%; padding: 12px 12px; border-radius: var(--r); transition: background 120ms var(--ease); }
+.pane-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 16px; border-bottom: 1px solid var(--hair); flex: none; }
+.pane-h h2 { font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: -0.006em; }
+.pane-h .sub { font-size: 12.5px; color: var(--ink-3); }
+.p-l { background: var(--bg-panel); }
+.p-c { background: var(--bg); border-left: 1px solid var(--hair); border-right: 1px solid var(--hair); }
+.p-r { background: var(--bg-panel); }
+.list { padding: 8px; }
+.item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: start; width: 100%; padding: 12px; border-radius: var(--r); transition: background 120ms var(--ease); }
 .item + .item { margin-top: 2px; }
 .item:hover { background: var(--bg-hover); }
-.item[aria-selected="true"] { background: var(--bg-raise); box-shadow: 0 0 0 1px var(--hair-2); }
-.item .d { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-4); margin-top: 7px; }
-.item.high .d { background: var(--warn); }
-.item[aria-selected="true"] .d { box-shadow: 0 0 0 3px var(--warn-bg); }
-.item h3 { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.008em; }
-.item small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 16px; color: var(--ink-3); }
-.item small.high { color: var(--warn); }
-.item .t { margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 4px; }
-.p-l .more { margin: 10px 20px 0; }
-
-/* creative */
-.p-c { background: var(--bg-panel); }
-[data-theme="dark"] .p-c { background: var(--bg-well); }
-.stage { padding: 4px 28px 0; }
-.viewer { border-radius: 8px; box-shadow: 0 0 0 1px var(--ring), 0 24px 48px -28px var(--shade); }
-.viewer .tc { left: 10px; top: 10px; }
-.viewer .inspect { right: 10px; top: 10px; }
-.callout { position: absolute; left: 50.5%; top: 30.5%; width: 35%; height: 16.5%; border-radius: 6px; box-shadow: 0 0 0 1.5px var(--accent); }
-.callout::after { content: "Holds under a second"; position: absolute; left: 0; top: calc(100% + 8px); height: 22px; padding: 0 8px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 500; white-space: nowrap; border-radius: 5px; background: var(--accent); color: var(--accent-ink); }
-.strip { padding: 14px 28px 0; }
-.thumbs { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
-.thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 3px; overflow: hidden; opacity: 0.5; box-shadow: 0 0 0 1px var(--ring); transition: opacity 140ms var(--ease); }
-.thumb:hover { opacity: 0.85; }
-.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.thumb[aria-current="true"] { opacity: 1; box-shadow: 0 0 0 1.5px var(--ink); }
-.thumb.pin::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--accent); }
-.note { padding: 10px 28px 0; font-size: 12.5px; color: var(--ink-3); }
-.detail { margin: 24px 28px 0; padding-top: 20px; border-top: 1px solid var(--hair); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 24px; align-items: start; }
-.detail h3 { font-size: 18px; line-height: 26px; font-weight: 500; letter-spacing: -0.016em; }
-.detail .pri { font-size: 12.5px; font-weight: 500; color: var(--warn); display: inline-flex; align-items: center; gap: 7px; height: 26px; }
-.detail .pri::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.detail dl { grid-column: 1 / -1; margin: 6px 0 0; }
+.item[aria-selected="true"] { background: var(--bg-raise); box-shadow: 0 0 0 1px var(--hair-2), 0 1px 2px var(--card-shadow); }
+.item h3 { font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: -0.006em; grid-column: 1 / -1; }
+.item .badge { justify-self: start; }
+.item .at-chip { justify-self: end; }
+.p-l .foot { margin-top: auto; border-top: 1px solid var(--hair); height: 44px; display: flex; align-items: center; padding: 0 16px; }
+.cbody { flex: 1; min-height: 0; display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 32px; padding: 24px; align-items: start; }
+.cbody .vframe { width: 236px; }
+.cbody .strip { margin-top: 12px; }
+.cbody .note { margin-top: 10px; font-size: 12.5px; line-height: 18px; color: var(--ink-3); }
+.detail h3 { font-size: 20px; line-height: 28px; font-weight: 700; letter-spacing: -0.02em; margin-top: 12px; }
+.detail dl { margin-top: 18px; }
 .detail dt { font-size: 12px; line-height: 16px; color: var(--ink-3); }
-.detail dd { margin: 3px 0 0; font-size: 15px; line-height: 22px; max-width: 52ch; }
-.detail .acts { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 14px; }
-
-/* record */
-.p-r { border-left: 1px solid var(--hair); background: var(--bg); }
-.rscore { padding: 6px 20px 20px; }
-.rscore .n { display: flex; align-items: baseline; gap: 6px; }
-.rscore b { font-size: 88px; line-height: 80px; font-weight: 400; letter-spacing: -0.06em; margin-left: -4px; }
-.rscore small { font-size: 16px; color: var(--ink-3); }
-.rscore .chip-good { margin-top: 12px; }
-.sect { border-top: 1px solid var(--hair); padding: 14px 20px 16px; }
-.sect h2 { font-size: 12.5px; line-height: 16px; font-weight: 500; color: var(--ink-3); margin-bottom: 10px; }
-.opts { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; }
-.opt { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: var(--r-sm); font-size: 13px; font-weight: 500; color: var(--ink-2); transition: background 120ms var(--ease), color 120ms var(--ease); }
-.opt:hover { background: var(--bg-hover); color: var(--ink); }
-.opt .rad { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink-4); flex: none; }
-.opt[aria-checked="true"] { color: var(--ink); }
-.opt[aria-checked="true"] .rad { box-shadow: inset 0 0 0 4px var(--ink), inset 0 0 0 0 transparent; background: var(--bg); }
-.reads div { display: grid; grid-template-columns: 18px 1fr; gap: 0 8px; padding: 8px 0; }
-.reads dt { font-size: 12px; line-height: 16px; color: var(--ink-3); }
-.reads dd { margin: 1px 0 0; font-size: 14px; line-height: 20px; font-weight: 500; }
-.reads .g i { color: var(--good); } .reads .w i { color: var(--warn); }
-.reads dl { margin: -8px 0; }
-.props { margin: 0; display: grid; grid-template-columns: 84px 1fr; row-gap: 10px; font-size: 13px; line-height: 18px; }
+.detail dd { margin: 4px 0 0; font-size: 15px; line-height: 22px; max-width: 46ch; }
+.detail .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.rscore { padding: 18px 16px 18px; border-bottom: 1px solid var(--hair); }
+.rscore .top-r { display: flex; align-items: center; gap: 12px; }
+.rscore .meter { margin-top: 14px; }
+.sect { border-bottom: 1px solid var(--hair); padding: 14px 16px 16px; }
+.sect .select { width: 100%; height: 34px; }
+.facts-s { display: flex; flex-direction: column; gap: 14px; }
+.props { margin: 0; display: grid; grid-template-columns: 88px 1fr; row-gap: 10px; font-size: 13px; line-height: 18px; }
 .props dt { color: var(--ink-3); }
-.props dd { margin: 0; color: var(--ink); font-weight: 500; }
-.props dd.plain { font-weight: 400; color: var(--ink-2); }
+.props dd { margin: 0; color: var(--ink); }
 </style>
 </head>
 <body>
@@ -101,53 +61,46 @@ body { background: var(--bg); }
   <div class="col">
     <div class="top" id="top"></div>
     <header class="rec-h">
-      <span class="fmt"><i data-i="film" data-s="18"></i></span>
-      <div><h1>Fixture testimonial 16x9</h1><div class="meta" id="meta"></div></div>
+      <span class="fmt"><i data-i="film" data-s="20"></i></span>
+      <div><h1>Fixture testimonial 9x16</h1><div class="tags" id="tags"></div></div>
       <div class="grow"></div>
-      <button class="btn btn-ghost" type="button"><i data-i="upload" data-s="15"></i>Upload revision</button>
-      <button class="btn btn-ghost btn-icon" type="button" aria-label="More actions"><i data-i="dots"></i></button>
+      <div class="ph-actions" id="acts" style="display:flex;gap:8px"></div>
     </header>
     <div class="tabs" role="tablist" aria-label="Report sections">
       <button class="tab" role="tab" aria-selected="true">Overview</button>
-      <button class="tab" role="tab" aria-selected="false">Recommendations<span class="ct">4</span></button>
+      <button class="tab" role="tab" aria-selected="false">Recommendations<span class="count">4</span></button>
       <button class="tab" role="tab" aria-selected="false">Analysis</button>
     </div>
     <section class="panes" aria-label="Result">
       <aside class="pane p-l" aria-label="What to improve next">
-        <div class="pane-h"><h2>What to improve next <span>3 of 4</span></h2></div>
+        <div class="pane-h"><h2>What to improve next</h2><span class="sub">3 of 4</span></div>
         <div class="list" id="list" role="listbox" aria-label="Recommendations"></div>
-        <a class="link more" href="#">View all 4 recommendations<i data-i="right" data-s="14"></i></a>
+        <div class="foot"><a class="link" href="#">View all 4 recommendations<i data-i="right" data-s="14"></i></a></div>
       </aside>
       <div class="pane p-c">
-        <div class="pane-h"><h2>Creative <span class="num" id="at">Frame at 0:54</span></h2></div>
-        <div class="stage">
-          <div class="viewer"><img id="frame" alt="Frame at 0:54"><span class="callout" id="callout"></span><span class="on-img tc num" id="tc">0:54 / 1:00</span><button class="on-img inspect" type="button"><i data-i="scan" data-s="14"></i>Inspect frames and safe zone</button></div>
+        <div class="pane-h"><h2>Creative</h2><div style="display:flex;align-items:center;gap:12px"><span class="sub num" id="at">Frame at 0:54</span><button class="btn btn-ghost btn-sm" type="button"><i data-i="scan" data-s="14"></i>Inspect frames and safe zone</button></div></div>
+        <div class="cbody">
+          <div>
+            <div class="vframe"><img id="frame" alt="Frame at 0:54"><span class="callout" id="callout"></span><span class="on-img tc num" id="tc">0:54 / 1:00</span></div>
+            <div class="strip"><div class="thumbs" id="thumbs"></div></div>
+            <p class="note">Sampled frame · 10 analysed. This is not video playback.</p>
+          </div>
+          <div class="detail" id="detail"></div>
         </div>
-        <div class="strip"><div class="thumbs" id="thumbs"></div></div>
-        <p class="note">Sampled frame · 10 analysed. This is not video playback.</p>
-        <div class="detail" id="detail"></div>
       </div>
       <aside class="pane p-r">
         <div class="pane-h"><h2>Readiness</h2></div>
         <div class="rscore">
-          <div class="n"><b class="num" id="report-score" aria-label="Readiness 87 out of 100">87</b><small>/100</small></div>
-          <span class="chip-good"><i data-i="check" data-s="14"></i>Ready for review</span>
+          <div class="top-r"><span class="score-n"><b class="num" id="report-score" aria-label="Readiness 87 out of 100">87</b><small>/100</small></span><span class="chip-good"><i data-i="check" data-s="14"></i>Ready for review</span></div>
+          <div class="meter" aria-hidden="true"><span style="width:87%"></span></div>
         </div>
-        <div class="sect"><h2>Readiness on</h2>
-          <div class="opts" role="radiogroup" aria-label="Placement the score is for"><button class="opt" role="radio" aria-checked="true"><span class="rad"></span>YouTube In-Stream</button><button class="opt" role="radio" aria-checked="false"><span class="rad"></span>YouTube Demand Gen</button></div>
-        </div>
-        <div class="sect reads"><dl>
-          <div class="g"><i data-i="okc" data-s="16"></i><span><dt>Strongest</dt><dd id="strong"></dd></span></div>
-          <div class="w"><i data-i="alert" data-s="16"></i><span><dt>Main weakness</dt><dd id="weak"></dd></span></div>
-        </dl></div>
-        <div class="sect"><h2>Details</h2>
-          <dl class="props">
-            <dt>Format</dt><dd>Video</dd>
-            <dt>Length</dt><dd class="num">1:00</dd>
-            <dt>Shape</dt><dd class="num">16:9</dd>
-            <dt>Placements</dt><dd>In-Stream, Demand Gen</dd>
-            <dt>Analysed</dt><dd class="plain">Dec 6</dd>
-          </dl>
+        <div class="sect"><div class="cell-l">Readiness on</div><button class="select" type="button" aria-haspopup="listbox"><span>TikTok</span><i class="chev" data-i="down" data-s="14"></i></button></div>
+        <div class="sect"><div class="facts-s">
+          <dl class="fact"><span class="ico g"><i data-i="okc" data-s="16"></i></span><span><dt>Strongest</dt><dd id="strong"></dd></span></dl>
+          <dl class="fact"><span class="ico w"><i data-i="alert" data-s="16"></i></span><span><dt>Main weakness</dt><dd id="weak"></dd></span></dl>
+        </div></div>
+        <div class="sect" style="border-bottom:0"><div class="cell-l">Details</div>
+          <dl class="props"><dt>Format</dt><dd>Video</dd><dt>Length</dt><dd class="num">1:00</dd><dt>Shape</dt><dd class="num">9:16</dd><dt>Placements</dt><dd>TikTok, Meta Reels, YouTube Shorts</dd><dt>Analysed</dt><dd>Dec 6</dd></dl>
           <a class="link" href="#" style="margin-top:14px">Analysis details<i data-i="right" data-s="14"></i></a>
         </div>
       </aside>
@@ -157,24 +110,21 @@ body { background: var(--bg); }
 <script src="shared.js"></script>
 <script>
 shell();
-document.getElementById("meta").innerHTML = [DATA.meta.join(" · "), DATA.placements.join(" + "), DATA.analysed].map((x) => `<span>${x}</span>`).join('<i class="sep"></i>');
+document.getElementById("tags").innerHTML = tagsHTML().replace(/<i class="vr"><\/i><span>Analysed[\s\S]*$/, '<i class="vr"></i><span>' + DATA.analysed + "</span>");
+document.getElementById("acts").innerHTML = actionsHTML();
 document.getElementById("strong").textContent = DATA.strongest;
 document.getElementById("weak").textContent = DATA.weakness;
 const f = document.getElementById("frame"), tc = document.getElementById("tc"), at = document.getElementById("at"), thumbs = document.getElementById("thumbs"), co = document.getElementById("callout");
-function show(t, callout) {
-  f.src = frame(t); f.alt = `Frame at ${mmss(t)}`; tc.textContent = `${mmss(t)} / 1:00`; at.textContent = `Frame at ${mmss(t)}`;
-  co.style.display = callout ? "" : "none";
-  [...thumbs.children].forEach((b) => b.setAttribute("aria-current", String(Number(b.dataset.t) === t)));
-}
-thumbs.innerHTML = DATA.times.map((t) => `<button class="thumb ${t === 54 ? "pin" : ""}" data-t="${t}" aria-label="Frame at ${mmss(t)}"><img src="${frame(t)}" alt=""></button>`).join("");
+function show(t, callout) { f.src = frame(t); f.alt = `Frame at ${mmss(t)}`; tc.textContent = `${mmss(t)} / 1:00`; at.textContent = `Frame at ${mmss(t)}`; co.style.display = callout ? "" : "none"; [...thumbs.children].forEach((b) => b.setAttribute("aria-current", String(Number(b.dataset.t) === t))); }
+thumbs.innerHTML = thumbsHTML();
 thumbs.onclick = (e) => { const b = e.target.closest(".thumb"); if (b) show(Number(b.dataset.t), false); };
 const list = document.getElementById("list"), detail = document.getElementById("detail");
-list.innerHTML = DATA.recs.map((r, i) => `<button class="item ${r.priority.toLowerCase()}" role="option" data-i="${i}"><span class="d"></span><span><h3>${r.title}</h3><small class="${r.priority.toLowerCase()}">${r.priority} priority</small></span>${r.t != null ? `<span class="t num"><i data-i="clock" data-s="12"></i>${mmss(r.t)}</span>` : ""}</button>`).join("");
+list.innerHTML = DATA.recs.map((r, i) => `<button class="item" role="option" data-i="${i}"><span class="badge ${r.priority.toLowerCase()}">${r.priority}</span>${r.t != null ? `<span class="at-chip num"><i data-i="clock" data-s="12"></i>${mmss(r.t)}</span>` : "<span></span>"}<h3>${r.title}</h3></button>`).join("");
 function select(i) {
   const r = DATA.recs[i];
   [...list.children].forEach((b, j) => b.setAttribute("aria-selected", String(i === j)));
   if (r.t != null) show(r.t, true); else show(0, false);
-  detail.innerHTML = `<h3>${r.title}</h3><span class="pri" style="${r.priority === "Low" ? "color:var(--ink-3)" : ""}">${r.priority} priority</span><dl><dt>What to change</dt><dd>${r.change}</dd></dl><div class="acts">${r.t != null ? `<button class="btn btn-ghost" type="button"><i data-i="clock" data-s="14"></i>View evidence at ${mmss(r.t)}</button>` : ""}<button class="btn btn-quiet" type="button">Open the full recommendation<i data-i="right" data-s="14"></i></button></div>`;
+  detail.innerHTML = `<span class="badge ${r.priority.toLowerCase()}">${r.priority} priority</span><h3>${r.title}</h3><dl><dt>What to change</dt><dd>${r.change}</dd></dl><div class="acts">${r.t != null ? `<button class="btn btn-ghost" type="button"><i data-i="clock" data-s="14"></i>View evidence at ${mmss(r.t)}</button>` : ""}<button class="btn btn-quiet" type="button">Open the full recommendation<i data-i="right" data-s="14"></i></button></div>`;
   hydrateIcons(detail);
 }
 list.onclick = (e) => { const b = e.target.closest(".item"); if (b) select(Number(b.dataset.i)); };

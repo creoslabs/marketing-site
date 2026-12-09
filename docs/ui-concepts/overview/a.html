@@ -3,84 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Concept A: Stage</title>
+<title>Concept A: Panels</title>
 <link rel="stylesheet" href="shared.css">
 <style>
-/* Concept A, Stage. The creative is the subject: it sits in a recessed well, lit by its own colour, with the score and verdict set beside it on the same surface. */
-.page { padding: 0 40px 48px; max-width: 1240px; width: 100%; }
-.ph { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; padding: 24px 0 18px; }
-.ph h1 { font-size: 24px; line-height: 30px; font-weight: 500; letter-spacing: -0.024em; }
-.meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 13px; color: var(--ink-3); }
-.meta .link { color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--hair-2); text-underline-offset: 3px; }
-.ph-actions { display: flex; gap: 8px; }
-.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--hair); }
-.tab { position: relative; height: 40px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 500; color: var(--ink-3); transition: color 120ms var(--ease); }
-.tab:hover { color: var(--ink); }
-.tab[aria-selected="true"] { color: var(--ink); }
-.tab[aria-selected="true"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 1.5px; background: var(--ink); border-radius: 1px; }
-.tab .ct { font-size: 12px; color: var(--ink-3); }
-
-.stage { position: relative; isolation: isolate; margin-top: 20px; display: grid; grid-template-columns: minmax(0, 1fr) 392px; border-radius: var(--r-lg); background: var(--bg-well); box-shadow: 0 0 0 1px var(--hair); overflow: hidden; }
-.stage::before { content: ""; position: absolute; z-index: -1; left: -8%; top: -30%; width: 72%; height: 130%; background: radial-gradient(closest-side, var(--ambient), transparent); }
-.stage-l { padding: 28px 32px 20px; min-width: 0; }
-.stage-r { padding: 28px 32px 28px 32px; border-left: 1px solid var(--hair); display: flex; flex-direction: column; }
-.viewer { border-radius: 8px; box-shadow: 0 0 0 1px var(--ring), 0 24px 48px -24px var(--shade); }
-.viewer .tc { left: 10px; top: 10px; }
-.viewer .inspect { right: 10px; top: 10px; transition: background 140ms var(--ease); }
-.viewer .inspect:hover { background: rgba(12, 12, 11, 0.8); }
-
+/* Concept A. Two columns of panels: the creative on the left with its frame strip, then the result and the worklist stacked on the right. */
+.a-grid { display: grid; grid-template-columns: 384px minmax(0, 1fr); gap: 20px; align-items: start; }
+.a-right { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.cre-body { padding: 16px; }
+.cre-body .well { padding: 24px 0; }
+.cre-body .vframe { width: 232px; }
 .strip { margin-top: 14px; }
-.thumbs { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
-.thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 3px; overflow: hidden; opacity: 0.5; box-shadow: 0 0 0 1px var(--ring); transition: opacity 140ms var(--ease); }
-.thumb:hover { opacity: 0.85; }
-.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.thumb[aria-current="true"] { opacity: 1; box-shadow: 0 0 0 1.5px var(--ink); }
-.axis { position: relative; display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 8px; height: 18px; font-size: 11.5px; line-height: 18px; color: var(--ink-3); }
-.axis span { text-align: center; }
-.axis .at { display: inline-flex; align-items: center; justify-content: center; gap: 5px; color: var(--ink); font-weight: 500; }
-.axis .at::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-.note { margin-top: 10px; font-size: 12.5px; line-height: 16px; color: var(--ink-3); }
-
-.score { display: flex; align-items: baseline; gap: 8px; }
-.score b { font-size: 112px; line-height: 96px; font-weight: 300; letter-spacing: -0.055em; margin-left: -5px; }
-.score small { font-size: 18px; color: var(--ink-3); font-weight: 400; letter-spacing: -0.01em; }
-.tierrow { margin-top: 12px; }
-.ruler { display: flex; justify-content: space-between; align-items: flex-end; height: 18px; margin-top: 18px; }
-.ruler i { width: 1.5px; height: 10px; border-radius: 1px; background: var(--hair-2); }
-.ruler i.on { background: var(--ink-3); height: 12px; }
-.ruler i.end { background: var(--ink); height: 18px; width: 2px; }
-.sel-l { margin-top: auto; font-size: 12.5px; color: var(--ink-3); }
-.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; margin-top: 8px; border-radius: var(--r); background: var(--bg); box-shadow: inset 0 0 0 1px var(--hair); }
-[data-theme="light"] .seg { background: rgba(22, 21, 15, 0.05); box-shadow: none; }
-.seg button { height: 28px; border-radius: 6px; font-size: 12.5px; font-weight: 500; text-align: center; color: var(--ink-3); transition: color 120ms var(--ease), background 120ms var(--ease); }
-.seg button:hover { color: var(--ink); }
-.seg button[aria-checked="true"] { background: var(--bg-raise); color: var(--ink); box-shadow: 0 0 0 1px var(--hair-2), 0 1px 2px rgba(0, 0, 0, 0.25); }
-.read { padding-top: 22px; }
-.read dl { margin: 0; border-top: 1px solid var(--hair); }
-.read div { display: grid; grid-template-columns: 18px 1fr; gap: 0 8px; padding: 12px 0; border-bottom: 1px solid var(--hair); }
-.read div:last-child { border-bottom: 0; padding-bottom: 0; }
-.read i { margin-top: 1px; }
-.read dt { font-size: 12px; line-height: 16px; color: var(--ink-3); }
-.read dd { margin: 1px 0 0; font-size: 15px; line-height: 20px; font-weight: 500; letter-spacing: -0.008em; }
-.read .g i { color: var(--good); } .read .w i { color: var(--warn); }
-
-.work { margin-top: 28px; }
-.work-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-.work-h h2 { font-size: 16px; line-height: 24px; font-weight: 500; letter-spacing: -0.012em; }
-.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--hair); }
-.rec { display: flex; flex-direction: column; gap: 6px; padding: 18px 28px 4px; border-left: 1px solid var(--hair); }
-.rec:first-child { padding-left: 0; border-left: 0; }
-.rec:last-child { padding-right: 0; }
-.rec-h { display: flex; justify-content: space-between; align-items: center; height: 22px; }
-.pri { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 500; color: var(--ink-3); }
-.pri::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ink-4); }
-.pri.high { color: var(--warn); } .pri.high::before { background: var(--warn); }
-.at-chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 5px; font-size: 12px; font-weight: 500; color: var(--ink-2); box-shadow: 0 0 0 1px var(--hair-2); transition: background 120ms var(--ease), color 120ms var(--ease); }
-.at-chip:hover { background: var(--bg-hover); color: var(--ink); }
-.rec h3 { font-size: 16px; line-height: 22px; font-weight: 500; letter-spacing: -0.012em; }
-.rec p { font-size: 13.5px; line-height: 20px; color: var(--ink-2); max-width: 34ch; }
-.rec .go { margin-top: 4px; min-height: 24px; }
-.rec:hover h3 { color: var(--ink); }
+.res-body { padding: 20px; }
+.res-top { display: flex; align-items: center; gap: 14px; }
+.res-body .meter { margin-top: 18px; }
+.res-scale { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11.5px; color: var(--ink-3); }
+.facts { display: grid; grid-template-columns: 1fr 1fr; margin-top: 20px; border-top: 1px solid var(--hair); }
+.facts .fact { padding-top: 16px; }
+.facts .fact + .fact { padding-left: 20px; margin-left: 20px; border-left: 1px solid var(--hair); }
+.rbtn { grid-template-columns: 72px minmax(0, 1fr) auto 16px; gap: 0 14px; padding: 14px 16px; }
+.rbody { padding-left: 102px; }
+.rbody .acts { margin-top: 14px; }
 </style>
 </head>
 <body>
@@ -89,84 +31,57 @@
   <div class="col">
     <div class="top" id="top"></div>
     <main class="page">
-      <header class="ph">
-        <div>
-          <h1>Fixture testimonial 16x9</h1>
-          <div class="meta" id="meta"></div>
+      <div id="head"></div>
+      <div class="a-grid">
+        <section class="card" aria-label="Creative">
+          <div class="card-h"><h2>Creative</h2><button class="btn btn-ghost btn-sm" type="button"><i data-i="scan" data-s="14"></i>Inspect frames and safe zone</button></div>
+          <div class="cre-body">
+            <div class="well"><div class="vframe"><img id="frame" alt="Frame at 0:00"><span class="on-img tc num" id="tc">0:00 / 1:00</span></div></div>
+            <div class="strip"><div class="thumbs" id="thumbs"></div><div class="axis" id="axis"></div></div>
+          </div>
+          <div class="card-f"><span>Sampled frame · 10 analysed. This is not video playback.</span></div>
+        </section>
+        <div class="a-right">
+          <section class="card" aria-label="Result">
+            <div class="card-h"><h2>Readiness</h2>
+              <div class="seg" role="radiogroup" aria-label="Placement the score is for"><button role="radio" aria-checked="true">TikTok</button><button role="radio" aria-checked="false">Meta Reels</button><button role="radio" aria-checked="false">YouTube Shorts</button></div>
+            </div>
+            <div class="res-body">
+              <div class="res-top"><span class="score-n"><b class="num" id="report-score" aria-label="Readiness 87 out of 100">87</b><small>/100</small></span><span class="chip-good"><i data-i="check" data-s="14"></i>Ready for review</span></div>
+              <div class="meter" aria-hidden="true"><span style="width:87%"></span></div>
+              <div class="res-scale num"><span>0</span><span>100</span></div>
+              <dl class="facts" style="margin-bottom:0">
+                <div class="fact"><span class="ico g"><i data-i="okc" data-s="16"></i></span><span><dt>Strongest</dt><dd id="strong"></dd></span></div>
+                <div class="fact"><span class="ico w"><i data-i="alert" data-s="16"></i></span><span><dt>Main weakness</dt><dd id="weak"></dd></span></div>
+              </dl>
+            </div>
+          </section>
+          <section class="card" aria-label="What to improve next">
+            <div class="card-h"><h2>What to improve next</h2><span class="sub">3 of 4</span></div>
+            <ol class="rows" id="recs"></ol>
+            <div class="card-f"><span></span><a class="link" href="#">View all 4 recommendations<i data-i="right" data-s="14"></i></a></div>
+          </section>
         </div>
-        <div class="ph-actions">
-          <button class="btn btn-ghost" type="button"><i data-i="upload" data-s="15"></i>Upload revision</button>
-          <button class="btn btn-ghost btn-icon" type="button" aria-label="More actions"><i data-i="dots"></i></button>
-        </div>
-      </header>
-      <div class="tabs" role="tablist" aria-label="Report sections">
-        <button class="tab" role="tab" aria-selected="true">Overview</button>
-        <button class="tab" role="tab" aria-selected="false">Recommendations<span class="ct">4</span></button>
-        <button class="tab" role="tab" aria-selected="false">Analysis</button>
       </div>
-
-      <section class="stage" aria-label="Result">
-        <div class="stage-l">
-          <div class="viewer">
-            <img id="frame" alt="Frame at 0:00">
-            <span class="on-img tc num" id="tc">0:00 / 1:00</span>
-            <button class="on-img inspect" type="button"><i data-i="scan" data-s="14"></i>Inspect frames and safe zone</button>
-          </div>
-          <div class="strip">
-            <div class="thumbs" id="thumbs"></div>
-            <div class="axis" id="axis"></div>
-          </div>
-          <p class="note">Sampled frame · 10 analysed. This is not video playback.</p>
-        </div>
-        <div class="stage-r">
-          <div class="score"><b class="num" id="report-score" aria-label="Readiness 87 out of 100">87</b><small>/100</small></div>
-          <div class="tierrow"><span class="chip-good"><i data-i="check" data-s="14"></i>Ready for review</span></div>
-          <div class="ruler" id="ruler" aria-hidden="true"></div>
-          <div class="sel-l">Readiness on</div>
-          <div class="seg" role="radiogroup" aria-label="Placement the score is for">
-            <button role="radio" aria-checked="true">YouTube In-Stream</button>
-            <button role="radio" aria-checked="false">YouTube Demand Gen</button>
-          </div>
-          <div class="read">
-            <dl>
-              <div class="g"><i data-i="okc" data-s="16"></i><span><dt>Strongest</dt><dd id="strong"></dd></span></div>
-              <div class="w"><i data-i="alert" data-s="16"></i><span><dt>Main weakness</dt><dd id="weak"></dd></span></div>
-            </dl>
-          </div>
-        </div>
-      </section>
-
-      <section class="work" aria-label="What to improve next">
-        <div class="work-h"><h2>What to improve next</h2><a class="link" href="#">View all 4 recommendations<i data-i="right" data-s="14"></i></a></div>
-        <ol class="cols" id="recs"></ol>
-      </section>
     </main>
   </div>
 </div>
 <script src="shared.js"></script>
 <script>
 shell();
-document.getElementById("meta").innerHTML = [DATA.meta.join(" · "), DATA.placements.join(" + "), DATA.analysed].map((x) => `<span>${x}</span>`).join('<i class="sep"></i>') + '<i class="sep"></i><a class="link" href="#">Analysis details</a>';
+document.getElementById("head").innerHTML = pageHead();
 document.getElementById("strong").textContent = DATA.strongest;
 document.getElementById("weak").textContent = DATA.weakness;
-document.getElementById("ruler").innerHTML = Array.from({ length: 50 }, (_, i) => `<i class="${i < 44 ? (i === 43 ? "end" : "on") : ""}"></i>`).join("");
-const pinAt = DATA.recs.find((r) => r.t != null).t;
-const frameEl = document.getElementById("frame"), tc = document.getElementById("tc"), thumbs = document.getElementById("thumbs"), axis = document.getElementById("axis");
-function show(t) {
-  frameEl.src = frame(t); frameEl.alt = `Frame at ${mmss(t)}`; tc.textContent = `${mmss(t)} / 1:00`;
-  [...thumbs.children].forEach((b) => b.setAttribute("aria-current", String(Number(b.dataset.t) === t)));
-}
-thumbs.innerHTML = DATA.times.map((t) => `<button class="thumb" data-t="${t}" aria-label="Frame at ${mmss(t)}"><img src="${frame(t)}" alt=""></button>`).join("");
-axis.innerHTML = DATA.times.map((t) => `<span class="${t === pinAt ? "at num" : "num"}">${t === 0 || t === 30 || t === pinAt ? mmss(t) : ""}</span>`).join("");
+const f = document.getElementById("frame"), tc = document.getElementById("tc"), thumbs = document.getElementById("thumbs");
+function show(t) { f.src = frame(t); f.alt = `Frame at ${mmss(t)}`; tc.textContent = `${mmss(t)} / 1:00`; [...thumbs.children].forEach((b) => b.setAttribute("aria-current", String(Number(b.dataset.t) === t))); }
+thumbs.innerHTML = thumbsHTML(); document.getElementById("axis").innerHTML = axisHTML();
 thumbs.onclick = (e) => { const b = e.target.closest(".thumb"); if (b) show(Number(b.dataset.t)); };
-document.getElementById("recs").innerHTML = DATA.recs.map((r) => `
-  <li class="rec">
-    <div class="rec-h"><span class="pri ${r.priority.toLowerCase()}">${r.priority}</span>${r.t != null ? `<button class="at-chip num" data-t="${r.t}"><i data-i="clock" data-s="12"></i>${mmss(r.t)}</button>` : ""}</div>
-    <h3>${r.title}</h3>
-    <p>${r.change}</p>
-    <a class="link go" href="#">${r.t != null ? `View evidence at ${mmss(r.t)}` : "Open the full recommendation"}<i data-i="right" data-s="14"></i></a>
-  </li>`).join("");
-document.querySelectorAll(".at-chip").forEach((c) => { c.onmouseenter = () => show(Number(c.dataset.t)); c.onmouseleave = () => show(0); });
+const recs = document.getElementById("recs");
+recs.innerHTML = DATA.recs.map((r, i) => `<li class="rrow ${i === 0 ? "open" : ""}">
+  <button class="rbtn" aria-expanded="${i === 0}"><span><span class="badge ${r.priority.toLowerCase()}">${r.priority}</span></span><h3>${r.title}</h3><span>${r.t != null ? `<span class="at-chip num" data-t="${r.t}"><i data-i="clock" data-s="12"></i>${mmss(r.t)}</span>` : ""}</span><i class="chev" data-i="right" data-s="16"></i></button>
+  <div class="rbody" ${i === 0 ? "" : "hidden"}><dl><dt>What to change</dt><dd>${r.change}</dd></dl><div class="acts">${r.t != null ? `<button class="btn btn-ghost btn-sm" type="button" data-t="${r.t}"><i data-i="clock" data-s="14"></i>View evidence at ${mmss(r.t)}</button>` : ""}<button class="btn btn-quiet btn-sm" type="button">Open the full recommendation<i data-i="right" data-s="14"></i></button></div></div></li>`).join("");
+recs.onclick = (e) => { const b = e.target.closest(".rbtn"); if (!b) return; const li = b.parentElement, open = li.classList.toggle("open"); b.setAttribute("aria-expanded", open); li.querySelector(".rbody").hidden = !open; };
+recs.querySelectorAll("[data-t]").forEach((c) => { c.onmouseenter = () => show(Number(c.dataset.t)); c.onmouseleave = () => show(0); });
 show(0); hydrateIcons();
 </script>
 </body>

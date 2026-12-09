@@ -5,5 +5,44 @@
       "maxFindings": 5,
       "maxChars": 8000
     }
+  },
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "docs/ui-concepts/overview/a.html"
+        ],
+        "createdAt": "2026-12-09T06:38:41.493Z",
+        "reason": "agent: src is assigned by the page script at load, so the static scan sees none; every frame renders (verified in screenshots)"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "docs/ui-concepts/overview/b.html"
+        ],
+        "createdAt": "2026-12-09T06:38:41.504Z",
+        "reason": "agent: src is assigned by the page script at load, so the static scan sees none; every frame renders (verified in screenshots)"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "docs/ui-concepts/overview/c.html"
+        ],
+        "createdAt": "2026-12-09T06:38:41.518Z",
+        "reason": "agent: src is assigned by the page script at load, so the static scan sees none; every frame renders (verified in screenshots)"
+      },
+      {
+        "rule": "overused-font",
+        "value": "helvetica",
+        "createdAt": "2026-12-09T06:43:15.906Z",
+        "reason": "user confirmed: asked for Helvetica in this session; PRODUCT.md brand commitment is a Helvetica-based stack"
+      }
+    ]
   }
 }

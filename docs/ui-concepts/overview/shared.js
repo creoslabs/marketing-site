@@ -24,6 +24,7 @@ const ICONS = {
   scan: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><rect x="8" y="9.5" width="8" height="5" rx="1"/>',
   sun: '<circle cx="12" cy="12" r="3.5"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6L18 18M18 6l-1.4 1.4M7.4 16.6L6 18"/>',
   moon: '<path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.01"/>',
   film: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M9 5v14M15 5v14M4 10h5M15 10h5M4 14h5M15 14h5"/>',
 };
 function icon(name, size = 16) { return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`; }
@@ -31,9 +32,9 @@ function hydrateIcons(root = document) { root.querySelectorAll("i[data-i]").forE
 
 /* The sample content is the report fixture's (src/app/qa/report/fixture.ts): same title, scores, placements, headline and recommendations. */
 const DATA = {
-  title: "Fixture testimonial 16x9",
-  meta: ["Video", "1:00", "16:9"],
-  placements: ["YouTube In-Stream", "YouTube Demand Gen"],
+  title: "Fixture testimonial 9x16",
+  meta: ["Video", "1:00", "9:16"],
+  placements: ["TikTok", "Meta Reels", "YouTube Shorts"],
   analysed: "Analysed Dec 6",
   score: 87,
   tier: "Ready for review",
@@ -50,10 +51,10 @@ const DATA = {
   totalRecs: 4,
 };
 const mmss = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
-/* The same stand-in frame the fixture draws (a made-up image, not a real creative). */
+/* A made-up vertical (9:16) stand-in frame, built like the fixture's: gradient by time, a presenter disc, a lower-third caption. Not a real creative. */
 function frame(t) {
   const hue = (t * 23) % 360;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},38%,34%)"/><stop offset="1" stop-color="hsl(${(hue + 40) % 360},32%,16%)"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/><circle cx="${180 + t * 4}" cy="170" r="62" fill="rgba(255,255,255,0.18)"/><rect x="330" y="${120 + (t % 3) * 10}" width="210" height="14" rx="7" fill="rgba(255,255,255,0.5)"/><rect x="330" y="${150 + (t % 3) * 10}" width="150" height="14" rx="7" fill="rgba(255,255,255,0.3)"/><text x="24" y="340" font-family="Helvetica" font-size="18" fill="rgba(255,255,255,0.7)">Fixture frame ${t}s</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="640" viewBox="0 0 360 640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},38%,34%)"/><stop offset="1" stop-color="hsl(${(hue + 40) % 360},32%,16%)"/></linearGradient></defs><rect width="360" height="640" fill="url(#g)"/><circle cx="${160 + t * 2}" cy="240" r="84" fill="rgba(255,255,255,0.18)"/><rect x="48" y="${430 + (t % 3) * 10}" width="250" height="16" rx="8" fill="rgba(255,255,255,0.5)"/><rect x="48" y="${462 + (t % 3) * 10}" width="170" height="16" rx="8" fill="rgba(255,255,255,0.3)"/><text x="24" y="612" font-family="Helvetica" font-size="18" fill="rgba(255,255,255,0.7)">Fixture frame ${t}s</text></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 const frameHue = (t) => (t * 23) % 360;
@@ -85,3 +86,24 @@ function shell({ active = "Creative library" } = {}) {
   document.getElementById("theme").onclick = () => set(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
   hydrateIcons();
 }
+
+/* Page furniture shared by the concepts. */
+function tagsHTML() {
+  return DATA.meta.map((m) => `<span class="tag num">${m}</span>`).join("") + '<i class="vr"></i>' + DATA.placements.map((p) => `<span class="tag">${p}</span>`).join("") + `<i class="vr"></i><span>${DATA.analysed}</span><i class="vr"></i><a class="link" href="#">Analysis details</a>`;
+}
+function actionsHTML() {
+  return '<button class="btn btn-ghost" type="button"><i data-i="upload" data-s="15"></i>Upload revision</button><button class="btn btn-ghost btn-icon" type="button" aria-label="More actions"><i data-i="dots"></i></button>';
+}
+function tabsHTML() {
+  return '<div class="tabs-u" role="tablist" aria-label="Report sections"><button class="tab-u" role="tab" aria-selected="true">Overview</button><button class="tab-u" role="tab" aria-selected="false">Recommendations<span class="count">4</span></button><button class="tab-u" role="tab" aria-selected="false">Analysis</button></div>';
+}
+function pageHead() {
+  return `<header class="ph"><div><h1>${DATA.title}</h1><div class="tags">${tagsHTML()}</div></div><div class="ph-actions">${actionsHTML()}</div></header>${tabsHTML()}`;
+}
+function thumbsHTML(pin = 54) {
+  return DATA.times.map((t) => `<button class="thumb ${t === pin ? "pin" : ""}" data-t="${t}" aria-label="Frame at ${mmss(t)}"><img src="${frame(t)}" alt=""></button>`).join("");
+}
+function axisHTML(pin = 54) {
+  return DATA.times.map((t) => `<span class="num" style="${t === pin ? "color:var(--ink)" : ""}">${t === 0 || t === 30 || t === pin ? mmss(t) : ""}</span>`).join("");
+}
+const SEG_CSS = "";
