@@ -6,7 +6,7 @@ import { FIXTURE_CLIENTS } from "./signal-fixture";
 // Development only: every route that uses it returns 404 in production.
 export function SignalFrame({ children, bare = false }: { children: React.ReactNode; bare?: boolean }) {
   return (
-    <div className="ws" style={{ minHeight: "100vh" }}>
+    <div className="ws ws-signal" style={{ minHeight: "100vh" }}>
       <WsUIProvider>
         {bare ? (
           children

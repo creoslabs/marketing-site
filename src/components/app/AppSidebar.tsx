@@ -9,6 +9,7 @@ import { Icon, type IconName } from "./icons";
 import { Avatar, cx } from "./ui";
 import { useOutside, useProductEntries } from "./AppHeader";
 import { BrandMark } from "@/components/brand";
+import { SignalLogo } from "./signal-logo";
 import { NotificationBell } from "@/components/notification-bell";
 import { useCommandPalette } from "@/components/ws-command-palette";
 import { createClient } from "@/lib/supabase/client";
@@ -76,8 +77,16 @@ function ProductMenu({ showOutlier, current, name }: { showOutlier: boolean; cur
   return (
     <div ref={ref} className={styles.sbProduct}>
       <button type="button" className={cx(styles.sbProductBtn, styles.sbTip)} data-tip={`${name} · switch app`} aria-haspopup="menu" aria-expanded={open} aria-label={`${name}${current === "workspace" ? "" : " by Creos Labs"}. Switch app`} onClick={() => { setPos(menuPosition(ref.current)); setOpen((v) => !v); }}>
-        <BrandMark size={24} />
-        <span className={styles.sbName}>{name}</span>
+        {current === "signal" ? (
+          <span className={styles.sbLogo}>
+            <SignalLogo />
+          </span>
+        ) : (
+          <>
+            <BrandMark size={24} />
+            <span className={styles.sbName}>{name}</span>
+          </>
+        )}
         <Icon name="chevronDown" size={14} className={styles.sbChevron} style={{ color: "var(--ws-ink-45)", marginLeft: "auto" }} />
       </button>
       {open && (
@@ -115,6 +124,10 @@ function UsageBlock({ usage }: { usage: SidebarUsage }) {
       <div className={cx(styles.sbUsageNote, styles.sbUsageFull)}>
         {usage.state === "exhausted" ? "Limit reached" : usage.remaining === null ? "Shared across your workspaces" : `${usage.remaining.toLocaleString("en-AU")} left`} · resets {resets}
       </div>
+      <span className={styles.sbManage}>
+        Manage plan
+        <Icon name="arrowRight" size={14} />
+      </span>
     </Link>
   );
 }
@@ -220,7 +233,7 @@ export function AppShell({
   const dialog = mobile && drawerOpen;
 
   return (
-    <div className={styles.shell} data-collapsed={collapsed}>
+    <div className={styles.shell} data-collapsed={collapsed} data-product={product.key}>
       <aside
         ref={asideRef}
         className={styles.sidebar}
@@ -286,15 +299,21 @@ export function AppShell({
             <BrandMark size={22} />
             {contextLabel && <span className={styles.appbarContext}>{contextLabel}</span>}
           </div>
-          <button type="button" className={styles.search} onClick={openPalette} style={{ width: 200 }}>
+          <button type="button" className={styles.search} onClick={openPalette} style={product.key === "signal" ? undefined : { width: 200 }}>
             <Icon name="searchGlass" />
-            <span>Search</span>
-            <span className={cx(styles.mono, styles.kbd)}>⌘K</span>
+            <span>{product.key === "signal" ? "Search creatives, clients..." : "Search"}</span>
+            <span className={cx(styles.mono, styles.kbd)}>{product.key === "signal" ? "⌘ K" : "⌘K"}</span>
           </button>
           <NotificationBell />
           {canAnalyse && (
             <Link href={newAnalysisHref} className={cx(styles.btn, styles.btnPrimary, styles.btnSm)} style={{ display: mobile ? "inline-flex" : "none" }} aria-label="New analysis">
               <Icon name="plus" size={16} />
+            </Link>
+          )}
+          {canAnalyse && product.key === "signal" && (
+            <Link href={newAnalysisHref} className={cx(styles.btn, styles.btnPrimary, styles.appbarNew)}>
+              <Icon name="plus" size={16} />
+              New analysis
             </Link>
           )}
         </div>
@@ -314,8 +333,13 @@ function ProfileMenu({ user, onSignOut, helpSubject }: { user: { name: string; e
   return (
     <div ref={ref} style={{ position: "relative" }}>
       <button type="button" className={cx(styles.sbItem, styles.sbTip)} data-tip={user.name} aria-haspopup="menu" aria-expanded={open} aria-label={`${user.name}. Open your menu`} onClick={() => { setPos(menuPosition(ref.current, "up")); setOpen((v) => !v); }}>
-        <Avatar initials={user.initials.slice(0, 1)} size={22} paper />
-        <span className={styles.sbLabel}>{user.name}</span>
+        <span className={styles.sbAvatar}>
+          <Avatar initials={user.initials.slice(0, 1)} size={22} paper />
+        </span>
+        <span className={styles.sbWho}>
+          <span className={styles.sbLabel}>{user.name}</span>
+          <span className={styles.sbEmail}>{user.email}</span>
+        </span>
         <Icon name="chevronDown" size={13} className={styles.sbChevron} style={{ marginLeft: "auto", color: "var(--ws-ink-45)", transform: "rotate(180deg)" }} />
       </button>
       {open && (

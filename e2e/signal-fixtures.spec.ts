@@ -7,7 +7,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 const set = process.env.SHOT_SET ?? "after";
 
 const SCREENS: { path: string; name: string; heading: RegExp }[] = [
-  { path: "/qa/overview", name: "overview", heading: /overview/i },
+  { path: "/qa/overview", name: "overview", heading: /good (morning|afternoon|evening)|welcome back/i },
   { path: "/qa/library", name: "library", heading: /creative library/i },
   { path: "/qa/analyze", name: "analyze", heading: /analyse creative/i },
   { path: "/qa/integrations", name: "integrations", heading: /integrations/i },

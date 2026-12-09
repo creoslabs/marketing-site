@@ -64,7 +64,7 @@ export default async function SignalLayout({ children }: { children: React.React
   const initialCollapsed = (await cookies()).get(SIDEBAR_COOKIE)?.value === "collapsed";
 
   return (
-    <div className="ws">
+    <div className="ws ws-signal">
       <WsUIProvider>
         <SignalChrome name={name} email={email} initials={initials} scope={scopeData} showOutlier={outlierVisible(email)} showOverview={showOverview} usage={usage} initialCollapsed={initialCollapsed} canAnalyse={org ? can.upload(org.role) : true} newAnalysisHref="/signal/analyze" limits={wsAllowance ? { used: wsAllowance.used, limit: wsAllowance.limit, canAdd: wsAllowance.canAdd } : null}>
           {children}

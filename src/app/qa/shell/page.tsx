@@ -12,7 +12,7 @@ export default async function ShellFixture({ searchParams }: { searchParams: Pro
   if (process.env.NODE_ENV === "production") notFound();
   const { versions } = await searchParams;
   return (
-    <div className="ws">
+    <div className="ws ws-signal">
       <WsUIProvider>
         <SignalChrome
           name="Fixture User"

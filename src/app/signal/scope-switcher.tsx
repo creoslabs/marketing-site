@@ -15,10 +15,10 @@ type Account = { id: string; name: string; role: Role };
 
 const initialOf = (name: string) => (name.trim()[0] ?? "?").toUpperCase();
 
-// A square mark with the workspace's initial. Signal's own shape: squared, with a thin accent edge.
-function Mark({ name, size = 28 }: { name: string; size?: number }) {
+// A rounded tile with the workspace's initial, in the file's purple gradient.
+function Mark({ name, size = 34 }: { name: string; size?: number }) {
   return (
-    <span aria-hidden="true" style={{ width: size, height: size, flex: "none", borderRadius: 7, background: "var(--ws-accent-tint)", border: "1px solid var(--ws-accent-tint-border)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.46, fontWeight: 800, color: "var(--ws-accent-text)" }}>
+    <span aria-hidden="true" style={{ width: size, height: size, flex: "none", borderRadius: 8, background: "linear-gradient(145deg, rgb(124, 104, 216) 6.17%, rgb(177, 139, 225) 93.83%)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: size >= 30 ? 11 : 10, fontWeight: 700, color: "#f3f5f7" }}>
       {initialOf(name)}
     </span>
   );

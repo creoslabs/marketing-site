@@ -5,9 +5,10 @@ import { getClientScope } from "@/lib/signal/scope";
 import { can } from "@/lib/signal/roles";
 import { redirectToWelcomeIfNew } from "@/lib/signal/onboarding";
 import { filterByClient } from "../data";
-import { getClients, getCriterionCoverage, getFailureThemes, getLibrary, getPendingCount, signPreviews } from "../live-data";
+import { getClients, getCriterionCoverage, getFailureThemes, getLibrary, signPreviews } from "../live-data";
 import { DASH_RECENT, uniqueCreatives } from "@/lib/signal/dashboard";
 import { displayName } from "../presentation";
+import { getUser, getDisplayName } from "@/lib/supabase/data";
 import { DashboardView } from "./dashboard-view";
 
 export const metadata: Metadata = { title: "Overview — Signal", robots: { index: false, follow: false } };
@@ -15,23 +16,14 @@ export const metadata: Metadata = { title: "Overview — Signal", robots: { inde
 // Older analyses stored these two as scored criteria; they are technical requirements now.
 const NOT_A_WEAKNESS = new Set(["Aspect ratio", "Resolution"]);
 
-// The time of this request, read in one place (a server component must not call the clock inside render logic directly).
-const requestTime = () => Date.now();
-
 export default async function OverviewPage(props: PageProps<"/signal/dashboard">) {
-  const { client: clientParam, range: rangeParam, campaign: campaignParam } = await props.searchParams;
+  const { client: clientParam } = await props.searchParams;
   const filter = await getClientScope(clientParam);
   await redirectToWelcomeIfNew();
-  const [live, clients, org, pending, themes] = await Promise.all([getLibrary("none"), getClients(), getActiveOrg(), getPendingCount(filter.clientId), getFailureThemes(filter.clientId)]);
+  const [live, clients, org, themes, user] = await Promise.all([getLibrary("none"), getClients(), getActiveOrg(), getFailureThemes(filter.clientId), getUser()]);
   const canUpload = org ? can.upload(org.role) : true;
   const inWorkspace = filterByClient(live.assets, filter.clientId);
-  // Date and campaign filters apply to everything on the page except the workspace-wide weakness counts, which say so.
-  const range = rangeParam === "30" || rangeParam === "90" ? rangeParam : "all";
-  const campaign = typeof campaignParam === "string" && campaignParam ? campaignParam.slice(0, 80) : null;
-  const campaigns = [...new Set(inWorkspace.map((a) => a.campaign).filter((c): c is string => Boolean(c)))].sort((a, b) => a.localeCompare(b));
-  const cutoff = range === "all" ? 0 : requestTime() - Number(range) * 86_400_000;
-  const assets = inWorkspace.filter((a) => (!cutoff || new Date(a.createdAtIso).getTime() >= cutoff) && (!campaign || a.campaign === campaign));
-  const filtered = range !== "all" || campaign !== null;
+  const assets = inWorkspace;
   const workspace = clients.find((c) => c.id === filter.key)?.name ?? null;
   const analyseHref = filter.clientId ? `/signal/analyze?client=${encodeURIComponent(filter.clientId)}` : "/signal/analyze";
 
@@ -62,7 +54,7 @@ export default async function OverviewPage(props: PageProps<"/signal/dashboard">
   const withPreviews = assets.map((a) => (urls.has(a.id) ? { ...a, assetUrl: urls.get(a.id) } : a));
   return (
     <AppMain>
-      <DashboardView assets={withPreviews} weaknesses={weaknesses} pending={pending} workspace={workspace} filters={{ range, campaign, campaigns }} filtered={filtered} />
+      <DashboardView assets={withPreviews} weaknesses={weaknesses} firstName={user ? getDisplayName(user).split(" ")[0] : null} canUpload={canUpload} analyseHref={analyseHref} />
     </AppMain>
   );
 }

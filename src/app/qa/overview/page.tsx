@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { AppMain } from "@/components/app/ui";
 import { DashboardView } from "@/app/signal/dashboard/dashboard-view";
 import { SignalFrame } from "../signal-frame";
-import { FIXTURE_CAMPAIGNS, fixtureAssets, fixtureWeaknesses } from "../signal-fixture";
+import { fixtureAssets, fixtureWeaknesses } from "../signal-fixture";
 
 export const metadata: Metadata = { title: "Overview fixture", robots: { index: false, follow: false } };
 
@@ -14,7 +14,7 @@ export default function OverviewFixture() {
   return (
     <SignalFrame>
       <AppMain>
-        <DashboardView assets={assets} weaknesses={fixtureWeaknesses()} pending={0} workspace="Client A" filters={{ range: "all", campaign: null, campaigns: FIXTURE_CAMPAIGNS }} filtered={false} />
+        <DashboardView assets={assets} weaknesses={fixtureWeaknesses()} firstName="Alex" />
       </AppMain>
     </SignalFrame>
   );

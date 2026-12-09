@@ -67,14 +67,14 @@ function useDismiss(ref: React.RefObject<HTMLElement | null>, open: boolean, clo
 
 // The creative at its own shape, never stretched or cropped, on a neutral
 // ground so a 16:9 video and a 9:16 one sit side by side.
-export function Thumb({ asset, frame }: { asset: Asset; frame: React.CSSProperties }) {
+export function Thumb({ asset, frame, fit = "contain" }: { asset: Asset; frame: React.CSSProperties; fit?: "contain" | "cover" }) {
   const [failed, setFailed] = useState(false);
   const icon: IconName = asset.format === "video" ? "video" : "image";
   return (
     <div style={{ background: "#0f0f0e", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", color: "var(--ws-ink-45)", position: "relative", ...frame }}>
       {asset.assetUrl && !failed ? (
         // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
-        <img src={asset.assetUrl} alt="" onError={() => setFailed(true)} style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} />
+        <img src={asset.assetUrl} alt="" onError={() => setFailed(true)} style={{ width: "100%", height: "100%", objectFit: fit, display: "block" }} />
       ) : (
         <Icon name={icon} size={28} />
       )}

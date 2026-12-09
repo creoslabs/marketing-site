@@ -68,6 +68,8 @@ function toAsset(spec: Spec, n: number): Asset {
     clientId: spec.client,
     campaign: spec.campaign,
     duration: spec.duration,
+    width: spec.format === "static" ? 1080 : spec.vertical ? 1080 : 1920,
+    height: spec.format === "static" ? 1080 : spec.vertical ? 1920 : 1080,
     revisionOf: spec.revisionOf ?? null,
     contentHash: `hash-${spec.id}`,
     criteria,
@@ -90,9 +92,10 @@ export function fixtureAssets(): Asset[] {
 }
 
 export function fixtureWeaknesses() {
+  // Most common first, as the real page orders them.
   return [
-    { name: "Hook window text on screen", label: "No text in the opening seconds", weak: 3, applicable: 8 },
     { name: "Text legibility & hold time", label: "Hard-to-read text", weak: 4, applicable: 8 },
+    { name: "Hook window text on screen", label: "No text in the opening seconds", weak: 3, applicable: 8 },
     { name: "Product first appearance", label: "Product appears late", weak: 1, applicable: 8 },
   ];
 }

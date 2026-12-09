@@ -69,7 +69,7 @@ export default async function ReportFixture({ searchParams }: { searchParams: Pr
   if (process.env.NODE_ENV === "production") notFound();
   const { versions } = await searchParams;
   return (
-    <div className="ws" style={{ minHeight: "100vh" }}>
+    <div className="ws ws-signal" style={{ minHeight: "100vh" }}>
       <WsUIProvider>
         <ReportFixtureBody versions={fixtureVersions(versions)} />
       </WsUIProvider>

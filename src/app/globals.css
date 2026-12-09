@@ -426,6 +426,41 @@ button:hover .cta-arrow {
   min-height: 100vh;
 }
 
+/* Signal's own palette, taken from the Signal Design File (Figma). It overrides the shared tokens only where a page carries both classes
+   (.ws .ws-signal), so Outlier and the workspace pages keep the shared palette. Radii, spacing and motion stay shared. */
+.ws.ws-signal {
+  --ws-ground: #101112;
+  --ws-surface: #16181c;
+  --ws-surface-header: #1b1e23;
+  --ws-ink: #f3f5f7;
+  --ws-ink-60: #a7b2be;
+  --ws-ink-45: #737985;
+  --ws-hairline: #303235;
+  --ws-hairline-strong: #353940;
+  --ws-accent: #f2dd55;
+  --ws-accent-hover: #f6e67c;
+  --ws-accent-ink: #151811;
+  --ws-accent-text: #f2dd55;
+  --ws-accent-text-hover: #f6e67c;
+  --ws-accent-tint: #302c1b;
+  --ws-accent-tint-border: rgba(242, 221, 85, 0.4);
+  --ws-eyebrow: #f2dd55;
+  --ws-success: #71d2a4;
+  --ws-success-tint: #1c312a;
+  --ws-amber: #e9c271;
+  --ws-amber-tint: #342c1b;
+  --ws-radius-control: 7px;
+
+  /* Signal-only surfaces named in the file. */
+  --ws-card-bg: linear-gradient(154deg, #17191e 7.7%, #131519 92.3%);
+  --ws-rule: #272a30;
+  --ws-rule-soft: #292c32;
+  --ws-btn-secondary-bg: #181a1f;
+  --ws-btn-secondary-border: #32353d;
+  --ws-btn-secondary-ink: #c9cdd3;
+  --ws-btn-glow: 0 0 12px rgba(185, 242, 124, 0.08);
+}
+
 :where(.ws) :where(a) {
   color: inherit;
   text-decoration: none;
