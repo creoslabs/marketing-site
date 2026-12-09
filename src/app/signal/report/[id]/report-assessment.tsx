@@ -11,17 +11,14 @@ import {
   type Assessment,
   type ExecSummary,
   type StrategicResult,
-  type StrategicStatus,
   type TechnicalResult,
-  type TechnicalStatus,
 } from "../../methodology";
-import { Card, Chip, Mono, StatusBadge, appStyles as s, type StatusTone } from "@/components/app/ui";
+import { Disclosure } from "@/components/app/controls";
+import { Card, Chip, Mono, StatusBadge, appStyles as s } from "@/components/app/ui";
 import { PRACTICES_READ_ON, practicesFor } from "../../practices";
-import { categoryLabel, displayName, technicalSummary, STRAT_WORD, TECH_WORD } from "../../presentation";
+import { categoryLabel, displayName, technicalSummary, STRAT_BADGE_TONE, STRAT_WORD, TECH_BADGE_TONE, TECH_WORD } from "../../presentation";
 
 
-const TECH_TONE: Record<TechnicalStatus, StatusTone> = { pass: "good", fail: "bad", na: "neutral", unverified: "neutral" };
-const STRAT_TONE: Record<StrategicStatus, StatusTone> = { strong: "good", opportunity: "amber", weak: "bad", na: "neutral", unverified: "neutral" };
 
 
 const muted = { fontSize: 13, color: "var(--ws-ink-45)", lineHeight: 1.45 } as const;
@@ -134,14 +131,16 @@ function SummaryList({ title, items, empty }: { title: string; items: { name: st
 // publishes. Only a requirement confirmed on an official page can fail.
 export function TechnicalSection({ results, platform }: { results: TechnicalResult[]; platform: keyof typeof PLATFORM_LABEL }) {
   return (
-    <details open={results.some((r) => r.status === "fail")} style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "18px 22px" }}>
-      <summary style={{ cursor: "pointer", listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-        <Mono style={{ fontSize: 11 }}>Technical requirements · {PLATFORM_LABEL[platform]}</Mono>
-        <span style={{ ...muted, display: "inline-flex", gap: 12, alignItems: "baseline" }}>
-          {technicalSummary({ technical: results } as never).text}
-          <span aria-hidden="true" style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>Show</span>
-        </span>
-      </summary>
+    <Disclosure
+      open={results.some((r) => r.status === "fail")}
+      style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "18px 22px" }}
+      summary={
+        <>
+          <Mono style={{ fontSize: 11 }}>Technical requirements · {PLATFORM_LABEL[platform]}</Mono>
+          <span style={muted}>{technicalSummary({ technical: results } as never).text}</span>
+        </>
+      }
+    >
       <p style={{ ...muted, margin: "8px 0 0" }}>Measured from the file and checked against {PLATFORM_LABEL[platform]}&rsquo;s published requirements. These are facts, not advice.</p>
       <div style={{ marginTop: 6 }}>
         {results.map((r) => (
@@ -164,11 +163,11 @@ export function TechnicalSection({ results, platform }: { results: TechnicalResu
                 </span>
               )}
             </div>
-            <StatusBadge tone={TECH_TONE[r.status]} unverified={r.status === "unverified"}>{TECH_WORD[r.status]}</StatusBadge>
+            <StatusBadge tone={TECH_BADGE_TONE[r.status]} unverified={r.status === "unverified"}>{TECH_WORD[r.status]}</StatusBadge>
           </div>
         ))}
       </div>
-    </details>
+    </Disclosure>
   );
 }
 
@@ -191,26 +190,35 @@ export function StrategicSection({ results }: { results: StrategicResult[] }) {
       {groups.map((g) => {
         const gaps = g.items.filter((r) => r.status === "weak" || r.status === "opportunity").length;
         return (
-          <details key={g.category} open={gaps > 0} style={{ borderTop: "1px solid var(--ws-hairline)", padding: "10px 0" }}>
-            <summary style={{ cursor: "pointer", listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-              <span style={{ fontSize: 14, fontWeight: 700 }}>{categoryLabel(g.category)}</span>
-              <span style={muted}>{gaps === 0 ? "All strong" : `${gaps} to improve`}</span>
-            </summary>
+          <Disclosure
+            key={g.category}
+            open={gaps > 0}
+            style={{ borderTop: "1px solid var(--ws-hairline)", padding: "10px 0" }}
+            summary={
+              <>
+                <span style={{ fontSize: 14, fontWeight: 700 }}>{categoryLabel(g.category)}</span>
+                <span style={muted}>{gaps === 0 ? "All strong" : `${gaps} to improve`}</span>
+              </>
+            }
+          >
             {g.items.map((r) => (
-              <details key={r.name} style={{ padding: "8px 0 4px" }}>
-                <summary style={{ cursor: "pointer", listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                  <span style={{ fontSize: 14, fontWeight: 600 }}>
-                    {displayName(r.name)}
-                  </span>
-                  <StatusBadge tone={STRAT_TONE[r.status]} unverified={r.status === "unverified"}>{STRAT_WORD[r.status]}</StatusBadge>
-                </summary>
+              <Disclosure
+                key={r.name}
+                style={{ padding: "8px 0 4px" }}
+                summary={
+                  <>
+                    <span style={{ fontSize: 14, fontWeight: 600 }}>{displayName(r.name)}</span>
+                    <StatusBadge tone={STRAT_BADGE_TONE[r.status]} unverified={r.status === "unverified"}>{STRAT_WORD[r.status]}</StatusBadge>
+                  </>
+                }
+              >
                 <div style={{ display: "flex", flexDirection: "column", gap: 3, padding: "6px 0 4px 0" }}>
                   <span style={muted}>{r.evidence}</span>
                   <span style={{ ...muted, fontSize: 12 }}>{PROVENANCE_LABEL[r.source]}</span>
                 </div>
-              </details>
+              </Disclosure>
             ))}
-          </details>
+          </Disclosure>
         );
       })}
     </div>
@@ -298,11 +306,15 @@ export function PracticesSection({ platform, format }: { platform: keyof typeof 
     </div>
   );
   return (
-    <details style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "18px 22px" }}>
-      <summary style={{ cursor: "pointer", listStyle: "none", display: "flex", justifyContent: "space-between", gap: 12 }}>
-        <Mono style={{ fontSize: 11 }}>Best practices · {PLATFORM_LABEL[platform]}</Mono>
-        <span style={muted}>{official.length} from the platform</span>
-      </summary>
+    <Disclosure
+      style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "18px 22px" }}
+      summary={
+        <>
+          <Mono style={{ fontSize: 11 }}>Best practices · {PLATFORM_LABEL[platform]}</Mono>
+          <span style={muted}>{official.length} from the platform</span>
+        </>
+      }
+    >
       <Mono className={s.cardLabel} style={{ fontSize: 10, display: "block", marginTop: 14 }}>
         From {PLATFORM_LABEL[platform]} · read {PRACTICES_READ_ON}
       </Mono>
@@ -315,6 +327,6 @@ export function PracticesSection({ platform, format }: { platform: keyof typeof 
         Further guidance · advice, not a platform rule
       </Mono>
       {signal.map(row)}
-    </details>
+    </Disclosure>
   );
 }

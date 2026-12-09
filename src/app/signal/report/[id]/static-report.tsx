@@ -33,7 +33,7 @@ import type { Recommendation } from "../../presentation";
 import { type Assessment, type ExecSummary } from "../../methodology";
 import { findingOutcome } from "./finding-outcome";
 import { AppMain, Button, Mono, appStyles as s, cx } from "@/components/app/ui";
-import { Segmented } from "@/components/app/controls";
+import { Disclosure, Segmented } from "@/components/app/controls";
 
 const MARKER_STYLE: Record<StaticFinding["marker"], { bg: string; fg: string; label: string }> = {
   B: { bg: "var(--ws-warn)", fg: "var(--ws-warn-ink)", label: "B" },
@@ -162,7 +162,7 @@ export function StaticReport({
   // The image alone by default; the safe-zone guide and the finding markers appear when it is inspected.
   const renderPreview = (inspect: boolean) => (
         <div style={{ minWidth: 0, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ position: "relative", width: `min(100%, calc(min(46vh, 440px) * ${staticRatio}))`, marginInline: "auto" }}>
+          <div style={{ position: "relative", width: `min(100%, calc(min(46vh, 440px) * ${staticRatio}))`, marginInline: inspect ? "auto" : 0 }}>
             <div className={s.tile} style={{ aspectRatio: String(staticRatio), borderRadius: "var(--ws-radius)" }} role="img" aria-label={asset.filename}>
               {assetUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
@@ -269,6 +269,8 @@ export function StaticReport({
             setFocusRec(`${id}#${Date.now()}`);
             setTab("recommendations");
           }}
+          onViewEvidence={() => setTab("assessment")}
+          revisions={{ steps: versionTrail, onOpen: () => setPanel("revisions") }}
         />
       </TabPanel>
 
@@ -313,12 +315,11 @@ export function StaticReport({
               <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <PlacementCard placements={placements} />
         {access.crossPlacementComparison ? (
-                <details>
-                  <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600 }}>Compare every placement side by side</summary>
+                <Disclosure inline summary="Compare every placement side by side" summaryStyle={{ fontSize: 15, fontWeight: 600 }}>
                   <div style={{ marginTop: 12 }}>
                     <PlacementMatrix assessments={assessments} />
                   </div>
-                </details>
+                </Disclosure>
               ) : asset.platforms.length > 1 ? (
                 <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} />
               ) : null}
@@ -342,11 +343,7 @@ export function StaticReport({
         <PlacementScoreHeader assessment={active} isPrimary={active.platform === asset.platforms[0]} />
         <CriteriaBreakdown results={active.strategic} />
         <TechnicalSection results={active.technical} platform={active.platform} />
-        <details style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}>
-          <summary style={{ cursor: "pointer", fontSize: 16, fontWeight: 700, minHeight: 32, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, listStyle: "none" }}>
-            <span>How scoring works</span>
-            <span aria-hidden="true" style={{ fontWeight: 400, color: "var(--ws-ink-45)", fontSize: 13 }}>Show</span>
-          </summary>
+        <Disclosure style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }} summaryStyle={{ fontSize: 16, fontWeight: 700 }} summary="How scoring works">
           <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 24 }}>
             <CategoryStrip assessment={active} />
             <MethodologyTab
@@ -359,7 +356,7 @@ export function StaticReport({
         />
 
           </div>
-        </details>
+        </Disclosure>
             </>
           )}
           {tab === "timeline" && (

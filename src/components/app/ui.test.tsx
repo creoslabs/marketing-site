@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Button, Chip } from "./ui";
-import { Segmented, Switch } from "./controls";
+import { Disclosure, Segmented, Switch } from "./controls";
 
 afterEach(cleanup);
 
@@ -61,5 +61,29 @@ describe("shared Switch and Chip", () => {
   it("renders chip text", () => {
     render(<Chip>New</Chip>);
     expect(screen.getByText("New")).toBeTruthy();
+  });
+});
+
+describe("shared Disclosure", () => {
+  it("is a native details with a visible, named summary and a chevron that is hidden from assistive tech", () => {
+    const { container } = render(
+      <Disclosure summary="Why this matters">
+        <p>Because.</p>
+      </Disclosure>,
+    );
+    const details = container.querySelector("details") as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(screen.getByText("Why this matters").closest("summary")).not.toBeNull();
+    expect(container.querySelector("summary svg")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("starts open when asked to and keeps its content in the document either way", () => {
+    const { container } = render(
+      <Disclosure open summary="Technical requirements">
+        <p>Resolution</p>
+      </Disclosure>,
+    );
+    expect((container.querySelector("details") as HTMLDetailsElement).open).toBe(true);
+    expect(screen.getByText("Resolution")).toBeTruthy();
   });
 });

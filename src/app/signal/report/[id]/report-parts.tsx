@@ -7,7 +7,7 @@ import { dimensionsLabel, formatClock, ratioLabel } from "../../format";
 import { assetTitle, displayName, readableTitle } from "../../presentation";
 import { objectiveLabel } from "../../methodology";
 import { Button, Card, Chip, Mono, Status, appStyles as s, cx, statusEmoji, type StatusKind } from "@/components/app/ui";
-import { Segmented } from "@/components/app/controls";
+import { Segmented, Disclosure } from "@/components/app/controls";
 import { Icon } from "@/components/app/icons";
 import { type PdfOptions } from "./report-pdf";
 import { ReportHeaderMenu } from "./report-header-menu";
@@ -281,13 +281,18 @@ export function TierList({ title, criteria }: { title: string; criteria: Criteri
   if (criteria.length === 0) return null;
   const passing = criteria.filter((c) => c.verdict === "pass").length;
   return (
-    <details open style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "18px 22px" }}>
-      <summary style={{ cursor: "pointer", listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-        <Mono style={{ fontSize: 11 }}>{title}</Mono>
-        <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>
-          {passing} / {criteria.length} pass
-        </span>
-      </summary>
+    <Disclosure
+      open
+      style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", padding: "18px 22px" }}
+      summary={
+        <>
+          <Mono style={{ fontSize: 11 }}>{title}</Mono>
+          <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>
+            {passing} / {criteria.length} pass
+          </span>
+        </>
+      }
+    >
       <div style={{ marginTop: 10 }}>
         {criteria.map((c) => (
           <div key={c.name} style={{ display: "flex", gap: 14, padding: "13px 0", borderTop: "1px solid var(--ws-hairline)" }}>
@@ -302,7 +307,7 @@ export function TierList({ title, criteria }: { title: string; criteria: Criteri
           </div>
         ))}
       </div>
-    </details>
+    </Disclosure>
   );
 }
 

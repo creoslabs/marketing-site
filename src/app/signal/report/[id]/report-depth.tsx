@@ -5,7 +5,7 @@ import { PLATFORM_LABEL, projectScore, scoreOfCriteria } from "../../data";
 import { useToast } from "@/components/ws-toast";
 import { useState } from "react";
 import { Button, Card, CardHead, Chip, Mono, appStyles as s, cx } from "@/components/app/ui";
-import { Segmented } from "@/components/app/controls";
+import { Segmented, Disclosure } from "@/components/app/controls";
 import { formatTime, type TopFix } from "./report-parts";
 
 // ---------------------------------------------------------------------
@@ -343,8 +343,7 @@ export function PlacementCard({ placements }: { placements: PlacementReadiness[]
             </div>
           ))}
           {/* The wording of the fix differs by placement (each has its own safe zone and window), so it is listed per placement, not as one rule. */}
-          <details style={{ fontSize: 13 }}>
-            <summary style={{ cursor: "pointer", color: "var(--ws-ink-60)" }}>Guidance for each placement</summary>
+          <Disclosure inline style={{ fontSize: 13 }} summaryStyle={{ color: "var(--ws-ink-60)" }} summary="Guidance for each placement">
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
               {placements.map((p) => (
                 <div key={p.platform} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
@@ -357,7 +356,7 @@ export function PlacementCard({ placements }: { placements: PlacementReadiness[]
                 </div>
               ))}
             </div>
-          </details>
+          </Disclosure>
         </div>
       )}
       {specific.some((p) => p.issues.length > 0) && (

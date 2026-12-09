@@ -5,7 +5,7 @@ import { UpgradeCard } from "../../upgrade-card";
 import { PRODUCTION_ROLES, ROLE_LABEL, roleView, type ProductionRole, type RoleView } from "@/lib/signal/role-views";
 import { useToast } from "@/components/ws-toast";
 import { Button, Card, Chip, Mono, StatusBadge, appStyles as s, cx } from "@/components/app/ui";
-import { Segmented } from "@/components/app/controls";
+import { Disclosure, Segmented } from "@/components/app/controls";
 import { PLATFORM_LABEL, type Beat, type Format, type Platform } from "../../data";
 import { formatClock } from "../../format";
 import {
@@ -195,7 +195,7 @@ function RoleBlock({ view }: { view: RoleView }) {
           <b style={{ color: "var(--ws-ink)" }}>{c.label}.</b> {c.text}
         </p>
       ))}
-      {view.elsewhere > 0 && <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>{view.elsewhere} other action{view.elsewhere === 1 ? "" : "s"} in this task {view.elsewhere === 1 ? "is" : "are"} for other roles. Choose “Everyone” to see the whole task.</span>}
+      {view.elsewhere > 0 && <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>{view.elsewhere} other action{view.elsewhere === 1 ? "" : "s"} in this task {view.elsewhere === 1 ? "is" : "are"} for other roles. Choose “Full brief” to see the whole task.</span>}
     </div>
   );
 }
@@ -297,8 +297,7 @@ function RecommendationCard({
             </p>
           )}
           {hasDepth && (
-            <details>
-              <summary style={{ ...TYPE.meta, cursor: "pointer", width: "fit-content", minHeight: 28, display: "flex", alignItems: "center" }}>Why this matters, and the evidence</summary>
+            <Disclosure inline summary="Why this matters, and the evidence" summaryStyle={TYPE.meta}>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8, lineHeight: 1.5, color: "var(--ws-ink-60)", fontSize: 14 }}>
                 {rec.benefit && (
                   <p style={{ margin: 0 }}>
@@ -316,7 +315,7 @@ function RecommendationCard({
                   </p>
                 )}
               </div>
-            </details>
+            </Disclosure>
           )}
         </div>
       )}
@@ -510,39 +509,34 @@ export function RecommendationsTab({
         </span>
       </div>
 
-      {/* The worklist's own controls, in one quiet row: who the brief is for, what it would do to readiness, what "applies to". */}
+      {/* The worklist's own controls: who the brief is for and which placements it covers, on one row. The modelled-effect note sits on its own line so opening it never reflows the row. */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 24px", alignItems: "center", fontSize: 13, color: "var(--ws-ink-60)" }}>
-        {/* The role views are still here, one step in: a disclosure rather than a permanent control. */}
-        <details open={role !== "all"}>
-          <summary style={{ cursor: "pointer", minHeight: 24, display: "flex", alignItems: "center" }}>{role === "all" ? "Brief for a specific role" : `Brief for: ${role === "editor" ? "Creative production" : role === "strategist" ? "Creative strategy" : ROLE_LABEL[role]}`}</summary>
-          <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }} title="The same recommendations, with a different emphasis for each role">
-            View for
-            <select className={s.input} value={role} onChange={(e) => setRole(e.target.value as ProductionRole | "all")} aria-label="View the brief for a role" style={{ width: "auto" }}>
-              <option value="all">Full brief</option>
-              <option value="editor">Creative production</option>
-              <option value="strategist">Creative strategy</option>
-              <optgroup label="A specific role">
-                {PRODUCTION_ROLES.filter((r) => r !== "editor" && r !== "strategist").map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABEL[r]}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-          </label>
-        </details>
+        <label style={{ display: "flex", alignItems: "center", gap: 8 }} title="The same recommendations, with a different emphasis for each role">
+          View for
+          <select className={s.input} value={role} onChange={(e) => setRole(e.target.value as ProductionRole | "all")} aria-label="View the brief for a role" style={{ width: "auto" }}>
+            <option value="all">Full brief</option>
+            <option value="editor">Creative production</option>
+            <option value="strategist">Creative strategy</option>
+            <optgroup label="A specific role">
+              {PRODUCTION_ROLES.filter((r) => r !== "editor" && r !== "strategist").map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABEL[r]}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </label>
         {samePlacements && placementLabels.length > 1 && <span>Every edit applies to {placementLabels.join(" and ")}.</span>}
-        {estimate && (
-          <details>
-            <summary style={{ cursor: "pointer", minHeight: 24, display: "flex", alignItems: "center" }}>Modelled effect on readiness</summary>
-            <p style={{ margin: "8px 0 0", lineHeight: 1.5, maxWidth: 560 }}>
-              If every open <i>scored</i> task were done and the creative analysed again, readiness would be around <b style={{ color: "var(--ws-ink)" }}>{estimate.estimate}</b> rather than {readiness}. A modelled estimate from the same scoring, counting each criterion once.
-              It is not a revised score, it leaves out creative refinements, and it says nothing about advertising performance.
-            </p>
-          </details>
-        )}
         {finished > 0 && <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>“Resolved” means someone marked it done. It isn&rsquo;t checked until a revised creative is uploaded and analysed.</span>}
       </div>
+      {estimate && (
+        <Disclosure inline style={{ fontSize: 13, color: "var(--ws-ink-60)" }} summary="Modelled effect on readiness">
+          <p style={{ margin: "8px 0 0", lineHeight: 1.5, maxWidth: 560 }}>
+            If every open <i>scored</i> task were done and the creative analysed again, readiness would be around <b style={{ color: "var(--ws-ink)" }}>{estimate.estimate}</b> rather than {readiness}. A modelled estimate from the same scoring, counting each criterion once.
+            It is not a revised score, it leaves out creative refinements, and it says nothing about advertising performance.
+          </p>
+        </Disclosure>
+      )}
       </div>
 
       {/* The worklist on one side, the selected item on the other. */}

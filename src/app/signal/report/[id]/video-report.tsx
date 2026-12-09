@@ -34,7 +34,7 @@ import type { Recommendation } from "../../presentation";
 import { type Assessment, type ExecSummary } from "../../methodology";
 import { findingOutcome } from "./finding-outcome";
 import { Button, AppMain, Card, Mono, appStyles as s, cx } from "@/components/app/ui";
-import { Segmented } from "@/components/app/controls";
+import { Disclosure, Segmented } from "@/components/app/controls";
 
 type Tick = "fail" | "good" | "neutral";
 
@@ -216,7 +216,7 @@ export function VideoReport({
     return (
     <div style={{ minWidth: 0, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
       {/* Sized by the viewport as well as the file: a portrait creative is capped so the controls below it stay on screen. */}
-      <div style={{ position: "relative", width: `min(100%, calc(min(${full ? "54vh" : "46vh"}, ${full ? 520 : 440}px) * ${ratio}))`, marginInline: "auto" }}>
+      <div style={{ position: "relative", width: `min(100%, calc(min(${full ? "54vh" : "46vh"}, ${full ? 520 : 440}px) * ${ratio}))`, marginInline: full ? "auto" : 0 }}>
         <div className={s.tile} style={{ aspectRatio: String(ratio), borderRadius: "var(--ws-radius)" }} role="img" aria-label={shownFrame ? `Frame at ${formatTime(shownFrame.t)}` : "No frame preview"}>
           {shownFrame ? (
             // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
@@ -324,10 +324,9 @@ export function VideoReport({
             </>
           )}
           {full && (
-            <details style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
-              <summary style={{ cursor: "pointer", display: "flex", alignItems: "center", minHeight: 36 }}>Keyboard shortcuts</summary>
+            <Disclosure inline style={{ fontSize: 13, color: "var(--ws-ink-60)" }} summary="Keyboard shortcuts">
               <span style={{ display: "block", marginTop: 4, lineHeight: 1.5 }}>Arrow keys step by a second, Shift by five, Page Up and Page Down jump between flagged moments.</span>
-            </details>
+            </Disclosure>
           )}
         </div>
         <div style={{ display: full ? "flex" : "none", gap: 12, fontSize: 11, color: "var(--ws-ink-45)", flexWrap: "wrap" }}>
@@ -403,6 +402,8 @@ export function VideoReport({
             setFocusRec(`${id}#${Date.now()}`);
             setTab("recommendations");
           }}
+          onViewEvidence={(at) => { seekTo(at); setTab("timeline"); }}
+          revisions={{ steps: versionTrail, onOpen: () => setPanel("revisions") }}
         />
       </TabPanel>
 
@@ -447,12 +448,11 @@ export function VideoReport({
               <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <PlacementCard placements={placements} />
         {access.crossPlacementComparison ? (
-                <details>
-                  <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600 }}>Compare every placement side by side</summary>
+                <Disclosure inline summary="Compare every placement side by side" summaryStyle={{ fontSize: 15, fontWeight: 600 }}>
                   <div style={{ marginTop: 12 }}>
                     <PlacementMatrix assessments={assessments} />
                   </div>
-                </details>
+                </Disclosure>
               ) : asset.platforms.length > 1 ? (
                 <UpgradeCard upgradeTo={access.upgradeTo} title="Compare every placement at once." body={`See how this creative scores across all of your placements side by side with Signal ${access.upgradeTo}.`} />
               ) : null}
@@ -476,11 +476,7 @@ export function VideoReport({
         <PlacementScoreHeader assessment={active} isPrimary={active.platform === asset.platforms[0]} />
         <CriteriaBreakdown results={active.strategic} />
         <TechnicalSection results={active.technical} platform={active.platform} />
-        <details style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}>
-          <summary style={{ cursor: "pointer", fontSize: 16, fontWeight: 700, minHeight: 32, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, listStyle: "none" }}>
-            <span>How scoring works</span>
-            <span aria-hidden="true" style={{ fontWeight: 400, color: "var(--ws-ink-45)", fontSize: 13 }}>Show</span>
-          </summary>
+        <Disclosure style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }} summaryStyle={{ fontSize: 16, fontWeight: 700 }} summary="How scoring works">
           <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 24 }}>
             <CategoryStrip assessment={active} />
             <MethodologyTab
@@ -494,7 +490,7 @@ export function VideoReport({
         />
 
           </div>
-        </details>
+        </Disclosure>
             </>
           )}
           {tab === "timeline" && (
@@ -513,11 +509,16 @@ export function VideoReport({
               ratio={ratio}
             />
             {frames && frames.length > 0 && (
-              <details style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}>
-                <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600, listStyle: "none", display: "flex", justifyContent: "space-between", gap: 12 }}>
-                  <span>Frames analysed</span>
-                  <span style={{ fontWeight: 400, fontSize: 13, color: "var(--ws-ink-45)" }}>{frames.length} sampled frames</span>
-                </summary>
+              <Disclosure
+                style={{ borderTop: "1px solid var(--ws-hairline)", padding: "14px 0" }}
+                summaryStyle={{ fontSize: 15, fontWeight: 600 }}
+                summary={
+                  <>
+                    <span>Frames analysed</span>
+                    <span style={{ fontWeight: 400, fontSize: 13, color: "var(--ws-ink-45)" }}>{frames.length} sampled frames</span>
+                  </>
+                }
+              >
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))", gap: 10, marginTop: 14 }}>
                   {frames.map((f) => (
                     <button key={f.t} type="button" onClick={() => showEvidence(f.t)} style={{ all: "unset", cursor: "pointer", display: "flex", flexDirection: "column", gap: 4 }}>
@@ -529,7 +530,7 @@ export function VideoReport({
                     </button>
                   ))}
                 </div>
-              </details>
+              </Disclosure>
             )}
           </div>
         </div>

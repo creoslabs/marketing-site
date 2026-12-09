@@ -2073,3 +2073,116 @@ textarea.input {
 .hideWhenEmpty:empty {
   display: none;
 }
+
+/* ---------- disclosure: one pattern for every show/hide ---------- */
+
+.disc > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+
+.disc > summary::-webkit-details-marker {
+  display: none;
+}
+
+.discLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.discInline > summary {
+  width: fit-content;
+}
+
+.discInline .discLabel {
+  flex: 0 1 auto;
+}
+
+.discChev {
+  flex: none;
+  color: var(--ws-ink-45);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s ease;
+}
+
+.disc > summary:hover .discChev {
+  color: var(--ws-ink-60);
+}
+
+.disc[open] > summary > .discChev {
+  transform: rotate(90deg);
+}
+
+/* A preview line inside a summary (e.g. the first line of evidence) is dropped once the full text is open below it. */
+.disc[open] > summary [data-closed-only] {
+  display: none !important;
+}
+
+@media (pointer: coarse) {
+  .disc > summary {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .discChev {
+    transition: none;
+  }
+}
+
+/* ---------- report overview: the creative leads, the answer sits beside it ---------- */
+
+/* The container query measures the content column (the sidebar is not in it), so the layout follows the room the report really has.
+   Narrow: score and headline, then the creative, then the worklist. Wide: the creative on the left spanning both, the answer on the right. */
+.ovContain {
+  container-type: inline-size;
+}
+
+.ovGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "result"
+    "viewer"
+    "work";
+  gap: 28px;
+  align-items: start;
+}
+
+.ovResult {
+  grid-area: result;
+}
+
+.ovViewer {
+  grid-area: viewer;
+  min-width: 0;
+  /* Stacked, the creative stays small enough that the worklist is still on screen under it. */
+  max-width: min(100%, 420px);
+}
+
+.ovWork {
+  grid-area: work;
+  min-width: 0;
+}
+
+@container (min-width: 700px) {
+  .ovViewer {
+    max-width: var(--ov-max, 600px);
+  }
+
+  .ovGrid {
+    grid-template-columns: minmax(280px, 46%) minmax(0, 1fr);
+    grid-template-areas:
+      "viewer result"
+      "viewer work";
+    column-gap: 48px;
+    row-gap: 32px;
+  }
+}

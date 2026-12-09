@@ -9,8 +9,20 @@ import { videoFixture } from "./fixture";
 export const metadata: Metadata = { title: "Report fixture", robots: { index: false, follow: false } };
 
 // The video report on synthetic data, with no session or database. Development only: 404 in production.
-export function ReportFixtureBody() {
+// `versions` (2 or 3) gives the creative earlier versions, so the revision line and history can be looked at. Dev only, like the rest of this page.
+export function fixtureVersions(raw: string | string[] | undefined) {
+  const n = Number(Array.isArray(raw) ? raw[0] : raw);
+  return n === 2 || n === 3 ? n : 1;
+}
+
+export function ReportFixtureBody({ versions = 1 }: { versions?: number }) {
   const live = videoFixture();
+  const current = live.versionTrail[0];
+  const earlier = [
+    { id: "fixture-v1", filename: "Fixture testimonial v1.mp4", score: 71, postedAt: "Dec 1", current: false },
+    { id: "fixture-v2", filename: "Fixture testimonial v2.mp4", score: 78, postedAt: "Dec 4", current: false },
+  ].slice(0, versions - 1);
+  live.versionTrail = [...earlier, current];
   return (
       <Suspense>
         <VideoReport
@@ -53,12 +65,13 @@ export function ReportFixtureBody() {
   );
 }
 
-export default function ReportFixture() {
+export default async function ReportFixture({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   if (process.env.NODE_ENV === "production") notFound();
+  const { versions } = await searchParams;
   return (
     <div className="ws" style={{ minHeight: "100vh" }}>
       <WsUIProvider>
-        <ReportFixtureBody />
+        <ReportFixtureBody versions={fixtureVersions(versions)} />
       </WsUIProvider>
     </div>
   );

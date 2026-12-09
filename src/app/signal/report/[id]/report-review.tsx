@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Disclosure } from "@/components/app/controls";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Card, Chip, appStyles as s } from "@/components/app/ui";
@@ -199,8 +200,7 @@ export function ReviewTab({
         <Card style={{ padding: 20, gap: 14 }}>
           <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Classifications</h3>
           {!data.classified && (
-            <details style={{ ...muted }}>
-              <summary style={{ cursor: "pointer", width: "fit-content" }}>Signal has not described this creative yet. Why?</summary>
+            <Disclosure inline style={{ ...muted }} summary="Signal has not described this creative yet. Why?">
               <p style={{ margin: "8px 0 0", maxWidth: 640 }}>
                 Either this analysis was made before it did, or an earlier analysis of the same file was reused. Nothing has been guessed. You can{" "}
                 <Link href="/signal/opportunities" style={{ fontWeight: 600 }}>
@@ -208,7 +208,7 @@ export function ReviewTab({
                 </Link>{" "}
                 (the page shows the cost first), or upload the file again as a revision to analyse it afresh, which uses an analysis credit. You can also record your own labels below.
               </p>
-            </details>
+            </Disclosure>
           )}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
             {known.length === 0 && <span style={muted}>No classifications recorded.</span>}
@@ -222,8 +222,7 @@ export function ReviewTab({
           {unknown.length > 0 && known.length > 0 && <span style={{ ...muted, fontSize: 12 }}>Not known: {unknown.map(({ d }) => d.label.toLowerCase()).join(", ")}.</span>}
 
           {canReview && (
-            <details style={{ border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius-sm)", padding: "10px 14px" }}>
-              <summary style={{ cursor: "pointer", fontSize: 14, fontWeight: 600 }}>Edit classifications</summary>
+            <Disclosure style={{ border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius-sm)", padding: "10px 14px" }} summaryStyle={{ fontSize: 14, fontWeight: 600 }} summary="Edit classifications">
               <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
                 {DIMENSIONS.map((d) => {
                   const r = data.classification[d.key];
@@ -265,7 +264,7 @@ export function ReviewTab({
                   );
                 })}
               </div>
-            </details>
+            </Disclosure>
           )}
 
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
