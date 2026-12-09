@@ -211,9 +211,31 @@ The title, the platform and shape line, "Platform guidance verified {date}", the
 
 "Strong performer", "Compared with 2,840 beauty creatives analyzed in the last 90 days", the separate "Creative" and "Platform fit" scores, "2 export fixes", the "Compare two openings" test plan (the first suggested change is shown there instead), the bitrate (3.8 Mbps) and audio peak (−5.2 dBFS) readings (the product does not measure these; the recorded technical rows are shown), the "CTA at risk" box and label on the diagram, and "Automated policy scan passed".
 
-## Shell icons
+## Side menu (every Signal page)
 
-Files: `components/app/app.module.css` (Signal-only block at the end), `public/brand/signal/nav/*.svg`. The sidebar now uses the file's own icons for Overview, New analysis, Creative library, Insights and Comparisons (the file's "Compare"). They are drawn as masks so they take the item's text colour. Creative opportunities, Brand profile, All workspaces, Integrations and Organisation settings keep the product's icons, because the file has no drawing for them. The top bar's search, bell and plus icons, the workspace chevron and the profile "•••" keep the product's icons.
+Files: `src/app/signal/signal-chrome.tsx` (the menu's list), `src/components/app/AppSidebar.tsx`, the Signal block at the end of `components/app/app.module.css`, icons in `public/brand/signal/nav/`. The menu is now exactly the file's: **Workspace** (Overview, New analysis with a "⌘ N" hint, Creative library, Compare, Insights) and **Account** (Settings, Help & resources), then the plan block and the profile. Old menu: `git show 4ff677e:src/app/signal/signal-chrome.tsx`.
+
+### Removed from the menu (not in the file)
+
+| ID | What was removed | Where it goes now |
+|---|---|---|
+| SM-1 | **Creative opportunities** (`/signal/opportunities`) | No link anywhere. The page still exists at its address. |
+| SM-2 | **Brand profile** (`/signal/brand`) | No link anywhere. The page still exists. |
+| SM-3 | **All workspaces** (`/signal/overview`, owners and admins) | No link anywhere. The page still exists. |
+| SM-4 | **Integrations** (`/signal/integrations`) | No link anywhere. The page still exists. |
+| SM-5 | The "Workspace tools" and "Organisation" group headings, and the **Organisation settings** row at the bottom | "Settings" now opens the same organisation settings page (`/signal/team`). |
+| SM-6 | The yellow **New analysis button** above the list | Now a row in the Workspace group. |
+| SM-7 | The **collapse sidebar button** and the collapsed (icons only) state | Hidden on Signal. The narrow-screen drawer still works. |
+| SM-8 | Plan block wording "58 left · resets 1 Jan" | Now "{n} analyses used this month", as in the file. |
+| SM-9 | The profile menu's small chevron | Now the file's "•••". The menu itself (Your account, Help and support, Sign out) is unchanged. |
+
+### Different from the file on purpose
+
+"Help & resources" opens an email to Creos Labs support (the product has no help centre). "Settings" is the organisation settings page. The "⌘ N" hint is drawn and wired, but browsers usually keep Cmd+N for a new window, so it may not reach the page. The workspace tile shows two initials from the workspace's name ("NS" for Northline Studio; the file shows "NL", which cannot be derived from the name).
+
+### Shell icons (kept from before)
+
+The search, bell and plus icons in the top bar, and the workspace chevron, keep the product's icons.
 
 ## Things true across every screen
 

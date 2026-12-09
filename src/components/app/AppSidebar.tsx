@@ -21,6 +21,9 @@ export type SidebarItem = {
   href: string;
   label: string;
   icon: IconName;
+  // Signal: an icon drawn from an SVG file (used as a mask, so it takes the item's text colour) and a small hint chip, as in the design file.
+  maskIcon?: string;
+  hint?: string;
   // Active only on this exact path.
   exact?: boolean;
   // Also active on these path prefixes (a report belongs to the library it came from).
@@ -62,8 +65,9 @@ function NavLink({ item, pathname }: { item: SidebarItem; pathname: string }) {
   const active = itemActive(item, pathname);
   return (
     <Link href={item.href} className={cx(styles.sbItem, styles.sbTip, active && styles.sbItemActive)} aria-current={active ? "page" : undefined} data-tip={item.label} data-nav>
-      <Icon name={item.icon} size={18} />
+      {item.maskIcon ? <span className={styles.sbMask} style={{ WebkitMaskImage: `url(${item.maskIcon})`, maskImage: `url(${item.maskIcon})` }} aria-hidden="true" /> : <Icon name={item.icon} size={18} />}
       <span className={styles.sbLabel}>{item.label}</span>
+      {item.hint && <span className={styles.sbHint}>{item.hint}</span>}
     </Link>
   );
 }
@@ -106,7 +110,7 @@ function ProductMenu({ showOutlier, current, name }: { showOutlier: boolean; cur
   );
 }
 
-function UsageBlock({ usage }: { usage: SidebarUsage }) {
+function UsageBlock({ usage, signal }: { usage: SidebarUsage; signal?: boolean }) {
   const billingHref = useProductHref("root", "/workspace/billing");
   const fraction = usage.limit ? Math.min(1, usage.used / usage.limit) : 0;
   const resets = new Date(usage.resetsOn).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
@@ -116,13 +120,17 @@ function UsageBlock({ usage }: { usage: SidebarUsage }) {
       <span className={styles.sbUsageMini}>{usage.limit === null ? usage.used : `${Math.round(fraction * 100)}%`}</span>
       <div className={cx(styles.sbUsageRow, styles.sbUsageFull)}>
         <span>{usage.planLabel} plan</span>
-        <span className={styles.sbUsageNum}>{usage.limit === null ? usage.used : `${usage.used}/${usage.limit.toLocaleString("en-AU")}`}</span>
+        <span className={styles.sbUsageNum}>{usage.limit === null ? usage.used : `${usage.used}${signal ? " / " : "/"}${usage.limit.toLocaleString("en-AU")}`}</span>
       </div>
       <div className={styles.sbBar} role="progressbar" aria-valuemin={0} aria-valuemax={usage.limit ?? undefined} aria-valuenow={usage.used} aria-label="Analyses used this month">
         <div className={cx(styles.sbBarFill, usage.state !== "ok" && styles.sbBarWarn)} style={{ width: usage.limit === null ? "0%" : `${Math.round(fraction * 100)}%` }} />
       </div>
       <div className={cx(styles.sbUsageNote, styles.sbUsageFull)}>
-        {usage.state === "exhausted" ? "Limit reached" : usage.remaining === null ? "Shared across your workspaces" : `${usage.remaining.toLocaleString("en-AU")} left`} · resets {resets}
+        {signal
+          ? usage.state === "exhausted"
+            ? "Limit reached"
+            : `${usage.used.toLocaleString("en-AU")} ${usage.used === 1 ? "analysis" : "analyses"} used this month`
+          : `${usage.state === "exhausted" ? "Limit reached" : usage.remaining === null ? "Shared across your workspaces" : `${usage.remaining.toLocaleString("en-AU")} left`} · resets ${resets}`}
       </div>
       <span className={styles.sbManage}>
         Manage plan
@@ -230,6 +238,19 @@ export function AppShell({
     router.refresh();
   }
 
+  // The New analysis row shows ⌘ N in Signal. Browsers may keep Cmd+N for themselves; where the page does receive it, it opens New analysis.
+  useEffect(() => {
+    if (product.key !== "signal" || !canAnalyse) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        router.push(newAnalysisHref);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [product.key, canAnalyse, newAnalysisHref, router]);
+
   const dialog = mobile && drawerOpen;
 
   return (
@@ -276,9 +297,9 @@ export function AppShell({
         </div>
 
         <div className={styles.sbFoot}>
-          {usage && <UsageBlock usage={usage} />}
+          {usage && <UsageBlock usage={usage} signal={product.key === "signal"} />}
           {footItem && <NavLink item={footItem} pathname={pathname} />}
-          <ProfileMenu user={user} onSignOut={signOut} helpSubject={product.helpSubject} />
+          <ProfileMenu user={user} onSignOut={signOut} helpSubject={product.helpSubject} signal={product.key === "signal"} />
         </div>
       </aside>
 
@@ -324,7 +345,7 @@ export function AppShell({
 }
 
 // The person's own menu: account, help and sign out live here rather than as three rows of their own.
-function ProfileMenu({ user, onSignOut, helpSubject }: { user: { name: string; email: string; initials: string }; onSignOut: () => void; helpSubject: string }) {
+function ProfileMenu({ user, onSignOut, helpSubject, signal }: { user: { name: string; email: string; initials: string }; onSignOut: () => void; helpSubject: string; signal?: boolean }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<React.CSSProperties>({});
   const ref = useRef<HTMLDivElement>(null);
@@ -340,7 +361,13 @@ function ProfileMenu({ user, onSignOut, helpSubject }: { user: { name: string; e
           <span className={styles.sbLabel}>{user.name}</span>
           <span className={styles.sbEmail}>{user.email}</span>
         </span>
-        <Icon name="chevronDown" size={13} className={styles.sbChevron} style={{ marginLeft: "auto", color: "var(--ws-ink-45)", transform: "rotate(180deg)" }} />
+        {signal ? (
+          <span className={styles.sbDots} aria-hidden="true">
+            •••
+          </span>
+        ) : (
+          <Icon name="chevronDown" size={13} className={styles.sbChevron} style={{ marginLeft: "auto", color: "var(--ws-ink-45)", transform: "rotate(180deg)" }} />
+        )}
       </button>
       {open && (
         <div className={styles.sbMenu} style={pos} role="menu" aria-label="Your menu">

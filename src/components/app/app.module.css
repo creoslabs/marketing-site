@@ -2882,93 +2882,44 @@ textarea.input {
 }
 
 
-/* The sidebar icons the Signal Design File draws, used for the destinations it shares. They are masks, so they take the item's text colour
-   (grey, white when active). The product's own icon stays for destinations the file does not show. */
-.shell[data-product="signal"] .sbItem[data-nav]::before,
-.shell[data-product="signal"] .sbNew::before {
-  content: none;
-}
 
-.shell[data-product="signal"] .sbItem[href="/signal/dashboard"] svg {
-  display: none;
-}
+/* ---------- the side menu from the Signal Design File ---------- */
 
-.shell[data-product="signal"] .sbItem[href="/signal/dashboard"]::before {
-  content: "";
+.sbMask {
   flex: none;
   width: 18px;
   height: 18px;
   background: currentColor;
-  -webkit-mask: url("/brand/signal/nav/home.svg") center / contain no-repeat;
-  mask: url("/brand/signal/nav/home.svg") center / contain no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
 }
 
-.shell[data-product="signal"] .sbItem[href="/signal"] svg {
-  display: none;
-}
-
-.shell[data-product="signal"] .sbItem[href="/signal"]::before {
-  content: "";
+.sbHint {
+  margin-left: auto;
   flex: none;
-  width: 18px;
-  height: 18px;
-  background: currentColor;
-  -webkit-mask: url("/brand/signal/nav/library.svg") center / contain no-repeat;
-  mask: url("/brand/signal/nav/library.svg") center / contain no-repeat;
+  padding: 2px 4px;
+  border: 1px solid #34373d;
+  border-radius: 4px;
+  font-size: 9px;
+  line-height: 13.5px;
+  font-weight: 500;
+  color: #60666f;
 }
 
-.shell[data-product="signal"] .sbItem[href="/signal/insights"] svg {
-  display: none;
-}
-
-.shell[data-product="signal"] .sbItem[href="/signal/insights"]::before {
-  content: "";
+.sbDots {
+  margin-left: auto;
   flex: none;
-  width: 18px;
-  height: 18px;
-  background: currentColor;
-  -webkit-mask: url("/brand/signal/nav/insights.svg") center / contain no-repeat;
-  mask: url("/brand/signal/nav/insights.svg") center / contain no-repeat;
+  font-size: 16px;
+  line-height: 24px;
+  color: #6f747c;
 }
 
-.shell[data-product="signal"] .sbItem[href="/signal/compare"] svg {
+/* New analysis is a row in the list (above), not a button, and the file's menu has no collapse button. */
+.shell[data-product="signal"] .sbNew,
+.shell[data-product="signal"] .sbCollapseBtn {
   display: none;
-}
-
-.shell[data-product="signal"] .sbItem[href="/signal/compare"]::before {
-  content: "";
-  flex: none;
-  width: 18px;
-  height: 18px;
-  background: currentColor;
-  -webkit-mask: url("/brand/signal/nav/compare.svg") center / contain no-repeat;
-  mask: url("/brand/signal/nav/compare.svg") center / contain no-repeat;
-}
-
-.shell[data-product="signal"] .sbItem[href="/signal/team"] svg {
-  display: none;
-}
-
-.shell[data-product="signal"] .sbItem[href="/signal/team"]::before {
-  content: "";
-  flex: none;
-  width: 18px;
-  height: 18px;
-  background: currentColor;
-  -webkit-mask: url("/brand/signal/nav/settings.svg") center / contain no-repeat;
-  mask: url("/brand/signal/nav/settings.svg") center / contain no-repeat;
-}
-
-.shell[data-product="signal"] .sbNew svg {
-  display: none;
-}
-
-.shell[data-product="signal"] .sbNew::before {
-  content: "";
-  flex: none;
-  width: 18px;
-  height: 18px;
-  background: currentColor;
-  -webkit-mask: url("/brand/signal/nav/sparkle.svg") center / contain no-repeat;
-  mask: url("/brand/signal/nav/sparkle.svg") center / contain no-repeat;
 }
