@@ -362,8 +362,46 @@ button:hover .cta-arrow {
   /* Corner radii. One for every surface (cards, panels, dialogs, menus,
      thumbnails), a smaller one for elements nested inside them. Buttons, badges
      and avatars are fully round and don't use these. */
-  --ws-radius: 16px;
+  --ws-radius: 12px;
   --ws-radius-sm: 8px;
+  /* Controls (buttons, inputs, selects, segmented controls, search, workspace switcher) share one radius. Set it to 999px to return to pills. */
+  --ws-radius-control: 8px;
+  --ws-radius-control-inner: 6px;
+
+  /* Control heights: 36px by default, 32px compact. Touch devices get 44px (see the pointer: coarse rule below). */
+  --ws-control-h: 36px;
+  --ws-control-h-sm: 32px;
+
+  /* Type scale. Sizes and line heights are paired; weights are 400, 500, 600, 700. */
+  --ws-text-xs: 12px;
+  --ws-text-sm: 13px;
+  --ws-text-md: 14px;
+  --ws-text-lg: 16px;
+  --ws-text-xl: 18px;
+  --ws-text-2xl: 24px;
+  --ws-text-3xl: 32px;
+  --ws-leading-tight: 1.25;
+  --ws-leading-normal: 1.5;
+
+  /* Spacing steps (4px base). */
+  --ws-space-1: 4px;
+  --ws-space-2: 8px;
+  --ws-space-3: 12px;
+  --ws-space-4: 16px;
+  --ws-space-5: 24px;
+  --ws-space-6: 32px;
+  --ws-space-7: 48px;
+
+  /* Page frame: one content column, one gutter. */
+  --ws-page-max: 1240px;
+  --ws-page-gutter: clamp(16px, 3.2vw, 40px);
+
+  /* Elevation (overlays only; surfaces are flat and separated by hairlines). */
+  --ws-shadow-pop: 0 12px 32px -12px rgba(0, 0, 0, 0.7);
+
+  /* Motion. */
+  --ws-duration: 150ms;
+  --ws-ease: ease;
 
   /* Semantic status colours, used with an icon and a word (never colour alone).
      Strong: green. Opportunity: amber. Weak or confirmed issue: red.
@@ -401,6 +439,32 @@ button:hover .cta-arrow {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
+}
+
+/* One visible focus treatment for every interactive element in every product. */
+.ws :focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+/* Touch devices: controls are never smaller than 44px. */
+@media (pointer: coarse) {
+  .ws {
+    --ws-control-h: 44px;
+    --ws-control-h-sm: 44px;
+  }
+}
+
+/* Motion is removed for people who ask for less of it. */
+@media (prefers-reduced-motion: reduce) {
+  .ws *,
+  .ws *::before,
+  .ws *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .ws summary::-webkit-details-marker {

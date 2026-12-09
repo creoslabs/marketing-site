@@ -2,17 +2,18 @@
 
 Branch: `signal-ui-migration`. Audit: `SIGNAL_UI_MIGRATION_AUDIT.md`. Standing rules: no deploy, no merge to `main`, no scoring/prompt/schema/API/billing changes, no paid analyses, Australian English.
 
-## Open decisions (blocking later phases)
+## Owner decisions (2026-12-09)
 
-1. **Light mode.** Production is dark-only. Build a light palette and theme switch app-wide (large, touches `app.module.css` and inline styles), or ship dark-only and defer light? Blocks the scope of Phase 2.
-2. **Test runner.** No automated tests exist. Add one (new dev dependency) for component-level tests, or rely on build/type/lint plus manual verification?
-3. **`/workspace/*` pages** (billing, team, account, integrations, products, admin) share tokens with Outlier. In scope for Phase 7, or treated as platform pages outside this migration?
-4. **Visual verification.** Needs a signed-in localhost session (owner signs in at `localhost:3000/login`) or a deployed preview. File screenshots also need a way to save captures.
+1. **Light mode:** not now. Dark-only; semantic token names kept so light can be added later.
+2. **Automated testing:** approved. Dev-only: vitest, jsdom, Testing Library, Playwright (uses installed Chrome).
+3. **`/workspace/*` pages:** in scope for visual consistency through a product-agnostic design system. Signal branding and layouts stay scoped to Signal. Outlier's product screens are not redesigned, and shared changes are tested against both.
+4. **Screenshots:** I capture them with Playwright into `docs/ui-qa/<set>/<viewport>/`. Needs an authenticated session saved with `npm run test:e2e:auth` (owner signs in once; file is git-ignored).
+5. Proceed without pausing for routine decisions; escalate architectural conflicts, destructive changes, security, large scope changes. No deploy without approval.
 
 ## Checklist
 
 - [x] Phase 1: Application discovery and coverage audit (documents written; baseline recorded; screenshots not saved as files, see audit section 2)
-- [ ] Phase 2: Unified design system (waiting on decisions 1 and 2)
+- [~] Phase 2: Unified design system (tokens, focus, reduced motion, control primitives and tests done; remaining primitives move onto tokens screen by screen; Outlier/workspace visual comparison pending a saved session)
 - [ ] Phase 3: Application shell and navigation
 - [ ] Phase 4.1: All Workspaces
 - [ ] Phase 4.2: Workspace Overview
@@ -53,3 +54,13 @@ Branch: `signal-ui-migration`. Audit: `SIGNAL_UI_MIGRATION_AUDIT.md`. Standing r
 ## Already in the branch history before Phase 2 (report QA pass, committed by the owner as `b8158c5`)
 
 Shared type roles (`report-type.ts`), fixed tab slots, scroll-to-top on view change, 24px report rhythm, Overview action rows and secondary inspect button, Recommendations 38/62 split and mobile list-to-detail, Strategy restructure (structure first, selectable beats, momentum toggle, compact context and brand rows). Verified by `tsc`, `eslint` and `next build` only. **Not visually verified.**
+
+## Phase 2: Unified design system (in progress)
+
+- **Scope:** product-agnostic tokens and shared primitives; test tooling.
+- **Tasks completed:** dev-only test tooling (vitest, jsdom, Testing Library, Playwright with installed Chrome); `SIGNAL_DESIGN_SYSTEM.md`; additive tokens in the `.ws` block; one focus style, reduced-motion and 44px touch rules; Button, input, search, segmented control and switcher moved to the control radius/height tokens; card radius 12px.
+- **Files affected:** `src/app/globals.css`, `src/components/app/app.module.css`, `package.json`, `vitest.config.ts`, `playwright.config.ts`, `e2e/*`, `src/components/app/ui.test.tsx`, `src/app/signal/report/[id]/report-nav.test.ts`, `.gitignore`, `SIGNAL_DESIGN_SYSTEM.md`.
+- **Decisions made:** controls 8px radius, cards 12px, controls 36/32/44px; keep yellow, graphite and Helvetica; revertible from tokens (see design system doc).
+- **Tests performed:** `npm test` 15 passing; `e2e/public.spec.ts` 6 passing on desktop; `tsc` and `next build` clean.
+- **Outstanding:** visual check of Signal, Outlier and `/workspace` after the radius/height change (needs a saved session); the remaining shared primitives (cards, tables, modals, empty states, skeletons, toasts) still use literal values; before screenshots should be taken from commit `b8158c5` in a separate worktree, since this branch's CSS has already changed.
+- **Acceptance:** not yet met.

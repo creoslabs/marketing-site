@@ -104,10 +104,10 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 40px;
+  height: var(--ws-control-h);
   padding: 0 16px;
   box-sizing: border-box;
-  border-radius: 999px;
+  border-radius: var(--ws-radius-control);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -132,7 +132,7 @@
 }
 
 .btnSm {
-  height: 36px;
+  height: var(--ws-control-h-sm);
   padding: 0 14px;
 }
 
@@ -629,7 +629,7 @@
 .seg {
   display: inline-flex;
   padding: 3px;
-  border-radius: 999px;
+  border-radius: calc(var(--ws-radius-control) + 2px);
   border: 1px solid var(--ws-hairline-strong);
   align-self: flex-start;
 }
@@ -637,7 +637,7 @@
 .segBtn {
   height: 30px;
   padding: 0 14px;
-  border-radius: 999px;
+  border-radius: var(--ws-radius-control-inner);
   border: none;
   background: transparent;
   color: var(--ws-ink-60);
@@ -645,6 +645,15 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.segBtn {
+  min-height: 30px;
+}
+@media (pointer: coarse) {
+  .segBtn {
+    min-height: 44px;
+  }
 }
 
 .segBtn[aria-checked="true"] {
@@ -763,7 +772,7 @@
   gap: 8px;
   height: 36px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: var(--ws-radius-control);
   border: 1px solid var(--ws-hairline-strong);
   background: transparent;
   color: var(--ws-ink);
@@ -883,7 +892,7 @@
   height: 36px;
   width: 220px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: var(--ws-radius-control);
   border: 1px solid var(--ws-hairline-strong);
   background: var(--ws-surface);
   color: var(--ws-ink-45);
@@ -1189,10 +1198,10 @@
 }
 
 .input {
-  height: 40px;
-  padding: 0 18px;
-  /* Fully rounded, like the buttons and the header search it sits beside. */
-  border-radius: 999px;
+  height: var(--ws-control-h);
+  padding: 0 12px;
+  /* The same radius as the buttons and the header search it sits beside. */
+  border-radius: var(--ws-radius-control);
   border: 1px solid var(--ws-hairline-strong);
   background: var(--ws-ground);
   color: var(--ws-ink);
