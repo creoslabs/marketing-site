@@ -12,6 +12,8 @@ import { OVERRIDE_PRESETS, validateOverrides, type EntitlementOverrides } from "
 export type InviteRow = { id: string; email: string; plan: OrgPlan; workspaceName: string | null; status: "pending" | "used" | "expired"; expiresAt: string; createdAt: string; link: string | null };
 export type WorkspaceRow = { id: string; name: string; plan: OrgPlan; limitOverride: number | null; workspaceOverride: number | null; overrides: EntitlementOverrides; workspaces: number; workspaceLimit: number | null; used: number; limit: number; members: number; createdAt: string };
 
+export type ActiveOrgRow = { id: string; name: string; plan: OrgPlan; members: number; workspaces: number; analyses: number; last: string | null };
+
 const PLANS: OrgPlan[] = ORG_PLANS;
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 const field = { display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "var(--ws-ink-60)" } as const;
@@ -333,6 +335,52 @@ export function AnalyticsLookupCard() {
           {note && <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>{note}</span>}
         </div>
       )}
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Busiest organisations, from the analyses themselves
+// ---------------------------------------------------------------------
+export function ActiveOrganisationsCard({ rows, truncated }: { rows: ActiveOrgRow[]; truncated: boolean }) {
+  return (
+    <Card style={{ padding: 24, gap: 16 }}>
+      <CardHead label="Most active organisations" />
+      <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
+        Analyses in the last 30 days, counted the same way plan limits are (failed analyses excluded). Only you can see this. PostHog never receives these names.
+      </span>
+      {rows.length === 0 ? (
+        <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>No analyses in the last 30 days yet.</span>
+      ) : (
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+            <caption style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Organisations ranked by analyses in the last 30 days</caption>
+            <thead>
+              <tr style={{ textAlign: "left", color: "var(--ws-ink-60)", fontSize: 12 }}>
+                <th scope="col" style={{ padding: "6px 8px 6px 0", fontWeight: 500 }}>Organisation</th>
+                <th scope="col" style={{ padding: "6px 8px", fontWeight: 500 }}>Plan</th>
+                <th scope="col" style={{ padding: "6px 8px", fontWeight: 500, textAlign: "right" }}>Analyses (30 days)</th>
+                <th scope="col" style={{ padding: "6px 8px", fontWeight: 500, textAlign: "right" }}>Members</th>
+                <th scope="col" style={{ padding: "6px 8px", fontWeight: 500, textAlign: "right" }}>Workspaces</th>
+                <th scope="col" style={{ padding: "6px 0 6px 8px", fontWeight: 500, textAlign: "right" }}>Last analysis</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} style={{ borderTop: "1px solid var(--ws-ink-10, rgba(255,255,255,0.1))" }}>
+                  <th scope="row" style={{ padding: "10px 8px 10px 0", fontWeight: 500, textAlign: "left" }}>{r.name}</th>
+                  <td style={{ padding: "10px 8px" }}>{PLAN_LABEL[r.plan]}</td>
+                  <td style={{ padding: "10px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.analyses}</td>
+                  <td style={{ padding: "10px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.members}</td>
+                  <td style={{ padding: "10px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.workspaces}</td>
+                  <td style={{ padding: "10px 0 10px 8px", textAlign: "right" }}>{r.last ? fmt(r.last) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {truncated && <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>More than 5,000 analyses in the period, so the ranking uses the most recent 5,000.</span>}
     </Card>
   );
 }

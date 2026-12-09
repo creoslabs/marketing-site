@@ -7,7 +7,7 @@ import { getAllowance, getWorkspaceAllowance } from "@/lib/signal/usage";
 import { sanitiseOverrides } from "@/lib/signal/entitlements";
 import { isOrgPlan, type OrgPlan } from "@/app/signal/report-branding";
 import { AppMain, PageHeader } from "@/components/app/ui";
-import { AnalyticsLookupCard, InviteCustomerCard, InvitesCard, WorkspacesCard, type InviteRow, type WorkspaceRow } from "./admin-panels";
+import { ActiveOrganisationsCard, AnalyticsLookupCard, InviteCustomerCard, InvitesCard, WorkspacesCard, type ActiveOrgRow, type InviteRow, type WorkspaceRow } from "./admin-panels";
 
 // Module-level so render stays pure.
 const nowMs = () => Date.now();
@@ -30,6 +30,9 @@ export default async function AdminPage() {
     orgSelect("id, name, plan, monthly_analysis_limit, max_workspaces, entitlements, created_at"),
     admin.from("organisation_members").select("org_id"),
   ]);
+  // Analyses in the last 30 days, counted the way plan limits count them (anything not failed), to rank the busiest organisations.
+  const since = new Date(nowMs() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const { data: assetRows } = await admin.from("signal_assets").select("org_id, created_at").gte("created_at", since).neq("status", "failed").order("created_at", { ascending: false }).limit(5000).returns<{ org_id: string | null; created_at: string }[]>();
   // Before migration 0030 there is no overrides column; the page still works without it.
   const orgRows = withOverrides.error ? (await orgSelect("id, name, plan, monthly_analysis_limit, max_workspaces, created_at")).data : withOverrides.data;
 
@@ -67,10 +70,23 @@ export default async function AdminPage() {
     })
   );
 
+  const activity = new Map<string, { analyses: number; last: string }>();
+  for (const a of assetRows ?? []) {
+    if (!a.org_id) continue;
+    const cur = activity.get(a.org_id);
+    activity.set(a.org_id, { analyses: (cur?.analyses ?? 0) + 1, last: cur && cur.last > a.created_at ? cur.last : a.created_at });
+  }
+  const busiest: ActiveOrgRow[] = workspaces
+    .map((w) => ({ id: w.id, name: w.name, plan: w.plan, members: w.members, workspaces: w.workspaces, analyses: activity.get(w.id)?.analyses ?? 0, last: activity.get(w.id)?.last ?? null }))
+    .filter((r) => r.analyses > 0)
+    .sort((a, b) => b.analyses - a.analyses)
+    .slice(0, 10);
+
   return (
     <AppMain>
       <PageHeader eyebrow="Admin · Platform" line1="Customers." line2="Invites and plans." sub="Only you can see this page. Invite a customer into an account of their own, and set each account’s plan and monthly limit. The limit covers all of that account’s client workspaces together." />
       <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 980 }}>
+        <ActiveOrganisationsCard rows={busiest} truncated={(assetRows?.length ?? 0) >= 5000} />
         <InviteCustomerCard />
         <InvitesCard invites={invites} />
         <WorkspacesCard workspaces={workspaces} />
