@@ -25,7 +25,8 @@ export function posthogQueryStatus(): { key: "set" | "missing"; projectId: "ok" 
 
 export class PostHogQueryError extends Error {}
 
-export type HogRows = { columns: string[]; rows: unknown[][] };
+export type HogResult = { columns: string[]; rows: unknown[][] };
+export type HogRows = HogResult & { fetchedAt: number }; // when PostHog answered, so the page can say how old the numbers are
 
 const TTL_MS = 5 * 60 * 1000;
 const MAX_CONCURRENT = 3; // PostHog limits how many analytical queries run at once per project
@@ -71,7 +72,7 @@ export async function runHogQL(query: string, options: { fresh?: boolean } = {})
       if (res.status === 401 || res.status === 403) throw new PostHogQueryError("PostHog refused the key. It needs the query:read scope and access to this project.");
       throw new PostHogQueryError(`PostHog rejected the query (${res.status})${why ? `: ${why.slice(0, 160)}` : "."}`);
     }
-    return { columns: body?.columns ?? [], rows: body?.results ?? [] } satisfies HogRows;
+    return { columns: body?.columns ?? [], rows: body?.results ?? [], fetchedAt: Date.now() } satisfies HogRows;
   });
   cache.set(query, { at: Date.now(), value });
   return value;
