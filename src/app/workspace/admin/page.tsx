@@ -6,9 +6,8 @@ import { customerInviteLink } from "@/lib/auth-signup";
 import { getAllowance, getWorkspaceAllowance } from "@/lib/signal/usage";
 import { sanitiseOverrides } from "@/lib/signal/entitlements";
 import { isOrgPlan, type OrgPlan } from "@/app/signal/report-branding";
-import Link from "next/link";
-import { AppMain, PageHeader } from "@/components/app/ui";
-import { ActiveOrganisationsCard, AnalyticsLookupCard, InviteCustomerCard, InvitesCard, WorkspacesCard, type ActiveOrgRow, type InviteRow, type WorkspaceRow } from "./admin-panels";
+import type { ActiveOrgRow, InviteRow, WorkspaceRow } from "./admin-panels";
+import { AdminScreen, parseAdminTab } from "./admin-screen";
 
 // Module-level so render stays pure.
 const nowMs = () => Date.now();
@@ -20,7 +19,8 @@ export const metadata: Metadata = {
 
 // Platform operator only. Anyone else gets the ordinary "not found" page, so
 // this page doesn't announce itself.
-export default async function AdminPage() {
+export default async function AdminPage(props: PageProps<"/workspace/admin">) {
+  const { tab } = await props.searchParams;
   const auth = await requirePlatformAdmin();
   if (!auth.ok) notFound();
 
@@ -83,16 +83,5 @@ export default async function AdminPage() {
     .sort((a, b) => b.analyses - a.analyses)
     .slice(0, 10);
 
-  return (
-    <AppMain>
-      <PageHeader eyebrow="Admin · Platform" line1="Customers." line2="Invites and plans." sub="Only you can see this page. Invite a customer into an account of their own, and set each account’s plan and monthly limit. The limit covers all of that account’s client workspaces together." actions={<Link href="/workspace/admin/analytics" style={{ fontSize: 14, color: "var(--ws-accent-text)" }}>Product analytics →</Link>} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 980 }}>
-        <ActiveOrganisationsCard rows={busiest} truncated={(assetRows?.length ?? 0) >= 5000} />
-        <InviteCustomerCard />
-        <InvitesCard invites={invites} />
-        <WorkspacesCard workspaces={workspaces} />
-        <AnalyticsLookupCard />
-      </div>
-    </AppMain>
-  );
+  return <AdminScreen data={{ busiest, truncated: (assetRows?.length ?? 0) >= 5000, invites, workspaces }} tab={parseAdminTab(typeof tab === "string" ? tab : undefined)} />;
 }

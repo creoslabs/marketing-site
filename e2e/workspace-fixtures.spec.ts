@@ -1,0 +1,52 @@
+import { expect, test } from "@playwright/test";
+import fs from "node:fs";
+
+// The platform admin and product analytics screens on made-up data (/qa/admin, /qa/analytics; development only, no session, database or
+// PostHog): each renders its heading, the shared admin tab strip, no horizontal overflow, and a screenshot per viewport.
+test.use({ storageState: { cookies: [], origins: [] } });
+const set = process.env.SHOT_SET ?? "after";
+
+const SCREENS: { path: string; name: string; heading: RegExp }[] = [
+  { path: "/qa/admin?tab=accounts", name: "admin-accounts", heading: /^customers$/i },
+  { path: "/qa/admin?tab=invitations", name: "admin-invitations", heading: /^customers$/i },
+  { path: "/qa/admin?tab=activity", name: "admin-activity", heading: /^customers$/i },
+  { path: "/qa/admin?tab=lookup", name: "admin-lookup", heading: /^customers$/i },
+  { path: "/qa/analytics", name: "analytics-30", heading: /^product analytics$/i },
+  { path: "/qa/analytics?range=7", name: "analytics-7", heading: /^product analytics$/i },
+  { path: "/qa/analytics?state=failed", name: "analytics-failed", heading: /^product analytics$/i },
+  { path: "/qa/analytics?state=setup", name: "analytics-setup", heading: /^product analytics$/i },
+];
+
+for (const screen of SCREENS) {
+  test(`${screen.name} fixture renders without overflow`, async ({ page }, info) => {
+    await page.goto(screen.path, { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: screen.heading, level: 1 })).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    const dir = `docs/ui-qa/${set}/${info.project.name}`;
+    fs.mkdirSync(dir, { recursive: true });
+    await page.screenshot({ path: `${dir}/fixture-${screen.name}.png`, fullPage: false });
+  });
+}
+
+test("Admin lists its sections and Product analytics in one strip, with labelled controls", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "structure is checked once");
+  await page.goto("/qa/admin?tab=invitations", { waitUntil: "networkidle" });
+  const nav = page.getByRole("navigation", { name: "Admin sections" });
+  for (const name of ["Accounts", "Invitations", "Activity", "Analytics lookup", "Product analytics"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+  await expect(nav.locator('[aria-current="page"]')).toHaveText("Invitations");
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Plan", { exact: true })).toBeVisible();
+  await page.goto("/qa/admin?tab=accounts", { waitUntil: "networkidle" });
+  await expect(page.getByRole("table", { name: "Accounts" })).toBeVisible();
+  await expect(page.getByLabel("Plan for Northline Studio")).toBeVisible();
+  await expect(page.getByLabel("Monthly limit for Northline Studio")).toBeVisible();
+});
+
+test("Product analytics keeps the table behind every chart and the range controls", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "structure is checked once");
+  await page.goto("/qa/analytics", { waitUntil: "networkidle" });
+  await expect(page.getByRole("navigation", { name: "Date range" }).locator('[aria-current="page"]')).toHaveText("30 days");
+  await page.getByRole("group", { name: "People active each day: view" }).getByRole("button", { name: "Table" }).click();
+  await expect(page.getByRole("table").first()).toBeVisible();
+});

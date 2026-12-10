@@ -8,6 +8,8 @@ The file's own variables (`--sds-*`, "Corner/Medium", "Size/Caption 2") are a ge
 
 ## Colour
 
+**Other products.** The `--sg-*` tokens are defined for every product: type, radius and layout are fixed; colours map to the product's own `--ws-*` palette in the shared `.ws` block (for example `--sg-surface-panel` is `--ws-surface`), and `.ws.ws-signal` replaces them with the values below. So `src/components/signal/*` renders correctly in `/workspace` and Outlier pages, in that product's palette. Use the primitives there; do not copy Signal's hex values.
+
 ### Surfaces (darkest to lightest)
 
 | Token | Value | Used for | Seen in |

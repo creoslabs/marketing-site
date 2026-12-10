@@ -315,6 +315,24 @@ Rebuilt from the Signal design system, with every query, request, calculation an
 
 Not checked: the real pages (they read the database).
 
+## Admin and Product analytics (`/workspace/admin`, `/workspace/admin/analytics`; fixtures `/qa/admin`, `/qa/analytics`)
+
+Platform-operator pages in the **workspace palette** (not Signal's graphite): the Signal primitives now read their colours from whichever product they sit in (the shared `--sg-*` mapping in `globals.css`). Every request, query, permission check and number is unchanged. Old versions: `git show 472ce4e:<path>`.
+
+| ID | What changed |
+|---|---|
+| AD-1 | Admin was one scrolling page of five cards ("Customers. Invites and plans."). It is now tabs: Accounts, Invitations, Activity, Analytics lookup, and a link to Product analytics. The default tab is Accounts |
+| AD-2 | Accounts is a table (account, this month, plan, analyses, workspaces, Save) instead of rows of loose controls; "Entitlement overrides" and "Plan defaults" are disclosures; the plan defaults sentence is no longer a long mono line |
+| AD-3 | Invite a customer is a panel with labelled fields; the result is a note plus a copy field; Invitations is a table with Pending, Used and Expired pills and Copy link / Withdraw |
+| AD-4 | Activity and Analytics lookup are panels; lookup results are a list |
+| AD-5 | The two-line heading ("Customers." / "Invites and plans.") is one title; the eyebrow is "Platform admin" |
+| PA-1 | The page has the same admin tab strip, and the title is "Product analytics" (was "Product" / "analytics."); "Back to Admin" is the Accounts tab |
+| PA-2 | Cards, KPI tiles and detail rows are standard panels (gradient in Signal, flat in the workspace palette) with the 12px radius; section headings use the title size; KPI values the display size; the range control is a segmented control with the selected-state tint |
+| PA-3 | Table headers are small uppercase labels; body text is 12px (was 14px), so tables are denser |
+| PA-4 | The warning glyph on "This section couldn't load" is removed (the sentence already says it) |
+
+Charts are unchanged (they already used the palette tokens). Not checked: the real pages (they need a platform-admin session, Supabase and PostHog).
+
 ## Things true across every screen
 
 Spelling follows the file (US: "Analyze", "organize", "analyzed") on the text the file draws; text the product wrote keeps Australian English. Text sizes and greys are the file's, including 7 to 10px labels and low-contrast greys (accepted, see the project notes). The file's light/dark toggle, "⌘N" hints, bell unread dot, Settings and Help rows, and "•••" menus are not built because the product has nothing behind them.

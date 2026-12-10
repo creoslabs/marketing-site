@@ -415,90 +415,11 @@ button:hover .cta-arrow {
   --ws-neutral: #a8a59d;
   --ws-neutral-tint: #1f1e1b;
 
-  /* Per-product marks are retired in the new header (text switcher only);
-     these remain for any leftover glyph usage. */
-  --outlier-accent: #ffd60a;
-  --signal-accent: #f2f0ea;
 
-  background: var(--ws-ground);
-  color: var(--ws-ink);
-  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  min-height: 100vh;
-}
-
-/* Signal's own palette, taken from the Signal Design File (Figma). It overrides the shared tokens only where a page carries both classes
-   (.ws .ws-signal), so Outlier and the workspace pages keep the shared palette. Radii, spacing and motion stay shared. */
-.ws.ws-signal {
-  --ws-ground: #101112;
-  --ws-surface: #16181c;
-  --ws-surface-header: #1b1e23;
-  --ws-ink: #f3f5f7;
-  --ws-ink-60: #a7b2be;
-  --ws-ink-45: #737985;
-  --ws-hairline: #303235;
-  --ws-hairline-strong: #353940;
-  --ws-accent: #f2dd55;
-  --ws-accent-hover: #f6e67c;
-  --ws-accent-ink: #151811;
-  --ws-accent-text: #f2dd55;
-  --ws-accent-text-hover: #f6e67c;
-  --ws-accent-tint: #302c1b;
-  --ws-accent-tint-border: rgba(242, 221, 85, 0.4);
-  --ws-eyebrow: #f2dd55;
-  --ws-success: #71d2a4;
-  --ws-success-tint: #1c312a;
-  --ws-amber: #e9c271;
-  --ws-amber-tint: #342c1b;
-  --ws-radius-control: 7px;
-
-  /* Signal-only surfaces named in the file. */
-  --ws-card-bg: linear-gradient(154deg, #17191e 7.7%, #131519 92.3%);
-  --ws-rule: #272a30;
-  --ws-rule-soft: #292c32;
-  --ws-btn-secondary-bg: #181a1f;
-  --ws-btn-secondary-border: #32353d;
-  --ws-btn-secondary-ink: #c9cdd3;
-  --ws-btn-glow: 0 0 12px rgba(185, 242, 124, 0.08);
-
-  /* ===== Signal design tokens (--sg-*) =====
-     Every value below is taken from the Signal Design File (Figma) or measured from the screens built from it. Documentation, with the
-     Figma node each value came from: .claude/skills/signal-design/references/tokens.md. New Signal work uses these tokens and the
-     shared --ws-* ones above; it does not write colours, sizes or radii as literals. */
-
-  /* Surfaces, darkest to lightest. */
-  --sg-surface-ground: #101112; /* page ground (same as --ws-ground) */
-  --sg-surface-sidebar: #131416;
-  --sg-surface-inset: #151618; /* wells and drop zones sitting inside a panel */
-  --sg-surface-field: #171a1e; /* search and text fields */
-  --sg-surface-panel: #17191c; /* flat panel; the gradient version is --ws-card-bg */
-  --sg-surface-raised: #1a1d21; /* rows, tiles and chips sitting on a panel */
-  --sg-surface-tile: #191b1e;
-  --sg-surface-hover: #20242a;
-  --sg-surface-selected: #252419; /* selected option card (accent-tinted) */
-  --sg-surface-active: #292d32; /* selected sidebar row */
-  --sg-surface-control: #1b1d20; /* dropdowns and inputs inside a panel */
-  --sg-hover-wash: rgba(255, 255, 255, 0.025); /* row hover */
-  --sg-panel-start: #17191e; /* gradient stops of --ws-card-bg, for panels that set their own angle */
-  --sg-panel-end: #131519;
-
-  /* Lines. --ws-hairline (#303235) is the standard panel border; --ws-rule and --ws-rule-soft are the inner dividers. */
-  --sg-line-soft: #30353b;
-  --sg-line-strong: #353b43;
-  --sg-line-hover: #4a4f58;
-  --sg-line-sidebar: #22242a;
-  --sg-line-control: #34373b; /* border of inputs and dropdowns */
-  --sg-line-tab: #292b2e; /* rule under a tab strip */
-  --sg-line-selected: #77703d; /* border of a selected option card */
-
-  /* Text. ink = --ws-ink, secondary = --ws-ink-60, file-muted = --ws-ink-45 (4.0 to 4.3:1: only where the file draws it). New text that
-     is not a heading or label uses --sg-ink-muted or lighter: it passes WCAG AA (4.9:1 or more on every Signal surface). */
-  --sg-ink-strong: #f4f5f7;
-  --sg-ink-label: #a1acb9;
-  --sg-ink-muted: #858b94;
-
-  /* Status. Always paired with an icon and a word. */
-  --sg-success-soft: #8eddb0;
-  --sg-error-dot: #d9897d; /* the unread mark on the bell */
+  /* ===== Signal UI tokens (--sg-*), shared =====
+     The Signal primitives (src/components/signal) are built from --sg-* tokens so any product can use them. The type, radius and layout
+     tokens below are fixed. The colour tokens map to THIS product's own --ws palette; .ws.ws-signal replaces them with Signal's graphite
+     (documented in .claude/skills/signal-design/references/tokens.md). */
 
   /* Type roles as font shorthands: font: var(--sg-type-body). Letter spacing and case are set beside them (see tokens.md). */
   --sg-font: "Helvetica Neue", Helvetica, Arial, sans-serif; /* the file draws Helvetica Now Display, which is not installed; see discrepancies.md */
@@ -545,9 +466,126 @@ button:hover .cta-arrow {
   --sg-form-max: 930px; /* widest form panel */
 
   /* Effects. */
+  --sg-header-blur: 18px;
+
+  /* Surfaces, lines and text, in this product's own palette. */
+  --sg-surface-ground: var(--ws-ground);
+  --sg-surface-sidebar: var(--ws-ground);
+  --sg-surface-inset: var(--ws-ground);
+  --sg-surface-field: var(--ws-surface-header);
+  --sg-surface-panel: var(--ws-surface);
+  --sg-surface-raised: var(--ws-surface-header);
+  --sg-surface-tile: var(--ws-surface);
+  --sg-surface-hover: var(--ws-surface-header);
+  --sg-surface-selected: var(--ws-accent-tint);
+  --sg-surface-active: var(--ws-hairline-strong);
+  --sg-surface-control: var(--ws-surface-header);
+  --sg-hover-wash: rgba(255, 255, 255, 0.04);
+  --sg-panel-start: var(--ws-surface);
+  --sg-panel-end: var(--ws-surface);
+  --sg-line-soft: var(--ws-hairline);
+  --sg-line-strong: var(--ws-hairline-strong);
+  --sg-line-hover: var(--ws-ink-45);
+  --sg-line-sidebar: var(--ws-hairline);
+  --sg-line-control: var(--ws-hairline-strong);
+  --sg-line-tab: var(--ws-hairline);
+  --sg-line-selected: var(--ws-accent-tint-border);
+  --sg-ink-strong: var(--ws-ink);
+  --sg-ink-label: var(--ws-ink-60);
+  --sg-ink-muted: var(--ws-ink-45);
+  --sg-success-soft: var(--ws-success);
+  --sg-error-dot: var(--ws-error);
+  --sg-glow-page: transparent;
+  --sg-header-bg: rgba(11, 11, 10, 0.88);
+
+  /* Per-product marks are retired in the new header (text switcher only);
+     these remain for any leftover glyph usage. */
+  --outlier-accent: #ffd60a;
+  --signal-accent: #f2f0ea;
+
+  background: var(--ws-ground);
+  color: var(--ws-ink);
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  min-height: 100vh;
+}
+
+/* Signal's own palette, taken from the Signal Design File (Figma). It overrides the shared tokens only where a page carries both classes
+   (.ws .ws-signal), so Outlier and the workspace pages keep the shared palette. Radii, spacing and motion stay shared. */
+.ws.ws-signal {
+  --ws-ground: #101112;
+  --ws-surface: #16181c;
+  --ws-surface-header: #1b1e23;
+  --ws-ink: #f3f5f7;
+  --ws-ink-60: #a7b2be;
+  --ws-ink-45: #737985;
+  --ws-hairline: #303235;
+  --ws-hairline-strong: #353940;
+  --ws-accent: #f2dd55;
+  --ws-accent-hover: #f6e67c;
+  --ws-accent-ink: #151811;
+  --ws-accent-text: #f2dd55;
+  --ws-accent-text-hover: #f6e67c;
+  --ws-accent-tint: #302c1b;
+  --ws-accent-tint-border: rgba(242, 221, 85, 0.4);
+  --ws-eyebrow: #f2dd55;
+  --ws-success: #71d2a4;
+  --ws-success-tint: #1c312a;
+  --ws-amber: #e9c271;
+  --ws-amber-tint: #342c1b;
+  --ws-radius-control: 7px;
+
+  /* Signal-only surfaces named in the file. */
+  --ws-card-bg: linear-gradient(154deg, #17191e 7.7%, #131519 92.3%);
+  --ws-rule: #272a30;
+  --ws-rule-soft: #292c32;
+  --ws-btn-secondary-bg: #181a1f;
+  --ws-btn-secondary-border: #32353d;
+  --ws-btn-secondary-ink: #c9cdd3;
+  --ws-btn-glow: 0 0 12px rgba(185, 242, 124, 0.08);
+
+  /* ===== Signal design tokens (--sg-*): Signal's palette (the palette-neutral ones are in the shared block above) =====
+     Every value below is taken from the Signal Design File (Figma) or measured from the screens built from it. Documentation, with the
+     Figma node each value came from: .claude/skills/signal-design/references/tokens.md. New Signal work uses these tokens and the
+     shared --ws-* ones above; it does not write colours, sizes or radii as literals. */
+
+  /* Surfaces, darkest to lightest. */
+  --sg-surface-ground: #101112; /* page ground (same as --ws-ground) */
+  --sg-surface-sidebar: #131416;
+  --sg-surface-inset: #151618; /* wells and drop zones sitting inside a panel */
+  --sg-surface-field: #171a1e; /* search and text fields */
+  --sg-surface-panel: #17191c; /* flat panel; the gradient version is --ws-card-bg */
+  --sg-surface-raised: #1a1d21; /* rows, tiles and chips sitting on a panel */
+  --sg-surface-tile: #191b1e;
+  --sg-surface-hover: #20242a;
+  --sg-surface-selected: #252419; /* selected option card (accent-tinted) */
+  --sg-surface-active: #292d32; /* selected sidebar row */
+  --sg-surface-control: #1b1d20; /* dropdowns and inputs inside a panel */
+  --sg-hover-wash: rgba(255, 255, 255, 0.025); /* row hover */
+  --sg-panel-start: #17191e; /* gradient stops of --ws-card-bg, for panels that set their own angle */
+  --sg-panel-end: #131519;
+
+  /* Lines. --ws-hairline (#303235) is the standard panel border; --ws-rule and --ws-rule-soft are the inner dividers. */
+  --sg-line-soft: #30353b;
+  --sg-line-strong: #353b43;
+  --sg-line-hover: #4a4f58;
+  --sg-line-sidebar: #22242a;
+  --sg-line-control: #34373b; /* border of inputs and dropdowns */
+  --sg-line-tab: #292b2e; /* rule under a tab strip */
+  --sg-line-selected: #77703d; /* border of a selected option card */
+
+  /* Text. ink = --ws-ink, secondary = --ws-ink-60, file-muted = --ws-ink-45 (4.0 to 4.3:1: only where the file draws it). New text that
+     is not a heading or label uses --sg-ink-muted or lighter: it passes WCAG AA (4.9:1 or more on every Signal surface). */
+  --sg-ink-strong: #f4f5f7;
+  --sg-ink-label: #a1acb9;
+  --sg-ink-muted: #858b94;
+
+  /* Status. Always paired with an icon and a word. */
+  --sg-success-soft: #8eddb0;
+  --sg-error-dot: #d9897d; /* the unread mark on the bell */
+
+  /* Effects. */
   --sg-glow-page: rgba(242, 221, 85, 0.055);
   --sg-header-bg: rgba(13, 14, 17, 0.88);
-  --sg-header-blur: 18px;
 }
 
 :where(.ws) :where(a) {

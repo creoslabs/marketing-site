@@ -26,7 +26,6 @@ function when(s: string | null): string {
 function Failed({ error, retry }: { error: string; retry?: string }) {
   return (
     <p role="status" className={styles.notice}>
-      <span aria-hidden="true">⚠ </span>
       This section couldn’t load. {error}{" "}
       {retry && (
         <Link href={retry} className={styles.linkBtn}>

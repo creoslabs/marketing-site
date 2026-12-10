@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requirePlatformAdmin } from "@/lib/platform-admin";
 import { opaqueId } from "@/lib/analytics";
 import { posthogQueryConfig, posthogQueryStatus } from "@/lib/posthog-query";
 import { loadDashboard, parseRange } from "@/lib/analytics-dashboard";
-import { AppMain, PageHeader } from "@/components/app/ui";
+import { AnalyticsScreen } from "./analytics-screen";
 import { DashboardView, SetupNotice } from "./dashboard-view";
-import styles from "./dashboard.module.css";
 
 export const metadata: Metadata = {
   title: "Product analytics — Creos Labs admin",
@@ -43,20 +41,5 @@ export default async function AnalyticsPage(props: { searchParams: Promise<Recor
     body = <DashboardView data={data} orgNames={orgNames} days={days} base="/workspace/admin/analytics" />;
   }
 
-  return (
-    <AppMain className={styles.wide}>
-      <PageHeader
-        eyebrow="Admin · Platform"
-        line1="Product"
-        line2="analytics."
-        sub="How people and organisations use Signal, read from PostHog. Only you can see this page."
-        actions={
-          <Link href="/workspace/admin" style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>
-            ← Back to Admin
-          </Link>
-        }
-      />
-      {body}
-    </AppMain>
-  );
+  return <AnalyticsScreen>{body}</AnalyticsScreen>;
 }

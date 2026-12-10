@@ -7,7 +7,7 @@
 .panel {
   box-sizing: border-box;
   min-width: 0;
-  background: var(--ws-card-bg);
+  background: var(--ws-card-bg, var(--ws-surface));
   border: 1px solid var(--ws-hairline);
   border-radius: var(--sg-radius-panel);
   padding: var(--sg-panel-pad);
@@ -25,7 +25,7 @@
   gap: 12px;
   padding-bottom: 14px;
   margin-bottom: 14px;
-  border-bottom: 1px solid var(--ws-rule-soft);
+  border-bottom: 1px solid var(--ws-rule-soft, var(--ws-hairline));
 }
 
 .panelHeadFlat {
@@ -345,7 +345,7 @@ select.inputLg {
   border-color: var(--ws-accent);
   color: var(--ws-accent-ink);
   font-weight: 700;
-  box-shadow: var(--ws-btn-glow);
+  box-shadow: var(--ws-btn-glow, none);
 }
 
 .btnPrimary:hover:not(:disabled) {
@@ -354,13 +354,34 @@ select.inputLg {
 }
 
 .btnSecondary {
-  background: var(--ws-btn-secondary-bg);
-  border-color: var(--ws-btn-secondary-border);
-  color: var(--ws-btn-secondary-ink);
+  background: var(--ws-btn-secondary-bg, var(--ws-surface-header));
+  border-color: var(--ws-btn-secondary-border, var(--ws-hairline-strong));
+  color: var(--ws-btn-secondary-ink, var(--ws-ink));
 }
 
 .btnSecondary:hover:not(:disabled) {
   border-color: var(--ws-ink-60);
+}
+
+.btnLink {
+  height: auto;
+  padding: 2px 0;
+  background: transparent;
+  border: 0;
+  color: var(--ws-ink);
+  font: var(--sg-type-body-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--sg-line-strong);
+  border-radius: var(--sg-radius-xs);
+}
+
+.btnLink:hover:not(:disabled) {
+  text-decoration-color: var(--ws-ink);
+}
+
+.btnDangerLink {
+  color: var(--ws-warn-text);
 }
 
 .btnLg {
@@ -389,7 +410,7 @@ select.inputLg {
   min-height: var(--row-h);
   padding: 8px 17px;
   box-sizing: border-box;
-  border-bottom: 1px solid var(--ws-rule);
+  border-bottom: 1px solid var(--ws-rule, var(--ws-hairline));
 }
 
 .tr:last-child {
@@ -567,7 +588,7 @@ a.tr:hover,
   align-items: baseline;
   gap: 12px;
   padding: 8px 0;
-  border-top: 1px solid var(--ws-rule-soft);
+  border-top: 1px solid var(--ws-rule-soft, var(--ws-hairline));
   font: var(--sg-type-body);
   color: var(--ws-ink);
 }

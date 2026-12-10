@@ -46,6 +46,7 @@ Rebuild each from the archetype named; do not restyle by copying their current C
 | `/signal/benchmarks` | Legacy; linked from the Insights header | Summary and list | |
 | Dialogs: share, rename, delete, upgrade, revision upload | Shared `Modal` with legacy content | Dialog | Pattern approval D7, focus fix D11 |
 | Toasts, confirm | `ws-toast`, `ws-confirm` legacy shapes | Dialog and toast patterns | D7 |
+| `/workspace/admin`, `/workspace/admin/analytics` | **Rebuilt** 2026-12-10 in the workspace palette (AD-1 to PA-4) | Settings and forms; Summary and list | Decision D15 |
 | Route errors, `error.tsx`, `loading.tsx` | Legacy and skeleton shapes | States table in `layout-and-patterns.md` | |
 
 ## C2. Public pages (no frame in the file)
@@ -81,4 +82,5 @@ Dropdown/kebab menu · date-range control · pagination or "Show more" button st
 | D11 | `Modal` focus management (move focus in, trap, restore) | Engineering fix in `src/components/app/modal.tsx` after checking Outlier and `/workspace` |
 | D12 | Migrate each approved screen's local panel/table/tab/chip CSS onto the Signal primitives | When each screen is next touched, with a zero-diff screenshot check |
 | D14 | Public pages are shared by Outlier, `/workspace` and Signal users: sign-in now shows Signal's graphite and `#f2dd55` yellow (Creos brand yellow is `#ffd60a`) | Keep one look for all products; confirm, or give Outlier and `/workspace` their own frame later |
+| D15 | Admin and Product analytics are in the workspace palette (graphite `#0b0b0a`, yellow `#ffd60a`), not Signal's | Keep: they belong to the platform, not to Signal. If you want them to match Signal, wrap them in the Signal scope |
 | D13 | Menu placement of the pages the file's menu does not list | Applied: Integrations and Brand profile are Settings tabs; Benchmarks and Creative opportunities are buttons in Insights; All workspaces is a button in Settings, Client workspaces. Sidebar rows stay highlighted on those pages |

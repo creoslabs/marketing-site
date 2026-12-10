@@ -139,8 +139,8 @@ export function Checkbox({ children, ...rest }: Omit<ComponentProps<"input">, "t
 
 // Signal's button for screens outside the shell (the shell restyles the shared Button itself). `primary` is the yellow action: one per
 // view. `scale="lg"` and `full` are for focused forms. Renders an anchor when given `href`.
-export function ActionButton({ variant = "primary", scale = "md", full, className, href, children, ...rest }: { variant?: "primary" | "secondary"; scale?: FieldScale; full?: boolean; href?: string; children: ReactNode } & Omit<ComponentProps<"button">, "children">) {
-  const cls = cx(u.btn, variant === "primary" ? u.btnPrimary : u.btnSecondary, scale === "lg" && u.btnLg, full && u.btnFull, className);
+export function ActionButton({ variant = "primary", scale = "md", full, className, href, children, ...rest }: { variant?: "primary" | "secondary" | "link" | "dangerLink"; scale?: FieldScale; full?: boolean; href?: string; children: ReactNode } & Omit<ComponentProps<"button">, "children">) {
+  const cls = cx(u.btn, variant === "primary" && u.btnPrimary, variant === "secondary" && u.btnSecondary, (variant === "link" || variant === "dangerLink") && u.btnLink, variant === "dangerLink" && u.btnDangerLink, scale === "lg" && u.btnLg, full && u.btnFull, className);
   if (href) {
     return (
       <a href={href} className={cls}>

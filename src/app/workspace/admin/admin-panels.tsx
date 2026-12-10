@@ -4,7 +4,9 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ws-toast";
 import { useConfirm } from "@/components/ws-confirm";
-import { Button, Card, CardHead, Chip, Mono, appStyles as s } from "@/components/app/ui";
+import { Disclosure } from "@/components/app/controls";
+import { ActionButton, Callout, Cell, Checkbox, Field, ItemList, Panel, PanelHead, Pill, SelectInput, Table, TableHead, TableRow, TextArea, TextInput, type PillTone } from "@/components/signal/signal-ui";
+import a from "./admin-panels.module.css";
 import { ORG_PLANS, PLAN_LABEL, type OrgPlan } from "@/app/signal/report-branding";
 import { PLAN_ANALYSIS_LIMIT, PLAN_WORKSPACE_LIMIT } from "@/lib/signal/plans";
 import { OVERRIDE_PRESETS, validateOverrides, type EntitlementOverrides } from "@/lib/signal/entitlements";
@@ -16,7 +18,6 @@ export type ActiveOrgRow = { id: string; name: string; plan: OrgPlan; members: n
 
 const PLANS: OrgPlan[] = ORG_PLANS;
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-const field = { display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "var(--ws-ink-60)" } as const;
 
 async function call(url: string, method: string, body?: unknown): Promise<{ ok: boolean; data: Record<string, unknown> | null }> {
   const res = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
@@ -61,70 +62,61 @@ export function InviteCustomerCard() {
   }
 
   return (
-    <Card style={{ padding: 24, gap: 16 }}>
-      <CardHead label="Invite a customer" />
-      <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
-        They create their own login and a new agency account on the plan you choose. They are never added to yours. The link works once, for that address only.
-      </span>
-      <form onSubmit={submit} style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "flex-end" }}>
-        <label style={{ ...field, flex: "2 1 240px" }}>
-          Email
-          <input className={s.input} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="jane@theiragency.com" />
-        </label>
-        <label style={{ ...field, flex: "1 1 160px" }}>
-          Account name (optional)
-          <input className={s.input} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Northwind" />
-        </label>
-        <label style={field}>
-          Plan
-          <select className={s.input} value={plan} onChange={(e) => setPlan(e.target.value as OrgPlan)}>
+    <Panel>
+      <PanelHead overline="Invite" title="Invite a customer" sub="They create their own login and a new agency account on the plan you choose. They are never added to yours. The link works once, for that address only." />
+      <form onSubmit={submit} className={a.inviteForm}>
+        <Field label="Email" htmlFor="inv-email">
+          <TextInput id="inv-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="jane@theiragency.com" />
+        </Field>
+        <Field label="Account name (optional)" htmlFor="inv-name">
+          <TextInput id="inv-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Northwind" />
+        </Field>
+        <Field label="Plan" htmlFor="inv-plan">
+          <SelectInput id="inv-plan" value={plan} onChange={(e) => setPlan(e.target.value as OrgPlan)}>
             {PLANS.map((p) => (
               <option key={p} value={p}>
                 {PLAN_LABEL[p]}
               </option>
             ))}
-          </select>
-        </label>
-        <label style={field}>
-          Link works for
-          <select className={s.input} value={days} onChange={(e) => setDays(Number(e.target.value))}>
+          </SelectInput>
+        </Field>
+        <Field label="Link works for" htmlFor="inv-days">
+          <SelectInput id="inv-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
             {[7, 14, 30].map((d) => (
               <option key={d} value={d}>
                 {d} days
               </option>
             ))}
-          </select>
-        </label>
-        <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, paddingBottom: 10 }}>
-          <input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} />
-          Also email it
-        </label>
-        <Button variant="primary" type="submit" disabled={busy}>
-          {busy ? "Creating…" : "Create invite"}
-        </Button>
+          </SelectInput>
+        </Field>
+        <div className={a.formFoot}>
+          <Checkbox checked={send} onChange={(e) => setSend(e.target.checked)}>
+            Also email it
+          </Checkbox>
+          <ActionButton type="submit" disabled={busy}>
+            {busy ? "Creating…" : "Create invite"}
+          </ActionButton>
+        </div>
       </form>
       {result && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: 14, borderRadius: "var(--ws-radius)", background: "var(--ws-surface-header)" }}>
-          <span style={{ fontSize: 14, fontWeight: 700 }}>
-            Invite created for {result.to}.{" "}
-            {result.sent && (result.emailed ? "Email sent." : "The email couldn’t be sent (is email set up?), so send the link yourself.")}
-          </span>
-          <div style={{ display: "flex", gap: 8 }}>
-            <input className={s.input} readOnly value={result.link} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" style={{ flex: 1, minWidth: 0 }} />
-            <Button variant="primary" onClick={() => copy(result.link, toast)}>
-              Copy
-            </Button>
+        <div className={a.result}>
+          <Callout tone="neutral" title={`Invite created for ${result.to}.`}>
+            {result.sent ? (result.emailed ? "Email sent." : "The email couldn’t be sent (is email set up?), so send the link yourself.") : "Send them this link."}
+          </Callout>
+          <div className={a.copyRow}>
+            <TextInput readOnly value={result.link} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />
+            <ActionButton onClick={() => copy(result.link, toast)}>Copy</ActionButton>
           </div>
         </div>
       )}
-    </Card>
+    </Panel>
   );
 }
 
 // ---------------------------------------------------------------------
 // Invitations sent
 // ---------------------------------------------------------------------
-const STATUS_CHIP = { pending: "soft", used: "outline", expired: "fail" } as const;
+const STATUS_TONE: Record<InviteRow["status"], PillTone> = { pending: "accent", used: "good", expired: "bad" };
 
 export function InvitesCard({ invites }: { invites: InviteRow[] }) {
   const toast = useToast();
@@ -140,36 +132,47 @@ export function InvitesCard({ invites }: { invites: InviteRow[] }) {
   }
 
   return (
-    <Card style={{ padding: 24, gap: 6 }}>
-      <CardHead label={`Invitations · ${invites.length}`} />
+    <Panel flush>
+      <PanelHead overline="Invitations" title={`${invites.length} sent`} />
       {invites.length === 0 ? (
-        <span style={{ fontSize: 14, color: "var(--ws-ink-45)" }}>No invitations yet.</span>
+        <p className={a.empty}>No invitations yet.</p>
       ) : (
-        invites.map((inv) => (
-          <div key={inv.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, padding: "12px 0", borderTop: "1px solid var(--ws-hairline)" }}>
-            <div style={{ flex: "1 1 240px", minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-              <span style={{ fontSize: 14, fontWeight: 600 }}>{inv.email}</span>
-              <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>
-                {PLAN_LABEL[inv.plan]}
-                {inv.workspaceName ? ` · ${inv.workspaceName}` : ""} · sent {fmt(inv.createdAt)}
-                {inv.status === "pending" ? ` · expires ${fmt(inv.expiresAt)}` : ""}
-              </span>
-            </div>
-            <Chip variant={STATUS_CHIP[inv.status]}>{inv.status}</Chip>
-            {inv.link && inv.status === "pending" && (
-              <Button variant="ghost" onClick={() => copy(inv.link!, toast)}>
-                Copy link
-              </Button>
-            )}
-            {inv.status !== "used" && (
-              <Button variant="linkDanger" onClick={() => revoke(inv)}>
-                Withdraw
-              </Button>
-            )}
-          </div>
-        ))
+        <Table label="Invitations sent" columns="minmax(0, 3fr) 110px minmax(0, 1.4fr)">
+          <TableHead>
+            <Cell header>Invitee</Cell>
+            <Cell header>Status</Cell>
+            <Cell header />
+          </TableHead>
+          {invites.map((inv) => (
+            <TableRow key={inv.id}>
+              <Cell main>
+                <span className={a.ellipsis}>{inv.email}</span>
+                <small>
+                  {PLAN_LABEL[inv.plan]}
+                  {inv.workspaceName ? ` · ${inv.workspaceName}` : ""} · sent {fmt(inv.createdAt)}
+                  {inv.status === "pending" ? ` · expires ${fmt(inv.expiresAt)}` : ""}
+                </small>
+              </Cell>
+              <Cell>
+                <Pill tone={STATUS_TONE[inv.status]}>{inv.status === "pending" ? "Pending" : inv.status === "used" ? "Used" : "Expired"}</Pill>
+              </Cell>
+              <Cell>
+                {inv.link && inv.status === "pending" && (
+                  <ActionButton variant="secondary" onClick={() => copy(inv.link!, toast)}>
+                    Copy link
+                  </ActionButton>
+                )}
+                {inv.status !== "used" && (
+                  <ActionButton variant="dangerLink" onClick={() => revoke(inv)}>
+                    Withdraw
+                  </ActionButton>
+                )}
+              </Cell>
+            </TableRow>
+          ))}
+        </Table>
       )}
-    </Card>
+    </Panel>
   );
 }
 
@@ -211,63 +214,91 @@ function WorkspaceLine({ w }: { w: WorkspaceRow }) {
   }
 
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, padding: "12px 0", borderTop: "1px solid var(--ws-hairline)" }}>
-      <div style={{ flex: "1 1 200px", minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-        <span style={{ fontSize: 14, fontWeight: 600 }}>{w.name}</span>
-        <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>
+    <TableRow>
+      <Cell main>
+        <span className={a.ellipsis}>{w.name}</span>
+        <small>
           {w.members} member{w.members === 1 ? "" : "s"} · created {fmt(w.createdAt)}
+        </small>
+      </Cell>
+      <Cell main>
+        <span className={a.num}>
+          {w.used} / {w.limit} this month
         </span>
-      </div>
-      <span className={s.mono} style={{ fontSize: 12, minWidth: 110 }}>
-        {w.used} / {w.limit} this month
-        <br />
-        {w.workspaces} / {w.workspaceLimit === null ? "no cap" : w.workspaceLimit} workspaces
-      </span>
-      <select className={s.input} value={plan} onChange={(e) => setPlan(e.target.value as OrgPlan)} aria-label={`Plan for ${w.name}`}>
-        {PLANS.map((p) => (
-          <option key={p} value={p}>
-            {PLAN_LABEL[p]}
-          </option>
-        ))}
-      </select>
-      <input className={s.input} value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="Analyses" inputMode="numeric" aria-label={`Monthly limit for ${w.name}`} style={{ width: 110 }} />
-      <input className={s.input} value={cap} onChange={(e) => setCap(e.target.value)} placeholder="Workspaces" inputMode="numeric" aria-label={`Workspace cap for ${w.name}`} style={{ width: 120 }} />
-      <Button variant={dirty ? "primary" : "ghost"} onClick={save} disabled={!dirty || busy}>
-        {busy ? "Saving…" : "Save"}
-      </Button>
-      <details style={{ flexBasis: "100%" }}>
-        <summary style={{ cursor: "pointer", fontSize: 12, color: "var(--ws-ink-60)" }}>
-          Entitlement overrides{Object.keys(w.overrides).length ? ` · ${Object.keys(w.overrides).length} set` : ""}
-        </summary>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 8 }}>
-          <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
-            Keys here win over the plan. <code>workspaces</code> and <code>monthlyAnalyses</code> take a number, or <code>null</code> for unlimited. The rest are <code>true</code> or <code>false</code>. Saved with the row above.
-          </span>
-          <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {OVERRIDE_PRESETS.map((p) => (
-              <Button key={p.id} variant="ghost" size="sm" onClick={() => setJson(JSON.stringify(p.overrides, null, 2))}>
-                {p.label}
-              </Button>
-            ))}
-          </span>
-          <textarea className={s.input} value={json} onChange={(e) => setJson(e.target.value)} rows={8} spellCheck={false} aria-label={`Entitlement overrides for ${w.name}`} style={{ fontFamily: "ui-monospace, monospace", fontSize: 12 }} />
-        </div>
-      </details>
-    </div>
+        <small>
+          {w.workspaces} / {w.workspaceLimit === null ? "no cap" : w.workspaceLimit} workspaces
+        </small>
+      </Cell>
+      <Cell>
+        <SelectInput value={plan} onChange={(e) => setPlan(e.target.value as OrgPlan)} aria-label={`Plan for ${w.name}`}>
+          {PLANS.map((p) => (
+            <option key={p} value={p}>
+              {PLAN_LABEL[p]}
+            </option>
+          ))}
+        </SelectInput>
+      </Cell>
+      <Cell>
+        <TextInput value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="Analyses" inputMode="numeric" aria-label={`Monthly limit for ${w.name}`} />
+      </Cell>
+      <Cell>
+        <TextInput value={cap} onChange={(e) => setCap(e.target.value)} placeholder="Workspaces" inputMode="numeric" aria-label={`Workspace cap for ${w.name}`} />
+      </Cell>
+      <Cell>
+        <ActionButton variant={dirty ? "primary" : "secondary"} onClick={save} disabled={!dirty || busy}>
+          {busy ? "Saving…" : "Save"}
+        </ActionButton>
+      </Cell>
+      <Cell wide>
+        <Disclosure summary={`Entitlement overrides${Object.keys(w.overrides).length ? ` · ${Object.keys(w.overrides).length} set` : ""}`}>
+          <div className={a.overrides}>
+            <p className={a.hint}>
+              Keys here win over the plan. <code>workspaces</code> and <code>monthlyAnalyses</code> take a number, or <code>null</code> for unlimited. The rest are <code>true</code> or <code>false</code>. Saved with the row above.
+            </p>
+            <span className={a.presets}>
+              {OVERRIDE_PRESETS.map((p) => (
+                <ActionButton key={p.id} variant="secondary" onClick={() => setJson(JSON.stringify(p.overrides, null, 2))}>
+                  {p.label}
+                </ActionButton>
+              ))}
+            </span>
+            <TextArea className={a.json} value={json} onChange={(e) => setJson(e.target.value)} rows={8} spellCheck={false} aria-label={`Entitlement overrides for ${w.name}`} />
+          </div>
+        </Disclosure>
+      </Cell>
+    </TableRow>
   );
 }
 
 export function WorkspacesCard({ workspaces }: { workspaces: WorkspaceRow[] }) {
   return (
-    <Card style={{ padding: 24, gap: 6 }}>
-      <CardHead label={`Accounts · ${workspaces.length}`} />
-      <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
-        Each account is one agency, covering all its client workspaces. Leave the analyses or workspaces box empty to use the plan’s own numbers: {ORG_PLANS.map((p) => `${PLAN_LABEL[p]} ${PLAN_ANALYSIS_LIMIT[p]} analyses / ${PLAN_WORKSPACE_LIMIT[p] ?? "no cap"} workspaces`).join(" · ")}.
-      </Mono>
-      {workspaces.map((w) => (
-        <WorkspaceLine key={`${w.id}:${w.plan}:${w.limitOverride}:${w.workspaceOverride}:${JSON.stringify(w.overrides)}`} w={w} />
-      ))}
-    </Card>
+    <Panel flush>
+      <PanelHead overline="Accounts" title={`${workspaces.length} accounts`} sub="Each account is one agency, covering all its client workspaces. Leave analyses or workspaces empty to use the plan’s own numbers." />
+      <Table label="Accounts" columns="minmax(0, 2fr) minmax(0, 1.4fr) 130px 90px 100px 84px">
+        <TableHead>
+          <Cell header>Account</Cell>
+          <Cell header>This month</Cell>
+          <Cell header>Plan</Cell>
+          <Cell header>Analyses</Cell>
+          <Cell header>Workspaces</Cell>
+          <Cell header />
+        </TableHead>
+        {workspaces.map((w) => (
+          <WorkspaceLine key={`${w.id}:${w.plan}:${w.limitOverride}:${w.workspaceOverride}:${JSON.stringify(w.overrides)}`} w={w} />
+        ))}
+      </Table>
+      <div className={a.foot}>
+        <Disclosure summary="Plan defaults">
+          <ul className={a.defaults}>
+            {ORG_PLANS.map((p) => (
+              <li key={p}>
+                <b>{PLAN_LABEL[p]}</b> {PLAN_ANALYSIS_LIMIT[p]} analyses · {PLAN_WORKSPACE_LIMIT[p] ?? "no cap"} workspaces
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
+      </div>
+    </Panel>
   );
 }
 
@@ -297,45 +328,50 @@ export function AnalyticsLookupCard() {
   }
 
   return (
-    <Card style={{ padding: 24, gap: 16 }}>
-      <CardHead label="Analytics lookup" />
-      <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
-        PostHog only holds anonymised ids. Paste a person or organisation id from PostHog (one per line, up to 50) to see who it is. Nothing is stored and nothing is sent to PostHog.
-      </span>
-      <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <textarea className={s.input} rows={3} required value={ids} onChange={(e) => setIds(e.target.value)} placeholder="9f3c…  (person or organisation id)" style={{ fontFamily: "var(--font-mono, monospace)", fontSize: 13 }} aria-label="PostHog ids" />
+    <Panel>
+      <PanelHead overline="Lookup" title="Who is this PostHog id?" sub="PostHog only holds anonymised ids. Paste a person or organisation id (one per line, up to 50) to see who it is. Nothing is stored and nothing is sent to PostHog." />
+      <form onSubmit={submit} className={a.lookupForm}>
+        <Field label="PostHog ids" htmlFor="lookup-ids">
+          <TextArea id="lookup-ids" className={a.json} rows={3} required value={ids} onChange={(e) => setIds(e.target.value)} placeholder="9f3c…  (person or organisation id)" />
+        </Field>
         <div>
-          <Button type="submit" disabled={busy || ids.trim().length === 0}>
+          <ActionButton variant="secondary" type="submit" disabled={busy || ids.trim().length === 0}>
             {busy ? "Looking up…" : "Look up"}
-          </Button>
+          </ActionButton>
         </div>
       </form>
       {results && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {results.map((r) => (
-            <div key={r.id} style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: 10, borderTop: "1px solid var(--ws-ink-10, rgba(255,255,255,0.1))" }}>
-              <Mono>{r.id}</Mono>
-              {r.kind === "person" && (
-                <span style={{ fontSize: 14 }}>
-                  {r.name ? `${r.name} · ` : ""}
-                  {r.email ?? "No email on record"}
-                  {r.memberships.length > 0 ? ` · ${r.memberships.map((m) => `${m.organisation} (${m.role})`).join(", ")}` : " · No organisation"}
-                  {r.createdAt ? ` · joined ${fmt(r.createdAt)}` : ""}
+        <div className={a.results}>
+          <ItemList
+            empty="No ids."
+            items={results.map((r) => ({
+              key: r.id,
+              label: (
+                <span className={a.result1}>
+                  <code className={a.code}>{r.id}</code>
+                  {r.kind === "person" && (
+                    <span>
+                      {r.name ? `${r.name} · ` : ""}
+                      {r.email ?? "No email on record"}
+                      {r.memberships.length > 0 ? ` · ${r.memberships.map((m) => `${m.organisation} (${m.role})`).join(", ")}` : " · No organisation"}
+                      {r.createdAt ? ` · joined ${fmt(r.createdAt)}` : ""}
+                    </span>
+                  )}
+                  {r.kind === "organisation" && (
+                    <span>
+                      Organisation: {r.name}
+                      {r.plan ? ` · ${r.plan} plan` : ""} · {r.members} member{r.members === 1 ? "" : "s"}
+                    </span>
+                  )}
+                  {r.kind === "unknown" && <span className={a.muted}>No matching person or organisation. It may belong to a deleted account, or to a different salt.</span>}
                 </span>
-              )}
-              {r.kind === "organisation" && (
-                <span style={{ fontSize: 14 }}>
-                  Organisation: {r.name}
-                  {r.plan ? ` · ${r.plan} plan` : ""} · {r.members} member{r.members === 1 ? "" : "s"}
-                </span>
-              )}
-              {r.kind === "unknown" && <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>No matching person or organisation. It may belong to a deleted account, or to a different salt.</span>}
-            </div>
-          ))}
-          {note && <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>{note}</span>}
+              ),
+            }))}
+          />
+          {note && <p className={a.hint}>{note}</p>}
         </div>
       )}
-    </Card>
+    </Panel>
   );
 }
 
@@ -344,43 +380,37 @@ export function AnalyticsLookupCard() {
 // ---------------------------------------------------------------------
 export function ActiveOrganisationsCard({ rows, truncated }: { rows: ActiveOrgRow[]; truncated: boolean }) {
   return (
-    <Card style={{ padding: 24, gap: 16 }}>
-      <CardHead label="Most active organisations" />
-      <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
-        Analyses in the last 30 days, counted the same way plan limits are (failed analyses excluded). Only you can see this. PostHog never receives these names.
-      </span>
+    <Panel flush>
+      <PanelHead overline="Activity" title="Most active organisations" sub="Analyses in the last 30 days, counted the same way plan limits are (failed analyses excluded). Only you can see this. PostHog never receives these names." />
       {rows.length === 0 ? (
-        <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>No analyses in the last 30 days yet.</span>
+        <p className={a.empty}>No analyses in the last 30 days yet.</p>
       ) : (
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-            <caption style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Organisations ranked by analyses in the last 30 days</caption>
-            <thead>
-              <tr style={{ textAlign: "left", color: "var(--ws-ink-60)", fontSize: 12 }}>
-                <th scope="col" style={{ padding: "6px 8px 6px 0", fontWeight: 500 }}>Organisation</th>
-                <th scope="col" style={{ padding: "6px 8px", fontWeight: 500 }}>Plan</th>
-                <th scope="col" style={{ padding: "6px 8px", fontWeight: 500, textAlign: "right" }}>Analyses (30 days)</th>
-                <th scope="col" style={{ padding: "6px 8px", fontWeight: 500, textAlign: "right" }}>Members</th>
-                <th scope="col" style={{ padding: "6px 8px", fontWeight: 500, textAlign: "right" }}>Workspaces</th>
-                <th scope="col" style={{ padding: "6px 0 6px 8px", fontWeight: 500, textAlign: "right" }}>Last analysis</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} style={{ borderTop: "1px solid var(--ws-ink-10, rgba(255,255,255,0.1))" }}>
-                  <th scope="row" style={{ padding: "10px 8px 10px 0", fontWeight: 500, textAlign: "left" }}>{r.name}</th>
-                  <td style={{ padding: "10px 8px" }}>{PLAN_LABEL[r.plan]}</td>
-                  <td style={{ padding: "10px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.analyses}</td>
-                  <td style={{ padding: "10px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.members}</td>
-                  <td style={{ padding: "10px 8px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{r.workspaces}</td>
-                  <td style={{ padding: "10px 0 10px 8px", textAlign: "right" }}>{r.last ? fmt(r.last) : "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table label="Organisations ranked by analyses in the last 30 days" columns="minmax(0, 2.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1.1fr)">
+          <TableHead>
+            <Cell header>Organisation</Cell>
+            <Cell header>Plan</Cell>
+            <Cell header>Analyses (30 days)</Cell>
+            <Cell header>Members</Cell>
+            <Cell header>Workspaces</Cell>
+            <Cell header>Last analysis</Cell>
+          </TableHead>
+          {rows.map((r) => (
+            <TableRow key={r.id}>
+              <Cell main>
+                <span className={a.ellipsis}>{r.name}</span>
+              </Cell>
+              <Cell>{PLAN_LABEL[r.plan]}</Cell>
+              <Cell>
+                <span className={a.num}>{r.analyses}</span>
+              </Cell>
+              <Cell>{r.members}</Cell>
+              <Cell>{r.workspaces}</Cell>
+              <Cell>{r.last ? fmt(r.last) : "—"}</Cell>
+            </TableRow>
+          ))}
+        </Table>
       )}
-      {truncated && <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>More than 5,000 analyses in the period, so the ranking uses the most recent 5,000.</span>}
-    </Card>
+      {truncated && <p className={a.foot}>More than 5,000 analyses in the period, so the ranking uses the most recent 5,000.</p>}
+    </Panel>
   );
 }
