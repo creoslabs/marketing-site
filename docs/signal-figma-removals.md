@@ -333,6 +333,19 @@ Platform-operator pages in the **workspace palette** (not Signal's graphite): th
 
 Charts are unchanged (they already used the palette tokens). Not checked: the real pages (they need a platform-admin session, Supabase and PostHog).
 
+## Workspace home (`/workspace`, also the product cards on `/workspace/products`; fixture `/qa/workspace`)
+
+Rebuilt in the workspace palette on the shared primitives; the data, links and notice rules (`lib/workspace/overview-*`) are unchanged.
+
+| ID | What changed |
+|---|---|
+| WH-1 | Notices are notes with a button (an amber note for warnings), not alert boxes with emoji icons (the warning and info emoji are gone) |
+| WH-2 | Product cards are standard panels: name at title size, state as a pill, plan, a 4px usage bar, stats, then the buttons (Open is the primary; the shortcut is secondary). On `/workspace/products` the card also shows its description |
+| WH-3 | "Your products" and "Recent activity" headings are sentence case at title size (were small uppercase labels); Recent activity is a panel with a list, each row a product pill, the event link and when |
+| WH-4 | The "couldn't be read" message on a card is an amber note |
+
+Not changed: the greeting, which products show, the usage numbers, the empty sentences. Not checked: the real page (it needs a session and the database).
+
 ## Things true across every screen
 
 Spelling follows the file (US: "Analyze", "organize", "analyzed") on the text the file draws; text the product wrote keeps Australian English. Text sizes and greys are the file's, including 7 to 10px labels and low-contrast greys (accepted, see the project notes). The file's light/dark toggle, "⌘N" hints, bell unread dot, Settings and Help rows, and "•••" menus are not built because the product has nothing behind them.

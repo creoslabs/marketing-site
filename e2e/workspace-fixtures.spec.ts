@@ -7,6 +7,10 @@ test.use({ storageState: { cookies: [], origins: [] } });
 const set = process.env.SHOT_SET ?? "after";
 
 const SCREENS: { path: string; name: string; heading: RegExp }[] = [
+  { path: "/qa/workspace", name: "workspace-home", heading: /good afternoon, alex/i },
+  { path: "/qa/workspace?state=warn", name: "workspace-home-notices", heading: /good afternoon, alex/i },
+  { path: "/qa/workspace?state=empty", name: "workspace-home-empty", heading: /good afternoon, alex/i },
+  { path: "/qa/workspace?state=unavailable", name: "workspace-home-unavailable", heading: /good afternoon, alex/i },
   { path: "/qa/admin?tab=accounts", name: "admin-accounts", heading: /^customers$/i },
   { path: "/qa/admin?tab=invitations", name: "admin-invitations", heading: /^customers$/i },
   { path: "/qa/admin?tab=activity", name: "admin-activity", heading: /^customers$/i },
@@ -49,4 +53,15 @@ test("Product analytics keeps the table behind every chart and the range control
   await expect(page.getByRole("navigation", { name: "Date range" }).locator('[aria-current="page"]')).toHaveText("30 days");
   await page.getByRole("group", { name: "People active each day: view" }).getByRole("button", { name: "Table" }).click();
   await expect(page.getByRole("table").first()).toBeVisible();
+});
+
+test("the workspace home shows each product once with its own actions, and notices as notes", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.goto("/qa/workspace?state=warn", { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "Signal", level: 3 })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Open Signal" })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: /Signal analyses used this month/ })).toBeVisible();
+  await expect(page.getByRole("note")).toHaveCount(2);
+  await page.goto("/qa/workspace?state=unavailable", { waitUntil: "networkidle" });
+  await expect(page.getByText(/data couldn.t be read just now/)).toBeVisible();
 });
