@@ -1,7 +1,5 @@
-import Image from "next/image";
-
 // The Signal mark and wordmark lockup from the Signal Design File: six chevrons, light above the middle and yellow below it, then
-// "Signal" with the Creos Labs wordmark beneath. The mark is the file's own vector paths; the wordmark is the file's exported image.
+// "Signal" with the Creos Labs wordmark beneath. The mark is the file's own vector paths; "Creos Labs" is set as text, so it stays sharp at every pixel density.
 const PATHS = [
   "M9.60372 0V7.87402L2.78354 3.9383",
   "M0.453183 7.97241L7.27336 11.9107L0.453183 15.849",
@@ -38,11 +36,11 @@ export function SignalLogoMark({ size = 29 }: { size?: number }) {
 
 export function SignalLogo() {
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 7, minWidth: 0 }}>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 11, minWidth: 0 }}>
       <SignalLogoMark />
-      <span style={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
-        <span style={{ fontSize: 20, lineHeight: "normal", fontWeight: 700, color: "#f4f5f7" }}>Signal</span>
-        <Image src="/brand/signal/creos-labs-wordmark.png" alt="Creos Labs" width={70} height={9.135} unoptimized style={{ width: 70, height: "auto", opacity: 0.7 }} />
+      <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+        <span style={{ fontSize: 20, lineHeight: "22px", fontWeight: 700, color: "var(--ws-ink)" }}>Signal</span>
+        <span style={{ fontSize: 9, lineHeight: "11px", fontWeight: 600, letterSpacing: "1.8px", textTransform: "uppercase", color: "var(--sg-ink-label, var(--ws-ink-60))" }}>Creos Labs</span>
       </span>
     </span>
   );
