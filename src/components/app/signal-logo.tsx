@@ -1,5 +1,7 @@
+import Image from "next/image";
+
 // The Signal mark and wordmark lockup from the Signal Design File: six chevrons, light above the middle and yellow below it, then
-// "Signal" with the Creos Labs wordmark beneath. The mark is the file's own vector paths; "Creos Labs" is set as text, so it stays sharp at every pixel density.
+// "Signal" with the Creos Labs wordmark beneath. The mark is the file's own vector paths; "Creos Labs" is the brand pack's wordmark (the homepage type treatment), as a vector, so it stays sharp at every pixel density.
 const PATHS = [
   "M9.60372 0V7.87402L2.78354 3.9383",
   "M0.453183 7.97241L7.27336 11.9107L0.453183 15.849",
@@ -38,9 +40,10 @@ export function SignalLogo() {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 11, minWidth: 0 }}>
       <SignalLogoMark />
-      <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+      {/* Both words share one left edge. */}
+      <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", textAlign: "left", gap: 5, minWidth: 0 }}>
         <span style={{ fontSize: 20, lineHeight: "22px", fontWeight: 700, color: "var(--ws-ink)" }}>Signal</span>
-        <span style={{ fontSize: 9, lineHeight: "11px", fontWeight: 600, letterSpacing: "1.8px", textTransform: "uppercase", color: "var(--sg-ink-label, var(--ws-ink-60))" }}>Creos Labs</span>
+        <Image src="/brand/creos/creos-labs-wordmark-on-dark.svg" alt="Creos Labs" width={66} height={8} unoptimized style={{ width: 66, height: "auto", display: "block", opacity: 0.85 }} />
       </span>
     </span>
   );
