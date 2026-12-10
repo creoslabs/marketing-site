@@ -99,10 +99,17 @@ function ProductMenu({ showOutlier, current, name }: { showOutlier: boolean; cur
             Creos Labs apps
           </p>
           {entries.map((e) => (
-            <Link key={e.key} href={e.href} role="menuitem" onClick={() => setOpen(false)} className={cx(styles.menuItem, e.key !== current && styles.menuItemMuted)} aria-current={e.key === current ? "true" : undefined}>
-              {e.label}
-              {e.key === current && <span style={{ color: "var(--ws-accent)" }}>•</span>}
-            </Link>
+            e.href === null ? (
+              <span key={e.key} role="menuitem" aria-disabled="true" className={cx(styles.menuItem, styles.menuItemMuted)} style={{ cursor: "not-allowed", opacity: 0.6 }}>
+                {e.label}
+                <span style={{ fontSize: 11 }}>Coming soon</span>
+              </span>
+            ) : (
+              <Link key={e.key} href={e.href} role="menuitem" onClick={() => setOpen(false)} className={cx(styles.menuItem, e.key !== current && styles.menuItemMuted)} aria-current={e.key === current ? "true" : undefined}>
+                {e.label}
+                {e.key === current && <span style={{ color: "var(--ws-accent)" }}>•</span>}
+              </Link>
+            )
           ))}
         </div>
       )}

@@ -48,10 +48,11 @@ export function useProductEntries(showOutlier: boolean) {
   const workspaceHref = useProductHref("root", "/workspace");
   const outlierHref = useDashboardHref("outlier");
   const signalHref = useDashboardHref("signal");
+  // Outlier is always listed. Where the person is not allowed in yet it is "coming soon" and is not a link.
   return [
-    { key: "workspace", label: "Creos Labs home", href: workspaceHref },
-    ...(showOutlier ? [{ key: "outlier", label: "Outlier", href: outlierHref }] : []),
-    { key: "signal", label: "Signal", href: signalHref },
+    { key: "workspace", label: "Creos Labs home", href: workspaceHref as string | null, soon: false },
+    { key: "outlier", label: "Outlier", href: showOutlier ? outlierHref : null, soon: !showOutlier },
+    { key: "signal", label: "Signal", href: signalHref as string | null, soon: false },
   ];
 }
 
@@ -82,16 +83,23 @@ function ProductSwitcher({ current, showOutlier }: { current: Exclude<AppProduct
         <div className={cx(styles.menu, styles.menuLeft)} style={{ left: 24, top: "calc(100% + 8px)", minWidth: 190 }} role="menu">
           <p className={cx(styles.mono, styles.menuLabel)}>Switch app</p>
           {entries.map((e) => (
-            <Link
-              key={e.key}
-              href={e.href}
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className={cx(styles.menuItem, e.key !== current && styles.menuItemMuted)}
-            >
-              {e.label}
-              {e.key === current && <span style={{ color: "var(--ws-accent)" }}>•</span>}
-            </Link>
+            e.href === null ? (
+              <span key={e.key} role="menuitem" aria-disabled="true" className={cx(styles.menuItem, styles.menuItemMuted)} style={{ cursor: "not-allowed", opacity: 0.6 }}>
+                {e.label}
+                <span style={{ fontSize: 11 }}>Coming soon</span>
+              </span>
+            ) : (
+              <Link
+                key={e.key}
+                href={e.href}
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className={cx(styles.menuItem, e.key !== current && styles.menuItemMuted)}
+              >
+                {e.label}
+                {e.key === current && <span style={{ color: "var(--ws-accent)" }}>•</span>}
+              </Link>
+            )
           ))}
         </div>
       )}

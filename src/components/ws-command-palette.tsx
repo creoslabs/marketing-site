@@ -32,7 +32,8 @@ type PaletteContextValue = {
 
 const PaletteContext = createContext<PaletteContextValue | null>(null);
 
-export function CommandPaletteProvider({ children }: { children: React.ReactNode }) {
+// `showOutlier` is whether this person is allowed into Outlier; when not, its pages are not offered as destinations.
+export function CommandPaletteProvider({ children, showOutlier = false }: { children: React.ReactNode; showOutlier?: boolean }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -89,7 +90,7 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
   }, [query, router]);
 
   const items = useMemo<Item[]>(() => {
-    const navItems: Item[] = DESTINATIONS.map((d) => ({
+    const navItems: Item[] = DESTINATIONS.filter((d) => showOutlier || d.group !== "Outlier").map((d) => ({
       key: `${d.target}:${d.path}`,
       label: d.label,
       sublabel: d.group,
@@ -110,7 +111,7 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
       },
     ];
     return [...contextActions, ...navItems, ...actionItems];
-  }, [router, contextActions]);
+  }, [router, contextActions, showOutlier]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

@@ -122,6 +122,10 @@ async function outlierCard(def: ProductDef): Promise<{ card: ProductCardData; ev
   }
 }
 
+export function comingSoonCard(def: ProductDef): ProductCardData {
+  return { key: def.key, name: def.name, positioning: def.positioning, description: def.description, state: "coming_soon", plan: null, stats: [], usage: null, empty: null, home: def.home, shortcut: null, unavailable: false };
+}
+
 export const getWorkspaceOverview = cache(async (outlierVisible: boolean): Promise<WorkspaceOverview> => {
   const active = await getActiveOrg().catch(() => null);
   const orgId = active?.org.id ?? null;
@@ -143,7 +147,8 @@ export const getWorkspaceOverview = cache(async (outlierVisible: boolean): Promi
     org: active ? { id: active.org.id, name: active.org.name } : null,
     role: active?.role ?? null,
     signalPlan: signal.plan,
-    products: [signal.card, ...(outlier ? [outlier.card] : [])],
+    // People who are not allowed into Outlier yet still see it, as "coming soon": no data is read for them and the card is not a link.
+    products: [signal.card, outlier ? outlier.card : comingSoonCard(PRODUCT_DEFS.find((d) => d.key === "outlier")!)],
     activity: events,
     notices: noticesFor({ allowance: signal.notice.allowance, workspaces: signal.notice.workspaces, pendingInvites: invites.length, canManage }),
   };

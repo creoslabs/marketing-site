@@ -10,6 +10,7 @@ const SCREENS: { path: string; name: string; heading: RegExp }[] = [
   { path: "/qa/workspace", name: "workspace-home", heading: /good afternoon, alex/i },
   { path: "/qa/workspace?state=warn", name: "workspace-home-notices", heading: /good afternoon, alex/i },
   { path: "/qa/workspace?state=empty", name: "workspace-home-empty", heading: /good afternoon, alex/i },
+  { path: "/qa/workspace?state=soon", name: "workspace-home-outlier-soon", heading: /good afternoon, alex/i },
   { path: "/qa/workspace?state=unavailable", name: "workspace-home-unavailable", heading: /good afternoon, alex/i },
   { path: "/qa/admin?tab=accounts", name: "admin-accounts", heading: /^customers$/i },
   { path: "/qa/admin?tab=invitations", name: "admin-invitations", heading: /^customers$/i },
@@ -64,4 +65,15 @@ test("the workspace home shows each product once with its own actions, and notic
   await expect(page.getByRole("note")).toHaveCount(2);
   await page.goto("/qa/workspace?state=unavailable", { waitUntil: "networkidle" });
   await expect(page.getByText(/data couldn.t be read just now/)).toBeVisible();
+});
+
+test("Outlier shows as coming soon with a disabled button and no way in", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.goto("/qa/workspace?state=soon", { waitUntil: "networkidle" });
+  const outlier = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Outlier", level: 3 }) });
+  await expect(outlier.getByText("Coming soon").first()).toBeVisible();
+  await expect(outlier.getByRole("button", { name: "Coming soon" })).toBeDisabled();
+  await expect(outlier.getByRole("link")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open Outlier" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open Signal" })).toBeVisible();
 });

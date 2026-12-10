@@ -16,7 +16,7 @@ function card(key: "signal" | "outlier", over: Partial<ProductCardData>): Produc
 }
 
 // The workspace home on made-up data in the workspace palette, with no session or database:
-// /qa/workspace?state=ready|warn|empty|unavailable. Development only: 404 in production.
+// /qa/workspace?state=ready|warn|empty|unavailable|soon (soon = Outlier as people who are not allowed in see it). Development only: 404 in production.
 export default async function WorkspaceFixture({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
   const { state = "ready" } = await searchParams;
@@ -40,7 +40,7 @@ export default async function WorkspaceFixture({ searchParams }: { searchParams:
         empty: empty ? "No creative analysed yet. Upload one to see its readiness here." : null,
         unavailable: state === "unavailable",
       }),
-      card("outlier", { state: "early_access", plan: "Early access", stats: [{ label: "Creators tracked", value: "12" }, { label: "Posts this week", value: "86" }] }),
+      state === "soon" ? card("outlier", { state: "coming_soon", shortcut: null }) : card("outlier", { state: "early_access", plan: "Early access", stats: [{ label: "Creators tracked", value: "12" }, { label: "Posts this week", value: "86" }] }),
     ],
     activity: empty
       ? []

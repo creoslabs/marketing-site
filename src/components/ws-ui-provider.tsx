@@ -8,11 +8,11 @@ import { CommandPaletteProvider } from "./ws-command-palette";
 // layouts) so toast() and confirm() replace window.alert()/confirm() —
 // native dialogs read as an unfinished prototype, not a real product — and
 // so Cmd/Ctrl+K opens a real command palette everywhere.
-export function WsUIProvider({ children }: { children: React.ReactNode }) {
+export function WsUIProvider({ children, showOutlier = false }: { children: React.ReactNode; showOutlier?: boolean }) {
   return (
     <ToastProvider>
       <ConfirmProvider>
-        <CommandPaletteProvider>{children}</CommandPaletteProvider>
+        <CommandPaletteProvider showOutlier={showOutlier}>{children}</CommandPaletteProvider>
       </ConfirmProvider>
     </ToastProvider>
   );

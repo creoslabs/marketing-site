@@ -24,7 +24,8 @@ export function ProductCard({
   const u = data.usage;
   const fraction = u && u.limit ? Math.min(1, u.used / u.limit) : 0;
   const resets = u ? new Date(u.resetsOn).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : null;
-  const subscribed = data.state !== "not_subscribed" && data.state !== "coming_soon";
+  const comingSoon = data.state === "coming_soon";
+  const subscribed = data.state !== "not_subscribed" && !comingSoon;
   return (
     <Panel as="article" className={w.card}>
       <div className={w.cardHead}>
@@ -38,7 +39,7 @@ export function ProductCard({
         <Pill tone={data.state === "active" || data.state === "early_access" ? "accent" : "neutral"}>{STATE_LABEL[data.state]}</Pill>
       </div>
 
-      {detailed && <p className={w.desc}>{data.description}</p>}
+      {(detailed || comingSoon) && <p className={w.desc}>{data.description}</p>}
 
       {data.unavailable ? (
         <Callout tone="amber">This product’s data couldn’t be read just now. Open it directly, or try again shortly.</Callout>
@@ -79,7 +80,11 @@ export function ProductCard({
       )}
 
       <div className={w.actions}>
-        {subscribed ? (
+        {comingSoon ? (
+          <ActionButton variant="secondary" disabled aria-disabled="true">
+            Coming soon
+          </ActionButton>
+        ) : subscribed ? (
           <>
             <ActionButton href={homeHref}>Open {data.name}</ActionButton>
             {data.shortcut && (
