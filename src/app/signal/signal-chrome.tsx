@@ -7,7 +7,7 @@ import { ScopeSwitcher, type WorkspaceLimits } from "./scope-switcher";
 import type { Role } from "@/lib/signal/roles";
 
 // The side menu from the Signal Design File: two groups, with the file's icons. New analysis carries the ⌘ N hint. Pages the file's menu
-// does not list (Creative opportunities, Brand profile, All workspaces, Integrations) are no longer in the menu; their routes still exist.
+// does not list (Brand profile, All workspaces, Integrations) are no longer in the menu; their routes still exist.
 const HELP_HREF = "mailto:hello@creos-labs.com?subject=Signal%20support";
 
 function groupsFor(canAnalyse: boolean, newAnalysisHref: string): SidebarGroup[] {
@@ -20,7 +20,8 @@ function groupsFor(canAnalyse: boolean, newAnalysisHref: string): SidebarGroup[]
         ...(canAnalyse ? [{ href: newAnalysisHref, label: "New analysis", icon: "plus" as const, maskIcon: `${nav}/sparkle.svg`, hint: "⌘ N" }] : []),
         { href: "/signal", label: "Creative library", icon: "grid", exact: true, alsoActiveOn: ["/signal/report"], maskIcon: `${nav}/library.svg` },
         { href: "/signal/compare", label: "Compare", icon: "copy", maskIcon: `${nav}/compare.svg` },
-        { href: "/signal/insights", label: "Insights", icon: "chart", alsoActiveOn: ["/signal/benchmarks", "/signal/opportunities"], maskIcon: `${nav}/insights.svg` },
+        { href: "/signal/insights", label: "Insights", icon: "chart", alsoActiveOn: ["/signal/benchmarks"], maskIcon: `${nav}/insights.svg` },
+        { href: "/signal/opportunities", label: "Creative opportunities", icon: "grid", maskIcon: `${nav}/opportunities.svg` },
       ],
     },
     {
