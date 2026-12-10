@@ -56,8 +56,9 @@ function Unavailable() {
   );
 }
 
-// Where the report opens for each view the link was made with. The viewer can open any tab: a link never limits what the report holds.
-const TAB_FOR_VIEW: Record<ShareView, ReportTab> = { executive: "overview", production: "creative", comprehensive: "technical" };
+// How much of the report is open when the page loads for each view the link was made with (executive: the overview, production: plus the
+// creative review, comprehensive: every section). The viewer can open any section: a link never limits what the report holds.
+const TAB_FOR_VIEW: Record<ShareView, ReportTab> = { executive: "overview", production: "creative", comprehensive: "platform" };
 
 // White-label reports carry no Signal wording: rewrite every string in the data the page is given.
 function deepUnbrand<T>(value: T): T {

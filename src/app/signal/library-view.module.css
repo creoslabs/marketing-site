@@ -319,3 +319,44 @@
     padding-left: 0;
   }
 }
+
+/* ---------- list view: one row per creative ---------- */
+
+.listPanel {
+  margin-top: 16px;
+}
+
+.rowThumb {
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 1px solid var(--ws-hairline);
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rowName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--sg-type-body-strong);
+  color: var(--ws-ink);
+}
+
+.rowMeta {
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+.rowScore {
+  font: var(--sg-type-heading);
+  font-variant-numeric: tabular-nums;
+}

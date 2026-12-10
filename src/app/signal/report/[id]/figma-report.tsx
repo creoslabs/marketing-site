@@ -10,7 +10,7 @@ import { placementState } from "@/lib/signal/placement-state";
 import { analyzeOne } from "../../analyze/analyze-dropzone";
 import { PLATFORM_LABEL, type Asset, type MomentumPoint, type Platform, type VideoFinding } from "../../data";
 import { formatClock } from "../../format";
-import type { Assessment, ExecSummary } from "../../methodology";
+import { objectiveLabel, type Assessment, type ExecSummary } from "../../methodology";
 import { assetTitle, timestampLabel, type Recommendation } from "../../presentation";
 import { bandOf, ratioLabel } from "../../dashboard/overview-helpers";
 import { PlatformTile } from "../../dashboard/platform-tile";
@@ -83,8 +83,7 @@ function whereOf(rec: Recommendation): string {
   return rec.criteria[0] ?? "Full creative";
 }
 
-function Finding({ index, rec, status, onAdd, passed }: { index: number; rec?: Recommendation; status?: string; onAdd?: (r: Recommendation) => void; passed?: { where: string; title: string; body: string } }) {
-  // No add handler (the shared page) means no action list: the button is not drawn.
+function Finding({ index, rec, passed }: { index: number; rec?: Recommendation; passed?: { where: string; title: string; body: string } }) {
   if (passed) {
     return (
       <article className={r.finding} style={{ background: "linear-gradient(171.45deg, #191b1e 7.735%, #151618 92.265%)" }}>
@@ -104,7 +103,6 @@ function Finding({ index, rec, status, onAdd, passed }: { index: number; rec?: R
     );
   }
   const rr = rec!;
-  const added = status === "in_progress";
   return (
     <article className={r.finding}>
       <span className={r.num}>{index}</span>
@@ -115,12 +113,6 @@ function Finding({ index, rec, status, onAdd, passed }: { index: number; rec?: R
         </div>
         <h3 className={r.findTitle}>{rr.title}</h3>
         <p className={r.findBody}>{rr.summary}</p>
-        {onAdd && (
-          <button type="button" className={r.act} onClick={() => onAdd(rr)} aria-pressed={added}>
-            {added ? "In action list" : "Add to action list"}
-            <Icon name="arrow" w={13} h={13} />
-          </button>
-        )}
       </div>
       <span />
     </article>
@@ -144,7 +136,8 @@ export function FigmaReport(p: FigmaReportProps) {
   const [shareOpen, setShareOpen] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [status, setStatus] = useState<Record<string, string>>(shared ? {} : p.recStatus);
+  // What the team already marked resolved or dismissed stays out of the lists.
+  const status: Record<string, string> = shared ? {} : p.recStatus;
 
   const { asset, assessments, exec } = p;
   const primary = assessments[0];
@@ -158,16 +151,6 @@ export function FigmaReport(p: FigmaReportProps) {
   const technicalRecs = open.filter((x) => x.kind === "technical");
   const creativeRecs = open.filter((x) => x.kind !== "technical");
   const platformRecs = open.filter((x) => x.placements.length > 0);
-
-  async function addToActionList(rec: Recommendation) {
-    const next = status[rec.id] === "in_progress" ? "outstanding" : "in_progress";
-    setStatus((s) => ({ ...s, [rec.id]: next }));
-    const res = await fetch(`/api/signal/assets/${asset.id}/recommendations`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: rec.id, status: next }) }).catch(() => null);
-    if (!res || !res.ok) {
-      setStatus((s) => ({ ...s, [rec.id]: status[rec.id] ?? "outstanding" }));
-      toast("Couldn’t update the action list.", "error");
-    }
-  }
 
   async function uploadRevision(file: File | undefined) {
     if (!file) return;
@@ -218,6 +201,8 @@ export function FigmaReport(p: FigmaReportProps) {
     </div>
   );
 
+  // On the shared page the sections sit under the overview, so the preview is not drawn a second time.
+  const sectionHero = shared ? null : hero;
   const present = shared ? null : (
     <button type="button" className={r.present} onClick={() => setShareOpen(true)} disabled={!p.canShare}>
       <span className={r.presentText}>
@@ -230,7 +215,10 @@ export function FigmaReport(p: FigmaReportProps) {
   );
 
   const count = (n: number) => `${n} ${n === 1 ? "opportunity" : "opportunities"} found`;
-  const list = (items: Recommendation[], passed: { where: string; title: string; body: string } | null, kicker: string, heading: string, countText: string) => (
+  const list = (items: Recommendation[], passed: { where: string; title: string; body: string } | null, kicker: string, heading: string, countText: string) => {
+    // On the shared page every finding is in the overview list; the sections add only what the overview does not say.
+    if (shared && kicker !== "OVERVIEW FINDINGS") return null;
+    return (
     <div>
       <div className={r.listHead}>
         <div>
@@ -242,12 +230,13 @@ export function FigmaReport(p: FigmaReportProps) {
       <div className={r.list}>
         {items.length === 0 && !passed && <p className={r.empty}>Nothing to improve here.</p>}
         {items.map((rec, i) => (
-          <Finding key={rec.id} index={i + 1} rec={rec} status={status[rec.id]} onAdd={shared ? undefined : addToActionList} />
+          <Finding key={rec.id} index={i + 1} rec={rec} />
         ))}
         {passed && <Finding index={0} passed={passed} />}
       </div>
     </div>
   );
+  };
 
   const placementCard = (
     <aside className={`${r.sideCard} ${r.readiness}`} aria-label="Platform readiness">
@@ -365,6 +354,37 @@ export function FigmaReport(p: FigmaReportProps) {
               <span className={r.subNote}>{state.technical.failed > 0 ? sevenNote(state.technical.failed, "requirement not met", "requirements not met") : state.technical.verified > 0 ? "All verified requirements met" : "Not verified"}</span>
             </div>
           </div>
+          <div className={r.facts}>
+            <div className={r.fact}>
+              <p className={r.factLabel}>FIX FIRST</p>
+              <p className={r.factTitle}>{exec.highestImpact || "Nothing to fix first"}</p>
+              <p className={r.factNote}>
+                {exec.criticalIssues > 0 ? `${sevenNote(exec.criticalIssues, "critical issue", "critical issues")} · ` : ""}
+                {sevenNote(exec.opportunities, "opportunity", "opportunities")}
+              </p>
+            </div>
+            <div className={r.fact}>
+              <p className={r.factLabel}>WORKING WELL</p>
+              {exec.strengths.length === 0 ? (
+                <p className={r.factNote}>No standout strengths recorded.</p>
+              ) : (
+                <ul className={r.factList}>
+                  {exec.strengths.slice(0, 3).map((x) => (
+                    <li key={x.name}>{x.name}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className={r.fact}>
+              <p className={r.factLabel}>ASSESSED FOR</p>
+              <p className={r.factTitle}>{objectiveLabel(exec.objective)}</p>
+              <p className={r.factNote}>
+                {assessments.length} placement{assessments.length === 1 ? "" : "s"} · {asset.postedAt}
+                {p.frames && p.frames.length > 0 ? ` · ${p.frames.length} frames sampled` : ""}
+              </p>
+              {exec.provisional && <p className={r.factWarn}>Provisional score: {exec.evidenceNote ?? "too little could be assessed to rely on it."}</p>}
+            </div>
+          </div>
         </div>
       </div>
       <div className={r.body}>
@@ -387,7 +407,7 @@ export function FigmaReport(p: FigmaReportProps) {
   const creative = (
     <>
       <div className={r.hero}>
-        {hero}
+        {sectionHero}
         <div className={r.review}>
           <p className={r.reviewKicker}>CREATIVE REVIEW</p>
           <h2 className={r.reviewTitle}>How the cut holds attention</h2>
@@ -608,6 +628,13 @@ export function FigmaReport(p: FigmaReportProps) {
   ];
 
   const bodies: Record<Tab, ReactNode> = { overview, creative, technical, platform };
+  const SHARE_SECTIONS: { id: Tab; label: string; hint: string }[] = [
+    { id: "creative", label: "Creative review", hint: "Opening, strongest moment and the edit" },
+    { id: "technical", label: "Technical checks", hint: "Format, delivery and placement requirements" },
+    { id: "platform", label: "Platform notes", hint: "What to check before publishing" },
+  ];
+  // The link's view decides how much is open when the page loads: nothing, the creative review, or everything.
+  const SHARE_ORDER: Tab[] = ["overview", "creative", "technical", "platform"];
   const first = asset.platforms[0];
 
   const content = (
@@ -622,6 +649,7 @@ export function FigmaReport(p: FigmaReportProps) {
 
       <div className={r.titleRow}>
         <div className={r.titleBlock}>
+          {shared && <p className={r.kicker}>{p.clientName ? `Creative assessment · ${p.clientName}` : "Creative assessment"}</p>}
           <div className={r.chips}>
             <span className={r.where}>
               {first && <PlatformTile platform={first} size={17} />}
@@ -653,16 +681,35 @@ export function FigmaReport(p: FigmaReportProps) {
         )}
       </div>
 
+      {shared ? (
+        <>
+          {overview}
+          <div className={r.shareSections}>
+            {SHARE_SECTIONS.map((sec, i) => (
+              <details key={sec.id} className={r.shareSection} open={i <= SHARE_ORDER.indexOf(shared.initialTab) - 1}>
+                <summary className={r.shareSummary}>
+                  <span>{sec.label}</span>
+                  <span className={r.shareHint}>{sec.hint}</span>
+                </summary>
+                <div className={r.shareBody}>{bodies[sec.id]}</div>
+              </details>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
       <div className={r.tabs} role="tablist" aria-label="Report sections">
-        {tabs.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`${r.tab} ${tab === t.id ? r.tabOn : ""}`} onClick={() => setTab(t.id)}>
-            {t.label}
-            {t.badge ? <span className={r.badge}>{t.badge}</span> : null}
-          </button>
-        ))}
-      </div>
+          {tabs.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`${r.tab} ${tab === t.id ? r.tabOn : ""}`} onClick={() => setTab(t.id)}>
+              {t.label}
+              {t.badge ? <span className={r.badge}>{t.badge}</span> : null}
+            </button>
+          ))}
+        </div>
 
-      <div role="tabpanel">{bodies[tab]}</div>
+        <div role="tabpanel">{bodies[tab]}</div>
+        </>
+      )}
 
       {!shared && p.pdf && <ExportPdfButton assetId={asset.id} filename={asset.filename} options={p.pdf} control={{ open: pdfOpen, onClose: () => setPdfOpen(false) }} />}
       {!shared && p.canShare && <ShareButton assetId={asset.id} initial={p.share ?? null} control={{ open: shareOpen, onClose: () => setShareOpen(false) }} />}

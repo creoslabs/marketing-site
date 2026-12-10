@@ -1,0 +1,51 @@
+/* The export dialog: the settings panel from New analysis, in a Modal (eyebrow, sentence, divider, a group of option cards, a note). */
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.overline {
+  margin: 0;
+  font: var(--sg-type-eyebrow);
+  letter-spacing: var(--sg-tracking-overline);
+  color: var(--sg-ink-label);
+}
+
+.lede {
+  margin: 4px 0 0;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.rule {
+  height: 1px;
+  margin: 0;
+  border: 0;
+  background: var(--ws-rule, var(--ws-hairline));
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.groupTitle {
+  margin: 0;
+  font: var(--sg-type-heading);
+  color: var(--ws-ink);
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

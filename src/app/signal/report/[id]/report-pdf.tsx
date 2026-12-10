@@ -1,18 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { explainRequestError, fetchWithTimeout, readJson, serverMessage } from "@/lib/request";
 import { useToast } from "@/components/ws-toast";
-import { Button, Mono, appStyles as s } from "@/components/app/ui";
+import { Button } from "@/components/app/ui";
 import { Modal } from "@/components/app/modal";
-import { Segmented } from "@/components/app/controls";
+import { ActionButton, Callout, Checkbox, OptionCard } from "@/components/signal/signal-ui";
 import { REPORT_MODES, type ReportMode } from "@/app/signal/report-branding";
+import d from "./report-pdf.module.css";
 
 // What the export dialog needs to know, decided on the server: which branding
 // treatments this workspace's plan includes, and the one it last used.
 export type PdfOptions = { allowed: ReportMode[]; defaultMode: ReportMode; plan: string; technical: boolean; upgradeTo: string | null };
-
-const MAX_NOTES = 2000;
 
 function slugify(name: string) {
   return name.replace(/\.[^/.]+$/, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "report";
@@ -29,21 +28,21 @@ export function ExportPdfButton({ assetId, filename, options, size, control }: {
   const setOpen = (next: boolean) => (control ? (next ? undefined : control.onClose()) : setOwnOpen(next));
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<ReportMode>(options.defaultMode);
-  const [notes, setNotes] = useState("");
-  // A concise, light, client-ready report unless asked otherwise.
-  const [reportType, setReportType] = useState<"client" | "technical">("client");
-  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [includeEvidence, setIncludeEvidence] = useState(true);
+  // One report: the concise, light, client-ready one. Strategist notes and the technical report are not offered here.
+  const body = useRef<HTMLDivElement>(null);
+  // Modal does not move focus into a dialog yet (D11): put it on the chosen branding so the keyboard starts in the right place.
+  useEffect(() => {
+    if (open) body.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
+  }, [open]);
 
-  const choices = REPORT_MODES.filter((m) => options.allowed.includes(m.id));
-  const locked = REPORT_MODES.filter((m) => !options.allowed.includes(m.id));
 
   async function handleExport() {
     setBusy(true);
     try {
       const res = await fetchWithTimeout(
         "/api/signal/report-pdf",
-        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ assetId, mode, notes: notes.trim() || null, reportType, theme, includeEvidence }) },
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ assetId, mode, notes: null, reportType: "client", theme: "light", includeEvidence }) },
         90_000
       );
       if (!res.ok) {
@@ -54,7 +53,7 @@ export function ExportPdfButton({ assetId, filename, options, size, control }: {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${slugify(filename)}${mode === "white_label" ? "" : "-signal"}-${reportType}-report.pdf`;
+      a.download = `${slugify(filename)}${mode === "white_label" ? "" : "-signal"}-report.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -79,92 +78,51 @@ export function ExportPdfButton({ assetId, filename, options, size, control }: {
           title="Export PDF"
           onClose={() => setOpen(false)}
           busy={busy}
-          width={520}
+          width={480}
           footer={
-            <>
-              <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
+            <div className={d.foot}>
+              <ActionButton variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
                 Cancel
-              </Button>
-              <Button variant="primary" onClick={handleExport} disabled={busy}>
+              </ActionButton>
+              <ActionButton onClick={handleExport} disabled={busy}>
                 {busy ? "Preparing…" : "Download PDF"}
-              </Button>
-            </>
+              </ActionButton>
+            </div>
           }
         >
-          <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
-                Report
-              </Mono>
-              {options.technical ? (
-                <Segmented
-                  label="Report type"
-                  value={reportType}
-                  onChange={setReportType}
-                  options={[
-                    { value: "client", label: "Client report" },
-                    { value: "technical", label: "Technical report" },
-                  ]}
-                />
-              ) : (
-                <span style={{ fontSize: 14, fontWeight: 600 }}>Assessment report</span>
-              )}
-              <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
-                {reportType === "client"
-                  ? "A concise report to forward to a client or creative team: summary and revision plan."
-                  : "The complete analysis for strategists: every criterion, per-placement detail, platform guidance and methodology."}
-              </span>
-              {!options.technical && options.upgradeTo && (
-                <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>Detailed technical reports are included with Signal {options.upgradeTo}.</span>
-              )}
-              <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
-                <Segmented
-                  label="Theme"
-                  value={theme}
-                  onChange={setTheme}
-                  options={[
-                    { value: "light", label: "Light" },
-                    { value: "dark", label: "Dark" },
-                  ]}
-                />
-                <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
-                  <input type="checkbox" checked={includeEvidence} onChange={(e) => setIncludeEvidence(e.target.checked)} />
-                  Include frames and findings
-                </label>
+          <div className={d.body} ref={body}>
+            <div>
+              <p className={d.overline}>EXPORT SETTINGS</p>
+              <p className={d.lede}>A client-ready report: the summary, the findings and a revision plan.</p>
+            </div>
+            <hr className={d.rule} />
+            <div className={d.group} role="radiogroup" aria-labelledby="pdf-branding">
+              <h3 className={d.groupTitle} id="pdf-branding">
+                Branding
+              </h3>
+              <div className={d.options}>
+                {REPORT_MODES.map((m) => {
+                  const allowed = options.allowed.includes(m.id);
+                  return (
+                    <OptionCard
+                      key={m.id}
+                      name="pdf-branding"
+                      checked={mode === m.id}
+                      disabled={!allowed}
+                      onSelect={() => setMode(m.id)}
+                      title={m.label}
+                      note={allowed ? m.blurb : `${m.blurb} Not included in your ${options.plan} plan.`}
+                    />
+                  );
+                })}
               </div>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
-                Branding
-              </Mono>
-              {choices.length > 1 ? <Segmented label="Branding" value={mode} onChange={setMode} options={choices.map((m) => ({ value: m.id, label: m.label }))} /> : null}
-              <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>{choices.find((m) => m.id === mode)?.blurb}</span>
-              {locked.length > 0 && (
-                <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
-                  {locked.map((m) => m.label).join(" and ")} {locked.length === 1 ? "isn’t" : "aren’t"} included in your {options.plan} plan.
-                </span>
-              )}
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <label htmlFor="pdf-notes">
-                <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
-                  Strategist notes · optional
-                </Mono>
-              </label>
-              <textarea
-                id="pdf-notes"
-                className={s.input}
-                rows={5}
-                maxLength={MAX_NOTES}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Context for the client: what you'd do next, what to watch, why this matters. Shown in its own section on the report."
-                style={{ resize: "vertical", fontFamily: "inherit" }}
-              />
-              <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>
-                {notes.length} / {MAX_NOTES}. Not saved; it only goes into this file.
-              </span>
-            </div>
+            <Checkbox checked={includeEvidence} onChange={(e) => setIncludeEvidence(e.target.checked)}>
+              Include frames and findings
+            </Checkbox>
+            <Callout tone="amber" title="Matches this report">
+              The file is built from the stored analysis, in a light, print-ready layout.
+            </Callout>
           </div>
         </Modal>
       )}

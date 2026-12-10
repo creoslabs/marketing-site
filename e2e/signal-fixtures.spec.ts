@@ -114,7 +114,10 @@ test("the shared report is read-only and white-label shows no Signal text", asyn
     await expect(page.getByRole("button", { name })).toHaveCount(0);
   }
   await expect(page.getByRole("link", { name: "Analyses" })).toHaveCount(0);
-  await expect(page.getByRole("tab")).toHaveCount(4);
+  // One page, not tabs: the overview, then collapsible sections.
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page.locator("summary", { hasText: "Creative review" })).toBeVisible();
+  await expect(page.getByText("What to improve before launch")).toBeVisible();
   const text = (await page.locator("body").innerText()).toLowerCase();
   expect(text).not.toContain("creos");
   expect(text).not.toContain("signal");
@@ -140,4 +143,26 @@ test("Brand profile carries the Settings tabs and labels every field", async ({ 
   await expect(page.getByLabel("Client website")).toBeVisible();
   await expect(page.getByLabel(/Company description/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve this profile" })).toBeVisible();
+});
+
+test("the report has no action-list button and the export dialog offers one report and a branding choice", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.goto("/qa/report", { waitUntil: "networkidle" });
+  await expect(page.getByRole("button", { name: /add to action list/i })).toHaveCount(0);
+  await page.getByRole("button", { name: /export pdf/i }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Export PDF" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("radio")).toHaveCount(3);
+  for (const gone of [/technical report/i, /strategist notes/i, /^dark$/i, /^light$/i]) await expect(dialog.getByText(gone)).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Download PDF" })).toBeVisible();
+});
+
+test("the library switches between thumbnails and a list", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.goto("/qa/library", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "List view" }).click();
+  await expect(page.getByRole("table", { name: "Creatives" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Readiness" })).toBeVisible();
+  await page.getByRole("button", { name: "Grid view" }).click();
+  await expect(page.getByRole("table", { name: "Creatives" })).toHaveCount(0);
 });

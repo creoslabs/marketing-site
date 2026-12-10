@@ -259,6 +259,8 @@
   background: linear-gradient(154.94deg, var(--sg-surface-tile) 7.735%, var(--sg-surface-inset) 92.265%);
   border: 1px solid var(--ws-hairline);
   border-radius: 12px;
+  display: flex;
+  flex-direction: column;
 }
 
 .scoreTop {
@@ -398,6 +400,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 20px;
   padding-top: 20px;
+  padding-bottom: 24px;
 }
 
 .sub {
@@ -1477,4 +1480,175 @@
     padding-left: 16px;
     padding-right: 16px;
   }
+}
+
+/* ---------- the facts under the score: what to fix first, what works, what was assessed ---------- */
+
+.facts {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--ws-rule, var(--ws-hairline));
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.factLabel {
+  margin: 0;
+  font: var(--sg-type-eyebrow);
+  letter-spacing: var(--sg-tracking-overline);
+  color: var(--sg-ink-label);
+}
+
+.factTitle {
+  margin: 0;
+  font: var(--sg-type-body-strong);
+  font-weight: 700;
+  color: var(--ws-ink);
+}
+
+.factNote {
+  margin: 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.factWarn {
+  margin: 4px 0 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-amber);
+}
+
+.factList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font: var(--sg-type-body-strong);
+  color: var(--ws-ink);
+}
+
+.factList li::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: var(--sg-radius-round);
+  background: var(--ws-success);
+  vertical-align: 1px;
+}
+
+/* ---------- the shared page: one scroll, with the detail in collapsible sections ---------- */
+
+.shareSections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.shareSection {
+  background: var(--ws-card-bg, var(--ws-surface));
+  border: 1px solid var(--ws-hairline);
+  border-radius: var(--sg-radius-panel);
+  min-width: 0;
+}
+
+.shareSummary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px var(--sg-panel-pad);
+  font: var(--sg-type-heading);
+  color: var(--ws-ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.shareSummary::-webkit-details-marker {
+  display: none;
+}
+
+.shareSummary:focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: -2px;
+  border-radius: var(--sg-radius-panel);
+}
+
+.shareSummary::after {
+  content: "";
+  margin-left: auto;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: var(--sg-ink-label);
+  -webkit-mask: url("/brand/signal/icons/chevron-down.svg") center / contain no-repeat;
+  mask: url("/brand/signal/icons/chevron-down.svg") center / contain no-repeat;
+  transition: transform 0.15s ease;
+}
+
+.shareSection[open] > .shareSummary {
+  border-bottom: 1px solid var(--ws-rule, var(--ws-hairline));
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.shareSection[open] > .shareSummary::after {
+  transform: rotate(180deg);
+}
+
+.shareHint {
+  font: var(--sg-type-caption);
+  font-weight: 400;
+  color: var(--sg-ink-muted);
+}
+
+.shareBody {
+  padding: var(--sg-panel-pad);
+}
+
+@media (max-width: 760px) {
+  .facts {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .shareHint {
+    display: none;
+  }
+}
+
+.shareBody .body {
+  display: block;
+}
+
+.shareBody .side {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.kicker + .chips,
+.titleBlock > .kicker {
+  margin-bottom: 8px;
+}
+
+.shareBody .side {
+  padding-top: 0;
+  margin-top: 16px;
+}
+
+.shareBody > div > .body:first-child,
+.shareBody .body {
+  margin-top: 0;
 }
