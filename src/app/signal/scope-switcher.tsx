@@ -166,12 +166,12 @@ export function ScopeSwitcher({
                 </a>
               </div>
             ) : (
-              <Link role="menuitem" href="/signal/team#workspaces" className={styles.menuItem} onClick={() => setOpen(false)}>
+              <Link role="menuitem" href="/signal/team?tab=workspaces" className={styles.menuItem} onClick={() => setOpen(false)}>
                 <Icon name="plus" size={14} />
                 <span style={{ flex: 1, textAlign: "left" }}>Create workspace</span>
               </Link>
             ))}
-          <Link role="menuitem" href="/signal/team#workspaces" className={styles.menuItem} onClick={() => setOpen(false)}>
+          <Link role="menuitem" href="/signal/team?tab=workspaces" className={styles.menuItem} onClick={() => setOpen(false)}>
             Manage workspaces
           </Link>
           {others.length > 0 && (

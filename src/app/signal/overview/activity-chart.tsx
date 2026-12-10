@@ -40,10 +40,10 @@ export function ActivityChart({ series, stepLabel, truthNote }: { series: Bucket
   const tipText = tip === null ? `${total} ${def.unit} in this period${recorded < series.length ? ` · ${series.length - recorded} ${stepLabel}${series.length - recorded === 1 ? "" : "s"} not recorded` : ""}` : `${series[tip].label}: ${values[tip] === null ? "not recorded" : `${values[tip]} ${def.unit}`}`;
 
   return (
-    <div className={s.chartBox} style={{ position: "relative" }}>
+    <div className={s.chartBox}>
       <div className={s.metricTabs} role="group" aria-label="Metric">
         {METRICS.map((m) => (
-          <button key={m.key} type="button" className={s.segBtn} style={{ border: "1px solid var(--ws-hairline-strong)", borderRadius: 999, padding: "5px 12px", minHeight: 30, fontSize: 12 }} aria-pressed={metric === m.key} onClick={() => { setMetric(m.key); setTip(null); }}>
+          <button key={m.key} type="button" className={s.chip} aria-pressed={metric === m.key} onClick={() => { setMetric(m.key); setTip(null); }}>
             {m.label}
           </button>
         ))}
@@ -51,7 +51,7 @@ export function ActivityChart({ series, stepLabel, truthNote }: { series: Bucket
       <div className={s.tip} role="status" aria-live="polite">
         {tipText}
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${def.label} per ${stepLabel}. ${total} in total.`} style={{ display: "block", maxHeight: 190 }} onMouseLeave={() => setTip(null)}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${def.label} per ${stepLabel}. ${total} in total.`} className={s.chartSvg} onMouseLeave={() => setTip(null)}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} stroke="var(--ws-hairline)" strokeWidth={1} />

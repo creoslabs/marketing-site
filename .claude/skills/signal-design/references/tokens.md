@@ -90,6 +90,10 @@ Use roles as `font: var(--sg-type-<role>)`; set tracking and case beside it.
 | title | `--sg-type-title` | 20 / 29 / 700 | -0.5px | sentence | Item title (latest analysis, report title) | Overview |
 | heading | `--sg-type-heading` | 16 / 22 / 700 | 0 | sentence | Panel title, empty-state title | 1:3417 |
 | (section) | `font: 700 18px/24px`, -0.4px | 18 / 24 / 700 | -0.4px | sentence | Section title on Overview ("Recent analyses"). Reserved for page sections; no token yet (see D6) | Overview |
+| title-lg | `--sg-type-title-lg` | 32 / 40 / 700 | 0 | sentence | Title of a focused form screen (setup, sign-in, invitations). Use instead of `display` there | Onboarding `5:585` |
+| lede | `--sg-type-lede` | 14 / 22 / 400 | 0 | sentence | The one sentence under a focused-form title; result messages | Onboarding |
+| field-lg | `--sg-type-field-lg` | 14 / 21 / 400 | 0 | sentence | Text inside large fields (12px padding) | Onboarding |
+| button-lg | `--sg-type-button-lg` | 13 / 20 / 700 | 0 | sentence | Large button text (12px 15px padding) | Onboarding |
 | body-strong | `--sg-type-body-strong` | 12 / 18 / 500 | 0 | sentence | Names, nav labels, tabs | 1:3243 |
 | body | `--sg-type-body` | 12 / 18 / 400 | 0 | sentence | Reading text, nav, field text | 1:3261 |
 | label | `--sg-type-label` | 11 / 15 / 500 | 0 | sentence | Form labels | 1:3436 |

@@ -20,13 +20,13 @@ function groupsFor(canAnalyse: boolean, newAnalysisHref: string): SidebarGroup[]
         ...(canAnalyse ? [{ href: newAnalysisHref, label: "New analysis", icon: "plus" as const, maskIcon: `${nav}/sparkle.svg`, hint: "⌘ N" }] : []),
         { href: "/signal", label: "Creative library", icon: "grid", exact: true, alsoActiveOn: ["/signal/report"], maskIcon: `${nav}/library.svg` },
         { href: "/signal/compare", label: "Compare", icon: "copy", maskIcon: `${nav}/compare.svg` },
-        { href: "/signal/insights", label: "Insights", icon: "chart", maskIcon: `${nav}/insights.svg` },
+        { href: "/signal/insights", label: "Insights", icon: "chart", alsoActiveOn: ["/signal/benchmarks", "/signal/opportunities"], maskIcon: `${nav}/insights.svg` },
       ],
     },
     {
       label: "Account",
       items: [
-        { href: "/signal/team", label: "Settings", icon: "sliders", maskIcon: `${nav}/settings.svg` },
+        { href: "/signal/team", label: "Settings", icon: "sliders", alsoActiveOn: ["/signal/integrations", "/signal/brand", "/signal/overview"], maskIcon: `${nav}/settings.svg` },
         { href: HELP_HREF, label: "Help & resources", icon: "help", maskIcon: `${nav}/help.svg` },
       ],
     },

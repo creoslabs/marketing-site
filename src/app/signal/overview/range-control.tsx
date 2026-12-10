@@ -59,7 +59,7 @@ export function RangeControl({ current, from, to, maxDate }: { current: "7d" | "
             To (inclusive)
             <input className={s.input} type="date" value={end} max={maxDate} onChange={(e) => setEnd(e.target.value)} />
           </label>
-          {invalid && <span style={{ fontSize: 12, color: "var(--ws-warn-text)" }}>Choose a start on or before the end, no later than today, and no more than a year.</span>}
+          {invalid && <span className={s.warnText}>Choose a start on or before the end, no later than today, and no more than a year.</span>}
           <Button
             variant="primary"
             size="sm"

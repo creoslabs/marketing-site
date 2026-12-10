@@ -23,7 +23,8 @@ import r from "./figma-report.module.css";
 // list of findings with a column of context beside it. Every number and sentence in the findings comes from the saved assessment and its
 // recommendations; the headings and the explanatory lines that frame a tab are the file's own wording.
 
-type Tab = "overview" | "creative" | "technical" | "platform";
+export type ReportTab = "overview" | "creative" | "technical" | "platform";
+type Tab = ReportTab;
 const ICON = "/brand/signal/report";
 
 export type FigmaReportProps = {
@@ -39,12 +40,34 @@ export type FigmaReportProps = {
   percentile: number | null;
   testIdeas: string[];
   assetUrl?: string | null;
-  pdf: PdfOptions;
-  canShare: boolean;
-  share: ShareState | null;
-  canEdit: boolean;
+  pdf?: PdfOptions;
+  canShare?: boolean;
+  share?: ShareState | null;
+  canEdit?: boolean;
   clientName?: string | null;
+  // The client-facing page (/share/signal/[token]): read-only, branded by the workspace's report settings, no app navigation, no
+  // sharing, export or editing, and no comparison with the workspace's other work. White-label shows no Signal or Creos Labs text.
+  shared?: SharedBranding;
 };
+
+export type SharedBranding = {
+  agencyName: string;
+  logoUrl: string | null;
+  preparedBy: string | null;
+  footer: string | null;
+  contact: string | null;
+  // #rrggbb replacing the accent, or null for Signal's own.
+  accent: string | null;
+  initialTab: ReportTab;
+};
+
+// Black or near-white text, whichever reads on the accent.
+function inkOn(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (c: number) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+  const l = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return l > 0.4 ? "#101112" : "#ffffff"; // sg-literal: black or white text on a custom accent
+}
 
 const IMPACT: Record<Recommendation["priority"], string> = { high: "High impact", medium: "Medium impact", low: "Low impact" };
 const ORDER: Record<Recommendation["priority"], number> = { high: 0, medium: 1, low: 2 };
@@ -61,6 +84,7 @@ function whereOf(rec: Recommendation): string {
 }
 
 function Finding({ index, rec, status, onAdd, passed }: { index: number; rec?: Recommendation; status?: string; onAdd?: (r: Recommendation) => void; passed?: { where: string; title: string; body: string } }) {
+  // No add handler (the shared page) means no action list: the button is not drawn.
   if (passed) {
     return (
       <article className={r.finding} style={{ background: "linear-gradient(171.45deg, #191b1e 7.735%, #151618 92.265%)" }}>
@@ -91,10 +115,12 @@ function Finding({ index, rec, status, onAdd, passed }: { index: number; rec?: R
         </div>
         <h3 className={r.findTitle}>{rr.title}</h3>
         <p className={r.findBody}>{rr.summary}</p>
-        <button type="button" className={r.act} onClick={() => onAdd?.(rr)} aria-pressed={added}>
-          {added ? "In action list" : "Add to action list"}
-          <Icon name="arrow" w={13} h={13} />
-        </button>
+        {onAdd && (
+          <button type="button" className={r.act} onClick={() => onAdd(rr)} aria-pressed={added}>
+            {added ? "In action list" : "Add to action list"}
+            <Icon name="arrow" w={13} h={13} />
+          </button>
+        )}
       </div>
       <span />
     </article>
@@ -113,11 +139,12 @@ export function FigmaReport(p: FigmaReportProps) {
   const router = useRouter();
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [tab, setTab] = useState<Tab>("overview");
+  const shared = p.shared;
+  const [tab, setTab] = useState<Tab>(shared?.initialTab ?? "overview");
   const [shareOpen, setShareOpen] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [status, setStatus] = useState<Record<string, string>>(p.recStatus);
+  const [status, setStatus] = useState<Record<string, string>>(shared ? {} : p.recStatus);
 
   const { asset, assessments, exec } = p;
   const primary = assessments[0];
@@ -191,7 +218,7 @@ export function FigmaReport(p: FigmaReportProps) {
     </div>
   );
 
-  const present = (
+  const present = shared ? null : (
     <button type="button" className={r.present} onClick={() => setShareOpen(true)} disabled={!p.canShare}>
       <span className={r.presentText}>
         <Icon name="present" w={17} h={17} />
@@ -215,7 +242,7 @@ export function FigmaReport(p: FigmaReportProps) {
       <div className={r.list}>
         {items.length === 0 && !passed && <p className={r.empty}>Nothing to improve here.</p>}
         {items.map((rec, i) => (
-          <Finding key={rec.id} index={i + 1} rec={rec} status={status[rec.id]} onAdd={addToActionList} />
+          <Finding key={rec.id} index={i + 1} rec={rec} status={status[rec.id]} onAdd={shared ? undefined : addToActionList} />
         ))}
         {passed && <Finding index={0} passed={passed} />}
       </div>
@@ -583,14 +610,15 @@ export function FigmaReport(p: FigmaReportProps) {
   const bodies: Record<Tab, ReactNode> = { overview, creative, technical, platform };
   const first = asset.platforms[0];
 
-  return (
-    <AppMain>
+  const content = (
     <div className={r.page} data-appbar="report">
-      <nav className={r.crumbs} aria-label="Breadcrumb">
-        <Link href="/signal">Analyses</Link>
-        <Icon name="crumb" w={12} h={12} />
-        <span>{title}</span>
-      </nav>
+      {!shared && (
+        <nav className={r.crumbs} aria-label="Breadcrumb">
+          <Link href="/signal">Analyses</Link>
+          <Icon name="crumb" w={12} h={12} />
+          <span>{title}</span>
+        </nav>
+      )}
 
       <div className={r.titleRow}>
         <div className={r.titleBlock}>
@@ -603,11 +631,12 @@ export function FigmaReport(p: FigmaReportProps) {
             <span className={r.chip}>{isVideo ? "Video" : "Static"}</span>
             {isVideo && duration ? <span className={r.chip}>Duration · {Math.round(duration)}s</span> : null}
           </div>
-          <h1 className={r.h1} title={asset.filename}>
+          <h1 className={r.h1} title={shared ? undefined : asset.filename}>
             {title}
           </h1>
           <p className={r.sub}>Analyzed {asset.postedAt} · {band.label}</p>
         </div>
+        {!shared && (
         <div className={r.actions}>
           <input ref={fileRef} type="file" accept="video/*,image/*" style={{ display: "none" }} onChange={(e) => void uploadRevision(e.target.files?.[0])} />
           <button type="button" className={r.btn} onClick={() => fileRef.current?.click()} disabled={uploading || !p.canEdit}>
@@ -621,6 +650,7 @@ export function FigmaReport(p: FigmaReportProps) {
             <Icon name="export" w={14} h={14} />
           </button>
         </div>
+        )}
       </div>
 
       <div className={r.tabs} role="tablist" aria-label="Report sections">
@@ -634,10 +664,34 @@ export function FigmaReport(p: FigmaReportProps) {
 
       <div role="tabpanel">{bodies[tab]}</div>
 
-      <ExportPdfButton assetId={asset.id} filename={asset.filename} options={p.pdf} control={{ open: pdfOpen, onClose: () => setPdfOpen(false) }} />
-      {p.canShare && <ShareButton assetId={asset.id} initial={p.share} control={{ open: shareOpen, onClose: () => setShareOpen(false) }} />}
+      {!shared && p.pdf && <ExportPdfButton assetId={asset.id} filename={asset.filename} options={p.pdf} control={{ open: pdfOpen, onClose: () => setPdfOpen(false) }} />}
+      {!shared && p.canShare && <ShareButton assetId={asset.id} initial={p.share ?? null} control={{ open: shareOpen, onClose: () => setShareOpen(false) }} />}
     </div>
-    </AppMain>
+  );
+
+  if (!shared) return <AppMain>{content}</AppMain>;
+
+  // The client-facing frame: the workspace's mark (or name) and who prepared it at the top, its own footer and contact line at the bottom.
+  const accentStyle = shared.accent ? ({ "--ws-accent": shared.accent, "--ws-accent-text": shared.accent, "--ws-accent-hover": shared.accent, "--ws-accent-ink": inkOn(shared.accent), "--ws-accent-tint": `color-mix(in srgb, ${shared.accent} 16%, var(--ws-ground))` } as React.CSSProperties) : undefined;
+  return (
+    <div className={`ws ws-signal ${r.sharedPage}`} style={accentStyle}>
+      <header className={r.masthead}>
+        {shared.logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a signed Storage URL, not a static asset next/image can optimize
+          <img src={shared.logoUrl} alt={shared.agencyName} className={r.mastLogo} />
+        ) : (
+          <span className={r.mastName}>{shared.agencyName}</span>
+        )}
+        {shared.preparedBy && <span className={r.mastNote}>Prepared by {shared.preparedBy}</span>}
+      </header>
+      <main className={r.sharedMain}>{content}</main>
+      {(shared.footer || shared.contact) && (
+        <footer className={r.sharedFoot}>
+          {shared.footer && <span>{shared.footer}</span>}
+          {shared.contact && <span>{shared.contact}</span>}
+        </footer>
+      )}
+    </div>
   );
 }
 

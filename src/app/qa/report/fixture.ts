@@ -13,7 +13,7 @@ const frameSvg = (t: number) => {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 };
 
-const criteria: Criterion[] = [
+export const fixtureCriteria: Criterion[] = [
   { name: "On-screen text coverage", tier: 1, verdict: "pass", evidence: "Captions carry the spoken message through most of the runtime." },
   { name: "Product first appearance", tier: 2, verdict: "partial", evidence: "The service is first shown on screen at 0:14." },
   { name: "Product visible duration", tier: 2, verdict: "pass", evidence: "The service is on screen for most of the runtime." },
@@ -28,9 +28,11 @@ const criteria: Criterion[] = [
   { name: "Safe-zone overlap across full runtime", tier: 1, verdict: "pass", evidence: "Key content stays clear of the placement's interface areas." },
 ];
 
+const criteria = fixtureCriteria;
 const DURATION = 60;
 const times = [0, 6, 12, 18, 24, 30, 36, 42, 48, 54];
-const frames = times.map((t) => ({ t, url: frameSvg(t) }));
+export const fixtureFrames = times.map((t) => ({ t, url: frameSvg(t) }));
+const frames = fixtureFrames;
 
 const findings: VideoFinding[] = [
   { id: "f1", t: 0, criterion: "Hook window text on screen", tier: 1, failure: true, body: "No text appears in the first seconds, so the message depends on the audio." },

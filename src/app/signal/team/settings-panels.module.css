@@ -1,0 +1,237 @@
+/* Layout for the Settings panels. Visual treatment comes from the Signal primitives and tokens. */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.inline {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.inline > :first-child {
+  flex: 1 1 auto;
+}
+
+.logoRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.logoLabel {
+  font: var(--sg-type-label);
+  color: var(--sg-ink-label);
+}
+
+.logoControls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logoTile {
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 44px;
+  overflow: hidden;
+  background: var(--sg-surface-raised);
+  border: 1px solid var(--ws-hairline);
+  border-radius: var(--sg-radius-item);
+}
+
+.logoImg {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.muted {
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+.fileButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: var(--sg-control-h);
+  padding: 0 13px;
+  box-sizing: border-box;
+  background: var(--ws-btn-secondary-bg);
+  border: 1px solid var(--ws-btn-secondary-border);
+  border-radius: var(--ws-radius-control);
+  color: var(--ws-btn-secondary-ink);
+  font: var(--sg-type-control);
+  cursor: pointer;
+}
+
+.fileButton:has(input:focus-visible) {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 2px;
+}
+
+.hiddenInput {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+
+.roleSelect {
+  max-width: 170px;
+}
+
+.ellipsis {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panelFoot {
+  margin: 0;
+  padding: 14px var(--sg-panel-pad);
+  border-top: 1px solid var(--ws-rule);
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.roleList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.roleList b {
+  color: var(--ws-ink);
+}
+
+.inviteForm {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+}
+
+.inviteForm > button {
+  margin-top: 21px;
+}
+
+.emptyLine {
+  margin: 0;
+  padding: 14px var(--sg-panel-pad);
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.editRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.editRow > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.rowLink {
+  color: var(--ws-ink);
+}
+
+.rowLink:hover {
+  text-decoration: underline;
+}
+
+.rowLink:focus-visible,
+.inlineLink:focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 2px;
+  border-radius: var(--sg-radius-xs);
+}
+
+.inlineLink {
+  color: var(--ws-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.addRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.archived {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.archived li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.archivedName {
+  flex: 1;
+  min-width: 0;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.colorRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.color {
+  width: 44px;
+  height: var(--sg-field-h);
+  padding: 2px;
+  background: var(--sg-surface-control);
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--ws-radius-control);
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .inline,
+  .addRow {
+    flex-direction: column;
+    align-items: stretch;
+    display: flex;
+  }
+
+  .inviteForm {
+    grid-template-columns: 1fr;
+  }
+
+  .inviteForm > button {
+    margin-top: 0;
+  }
+}

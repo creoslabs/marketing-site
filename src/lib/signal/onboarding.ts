@@ -76,7 +76,7 @@ export type ChecklistItem = { id: string; label: string; hint: string; done: boo
 
 export function checklistItems(state: OnboardingState): ChecklistItem[] {
   return [
-    { id: "client", label: "Create a client workspace", hint: "One per client keeps their creative and reports separate.", done: state.hasClient, href: "/signal/team#workspaces", cta: "Add workspace" },
+    { id: "client", label: "Create a client workspace", hint: "One per client keeps their creative and reports separate.", done: state.hasClient, href: "/signal/team?tab=workspaces", cta: "Add workspace" },
     { id: "analyse", label: "Analyse your first creative", hint: "Upload a video or image and get a scored report.", done: state.assetCount > 0, href: "/signal/analyze", cta: "Analyse" },
     { id: "logo", label: "Add your logo", hint: "Used on reports you export for clients.", done: state.hasLogo, href: "/signal/team", cta: "Upload logo" },
     { id: "team", label: "Invite a teammate", hint: "Optional. Share the account with your team.", done: state.teamSize > 1, href: "/signal/team", cta: "Invite" },

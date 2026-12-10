@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
 import { identifyForAnalytics } from "@/lib/analytics-client";
 import { createClient } from "@/lib/supabase/client";
-import { Button, appStyles as s } from "@/components/app/ui";
+import { ActionButton, Checkbox, Field, TextInput } from "@/components/signal/signal-ui";
+import { AuthError, AuthFields, AuthForm, AuthLink } from "@/components/signal/auth";
 import { useDashboardHref } from "@/lib/use-product-href";
 import { MIN_PASSWORD } from "@/lib/auth-rules";
 
@@ -34,7 +34,7 @@ export function InviteSignup({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
     if (!fullName.trim()) return setError("Enter your name.");
@@ -72,53 +72,40 @@ export function InviteSignup({
   }
 
   return (
-    <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "var(--ws-ink-60)" }}>
-        Email
-        <input className={s.input} value={email} readOnly aria-readonly="true" />
-      </label>
-      <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "var(--ws-ink-60)" }}>
-        Your name
-        <input className={s.input} value={fullName} maxLength={80} autoComplete="name" onChange={(e) => setFullName(e.target.value)} placeholder="First and last name" />
-      </label>
-      {kind === "customer" && (
-        <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "var(--ws-ink-60)" }}>
-          Agency name
-          <input className={s.input} value={workspace} maxLength={60} onChange={(e) => setWorkspace(e.target.value)} placeholder="Your agency or company" />
-        </label>
-      )}
-      <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "var(--ws-ink-60)" }}>
-        Choose a password
-        <input className={s.input} type="password" required minLength={MIN_PASSWORD} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>At least {MIN_PASSWORD} characters.</span>
-      </label>
-      <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "var(--ws-ink-60)" }}>
-        Confirm password
-        <input className={s.input} type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-      </label>
-      <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, lineHeight: 1.45, color: "var(--ws-ink-60)" }}>
-        <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} style={{ marginTop: 3 }} />
-        <span>
-          I agree to the{" "}
-          <Link href="/terms" target="_blank" style={{ fontWeight: 600 }}>Terms</Link> and{" "}
-          <Link href="/privacy" target="_blank" style={{ fontWeight: 600 }}>Privacy Policy</Link>, including that the creative I upload is processed by AI providers to produce its analysis.
-        </span>
-      </label>
-      {error && (
-        <span role="alert" style={{ fontSize: 14, color: "var(--ws-warn)", lineHeight: 1.4 }}>
-          {error}{" "}
-          {/already exists/i.test(error) && (
-            <Link href={`/login${kind === "team" ? `?next=${encodeURIComponent(`/invite/${token}`)}` : ""}`} style={{ fontWeight: 600 }}>
-              Sign in →
-            </Link>
-          )}
-        </span>
-      )}
-      <div>
-        <Button variant="primary" type="submit" disabled={busy}>
-          {busy ? "Creating…" : kind === "customer" ? "Create my account" : `Create account and join ${orgName ?? "workspace"}`}
-        </Button>
-      </div>
-    </form>
+    <AuthForm label="Create your account" onSubmit={submit}>
+      <AuthFields>
+        <Field label="Email" htmlFor="invite-email" scale="lg">
+          <TextInput id="invite-email" scale="lg" value={email} readOnly aria-readonly="true" />
+        </Field>
+        <Field label="Your name" htmlFor="invite-name" scale="lg">
+          <TextInput id="invite-name" scale="lg" value={fullName} maxLength={80} autoComplete="name" onChange={(e) => setFullName(e.target.value)} placeholder="First and last name" />
+        </Field>
+        {kind === "customer" && (
+          <Field label="Agency name" htmlFor="invite-agency" scale="lg">
+            <TextInput id="invite-agency" scale="lg" value={workspace} maxLength={60} onChange={(e) => setWorkspace(e.target.value)} placeholder="Your agency or company" />
+          </Field>
+        )}
+        <Field label="Choose a password" htmlFor="invite-password" scale="lg" hint={`At least ${MIN_PASSWORD} characters.`}>
+          <TextInput id="invite-password" scale="lg" type="password" required minLength={MIN_PASSWORD} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        <Field label="Confirm password" htmlFor="invite-confirm" scale="lg">
+          <TextInput id="invite-confirm" scale="lg" type="password" required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        </Field>
+      </AuthFields>
+      <Checkbox checked={accepted} onChange={(e) => setAccepted(e.target.checked)}>
+        I agree to the <AuthLink href="/terms" target="_blank" strong>Terms</AuthLink> and <AuthLink href="/privacy" target="_blank" strong>Privacy Policy</AuthLink>, including that the creative I upload is processed by AI providers to produce its analysis.
+      </Checkbox>
+      <AuthError>
+        {error}{" "}
+        {error && /already exists/i.test(error) && (
+          <AuthLink href={`/login${kind === "team" ? `?next=${encodeURIComponent(`/invite/${token}`)}` : ""}`} strong>
+            Sign in →
+          </AuthLink>
+        )}
+      </AuthError>
+      <ActionButton type="submit" scale="lg" full disabled={busy}>
+        {busy ? "Creating…" : kind === "customer" ? "Create my account" : `Create account and join ${orgName ?? "workspace"}`}
+      </ActionButton>
+    </AuthForm>
   );
 }

@@ -63,6 +63,8 @@ Each new screen starts from one of these; name it in the work.
 | Catalogue | Integrations, brand assets | Intro, tab/filter, grid of equal cards each with one action | Integrations `5:186` |
 | Settings and forms | Team, branding, billing, account | Header, tab strip of sections, one panel per task, field grids, one primary button per panel | Derived; demo `/qa/signal-settings` (D8) |
 | Comparison | Compare, revisions | Two or three equal columns of the same creative parts, differences emphasised, one summary line | Derived from the report; no frame (D9) |
+| Focused form (public) | Sign-in, forgot/reset password, invitations. No sidebar: 72px bar with logo, one 400px column at about 12vh from the bar, intro (kicker optional, title, one sentence), labelled fields, one full-width primary button, quiet links below | `AuthShell` family; first-time setup form column `5:585` |
+| Shared client page | What a client opens from a link: masthead (workspace logo or name, "Prepared by"), the report in read-only mode, footer and contact line; no sidebar, no actions | `FigmaReport` `shared` mode, `/qa/share` |
 | Dialog | Share, rename, confirm | Modal panel 440 to 560px, title (`heading`), one sentence, fields, secondary then primary buttons right-aligned | No frame (D7) |
 | Document | Report PDF | Three A4 pages: masthead, summary, findings, technical; light page, dark masthead | PDF `9:2` |
 

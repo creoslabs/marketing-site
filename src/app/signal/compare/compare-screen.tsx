@@ -1,0 +1,184 @@
+import Link from "next/link";
+import type { Asset } from "../data";
+import { Thumb } from "../library-grid";
+import { RenameButton } from "../rename-asset";
+import { AssetPicker, ExportCompareButton, SwapButton } from "./compare-controls";
+import { AppMain, Button, PageHeader } from "@/components/app/ui";
+import { EmptyState } from "@/components/ws-empty-state";
+import { Callout, ItemList, Meter, Panel, PanelHead, Pill, type PillTone } from "@/components/signal/signal-ui";
+import type { Comparison, Gap } from "@/lib/signal/compare";
+import c from "./compare-screen.module.css";
+
+const MAX_LIST = 8;
+
+export type CompareSideView = {
+  id: string;
+  role: string;
+  title: string;
+  lib: Asset;
+  ratio: number;
+  meta: string;
+  score: number;
+  categories: Array<{ label: string; value: number | null }> | null;
+  displayName: string | null;
+  filename: string;
+};
+
+export type CompareScreenProps =
+  | { state: "empty" | "missing" }
+  | {
+      state: "ready";
+      cmp: Comparison;
+      sides: [CompareSideView, CompareSideView];
+      options: Array<{ id: string; filename: string; score: number }>;
+      crossClient: { a: string; b: string } | null;
+      summary: string | null;
+      csv: string[][];
+      canEdit: boolean;
+    };
+
+function GapPanel({ title, tone, items, empty }: { title: string; tone: PillTone; items: Gap[]; empty: string }) {
+  const shown = items.slice(0, MAX_LIST).map((g) => ({ key: g.name, label: g.label, detail: g.a === g.b ? g.a : `${g.a} → ${g.b}` }));
+  if (items.length > MAX_LIST) shown.push({ key: "more", label: `and ${items.length - MAX_LIST} more`, detail: "" });
+  return (
+    <Panel>
+      <PanelHead title={title} action={<Pill tone={tone}>{items.length}</Pill>} />
+      <ItemList items={shown} empty={empty} />
+    </Panel>
+  );
+}
+
+// The comparison of two creatives. Scores are only set against each other when they were produced the same way (lib/signal/compare);
+// otherwise there is no winner, no point difference, and the reasons are given with what to do next.
+export function CompareScreen(props: CompareScreenProps) {
+  if (props.state !== "ready") {
+    return (
+      <AppMain>
+        <PageHeader eyebrow="Workspace" line1="Compare creatives" sub="Two creatives side by side, or an original against its revision." />
+        <Panel>
+          <EmptyState
+            title={props.state === "empty" ? "You need two creatives of the same format" : "Couldn’t load those creatives"}
+            description={props.state === "empty" ? "Analyse at least two videos or two statics, then pick them here." : "One of them may have been deleted. Pick two from the library."}
+            action={
+              <Button variant="primary" href="/signal">
+                Open the library
+              </Button>
+            }
+          />
+        </Panel>
+      </AppMain>
+    );
+  }
+
+  const { cmp, sides, options, crossClient, summary, csv, canEdit } = props;
+  const shownIds = sides.map((s) => s.id);
+  const revision = cmp.relationship === "revision";
+  return (
+    <AppMain>
+      <div className={c.page}>
+        <PageHeader
+          eyebrow="Workspace"
+          line1="Compare creatives"
+          sub={revision ? "An original and its revision, in that order." : "Two creatives side by side. Scores are set against each other only when they were produced the same way."}
+          actions={
+            <span className={c.actions}>
+              <SwapButton ids={shownIds} />
+              {/* An export across two clients is not offered: it is too easy to send one client the other's work. */}
+              {!crossClient && <ExportCompareButton rows={csv} filename="signal-compare.csv" />}
+            </span>
+          }
+        />
+
+        {crossClient && (
+          <Callout tone="amber" title="Organisation-level comparison">
+            These two creatives belong to different client workspaces: {crossClient.a} and {crossClient.b}. Export is switched off for this view so one client’s work is not sent to another.
+          </Callout>
+        )}
+
+        <div className={c.sides}>
+          {sides.map((side, i) => (
+            <Panel key={side.id} className={c.side}>
+              <div className={c.sideHead}>
+                <p className={c.role}>{side.role}</p>
+                <AssetPicker current={side.id} position={i} ids={shownIds} options={options} className={c.picker} />
+              </div>
+              <Link href={`/signal/report/${side.id}`} aria-label={`Open the report for ${side.title}`} className={c.thumbLink}>
+                <Thumb asset={side.lib} frame={{ width: "100%", aspectRatio: String(side.ratio), maxHeight: 380, borderRadius: "var(--sg-radius-inset)", border: "1px solid var(--ws-hairline)" }} />
+              </Link>
+              <div className={c.titleRow}>
+                <Link href={`/signal/report/${side.id}`} className={c.titleLink}>
+                  {side.title}
+                </Link>
+                <RenameButton assetId={side.id} current={side.displayName} filename={side.filename} canEdit={canEdit} />
+              </div>
+              <p className={c.meta}>{side.meta}</p>
+              <div className={c.scoreRow}>
+                <span className={`${c.score} ${cmp.leader === side.id ? c.scoreLead : ""}`}>{Math.round(side.score)}</span>
+                <span className={c.scoreNote}>readiness, as stored with this analysis</span>
+              </div>
+              {side.categories && (
+                <div className={c.meters}>
+                  {side.categories.map((cat) => (
+                    <Meter key={cat.label} label={cat.label} value={cat.value} />
+                  ))}
+                </div>
+              )}
+            </Panel>
+          ))}
+        </div>
+
+        {!cmp.compatible && (
+          <Panel>
+            <PanelHead title="These two can’t be compared fairly yet" sub="No winner, point difference or improvement is shown, because setting these scores against each other would mislead." />
+            <ul className={c.reasons}>
+              {cmp.incompatibilities.map((i) => (
+                <li key={i.code}>
+                  {i.text} <b>Next:</b> {i.next}
+                </li>
+              ))}
+            </ul>
+            <p className={c.caveats}>Each creative’s own report is unchanged and still shows its full assessment.</p>
+          </Panel>
+        )}
+
+        {cmp.compatible && (
+          <>
+            <Panel>
+              <PanelHead
+                flat
+                overline={revision ? "What changed" : "What separates them"}
+                title={summary}
+                sub={
+                  revision
+                    ? `${cmp.resolved.length} issue${cmp.resolved.length === 1 ? "" : "s"} resolved, ${cmp.remaining.length} remaining, ${cmp.introduced.length} newly introduced.`
+                    : `${cmp.differences.length} check${cmp.differences.length === 1 ? "" : "s"} differ; ${cmp.sharedStrengths.length} are strong in both and ${cmp.sharedWeaknesses.length} are weak or an opportunity in both.`
+                }
+              />
+            </Panel>
+            <div className={c.gaps}>
+              {revision ? (
+                <>
+                  <GapPanel title="Resolved" tone="good" items={cmp.resolved} empty="Nothing the original struggled with is now fixed." />
+                  <GapPanel title="Remaining" tone="amber" items={cmp.remaining} empty="Nothing carried over." />
+                  <GapPanel title="Newly introduced" tone="bad" items={cmp.introduced} empty="No new problems." />
+                  <GapPanel title="Strong in both" tone="neutral" items={cmp.sharedStrengths} empty="No shared strengths yet." />
+                </>
+              ) : (
+                <>
+                  <GapPanel title="Differences" tone="amber" items={cmp.differences} empty="No check differs." />
+                  <GapPanel title="Shared strengths" tone="good" items={cmp.sharedStrengths} empty="No shared strengths." />
+                  <GapPanel title="Shared weaknesses" tone="bad" items={cmp.sharedWeaknesses} empty="No shared weaknesses." />
+                </>
+              )}
+            </div>
+            <div className={c.caveats}>
+              {cmp.caveats.map((cv) => (
+                <span key={cv}>{cv}</span>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </AppMain>
+  );
+}

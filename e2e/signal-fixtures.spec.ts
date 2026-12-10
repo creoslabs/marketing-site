@@ -14,8 +14,30 @@ const SCREENS: { path: string; name: string; heading: RegExp }[] = [
   { path: "/qa/welcome", name: "welcome", heading: /set up your workspace/i },
   // Design-system references (see .claude/skills/signal-design): the token and component sheet, and a screen with no Figma frame.
   { path: "/qa/signal-system", name: "signal-system", heading: /signal design system/i },
-  { path: "/qa/signal-settings", name: "signal-settings", heading: /team and permissions/i },
-  { path: "/qa/signal-settings?state=empty", name: "signal-settings-empty", heading: /team and permissions/i },
+  { path: "/qa/compare?mode=revision", name: "compare-revision", heading: /compare creatives/i },
+  { path: "/qa/compare?mode=two", name: "compare-two", heading: /compare creatives/i },
+  { path: "/qa/compare?mode=incompatible", name: "compare-incompatible", heading: /compare creatives/i },
+  { path: "/qa/compare?mode=cross", name: "compare-cross", heading: /compare creatives/i },
+  { path: "/qa/compare?mode=empty", name: "compare-empty", heading: /compare creatives/i },
+  { path: "/qa/insights?state=ready", name: "insights-ready", heading: /^insights$/i },
+  { path: "/qa/insights?state=sparse", name: "insights-sparse", heading: /^insights$/i },
+  { path: "/qa/insights?state=empty", name: "insights-empty", heading: /^insights$/i },
+  { path: "/qa/insights?state=upgrade", name: "insights-upgrade", heading: /^insights$/i },
+  { path: "/qa/brand?state=draft", name: "brand-draft", heading: /^brand profile$/i },
+  { path: "/qa/brand?state=approved", name: "brand-approved", heading: /^brand profile$/i },
+  { path: "/qa/brand?state=empty", name: "brand-empty", heading: /^brand profile$/i },
+  { path: "/qa/brand?state=none", name: "brand-none", heading: /^brand profile$/i },
+  { path: "/qa/workspaces", name: "workspaces-ready", heading: /portfolio overview/i },
+  { path: "/qa/workspaces?state=empty", name: "workspaces-empty", heading: /portfolio overview/i },
+  { path: "/qa/share?mode=signal", name: "share-signal", heading: /fixture testimonial/i },
+  { path: "/qa/share?mode=white_label&tab=creative", name: "share-white-label", heading: /fixture testimonial/i },
+  { path: "/qa/share?mode=co_branded&tab=technical", name: "share-co-branded", heading: /fixture testimonial/i },
+  { path: "/qa/signal-settings", name: "signal-settings", heading: /^settings$/i },
+  { path: "/qa/signal-settings?state=empty", name: "signal-settings-empty", heading: /^settings$/i },
+  { path: "/qa/signal-settings?tab=workspaces", name: "signal-settings-workspaces", heading: /^settings$/i },
+  { path: "/qa/signal-settings?tab=branding", name: "signal-settings-branding", heading: /^settings$/i },
+  { path: "/qa/signal-settings?tab=billing", name: "signal-settings-billing", heading: /^settings$/i },
+  { path: "/qa/signal-settings?tab=general", name: "signal-settings-general", heading: /^settings$/i },
 ];
 
 for (const screen of SCREENS) {
@@ -32,23 +54,91 @@ for (const screen of SCREENS) {
 
 test("the Signal tabs move with the arrow keys and keep one tab in the order", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "keyboard path is checked once");
-  await page.goto("/qa/signal-settings", { waitUntil: "networkidle" });
-  const tabs = page.getByRole("tab");
-  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
-  await tabs.nth(1).focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("Home");
+  await page.goto("/qa/signal-system", { waitUntil: "networkidle" });
+  const tabs = page.getByRole("tablist", { name: "Example tabs" }).getByRole("tab");
   await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tabpanel")).toBeVisible();
+  await tabs.nth(0).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("End");
+  await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
   expect(await tabs.evaluateAll((els) => els.filter((e) => e.getAttribute("tabindex") === "0").length)).toBe(1);
 });
 
-test("Signal field and table primitives expose names and roles", async ({ page }, info) => {
+test("Settings lists its sections and the pages that live under it, with the current one marked", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "structure is checked once");
-  await page.goto("/qa/signal-settings", { waitUntil: "networkidle" });
+  await page.goto("/qa/signal-settings?tab=team", { waitUntil: "networkidle" });
+  const nav = page.getByRole("navigation", { name: "Settings sections" });
+  for (const name of ["General", "Client workspaces", "Team", "Report branding", "Billing and usage", "Integrations", "Brand profile"]) {
+    await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+  }
+  await expect(nav.locator('[aria-current="page"]')).toHaveText("Team");
   await expect(page.getByRole("table", { name: "Team members" })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Role" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Role" }).first()).toBeVisible();
   await expect(page.getByLabel("Email address")).toBeVisible();
   await expect(page.getByLabel("Role", { exact: true })).toBeVisible();
+});
+
+// The public sign-in, reset and invitation screens (/qa/auth?view=...): one heading, labelled fields, no overflow at both widths.
+const AUTH_VIEWS: { view: string; heading: RegExp; labels: string[] }[] = [
+  { view: "login", heading: /^sign in$/i, labels: ["Email", "Password"] },
+  { view: "forgot", heading: /reset your password/i, labels: ["Email"] },
+  { view: "forgot-sent", heading: /reset your password/i, labels: [] },
+  { view: "reset", heading: /choose a new password/i, labels: ["New password", "Confirm new password"] },
+  { view: "reset-wait", heading: /choose a new password/i, labels: [] },
+  { view: "invite", heading: /join northline studio on signal/i, labels: ["Email", "Your name", "Choose a password", "Confirm password"] },
+  { view: "invite-accept", heading: /join northline studio on signal/i, labels: [] },
+  { view: "invite-wrong", heading: /sign in as priya@northline\.co/i, labels: [] },
+  { view: "invite-unavailable", heading: /this invitation isn.t available/i, labels: [] },
+  { view: "customer", heading: /create your signal account/i, labels: ["Email", "Your name", "Agency name", "Choose a password", "Confirm password"] },
+  { view: "customer-unavailable", heading: /this invitation isn.t available/i, labels: [] },
+];
+
+for (const a of AUTH_VIEWS) {
+  test(`auth fixture ${a.view} has one heading, labelled fields and no overflow`, async ({ page }, info) => {
+    await page.goto(`/qa/auth?view=${a.view}`, { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(page.getByRole("heading", { name: a.heading })).toBeVisible();
+    for (const label of a.labels) await expect(page.getByLabel(label, { exact: true })).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    const dir = `docs/ui-qa/${set}/${info.project.name}`;
+    fs.mkdirSync(dir, { recursive: true });
+    await page.screenshot({ path: `${dir}/fixture-auth-${a.view}.png`, fullPage: false });
+  });
+}
+
+test("the shared report is read-only and white-label shows no Signal text", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.goto("/qa/share?mode=white_label", { waitUntil: "networkidle" });
+  for (const name of [/upload revision/i, /share report/i, /export pdf/i, /add to action list/i, /present to client/i]) {
+    await expect(page.getByRole("button", { name })).toHaveCount(0);
+  }
+  await expect(page.getByRole("link", { name: "Analyses" })).toHaveCount(0);
+  await expect(page.getByRole("tab")).toHaveCount(4);
+  const text = (await page.locator("body").innerText()).toLowerCase();
+  expect(text).not.toContain("creos");
+  expect(text).not.toContain("signal");
+  await expect(page.getByText("Prepared by Brightside Agency")).toBeVisible();
+});
+
+test("Compare names both creatives, marks the leader and lists differences as a table-free list", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.goto("/qa/compare?mode=two", { waitUntil: "networkidle" });
+  await expect(page.getByLabel("Creative 1")).toBeVisible();
+  await expect(page.getByLabel("Creative 2")).toBeVisible();
+  await expect(page.getByText("readiness, as stored with this analysis")).toHaveCount(2);
+  await page.goto("/qa/compare?mode=incompatible", { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: /can.t be compared fairly yet/i })).toBeVisible();
+  await expect(page.getByText(/scores higher/i)).toHaveCount(0);
+});
+
+test("Brand profile carries the Settings tabs and labels every field", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "structure is checked once");
+  await page.goto("/qa/brand?state=draft", { waitUntil: "networkidle" });
+  const nav = page.getByRole("navigation", { name: "Settings sections" });
+  await expect(nav.locator('[aria-current="page"]')).toHaveText("Brand profile");
+  await expect(page.getByLabel("Client website")).toBeVisible();
+  await expect(page.getByLabel(/Company description/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve this profile" })).toBeVisible();
 });

@@ -1,19 +1,15 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { getSharedAssetDetail } from "@/app/signal/live-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { signedLogoUrl } from "@/lib/signal/org";
-import { unbrand } from "@/app/signal/report-branding";
+import { SIGNAL_ACCENT, unbrand } from "@/app/signal/report-branding";
 import { brandForOrg } from "@/lib/signal/branding";
-import { BrandLockup } from "@/components/brand";
-import type { StaticFinding, VideoFinding } from "@/app/signal/data";
+import type { VideoFinding } from "@/app/signal/data";
 import { shareContext, chosenLogoPath, previewFor } from "@/lib/signal/share-context";
-import { readableTitle } from "@/app/signal/presentation";
-import { documentTitle, preparedBy, reportSubtitle } from "@/lib/signal/report-meta";
-import { outputSummary } from "@/lib/signal/output-summary";
-import { objectiveLabel } from "@/app/signal/methodology";
-import { SharedReport } from "./shared-report";
-import { isShareView } from "./share-view";
+import { documentTitle, preparedBy } from "@/lib/signal/report-meta";
+import { FigmaReport, type ReportTab } from "@/app/signal/report/[id]/figma-report";
+import { AuthIntro, AuthShell } from "@/components/signal/auth";
+import { isShareView, type ShareView } from "./share-view";
 
 // Public: not under /signal, so the sign-in proxy never touches it, and the
 // token in the URL is the only thing that grants access. Nothing here is ever
@@ -54,22 +50,27 @@ export async function generateMetadata(props: PageProps<"/share/signal/[token]">
 // expired — a visitor can't tell which tokens were ever real.
 function Unavailable() {
   return (
-    <div className="ws" style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
-      <div style={{ maxWidth: 420, textAlign: "center", display: "flex", flexDirection: "column", gap: 14, alignItems: "center" }}>
-        <Link href="/" aria-label="Creos Labs home" style={{ display: "flex" }}>
-          <BrandLockup height={22} />
-        </Link>
-        <h1 style={{ margin: "12px 0 0", fontSize: 28, letterSpacing: "-0.02em" }}>This report is no longer available</h1>
-        <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: "var(--ws-ink-60)" }}>The link may have expired or been switched off. Ask whoever sent it for a new one.</p>
-      </div>
-    </div>
+    <AuthShell>
+      <AuthIntro title="This report is no longer available" lede="The link may have expired or been switched off. Ask whoever sent it for a new one." />
+    </AuthShell>
   );
+}
+
+// Where the report opens for each view the link was made with. The viewer can open any tab: a link never limits what the report holds.
+const TAB_FOR_VIEW: Record<ShareView, ReportTab> = { executive: "overview", production: "creative", comprehensive: "technical" };
+
+// White-label reports carry no Signal wording: rewrite every string in the data the page is given.
+function deepUnbrand<T>(value: T): T {
+  if (typeof value === "string") return unbrand(value) as unknown as T;
+  if (Array.isArray(value)) return value.map(deepUnbrand) as unknown as T;
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, deepUnbrand(v)])) as T;
+  return value;
 }
 
 export default async function SharedReportPage(props: PageProps<"/share/signal/[token]">) {
   const { token } = await props.params;
   const query = await props.searchParams;
-  // How much of the report to open on. The viewer can switch it on the page; nothing here widens what the link already allows.
+  // Which tab to open on, from the view the link was made with.
   const initialView = isShareView(query.view) ? query.view : "executive";
   const ctx = await shareContext(token);
   if (!ctx) return <Unavailable />;
@@ -93,48 +94,34 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
   // Signal-branded pages show the workspace's logo too, as before. A white-label
   // page shows the client's logo before the agency's.
   const logoUrl = branded.mode === "signal" || branded.logoDataUrl ? await signedLogoUrl(chosenLogoPath(ctx) ?? org?.logo_path ?? null) : null;
-  const names = { ...ctx.names, creativeName: detail.asset.displayName ?? ctx.names.creativeName };
+  const clean = <T,>(v: T): T => (branded.showSignal ? v : deepUnbrand(v));
+  const isVideo = detail.asset.format === "video";
 
   return (
-    <SharedReport
-      brand={{ mode: branded.mode, agencyName, logoUrl, clientName: ctx.names.clientName, heading: documentTitle(names), subtitle: reportSubtitle(names, readableTitle(detail.asset.filename)), preparedBy: preparedBy({ agencyName: named ?? (branded.displayName || null), showSignal: branded.showSignal }), accent: branded.accent, footer: branded.footer, contact: branded.contact }}
-      asset={detail.asset}
-      silentFile={detail.silentFile}
-      initialView={initialView}
-      summary={outputSummary({ storedScore: detail.asset.score, assessments: detail.assessments, recommendations: detail.recommendations, creativeContext: detail.creativeContext, objective: detail.asset.objective ? objectiveLabel(detail.asset.objective) : null, testIdeas: detail.testIdeas })}
-      creativeContext={detail.creativeContext}
-      objectiveText={detail.asset.objective ? objectiveLabel(detail.asset.objective) : null}
-      criteria={detail.criteria}
-      platformScores={detail.platformScores}
-      findings={detail.findings as VideoFinding[] | StaticFinding[]}
-      topFix={detail.topFix}
-      frames={detail.frames}
+    <FigmaReport
+      asset={{ ...detail.asset, displayName: detail.asset.displayName ?? ctx.names.creativeName }}
+      assessments={clean(detail.assessments)}
+      exec={clean(detail.exec)}
+      recommendations={clean(detail.recommendations)}
+      recStatus={{}}
+      frames={isVideo ? detail.frames : undefined}
+      durationSeconds={isVideo ? detail.durationSeconds : null}
+      momentum={isVideo ? detail.momentum : undefined}
+      findings={isVideo ? clean(detail.findings as VideoFinding[]) : undefined}
+      // Never compared with the workspace's other work on a page a client sees.
+      percentile={null}
+      testIdeas={clean(detail.testIdeas)}
       assetUrl={detail.assetUrl}
-      durationSeconds={detail.durationSeconds}
-      beats={detail.beats}
-      momentum={detail.momentum}
-      fixPlan={detail.fixPlan}
-      access={detail.access}
-      recommendations={branded.showSignal ? detail.recommendations : detail.recommendations.map((r) => ({ ...r, title: unbrand(r.title), issue: unbrand(r.issue), summary: unbrand(r.summary), benefit: unbrand(r.benefit), edit: unbrand(r.edit), actions: r.actions.map((a) => ({ ...a, text: unbrand(a.text) })), evidenceRefs: r.evidenceRefs.map((e) => ({ ...e, evidence: unbrand(e.evidence) })) }))}
-      assessments={
-        branded.showSignal
-          ? detail.assessments
-          : detail.assessments.map((a) => ({
-              ...a,
-              strategic: a.strategic.map((r) => ({ ...r, evidence: unbrand(r.evidence) })),
-              technical: a.technical.map((r) => ({ ...r, evidence: unbrand(r.evidence) })),
-            }))
-      }
-      exec={
-        branded.showSignal
-          ? detail.exec
-          : {
-              ...detail.exec,
-              assessment: unbrand(detail.exec.assessment),
-              strengths: detail.exec.strengths.map((x) => ({ ...x, detail: unbrand(x.detail) })),
-              priorities: detail.exec.priorities.map((x) => ({ ...x, detail: unbrand(x.detail) })),
-            }
-      }
+      clientName={ctx.names.clientName}
+      shared={{
+        agencyName,
+        logoUrl,
+        preparedBy: preparedBy({ agencyName: named ?? (branded.displayName || null), showSignal: branded.showSignal }),
+        footer: branded.footer || null,
+        contact: branded.contact || null,
+        accent: branded.mode === "signal" || branded.accent.toLowerCase() === SIGNAL_ACCENT ? null : branded.accent,
+        initialTab: TAB_FOR_VIEW[initialView],
+      }}
     />
   );
 }

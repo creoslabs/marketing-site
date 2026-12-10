@@ -1,0 +1,119 @@
+/* Layout of Insights. Visual treatment comes from the Signal primitives and tokens. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.foot {
+  margin: 0;
+  padding: 14px var(--sg-panel-pad);
+  border-top: 1px solid var(--ws-rule);
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.note {
+  margin: 0;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+  max-width: 680px;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.itemLink {
+  color: var(--ws-ink);
+}
+
+.itemLink:hover {
+  text-decoration: underline;
+}
+
+.itemLink:focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 2px;
+  border-radius: var(--sg-radius-xs);
+}
+
+.num {
+  color: var(--ws-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.down {
+  color: var(--ws-warn-text);
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 96px;
+}
+
+.bar {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.barFill {
+  width: 100%;
+  background: var(--ws-accent);
+  border-radius: var(--sg-radius-xs);
+}
+
+.barEmpty {
+  background: var(--sg-line-strong);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.figureNum {
+  font: var(--sg-type-title);
+  letter-spacing: var(--sg-tracking-title);
+  font-variant-numeric: tabular-nums;
+  color: var(--ws-ink);
+}
+
+.figureLabel {
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+@media (max-width: 900px) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
+}

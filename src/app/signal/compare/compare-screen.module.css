@@ -1,0 +1,146 @@
+/* Layout of the comparison. Visual treatment comes from the Signal primitives and tokens. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sideHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.role {
+  margin: 0;
+  font: var(--sg-type-overline);
+  letter-spacing: var(--sg-tracking-overline);
+  text-transform: uppercase;
+  color: var(--sg-ink-label);
+}
+
+.picker {
+  width: auto;
+  max-width: 240px;
+  height: var(--sg-control-h);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.thumbLink {
+  display: block;
+  border-radius: var(--sg-radius-inset);
+}
+
+.thumbLink:focus-visible,
+.titleLink:focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 2px;
+}
+
+.titleRow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.titleLink {
+  font: var(--sg-type-title);
+  letter-spacing: var(--sg-tracking-title);
+  color: var(--ws-ink);
+  overflow-wrap: anywhere;
+}
+
+.titleLink:hover {
+  text-decoration: underline;
+}
+
+.meta {
+  margin: 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.scoreRow {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.score {
+  font: var(--sg-type-display);
+  letter-spacing: var(--sg-tracking-display);
+  font-variant-numeric: tabular-nums;
+  color: var(--ws-ink);
+}
+
+.scoreLead {
+  color: var(--ws-accent);
+}
+
+.scoreNote {
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+.meters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gaps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+}
+
+.reasons {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.reasons b {
+  color: var(--ws-ink);
+}
+
+.caveats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .sides {
+    grid-template-columns: 1fr;
+  }
+}

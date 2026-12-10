@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useDashboardHref } from "@/lib/use-product-href";
-import { Button } from "@/components/app/ui";
+import { ActionButton } from "@/components/signal/signal-ui";
+import { AuthError } from "@/components/signal/auth";
 
 export function AcceptInvite({ token, orgName }: { token: string; orgName: string }) {
   // The real Signal dashboard address (its own subdomain in production).
@@ -24,15 +25,11 @@ export function AcceptInvite({ token, orgName }: { token: string; orgName: strin
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
-      <Button variant="primary" onClick={accept} disabled={busy}>
+    <>
+      <ActionButton scale="lg" full onClick={accept} disabled={busy}>
         {busy ? "Joining…" : `Join ${orgName}`}
-      </Button>
-      {error && (
-        <span role="alert" style={{ fontSize: 14, color: "var(--ws-warn)", lineHeight: 1.4 }}>
-          {error}
-        </span>
-      )}
-    </div>
+      </ActionButton>
+      <AuthError>{error}</AuthError>
+    </>
   );
 }

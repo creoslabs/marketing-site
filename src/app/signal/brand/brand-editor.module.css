@@ -1,0 +1,209 @@
+/* Layout of the brand profile editor. Visual treatment comes from the Signal primitives and tokens. */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 900px;
+}
+
+.note {
+  margin: 14px 0 0;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.problem {
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid color-mix(in srgb, var(--ws-error) 40%, transparent);
+  border-radius: var(--ws-radius-control);
+  background: var(--ws-error-tint);
+  font: var(--sg-type-body);
+  color: var(--ws-ink);
+}
+
+.websiteForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+
+.websiteForm > button {
+  margin-top: 21px;
+}
+
+.group {
+  display: block;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+  cursor: pointer;
+  min-height: 24px;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 4px;
+  border-radius: var(--sg-radius-xs);
+}
+
+.groupTitle {
+  font: var(--sg-type-heading);
+  color: var(--ws-ink);
+}
+
+.groupBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ws-rule-soft);
+}
+
+.blurb {
+  margin: 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fieldLabel {
+  font: var(--sg-type-label);
+  color: var(--sg-ink-label);
+}
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  border: 1px solid var(--sg-line-strong);
+  border-radius: var(--sg-radius-round);
+  font: var(--sg-type-body);
+  color: var(--ws-ink);
+}
+
+.swatchDot {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--sg-line-strong);
+  border-radius: var(--sg-radius-round);
+}
+
+.swatchRemove {
+  padding: 0 2px;
+  background: transparent;
+  border: 0;
+  color: var(--sg-ink-muted);
+  font: var(--sg-type-body);
+  cursor: pointer;
+}
+
+.swatchRemove:hover {
+  color: var(--ws-ink);
+}
+
+.swatchRemove:focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 2px;
+  border-radius: var(--sg-radius-xs);
+}
+
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.colourInput {
+  width: 160px;
+}
+
+.logo {
+  height: 40px;
+  max-width: 160px;
+  object-fit: contain;
+  padding: 4px;
+  border-radius: var(--sg-radius-xs);
+  background: var(--ws-white);
+}
+
+.muted {
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+.warn {
+  margin: 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-amber);
+}
+
+.docDetail {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.file {
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.dock {
+  position: sticky;
+  bottom: 20px;
+  z-index: 5;
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px;
+  background: var(--sg-surface-panel);
+  border: 1px solid var(--sg-line-strong);
+  border-radius: var(--sg-radius-panel);
+  box-shadow: var(--ws-shadow-pop);
+}
+
+@media (max-width: 760px) {
+  .websiteForm {
+    grid-template-columns: 1fr;
+  }
+
+  .websiteForm > button {
+    margin-top: 0;
+  }
+}

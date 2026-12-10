@@ -1,6 +1,6 @@
 ---
 name: signal-design
-description: The design system and design rules for Signal (Creos Labs' ad-creative scoring product). Use BEFORE designing, building or changing any Signal UI - a screen, component, layout, style, empty or error state, dialog, table, form, chart, or on-screen copy - in src/app/signal, src/components/signal, the Signal shell (src/components/app, data-product="signal"), the Signal fixtures in src/app/qa, or the report PDF. Also use when asked to "match the Figma", add a feature that needs a new screen, or review UI for consistency. Gives the approved tokens, components, hierarchy, density, accessibility and responsive rules, the mandatory workflow, and what is still undecided.
+description: The design system and design rules for Signal (Creos Labs' ad-creative scoring product). Use BEFORE designing, building or changing any Signal UI - a screen, component, layout, style, empty or error state, dialog, table, form, chart, or on-screen copy - in src/app/signal, src/components/signal, the Signal shell (src/components/app, data-product="signal"), the public sign-in, password-reset and invitation screens (src/components/auth, src/components/signal/auth), the Signal fixtures in src/app/qa, or the report PDF. Also use when asked to "match the Figma", add a feature that needs a new screen, or review UI for consistency. Gives the approved tokens, components, hierarchy, density, accessibility and responsive rules, the mandatory workflow, and what is still undecided.
 ---
 
 # Signal design

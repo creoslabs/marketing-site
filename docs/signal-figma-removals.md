@@ -237,6 +237,84 @@ Files: `src/app/signal/signal-chrome.tsx` (the menu's list), `src/components/app
 
 The search, bell and plus icons in the top bar, and the workspace chevron, keep the product's icons.
 
+## Settings (`/signal/team`, fixture `/qa/signal-settings`) and where the pages the menu dropped now live
+
+No Figma frame: built from the Signal design system (decision D8 applied) with every handler and API call kept. Files: `signal/team/{page.tsx, settings-view.tsx, settings-panels.tsx, settings-panels.module.css, settings-view.module.css}`. The original panels (`team-panels.tsx`) are unchanged because `/workspace/team` still uses them. Old page: `git show bcfe0a4:src/app/signal/team/page.tsx`.
+
+| ID | What changed | Notes |
+|---|---|---|
+| ST-1 | One long page with anchored sections is now tabs, one section at a time, chosen by `?tab=general\|workspaces\|team\|branding\|billing` | Links that used `#workspaces` now use `?tab=workspaces` (workspace switcher, portfolio page, setup checklist) |
+| ST-2 | Header: eyebrow is the organisation's name, title "Settings" (was "Organisation / Settings / name") | |
+| ST-3 | Members: cards with an always-visible roles legend are now a table; the legend is behind "What each role can do" | |
+| ST-4 | Invite: one panel with labelled fields; the role's description sits under the role; pending invitations are their own table | Enter still sends |
+| ST-5 | Workspaces: a table with creative counts; rename, archive, delete as row actions; archived workspaces behind a disclosure | "All workspaces overview" button added for owners and admins (it has no other entry now) |
+| ST-6 | Report branding: radio list is now option cards; plan label is a pill | Same options, same save |
+| ST-7 | Billing: same facts, same "Plan and billing" button | |
+
+**Integrations and Brand profile** (decision D13): they stay separate pages and appear as the last two tabs of Settings, and the sidebar's Settings row stays highlighted on them (this also matches the Figma Integrations frame, which shows Settings as active). **Benchmarks and Creative opportunities**: two buttons in the Insights header, and the sidebar's Insights row stays highlighted on them. **All workspaces** (`/signal/overview`): the button in Settings, Client workspaces. Compare is unchanged.
+
+## Client share page (`/share/signal/[token]`, fixture `/qa/share`)
+
+The page a client opens from a link now renders the new four-tab report in a read-only "shared" mode. Files: `share/signal/[token]/page.tsx`, `signal/report/[id]/figma-report.tsx` (`shared` prop) and its CSS. Old renderer: `share/signal/[token]/shared-report.tsx`, still in the code, unused.
+
+| ID | What was removed | What it did |
+|---|---|---|
+| SH-1 | The three views (Executive, Creative production, Comprehensive) and the switcher | The link's `view` now only chooses the tab it opens on (executive: Overview, production: Creative, comprehensive: Technical). A client can open any of the four tabs |
+| SH-2 | The section navigation (Summary, Placements, Action plan, Evidence, Assessment) | Replaced by the four tabs |
+| SH-3 | The depth of the Comprehensive view: full edit instructions, evidence frames, assessment text, methodology | The same reduction as the internal report (RP-1, RP-2). Clients now see title and one sentence per recommendation |
+| SH-4 | Page heading "[Client] - Creative assessment" with the creative's name as a subtitle | The creative's title is the heading; the workspace's logo or name and "Prepared by ..." are in a top bar |
+| SH-5 | Silent-file notice and the creative context box | |
+| SH-6 | The workspace's accent being `#ffd60a` in Signal mode | Signal mode now uses Signal's own yellow; a custom accent in co-branded and white-label mode is still applied (text colour chosen to stay legible) |
+
+Kept: the three branding modes, logo, footer and contact line, link-preview privacy, no Signal or Creos text in white-label (an automated check on the fixture confirms it), and the same "not available" answer for every bad link (now on the Signal auth frame). Never shown to a client: the comparison with the workspace's other creatives, Share, Export, Upload revision, Add to action list, "Present to client", the Analyses breadcrumb.
+
+Not checked here: the real route (it reads the database).
+
+## Compare, Insights, Brand profile and All workspaces (no Figma frames)
+
+Rebuilt from the Signal design system, with every query, request, calculation and permission unchanged. Fixtures: `/qa/compare`, `/qa/insights`, `/qa/brand`, `/qa/workspaces`. Each has a presentational screen (`compare-screen.tsx`, `insights-screen.tsx`, `brand-screen.tsx`, the existing `portfolio-view.tsx`) that the page and the fixture both render. Old versions: `git show bcfe0a4:<path>`.
+
+**Compare** (`/signal/compare`). Compare had no frame, so this is derived from the report and Overview patterns (decision D9: the layout needs your approval).
+
+| ID | What changed |
+|---|---|
+| CP-1 | The custom dropdown on each side is a native select (same options, taken ones disabled) |
+| CP-2 | The light "paper" summary card is a standard panel; the gap lists are panels with a count pill and a plain list |
+| CP-3 | The three chips under each title (shape, version, objective) and the platform line are one meta line |
+| CP-4 | The 52px score is the display size; accent still marks the leader; category bars are 4px meters |
+| CP-5 | The warning icon on "can't be compared fairly" and the emoji on the empty state are gone; the empty state is a panel with one button |
+
+**Insights** (`/signal/insights`)
+
+| ID | What changed |
+|---|---|
+| IS-1 | Comparable readiness is a table (Group, Analyses, Median, Range, Newer vs earlier) instead of rows of sentences; the long explanation is behind "How groups are formed" |
+| IS-2 | Recurring weaknesses, Frequently strong and Revisions are lists inside panels with a title and a quiet detail on the right |
+| IS-3 | Recommendation activity chips are three numbers with labels; the activity chart is the same eight bars in the accent |
+| IS-4 | The upgrade prompt (also used on the portfolio page) is a plain note with a link, not a dashed box |
+| IS-5 | Eyebrow "Workspace" added; Benchmarks and Creative opportunities stay as header buttons (D13) |
+
+**Brand profile** (`/signal/brand`)
+
+| ID | What changed |
+|---|---|
+| BR-1 | Carries the Settings tab strip (it is a Settings page now); the eyebrow is the client's name |
+| BR-2 | Status is one panel: "Draft · version N" or "Approved · version N", a pill ("Not in use yet" or "In use") and one sentence |
+| BR-3 | Fields have visible labels, and a "From the website" or "Your team" pill beside the label |
+| BR-4 | Groups open on their own when something is in them (as before); the count is a pill; the floating Save and Approve dock is now a panel-styled bar |
+| BR-5 | Version history is a disclosure with a list; documents are a list with "Remove" |
+
+**All workspaces** (`/signal/overview`). The six summary figures, attention list, workspace table, weaknesses, activity chart, revision effectiveness, feed and capacity are all kept; they are restyled, not removed.
+
+| ID | What changed |
+|---|---|
+| AW-1 | Section titles are the heading size in sentence case (were small uppercase labels); panels use the standard gradient panel |
+| AW-2 | Text moves to the type roles: body text is 12px (was 14px), so the table and lists are denser |
+| AW-3 | The date range control's selected option is the selected-state tint, not a solid yellow block; the chart metric buttons are pills with the same selected state |
+| AW-4 | Summary figures use the display size; the revision figures use the title size |
+
+Not checked: the real pages (they read the database).
+
 ## Things true across every screen
 
 Spelling follows the file (US: "Analyze", "organize", "analyzed") on the text the file draws; text the product wrote keeps Australian English. Text sizes and greys are the file's, including 7 to 10px labels and low-contrast greys (accepted, see the project notes). The file's light/dark toggle, "⌘N" hints, bell unread dot, Settings and Help rows, and "•••" menus are not built because the product has nothing behind them.

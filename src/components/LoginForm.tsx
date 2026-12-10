@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { identifyForAnalytics } from "@/lib/analytics-client";
 import { createClient } from "@/lib/supabase/client";
-import { LiquidButton } from "@/components/ui/button";
+import { ActionButton, Field, TextInput } from "@/components/signal/signal-ui";
+import { AuthError, AuthFields, AuthForm } from "@/components/signal/auth";
 
 export function LoginForm({
   onSuccess,
@@ -48,31 +49,19 @@ export function LoginForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4">
-      <input
-        type="email"
-        required
-        autoComplete="email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder="you@email.com"
-        className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-[15px] text-foreground outline-none placeholder:text-muted focus-visible:border-accent-blue"
-      />
-      <input
-        type="password"
-        required
-        autoComplete="current-password"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        placeholder="Password"
-        className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-[15px] text-foreground outline-none placeholder:text-muted focus-visible:border-accent-blue"
-      />
-
-      {error && <p className="text-sm text-destructive">{error}</p>}
-
-      <LiquidButton type="submit" size="lg" disabled={loading} className="mt-2 w-full rounded-full">
+    <AuthForm label="Sign in" onSubmit={handleSubmit}>
+      <AuthFields>
+        <Field label="Email" htmlFor="login-email" scale="lg">
+          <TextInput id="login-email" scale="lg" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" />
+        </Field>
+        <Field label="Password" htmlFor="login-password" scale="lg">
+          <TextInput id="login-password" scale="lg" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+      </AuthFields>
+      <AuthError>{error}</AuthError>
+      <ActionButton type="submit" scale="lg" full disabled={loading}>
         {loading ? "Signing in…" : submitLabel}
-      </LiquidButton>
-    </form>
+      </ActionButton>
+    </AuthForm>
   );
 }

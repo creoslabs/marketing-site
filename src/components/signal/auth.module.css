@@ -1,0 +1,151 @@
+/* The page frame for sign-in, password reset and invitations. Layout and tokens only.
+   Pattern: the first-time setup form column (frames 5:585 to 5:630) on the Signal ground, with the page glow behind it. */
+
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse 37.4vw 393px at 65% -106px, var(--sg-glow-page), transparent),
+    var(--ws-ground);
+  color: var(--sg-ink-strong);
+}
+
+.header {
+  box-sizing: border-box;
+  height: 72px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 52px;
+  background: var(--sg-header-bg);
+  border-bottom: 1px solid var(--sg-line-sidebar);
+}
+
+.home {
+  display: inline-flex;
+  border-radius: var(--sg-radius-xs);
+}
+
+.home:focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 4px;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  padding: 12vh 24px 48px;
+}
+
+.column {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kicker {
+  margin: 0;
+  font: var(--sg-type-caption-strong);
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--ws-accent);
+}
+
+.title {
+  margin: 0;
+  font: var(--sg-type-title-lg);
+  color: var(--sg-ink-strong);
+}
+
+.lede {
+  margin: 0;
+  font: var(--sg-type-lede);
+  color: var(--ws-ink-60);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font: var(--sg-type-body);
+}
+
+.link {
+  color: var(--ws-ink-60);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link:hover {
+  color: var(--sg-ink-strong);
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 3px;
+  border-radius: var(--sg-radius-xs);
+}
+
+.linkStrong {
+  color: var(--sg-ink-strong);
+  font-weight: 700;
+}
+
+.message {
+  margin: 0;
+  font: var(--sg-type-body);
+}
+
+.error {
+  color: var(--ws-error);
+}
+
+.status {
+  font: var(--sg-type-lede);
+  color: var(--ws-ink-60);
+}
+
+.note {
+  margin: 0;
+  font: var(--sg-type-lede);
+  color: var(--ws-ink-60);
+}
+
+@media (max-width: 760px) {
+  .header {
+    height: 56px;
+    padding: 0 16px;
+  }
+
+  .main {
+    padding-top: 40px;
+  }
+
+  .title {
+    font-size: 28px;
+    line-height: 36px;
+  }
+}

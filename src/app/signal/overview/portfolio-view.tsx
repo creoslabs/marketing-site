@@ -47,7 +47,7 @@ function AttentionRow({ i }: { i: AttentionItem }) {
         <span className={s.attName}>{i.clientName}</span>
         <span className={s.attIssue}>{i.text}</span>
       </div>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 14 }}>
+      <span className={s.inlineRow}>
         {i.priority === "high" && (
           <span className={s.pri}>
             <span className={s.dot} aria-hidden="true" />
@@ -143,7 +143,7 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
                     Ask about more workspaces
                   </Button>
                 ) : (
-                  <Button variant="primary" size="sm" icon="plus" href="/signal/team#workspaces">
+                  <Button variant="primary" size="sm" icon="plus" href="/signal/team?tab=workspaces">
                     Create workspace
                   </Button>
                 ))}
@@ -210,13 +210,13 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
                 {restAtt.length > 0 && (
                   <details>
                     <summary className={s.summary}>Show {restAtt.length} more</summary>
-                    <ul className={s.attList} style={{ borderTop: "1px solid var(--ws-hairline)" }}>
+                    <ul className={s.attList} style={{ borderTop: "1px solid var(--ws-rule)" }}>
                       {restAtt.map((i) => (
                         <AttentionRow key={`${i.clientId}:${i.kind}`} i={i} />
                       ))}
                     </ul>
                     {hiddenAtt > 0 && (
-                      <div className={s.sectionNote} style={{ padding: "10px 16px", borderTop: "1px solid var(--ws-hairline)" }}>
+                      <div className={`${s.sectionNote} ${s.panelNote}`} style={{ borderTop: "1px solid var(--ws-rule)" }}>
                         {plural(hiddenAtt, "more item")} are less pressing. <Link className={s.link} href={toTable("attention")}>Filter the portfolio by needs attention →</Link>
                       </div>
                     )}
@@ -236,16 +236,16 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
         <Section title="Creative intelligence" note="Counts of creatives, never failed checks. Readiness is not averaged across clients: their creative, placements and objectives differ.">
           <div className={s.twoCol}>
             <Panel>
-              <div style={{ padding: "12px 16px 4px", display: "flex", flexDirection: "column", gap: 2 }}>
-                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Recurring weaknesses</h3>
+              <div className={s.panelHead}>
+                <h3 className={s.panelTitle}>Recurring weaknesses</h3>
                 <span className={s.sectionNote}>Creatives affected, out of those the check applied to in {range.label.toLowerCase()}. Select one to see where.</span>
               </div>
               {w.rows.length === 0 ? (
-                <div className={s.empty} style={{ textAlign: "left", alignItems: "flex-start" }}>
+                <div className={`${s.empty} ${s.emptyLeft}`}>
                   {w.basis === 0 ? "No creative was analysed in this period." : "No weakness appears on more than one creative in this period."}
                 </div>
               ) : (
-                <div style={{ marginTop: 8 }}>
+                <div>
                   {w.rows.map((r) => {
                     const pct = Math.round((r.affected / r.applicable) * 100);
                     return (
@@ -256,7 +256,7 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
                             {r.affected} of {r.applicable} creatives · {plural(r.clients.length, "client")} · {pct}%
                           </span>
                           <span className={s.track} aria-hidden="true">
-                            <span className={s.fill} style={{ display: "block", width: `${pct}%` }} />
+                            <span className={s.fill} style={{ width: `${pct}%` }} />
                           </span>
                         </summary>
                         <div className={s.weakBody}>
@@ -265,7 +265,7 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
                             <ul className={s.subList}>
                               {r.clients.map((c) => (
                                 <li key={c.id} className={s.subRow}>
-                                  <span style={{ fontWeight: 600 }}>{c.name}</span>
+                                  <span className={s.subName}>{c.name}</span>
                                   <Link className={s.link} href={`/signal?${new URLSearchParams({ client: c.id, issue: r.name }).toString()}`}>
                                     {c.affected} of {c.applicable} · View creatives →
                                   </Link>
@@ -292,16 +292,16 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
                   })}
                 </div>
               )}
-              <div className={s.sectionNote} style={{ padding: "10px 16px 14px" }}>
+              <div className={`${s.sectionNote} ${s.panelNote}`}>
                 Based on the {fmt(w.basis)} most recent creative{w.basis === 1 ? "" : "s"} analysed in the period
                 {w.earlierMethod > 0 ? `, ${fmt(w.earlierMethod)} of them under an earlier scoring method (criteria are matched by name)` : ""}. Technical requirements are not counted as weaknesses.
               </div>
             </Panel>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 20, minWidth: 0 }}>
+            <div className={s.stack}>
               <Panel>
-                <div style={{ padding: "12px 16px 0", display: "flex", flexDirection: "column", gap: 2 }}>
-                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Creative activity</h3>
+                <div className={s.panelHead}>
+                  <h3 className={s.panelTitle}>Creative activity</h3>
                   <span className={s.sectionNote}>
                     Per {stepLabel}, {range.label.toLowerCase()}. UTC days.
                   </span>
@@ -310,18 +310,18 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
               </Panel>
 
               <Panel>
-                <div style={{ padding: "12px 16px 8px", display: "flex", flexDirection: "column", gap: 2 }}>
-                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Revision effectiveness</h3>
+                <div className={s.panelHead}>
+                  <h3 className={s.panelTitle}>Revision effectiveness</h3>
                   <span className={s.sectionNote}>Original against revision, for pairs scored by the same method, objective and placements.</span>
                 </div>
                 {ri.pairs === 0 ? (
-                  <div className={s.empty} style={{ textAlign: "left", alignItems: "flex-start", paddingTop: 4 }}>
+                  <div className={`${s.empty} ${s.emptyLeft}`}>
                     <span>Revision insights will appear once revised creatives have been assessed against their original versions.</span>
                     {ri.excluded > 0 && <span className={s.sectionNote}>{plural(ri.excluded, "revision")} in this period could not be compared (a different method, objective or placement, or an original that is no longer available).</span>}
                   </div>
                 ) : (
                   <>
-                    <div className={s.revGrid} style={{ borderTop: "1px solid var(--ws-hairline)" }}>
+                    <div className={s.revGrid}>
                       <div className={s.revCell}>
                         <span className={s.kpiLabel}>Comparable pairs</span>
                         <span className={s.kpiValue}>{ri.pairs}</span>
@@ -347,7 +347,7 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
                         </span>
                       </div>
                     </div>
-                    <div className={s.sectionNote} style={{ padding: "10px 16px 14px" }}>
+                    <div className={`${s.sectionNote} ${s.panelNote}`}>
                       Readiness is a rating against best practice. A higher score is not a measured change in results.
                       {ri.excluded > 0 ? ` ${plural(ri.excluded, "revision")} not compared (different method, objective or placement).` : ""}
                     </div>
@@ -363,7 +363,7 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
           <Section title="Recent activity" note={range.label}>
             <Panel>
               {p.feed.length === 0 ? (
-                <div className={s.empty} style={{ textAlign: "left", alignItems: "flex-start" }}>
+                <div className={`${s.empty} ${s.emptyLeft}`}>
                   No activity in this period.
                 </div>
               ) : (
@@ -372,7 +372,7 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
                     <li key={e.id} className={s.feedItem}>
                       <span className={s.feedText}>
                         {e.clientId ? (
-                          <Link className={s.link} style={{ textDecoration: "none", fontWeight: 500 }} href={e.assetId ? `/signal/report/${e.assetId}?client=${encodeURIComponent(e.clientId)}` : `/signal?client=${encodeURIComponent(e.clientId)}`}>
+                          <Link className={s.feedLink} href={e.assetId ? `/signal/report/${e.assetId}?client=${encodeURIComponent(e.clientId)}` : `/signal?client=${encodeURIComponent(e.clientId)}`}>
                             {e.text}
                           </Link>
                         ) : (
@@ -380,7 +380,7 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
                         )}
                       </span>
                       <span className={s.feedMeta}>{ago(e.at, nowMs)}</span>
-                      <span className={s.feedMeta} style={{ gridColumn: "1 / -1" }}>
+                      <span className={`${s.feedMeta} ${s.feedWho}`}>
                         {[e.clientName, e.actor].filter(Boolean).join(" · ")}
                       </span>
                     </li>
@@ -392,11 +392,11 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
 
           <Section title="Subscription and capacity">
             <Panel className={s.panelPad}>
-              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline", flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 15, fontWeight: 700 }}>
+              <div className={s.capStack}>
+                <div className={s.capHead}>
+                  <span className={s.planName}>
                     {planName ?? "Plan unavailable"}
-                    {planCard ? <span style={{ fontWeight: 500, color: "var(--ws-ink-60)" }}> · A${planCard.price}/month</span> : null}
+                    {planCard ? <span className={s.planPrice}> · A${planCard.price}/month</span> : null}
                   </span>
                   <a className={s.link} href={billingHref}>
                     Plan and billing →
@@ -405,14 +405,14 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
                 {cap.workspaces && (
                   <div className={s.capRow}>
                     <span>Workspaces</span>
-                    <span style={{ fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{cap.workspaces.limit === null ? `${cap.workspaces.used} · no cap` : `${cap.workspaces.used} of ${cap.workspaces.limit}`}</span>
+                    <span className={s.capNum}>{cap.workspaces.limit === null ? `${cap.workspaces.used} · no cap` : `${cap.workspaces.used} of ${cap.workspaces.limit}`}</span>
                   </div>
                 )}
                 {cap.allowance ? (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  <div className={s.capStack} style={{ gap: 6 }}>
                     <div className={s.capRow}>
                       <span>Analyses this month</span>
-                      <span style={{ fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{cap.allowance.unlimited ? fmt(cap.allowance.used) : `${fmt(cap.allowance.used)} of ${fmt(cap.allowance.limit)}`}</span>
+                      <span className={s.capNum}>{cap.allowance.unlimited ? fmt(cap.allowance.used) : `${fmt(cap.allowance.used)} of ${fmt(cap.allowance.limit)}`}</span>
                     </div>
                     {!cap.allowance.unlimited && (
                       <div className={s.meter} role="progressbar" aria-label="Analyses used this month" aria-valuemin={0} aria-valuemax={cap.allowance.limit} aria-valuenow={cap.allowance.used}>
@@ -429,13 +429,13 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
                 {cap.byClient.length > 0 && (
                   <div>
                     <p className={s.sub}>Used this month, by workspace</p>
-                    <ul className={s.subList} style={{ gap: 7 }}>
+                    <ul className={s.subList}>
                       {cap.byClient.slice(0, 6).map((c) => (
-                        <li key={c.clientId ?? "none"} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: "2px 10px", fontSize: 13 }}>
-                          <span style={{ fontWeight: 600, overflowWrap: "anywhere" }}>{c.name}</span>
-                          <span style={{ fontVariantNumeric: "tabular-nums" }}>{fmt(c.used)}</span>
-                          <span className={s.meter} style={{ gridColumn: "1 / -1", height: 4 }} aria-hidden="true">
-                            <span className={s.meterFill} style={{ display: "block", width: `${(c.used / usedMax) * 100}%` }} />
+                        <li key={c.clientId ?? "none"} className={s.capGrid}>
+                          <span className={s.subName}>{c.name}</span>
+                          <span className={s.capNum}>{fmt(c.used)}</span>
+                          <span className={s.meter} aria-hidden="true">
+                            <span className={s.meterFill} style={{ width: `${(c.used / usedMax) * 100}%` }} />
                           </span>
                         </li>
                       ))}
@@ -449,7 +449,7 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
           </Section>
         </div>
 
-        <span className={s.sectionNote} style={{ maxWidth: 780 }}>
+        <span className={`${s.sectionNote} ${s.definitions}`}>
           Definitions: needs attention counts creatives (not failed checks) whose readiness is under 70, and matches the library filter it links to. Tasks in progress counts only revision tasks a
           person has marked in progress; tasks nobody has marked are not stored and so are not counted.
           {data.truncated ? ` Showing the most recent ${fmt(5000)} analyses.` : ""}{showTimings ? ` Read ${data.timings.read} ms · aggregated ${data.timings.aggregate} ms.` : ""}

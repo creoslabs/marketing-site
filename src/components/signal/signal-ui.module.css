@@ -28,6 +28,12 @@
   border-bottom: 1px solid var(--ws-rule-soft);
 }
 
+.panelHeadFlat {
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
 .flush > .panelHead {
   padding: var(--sg-panel-pad);
   margin: 0;
@@ -101,6 +107,94 @@
   font-weight: 700;
 }
 
+/* link tabs: the same strip as the tabs, made of links (each tab is a page) */
+
+.linkTabs {
+  display: flex;
+  gap: 16px;
+  border-bottom: 1px solid var(--sg-line-tab);
+  overflow-x: auto;
+}
+
+.linkTabs .tab {
+  text-decoration: none;
+}
+
+/* ---------- option card (radio) ---------- */
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 50px;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  background: var(--sg-surface-control);
+  border: 1px solid var(--ws-hairline);
+  border-radius: var(--ws-radius-control);
+  cursor: pointer;
+}
+
+.option:hover {
+  border-color: var(--sg-line-hover);
+}
+
+.optionOn {
+  background: var(--sg-surface-selected);
+  border-color: var(--sg-line-selected);
+}
+
+.optionOff {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.option input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: inherit;
+}
+
+.option:has(input:focus-visible) {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 2px;
+}
+
+.radio {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 3px;
+  box-sizing: border-box;
+  border: 1px solid var(--sg-line-hover);
+  border-radius: var(--sg-radius-round);
+}
+
+.optionOn .radio {
+  background: var(--ws-accent);
+  border-color: var(--ws-accent);
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.optionTitle {
+  font: var(--sg-type-body-strong);
+  color: var(--ws-ink);
+}
+
+.optionNote {
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
 /* ---------- field ---------- */
 
 .field {
@@ -125,6 +219,14 @@
   border-radius: var(--ws-radius-control);
   color: var(--ws-ink);
   font: var(--sg-type-body);
+}
+
+.textarea {
+  height: auto;
+  min-height: 0;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  resize: vertical;
 }
 
 select.input {
@@ -159,6 +261,116 @@ select.input {
   margin: 0;
   font: var(--sg-type-caption);
   color: var(--ws-error);
+}
+
+/* ---------- large focused form (sign-in, setup, invitations): the first-time setup scale ---------- */
+
+.fieldLg {
+  gap: 7px;
+}
+
+.labelLg {
+  font: var(--sg-type-body-strong);
+  color: var(--sg-ink-strong);
+}
+
+.inputLg {
+  height: auto;
+  padding: 12px;
+  background: var(--sg-surface-field);
+  border-color: var(--sg-line-strong);
+  font: var(--sg-type-field-lg);
+}
+
+select.inputLg {
+  padding-right: 40px;
+}
+
+/* ---------- checkbox ---------- */
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  accent-color: var(--ws-accent);
+  color-scheme: dark;
+}
+
+.check input:focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- button ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: var(--sg-control-h);
+  padding: 0 15px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: var(--ws-radius-control);
+  font: var(--sg-type-control);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 2px;
+}
+
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.btnPrimary {
+  background: var(--ws-accent);
+  border-color: var(--ws-accent);
+  color: var(--ws-accent-ink);
+  font-weight: 700;
+  box-shadow: var(--ws-btn-glow);
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background: var(--ws-accent-hover);
+  border-color: var(--ws-accent-hover);
+}
+
+.btnSecondary {
+  background: var(--ws-btn-secondary-bg);
+  border-color: var(--ws-btn-secondary-border);
+  color: var(--ws-btn-secondary-ink);
+}
+
+.btnSecondary:hover:not(:disabled) {
+  border-color: var(--ws-ink-60);
+}
+
+.btnLg {
+  height: auto;
+  padding: 12px 15px;
+  font: var(--sg-type-button-lg);
+}
+
+.btnFull {
+  width: 100%;
 }
 
 /* ---------- table ---------- */
@@ -210,6 +422,10 @@ a.tr:hover,
   min-width: 0;
   font: var(--sg-type-body);
   color: var(--ws-ink-60);
+}
+
+.tdWide {
+  grid-column: 1 / -1;
 }
 
 .tdMain {
@@ -272,4 +488,102 @@ a.tr:hover,
   .th {
     display: none;
   }
+}
+
+/* ---------- meter (a labelled 4px bar) ---------- */
+
+.meter {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) minmax(0, 1fr) 30px;
+  align-items: center;
+  gap: 10px;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.meterTrack {
+  height: 4px;
+  overflow: hidden;
+  background: var(--sg-surface-hover);
+  border-radius: 9px;
+}
+
+.meterFill {
+  display: block;
+  height: 100%;
+  background: var(--ws-accent);
+  border-radius: 9px;
+}
+
+.meterValue {
+  text-align: right;
+  color: var(--ws-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- callout (a message inside a page, not an alert) ---------- */
+
+.callout {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 11px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--ws-hairline);
+  border-radius: var(--ws-radius-control);
+  background: var(--sg-surface-raised);
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.callout b {
+  color: var(--ws-ink);
+}
+
+.calloutAmber {
+  background: var(--ws-amber-tint);
+  border-color: color-mix(in srgb, var(--ws-amber) 40%, transparent);
+}
+
+.calloutBad {
+  background: var(--ws-warn-tint);
+  border-color: color-mix(in srgb, var(--ws-warn) 40%, transparent);
+}
+
+/* ---------- list inside a panel ---------- */
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--ws-rule-soft);
+  font: var(--sg-type-body);
+  color: var(--ws-ink);
+}
+
+.list li:first-child {
+  border-top: 0;
+}
+
+.list small {
+  flex: none;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+.empty {
+  margin: 0;
+  font: var(--sg-type-body);
+  color: var(--sg-ink-muted);
 }

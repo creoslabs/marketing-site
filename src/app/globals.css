@@ -474,6 +474,7 @@ button:hover .cta-arrow {
   --sg-surface-raised: #1a1d21; /* rows, tiles and chips sitting on a panel */
   --sg-surface-tile: #191b1e;
   --sg-surface-hover: #20242a;
+  --sg-surface-selected: #252419; /* selected option card (accent-tinted) */
   --sg-surface-active: #292d32; /* selected sidebar row */
   --sg-surface-control: #1b1d20; /* dropdowns and inputs inside a panel */
   --sg-hover-wash: rgba(255, 255, 255, 0.025); /* row hover */
@@ -487,6 +488,7 @@ button:hover .cta-arrow {
   --sg-line-sidebar: #22242a;
   --sg-line-control: #34373b; /* border of inputs and dropdowns */
   --sg-line-tab: #292b2e; /* rule under a tab strip */
+  --sg-line-selected: #77703d; /* border of a selected option card */
 
   /* Text. ink = --ws-ink, secondary = --ws-ink-60, file-muted = --ws-ink-45 (4.0 to 4.3:1: only where the file draws it). New text that
      is not a heading or label uses --sg-ink-muted or lighter: it passes WCAG AA (4.9:1 or more on every Signal surface). */
@@ -507,6 +509,11 @@ button:hover .cta-arrow {
   --sg-type-body-strong: 500 12px/18px var(--sg-font);
   --sg-type-label: 500 11px/15px var(--sg-font);
   --sg-type-control: 500 11px/16.5px var(--sg-font); /* buttons; 700 on the yellow one */
+  /* The large focused-form scale, from the first-time setup frames (5:585 to 5:630): page title, lede, field text, button. */
+  --sg-type-title-lg: 700 32px/40px var(--sg-font);
+  --sg-type-lede: 400 14px/22px var(--sg-font);
+  --sg-type-field-lg: 400 14px/21px var(--sg-font);
+  --sg-type-button-lg: 700 13px/20px var(--sg-font);
   --sg-type-caption: 400 10px/15px var(--sg-font);
   --sg-type-caption-strong: 700 10px/15px var(--sg-font);
   --sg-type-micro: 400 9px/13.5px var(--sg-font);

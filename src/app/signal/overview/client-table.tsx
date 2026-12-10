@@ -155,11 +155,11 @@ export function ClientTable({ rows, nowIso, rangeLabel, canAnalyse }: { rows: Cl
           ))}
         </select>
         {filtering && (
-          <button type="button" className={s.link} style={{ background: "none", border: 0, cursor: "pointer", font: "inherit", fontSize: 13, fontWeight: 600 }} onClick={() => go({ q: null, filter: null, act: null })}>
+          <button type="button" className={s.linkBtn} onClick={() => go({ q: null, filter: null, act: null })}>
             Clear filters
           </button>
         )}
-        <span className={s.sectionNote} role="status" aria-live="polite" style={{ marginLeft: "auto" }}>
+        <span className={`${s.sectionNote} ${s.right}`} role="status" aria-live="polite">
           {shown.length} of {rows.length} workspace{rows.length === 1 ? "" : "s"}
         </span>
       </div>
@@ -171,7 +171,7 @@ export function ClientTable({ rows, nowIso, rangeLabel, canAnalyse }: { rows: Cl
           ) : (
             <>
               <span>No workspace matches these filters.</span>
-              <button type="button" className={s.link} style={{ background: "none", border: 0, cursor: "pointer", font: "inherit", fontWeight: 600 }} onClick={() => go({ q: null, filter: null, act: null })}>
+              <button type="button" className={s.linkBtn} onClick={() => go({ q: null, filter: null, act: null })}>
                 Clear filters
               </button>
             </>
@@ -190,7 +190,7 @@ export function ClientTable({ rows, nowIso, rangeLabel, canAnalyse }: { rows: Cl
                 </th>
                 {SORTABLE.map((c) => header(c.key, c.label, c.sub, c.numeric))}
                 <th scope="col" className={s.num}>
-                  <span style={{ display: "block", textAlign: "right" }}>Actions</span>
+                  Actions
                 </th>
               </tr>
             </thead>
@@ -202,7 +202,7 @@ export function ClientTable({ rows, nowIso, rangeLabel, canAnalyse }: { rows: Cl
                     <td className={s.sticky1}>
                       <div className={s.ws}>
                         <Mark name={c.name} logoUrl={c.logoUrl} />
-                        <div style={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
+                        <div className={s.wsCell}>
                           <Link className={`${s.wsName} ${s.rowLink}`} href={open}>
                             {c.name}
                           </Link>
@@ -243,14 +243,14 @@ export function ClientTable({ rows, nowIso, rangeLabel, canAnalyse }: { rows: Cl
           <span>
             Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, shown.length)} of {shown.length}
           </span>
-          <span style={{ display: "inline-flex", gap: 14, alignItems: "center" }}>
-            <button type="button" className={s.link} style={{ background: "none", border: 0, cursor: page > 1 ? "pointer" : "default", font: "inherit", fontWeight: 600, opacity: page > 1 ? 1 : 0.4 }} disabled={page <= 1} onClick={() => go({ page: String(page - 1) }, false)}>
+          <span className={s.inlineRow}>
+            <button type="button" className={s.linkBtn} disabled={page <= 1} onClick={() => go({ page: String(page - 1) }, false)}>
               Previous
             </button>
             <span>
               Page {page} of {pages}
             </span>
-            <button type="button" className={s.link} style={{ background: "none", border: 0, cursor: page < pages ? "pointer" : "default", font: "inherit", fontWeight: 600, opacity: page < pages ? 1 : 0.4 }} disabled={page >= pages} onClick={() => go({ page: String(page + 1) }, false)}>
+            <button type="button" className={s.linkBtn} disabled={page >= pages} onClick={() => go({ page: String(page + 1) }, false)}>
               Next
             </button>
           </span>

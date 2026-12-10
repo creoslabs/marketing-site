@@ -37,20 +37,26 @@ Rebuild each from the archetype named; do not restyle by copying their current C
 
 | Route | Today | Rebuild as | Needs |
 |---|---|---|---|
-| `/signal/team` (Settings) | Legacy sections with mono-label chips, shared `Card`s | Settings and forms; demonstrated by `/qa/signal-settings` | Approval D8 |
-| `/signal/compare` | Legacy comparison view; no entry from library or report | Comparison | Design D9; restore entry points (see removals LB-8, RP-6) |
-| `/signal/insights` | Legacy charts and cards | Summary and list with real data only | Chart tokens (D6) |
-| `/signal/brand` | Legacy brand editor | Settings and forms | none |
-| `/signal/opportunities` | Legacy list and classify panel (no menu link now: SM-1) | Browse | Menu decision |
-| `/signal/overview` (all workspaces) | Legacy portfolio table (no menu link: SM-3) | Summary and list | Menu decision |
-| `/signal/benchmarks` | Legacy | Summary and list | |
+| `/signal/team` (Settings) | **Rebuilt** 2026-12-10 on the Signal primitives (tabs, panels, tables); see `docs/signal-figma-removals.md` ST-1 to ST-7 | Settings and forms | none |
+| `/signal/compare` | **Rebuilt** 2026-12-10, derived (CP-1 to CP-5); no entry from library or report | Comparison | Approval of the derived layout (D9); restore entry points (LB-8, RP-6) |
+| `/signal/insights` | **Rebuilt** 2026-12-10 (IS-1 to IS-5); the bar chart is built locally | Summary and list with real data only | Chart tokens (D6) |
+| `/signal/brand` | **Rebuilt** 2026-12-10 (BR-1 to BR-5); a tab of Settings | Settings and forms | none |
+| `/signal/opportunities` | Legacy list and classify panel; linked from the Insights header | Browse | none |
+| `/signal/overview` (all workspaces) | **Restyled** 2026-12-10 (AW-1 to AW-4); linked from Settings, Client workspaces | Summary and list | none |
+| `/signal/benchmarks` | Legacy; linked from the Insights header | Summary and list | |
 | Dialogs: share, rename, delete, upgrade, revision upload | Shared `Modal` with legacy content | Dialog | Pattern approval D7, focus fix D11 |
 | Toasts, confirm | `ws-toast`, `ws-confirm` legacy shapes | Dialog and toast patterns | D7 |
 | Route errors, `error.tsx`, `loading.tsx` | Legacy and skeleton shapes | States table in `layout-and-patterns.md` | |
 
+## C2. Public pages (no frame in the file)
+
+Rebuilt 2026-12-10 on the Signal auth frame, from the first-time setup form column: `/login`, `/login/forgot`, `/reset-password`, `/invite/[token]` (sign-up, accept, wrong account, unavailable) and `/invite/customer/[token]`. Behaviour, routes, copy meaning and API calls are unchanged. What changed visually: graphite and yellow (was black with a black pill button), visible labels (was placeholder only), a one-sentence lede on the forgot page, 14px fields, a kicker "Invitation" on invitation screens, a checkbox in the accent colour. Views live in `src/components/auth/`; fixtures at `/qa/auth?view=login|forgot|forgot-sent|reset|reset-wait|invite|invite-accept|invite-wrong|invite-unavailable|customer|customer-unavailable`.
+
+Not verified locally: the real `/invite/*` routes (they read the database), and `/reset-password` end to end (the dev environment's Supabase URL is a placeholder, so the page errors before and after this change). Still unstyled: the marketing site pages, legal pages, the global "Something went wrong" error page, and the shared report page (`/share/signal/[token]`).
+
 ## D. Shared primitives that differ from the file
 
-Shared with Outlier and `/workspace`, so changed only after checking those products. See `components.md` section 3 for replacements: `Chip`, `StatusBadge` (height and type), `Card`/`CardHead`, `StatsRow`, `Alert` (emoji), `Segmented` (paper pill), `EmptyState` large, `Tag`, `SettingsSection`/`SettingsRow`, `PageHeader.line2`.
+Shared with Outlier and `/workspace`, so changed only after checking those products. `/workspace/team` still renders the original `team-panels.tsx` for the same reason. See `components.md` section 3 for replacements: `Chip`, `StatusBadge` (height and type), `Card`/`CardHead`, `StatsRow`, `Alert` (emoji), `Segmented` (paper pill), `EmptyState` large, `Tag`, `SettingsSection`/`SettingsRow`, `PageHeader.line2`.
 
 ## E. Missing component patterns
 
@@ -69,9 +75,10 @@ Dropdown/kebab menu · date-range control · pagination or "Show more" button st
 | D5 | Consolidate the near-duplicate greys and borders on approved screens | Do it screen by screen with a pixel diff; expect differences of 1 to 3 levels per channel |
 | D6 | Tokenise section title, large numeral and gauge roles | Yes, when a second screen needs them |
 | D7 | Approve derived hover, active, disabled, loading states; design dialog and toast | Approve the states in `components.md`; draw a dialog frame |
-| D8 | Approve the Settings archetype shown at `/qa/signal-settings` | Approve, then rebuild `/signal/team` from it |
-| D9 | Design the Compare screen | Needs a frame; no safe derivation |
-| D10 | Field border contrast (1.4:1 in the file; WCAG 1.4.11 asks for 3:1 to identify a field) | Raise the new `Field` border to about `#6a7078` and a fill difference, and ask whether New analysis follows |
+| D8 | Settings archetype | Applied: `/signal/team` is rebuilt from it (owner request 2026-12-10) |
+| D9 | Compare screen | Built as a derived layout at your request; approve it, or draw a frame to replace it |
+| D10 | Field border contrast (1.4:1 in the file; WCAG 1.4.11 asks for 3:1 to identify a field) | Raise the new `Field` border to about `#6a7078` and a fill difference, and ask whether New analysis follows. The public sign-in and invitation fields now use the setup frame's border (`--sg-line-strong`, about 1.5:1), so this matters most there |
 | D11 | `Modal` focus management (move focus in, trap, restore) | Engineering fix in `src/components/app/modal.tsx` after checking Outlier and `/workspace` |
 | D12 | Migrate each approved screen's local panel/table/tab/chip CSS onto the Signal primitives | When each screen is next touched, with a zero-diff screenshot check |
-| D13 | Menu: restore links to Integrations, Brand profile, Opportunities, All workspaces (removed to match the file; see SM-1 to SM-4) | Put Integrations and Brand profile under Settings tabs |
+| D14 | Public pages are shared by Outlier, `/workspace` and Signal users: sign-in now shows Signal's graphite and `#f2dd55` yellow (Creos brand yellow is `#ffd60a`) | Keep one look for all products; confirm, or give Outlier and `/workspace` their own frame later |
+| D13 | Menu placement of the pages the file's menu does not list | Applied: Integrations and Brand profile are Settings tabs; Benchmarks and Creative opportunities are buttons in Insights; All workspaces is a button in Settings, Client workspaces. Sidebar rows stay highlighted on those pages |

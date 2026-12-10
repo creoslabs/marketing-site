@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ws-empty-state";
 import { RowListSkeleton } from "@/components/app/skeletons";
 import { Preview } from "../design-system/preview";
 import { SignalFrame } from "../signal-frame";
+import { TabsDemo } from "./tabs-demo";
 import g from "./signal-system.module.css";
 
 export const metadata: Metadata = { title: "Signal design system preview", robots: { index: false, follow: false } };
@@ -103,6 +104,11 @@ export default function SignalSystemPreview() {
                 Small
               </Button>
             </div>
+          </section>
+
+          <section className={g.block}>
+            <h2 className={g.h2}>Tabs</h2>
+            <TabsDemo />
           </section>
 
           <section className={g.block}>
