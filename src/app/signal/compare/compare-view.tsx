@@ -5,10 +5,14 @@ import { getAssetDetail, getClients, getLibrary, signPreviews } from "../live-da
 import { getActiveOrg } from "@/lib/signal/org";
 import { atLeast } from "@/lib/signal/roles";
 import { compare, type Side } from "@/lib/signal/compare";
+import { pickCompare } from "@/lib/signal/compare-select";
+import { getClientScope } from "@/lib/signal/scope";
 import { CompareScreen, type CompareSideView } from "./compare-screen";
 
 export async function CompareView(props: PageProps<"/signal/compare">) {
-  const { ids: idsParam } = await props.searchParams;
+  const { ids: idsParam, client: clientParam } = await props.searchParams;
+  // The client workspace the person is working in (the sidebar's choice, or ?client=). Compare starts from, and offers, only that client's creative.
+  const scope = await getClientScope(clientParam);
   const requested = (typeof idsParam === "string" ? idsParam.split(",") : []).filter(Boolean);
 
   // The library rows carry each creative's preview, built once for the whole product: comparisons use the same thumbnails as the
@@ -18,18 +22,8 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
   const byId = new Map(library.map((a) => [a.id, a]));
   const canEdit = org ? atLeast(org.role, "member") : true;
 
-  // With nothing chosen, the page starts from the most recent creative that actually has a same-format partner in its own client. The
-  // most recent creative overall can belong to a client with only one, which would show an empty state while another client has pairs.
-  const live = library.filter((a) => !a.archivedAt);
-  const hasPartner = (a: (typeof live)[number]) => live.some((b) => b.id !== a.id && b.format === a.format && b.clientId === a.clientId);
-  const lead = requested.map((id) => byId.get(id)).find(Boolean) ?? live.find(hasPartner) ?? live[0];
-  const format = lead?.format;
-  const sameFormat = library.filter((a) => a.format === format && !a.archivedAt);
-  let ids = [...new Set(requested)].filter((id) => byId.get(id)?.format === format).slice(0, 2);
-  // A default pair is filled only from the lead creative's own client. Across clients is a choice someone makes (it is in the address),
-  // never something the page does for them.
-  const leadClient = (requested.map((id) => byId.get(id)).find(Boolean) ?? lead)?.clientId ?? null;
-  if (ids.length < 2) ids = sameFormat.filter((a) => !ids.includes(a.id) && a.clientId === leadClient).slice(0, 2 - ids.length).map((a) => a.id).concat(ids).slice(0, 2);
+  const { ids, format, options: scopedOptions } = pickCompare(library, requested, scope.clientId);
+  const sameFormat = scopedOptions;
 
   if (!format || ids.length < 2) return <CompareScreen state="empty" />;
 
