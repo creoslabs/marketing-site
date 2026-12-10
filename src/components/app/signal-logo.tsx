@@ -11,7 +11,7 @@ const PATHS = [
   "M21.0846 3.9383L14.2644 7.87402V0",
 ];
 
-export function SignalLogoMark({ size = 35.5 }: { size?: number }) {
+export function SignalLogoMark({ size = 32.8 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="-2.566 -2.589 29 29" fill="none" aria-hidden="true" style={{ flex: "none", display: "block" }}>
       <defs>
@@ -40,10 +40,11 @@ export function SignalLogo() {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 11, minWidth: 0 }}>
       <SignalLogoMark />
-      {/* Both words share one left edge. The block runs from the top of the "S" to the foot of the wordmark, and the mark's drawn height equals it. */}
-      <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", textAlign: "left", gap: 8, minWidth: 0 }}>
-        <span style={{ fontSize: 20, lineHeight: "13px", fontWeight: 700, letterSpacing: "-0.02em", color: "var(--ws-ink)" }}>Signal</span>
-        <Image src="/brand/creos/creos-labs-wordmark-on-dark.svg" alt="Creos Labs" width={66} height={8} unoptimized style={{ width: 66, height: "auto", display: "block", opacity: 0.85 }} />
+      {/* Both words share one left edge. The block runs from the top of the capitals to the foot of the wordmark, and the mark's drawn height equals it. */}
+      <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", textAlign: "left", gap: 6, minWidth: 0 }}>
+        {/* The product name as the public Signal site sets it: Helvetica Neue Bold, capitals, 18px. */}
+        <span style={{ fontSize: 18, lineHeight: "13px", fontWeight: 700, textTransform: "uppercase", color: "var(--ws-ink)" }}>Signal</span>
+        <Image src="/brand/creos/creos-labs-wordmark-on-dark.svg" alt="Creos Labs" width={68} height={8} unoptimized style={{ width: 68, height: "auto", display: "block", opacity: 0.85 }} />
       </span>
     </span>
   );
