@@ -640,8 +640,8 @@
 }
 
 .summary {
-  min-height: 48px;
-  padding: 0 var(--sg-panel-pad);
+  min-height: 0;
+  padding: 14px var(--sg-panel-pad);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -650,6 +650,7 @@
   color: var(--ws-ink);
   cursor: pointer;
   list-style: none;
+  border-radius: var(--sg-radius-panel);
 }
 
 .summary::-webkit-details-marker {
@@ -657,21 +658,32 @@
 }
 
 .summary::after {
-  content: "+";
-  font-size: 18px;
-  font-weight: 400;
-  color: var(--ws-ink-60);
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: var(--sg-ink-label);
+  -webkit-mask: url("/brand/signal/icons/chevron-down.svg") center / contain no-repeat;
+  mask: url("/brand/signal/icons/chevron-down.svg") center / contain no-repeat;
+  transition: transform 0.15s ease;
 }
 
 .details[open] > .summary::after {
-  content: "−";
+  content: "";
+  transform: rotate(180deg);
+}
+
+.details[open] > .summary {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom: 1px solid var(--ws-rule, var(--ws-hairline));
 }
 
 .detailsBody {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  padding: 4px var(--sg-panel-pad) var(--sg-panel-pad);
+  padding: var(--sg-panel-pad);
 }
 
 .defs {
