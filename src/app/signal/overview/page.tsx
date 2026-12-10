@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppMain, PageHeader } from "@/components/app/ui";
+import { BackLink } from "@/components/signal/signal-ui";
 import { serverProductHref } from "@/lib/product-links";
 import { getActiveOrg } from "@/lib/signal/org";
 import { can } from "@/lib/signal/roles";
@@ -26,6 +27,7 @@ export default async function OverviewPage(props: PageProps<"/signal/overview">)
   if (!entitlements.portfolioIntelligence) {
     return (
       <AppMain>
+        <BackLink href="/signal/team?tab=workspaces">Settings</BackLink>
         <PageHeader line1="Portfolio overview" sub="Monitor creative readiness, review activity and client workspaces across your organisation." />
         <div style={{ maxWidth: 560 }}>
           <UpgradeCard

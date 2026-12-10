@@ -219,3 +219,13 @@ test("the opportunity map names each state with a mark and opens the creatives b
   await expect(cell).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("link", { name: /Fixture/ }).first()).toBeVisible();
 });
+
+test("pages under Settings have a way back to it", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.goto("/qa/integrations", { waitUntil: "networkidle" });
+  const tabs = page.getByRole("navigation", { name: "Settings sections" });
+  await expect(tabs.getByRole("link", { name: "General" })).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Integrations" })).toHaveAttribute("aria-current", "page");
+  await page.goto("/qa/workspaces", { waitUntil: "networkidle" });
+  await expect(page.getByRole("link", { name: "Settings" }).first()).toBeVisible();
+});

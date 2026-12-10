@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AppMain, Button, PageHeader } from "@/components/app/ui";
+import { BackLink } from "@/components/signal/signal-ui";
 import type { PortfolioData } from "@/lib/signal/portfolio-server";
 import { QUIET_AFTER_DAYS, type AttentionItem, type Portfolio, type Range } from "@/lib/signal/portfolio";
 import { SIGNAL_PLANS } from "@/components/site/signal-plans";
@@ -130,6 +131,7 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
   return (
     <AppMain>
       <div className={s.page}>
+        <BackLink href="/signal/team?tab=workspaces">Settings</BackLink>
         <PageHeader
           eyebrow={orgName}
           line1="Portfolio overview"

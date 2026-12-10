@@ -1,4 +1,5 @@
 import type { CSSProperties, ComponentProps, ReactNode } from "react";
+import { Icon } from "@/components/app/icons";
 import u from "./signal-ui.module.css";
 
 // Signal UI primitives: the approved Signal Design File patterns (panel, table, field, pill), built only from design tokens.
@@ -152,6 +153,18 @@ export function ActionButton({ variant = "primary", scale = "md", full, classNam
     <button type="button" className={cls} {...rest}>
       {children}
     </button>
+  );
+}
+
+// -------------------------------------------------------------- BackLink --
+
+// A quiet way back to the page a screen was opened from (a sub-page that has no tab strip of its own).
+export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} className={u.back}>
+      <Icon name="chevronLeft" size={14} />
+      {children}
+    </a>
   );
 }
 

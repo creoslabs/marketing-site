@@ -100,3 +100,8 @@ Dropdown/kebab menu · date-range control · pagination or "Show more" button st
 - Toast: one-line panel, a check or alert mark for success and error (info has none), `role="status"` or `"alert"`. No coloured left border.
 - Dead code found: `video-report.tsx`, `static-report.tsx`, `report-parts.tsx`, `compare-button.tsx` and `report-header-menu` hosts are not imported by a live page; their old `Modal` content was not rebuilt. Worth deleting.
 - Not restyled: the Google Sheets connect dialog in `src/components/integrations/integrations-view.tsx` (shared with Outlier): it wears the Signal dialog frame but keeps legacy inputs.
+
+## Way back to Settings (owner request 2026-12-11)
+
+- **Integrations** now carries the Settings tab strip under its heading block (the file's frame has none; added so the page is not a dead end). It is in `IntegrationsIntro`, so the fixture shows it too.
+- **Portfolio overview** (All workspaces) has a `BackLink` to Settings, Client workspaces. `BackLink` is a new primitive in `signal-ui.tsx`.
