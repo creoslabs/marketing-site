@@ -33,7 +33,7 @@ export default async function OutlierLayout({ children }: { children: React.Reac
 
   return (
     <div className="ws">
-      <WsUIProvider showOutlier>
+      <WsUIProvider showOutlier skin="legacy">
         <OutlierChrome runningCount={runningCount} lastPulledLabel={lastPulledLabel} name={name} email={email} initials={initials} showOutlier />
         {children}
       </WsUIProvider>

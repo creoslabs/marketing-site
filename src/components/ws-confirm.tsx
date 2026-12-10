@@ -2,6 +2,9 @@
 
 import { createContext, useCallback, useContext, useState } from "react";
 import { Button } from "@/components/app/ui";
+import { useDialogSkin } from "@/components/app/dialog-skin";
+import { SignalDialog } from "@/components/signal/dialog";
+import { ActionButton } from "@/components/signal/signal-ui";
 
 type ConfirmOptions = {
   title: string;
@@ -19,6 +22,7 @@ const ConfirmContext = createContext<Confirm | null>(null);
 
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const [pending, setPending] = useState<PendingConfirm | null>(null);
+  const skin = useDialogSkin();
 
   const confirm = useCallback<Confirm>((options) => {
     return new Promise<boolean>((resolve) => {
@@ -34,7 +38,26 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   return (
     <ConfirmContext.Provider value={confirm}>
       {children}
-      {pending && (
+      {pending && skin === "signal" && (
+        <SignalDialog
+          title={pending.title}
+          width={440}
+          onClose={() => settle(false)}
+          footer={
+            <>
+              <ActionButton variant="secondary" onClick={() => settle(false)}>
+                {pending.cancelLabel ?? "Cancel"}
+              </ActionButton>
+              <ActionButton variant={pending.danger ? "danger" : "primary"} onClick={() => settle(true)}>
+                {pending.confirmLabel ?? "Confirm"}
+              </ActionButton>
+            </>
+          }
+        >
+          {pending.description && <p style={{ margin: 0 }}>{pending.description}</p>}
+        </SignalDialog>
+      )}
+      {pending && skin !== "signal" && (
         <div
           className="ws-overlay-in fixed inset-0 flex items-center justify-center px-6"
           style={{ zIndex: 200, background: "rgba(0,0,0,.6)" }}

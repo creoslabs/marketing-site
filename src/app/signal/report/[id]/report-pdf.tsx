@@ -80,14 +80,14 @@ export function ExportPdfButton({ assetId, filename, options, size, control }: {
           busy={busy}
           width={480}
           footer={
-            <div className={d.foot}>
+            <>
               <ActionButton variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
                 Cancel
               </ActionButton>
               <ActionButton onClick={handleExport} disabled={busy}>
                 {busy ? "Preparing…" : "Download PDF"}
               </ActionButton>
-            </div>
+            </>
           }
         >
           <div className={d.body} ref={body}>

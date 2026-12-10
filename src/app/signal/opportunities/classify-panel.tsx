@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Card, Mono, appStyles as s } from "@/components/app/ui";
+import { ActionButton, Callout, Panel, PanelHead } from "@/components/signal/signal-ui";
+import o from "./opportunities.module.css";
 
 type Item = { id: string; title: string };
 type Result = { id: string; title: string; status: string; reason?: string; retryable?: boolean; labels?: number };
@@ -43,77 +44,73 @@ export function ClassifyPanel({ items, limit, canEdit }: { items: Item[]; limit:
   const stuck = results.filter((r) => r.status === "needs_reanalysis");
   const blocked = results.find((r) => r.status === "limit" || r.status === "unavailable");
   const classified = results.filter((r) => r.status === "classified" || r.status === "already").length;
+  const noLabel = results.filter((r) => r.status === "nothing_found").length;
 
   return (
-    <Card style={{ padding: 18, gap: 12 }}>
-      <Mono className={s.cardLabel}>Classify earlier creative</Mono>
-      <span style={{ fontSize: 14, lineHeight: 1.55 }}>
-        {items.length} creative{items.length === 1 ? " isn’t" : "s aren’t"} classified yet, because {items.length === 1 ? "it was" : "they were"} analysed before Signal described creative this way. Signal can classify {items.length === 1 ? "it" : "them"} from the frames it already kept. Where no frames were kept, the creative has to be analysed again.
-      </span>
-      <span style={{ fontSize: 12, color: "var(--ws-ink-60)", lineHeight: 1.55 }}>
-        Each creative uses one AI request, a small cost to us that isn’t counted against your monthly analyses. Up to {limit} a day per organisation. Labels are Signal’s inference, shown in italics, and you can correct any of them on the creative’s Review tab. The analyses themselves are not changed.
-      </span>
+    <Panel>
+      <PanelHead
+        overline="Classify earlier creative"
+        title={`${items.length} creative${items.length === 1 ? " isn’t" : "s aren’t"} classified yet`}
+        sub={`${items.length === 1 ? "It was" : "They were"} analysed before Signal described creative this way. Signal can classify ${items.length === 1 ? "it" : "them"} from the frames it already kept; where none were kept, the creative has to be analysed again. Each uses one AI request, not counted against your monthly analyses, up to ${limit} a day per organisation. Labels are Signal’s inference, and you can correct any on the creative’s Review tab. The analyses themselves are not changed.`}
+      />
       {canEdit && (
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <Button variant="primary" disabled={running} onClick={() => run(batch)}>
+        <div className={o.actions}>
+          <ActionButton disabled={running} onClick={() => run(batch)}>
             {running ? `Classifying… ${done} of ${batch.length}` : done > 0 ? "Classify the rest" : `Classify ${batch.length} creative${batch.length === 1 ? "" : "s"}`}
-          </Button>
+          </ActionButton>
           {running && (
-            <Button variant="ghost" onClick={() => (stop.current = true)}>
+            <ActionButton variant="secondary" onClick={() => (stop.current = true)}>
               Stop
-            </Button>
+            </ActionButton>
           )}
-          <Link href="/signal?classified=no" style={{ fontSize: 13, fontWeight: 600, color: "var(--ws-accent)" }}>
+          <ActionButton variant="link" href="/signal?classified=no">
             View the unclassified creative
-          </Link>
+          </ActionButton>
         </div>
       )}
       {(running || done > 0) && (
-        <div role="progressbar" aria-valuemin={0} aria-valuemax={batch.length} aria-valuenow={done} aria-label="Classification progress" style={{ height: 6, borderRadius: 3, background: "var(--ws-surface-header)", overflow: "hidden" }}>
-          <div style={{ width: `${batch.length ? (done / batch.length) * 100 : 0}%`, height: "100%", background: "var(--ws-accent)" }} />
+        <div className={o.progress} role="progressbar" aria-valuemin={0} aria-valuemax={batch.length} aria-valuenow={done} aria-label="Classification progress">
+          <span style={{ width: `${batch.length ? (done / batch.length) * 100 : 0}%` }} />
         </div>
       )}
       {done > 0 && !running && (
-        <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
-          {classified} classified{results.filter((r) => r.status === "nothing_found").length ? `, ${results.filter((r) => r.status === "nothing_found").length} where the frames supported no label` : ""}
+        <p className={o.sample} style={{ marginTop: 12, marginBottom: 0 }}>
+          {classified} classified{noLabel ? `, ${noLabel} where the frames supported no label` : ""}
           {stuck.length ? `, ${stuck.length} need re-analysis` : ""}
           {failed.length ? `, ${failed.length} failed` : ""}.
-        </span>
+        </p>
       )}
       {blocked && (
-        <div role="alert" style={{ fontSize: 13, color: "var(--ws-amber)", lineHeight: 1.5 }}>
-          {blocked.reason}
+        <div className={o.results}>
+          <Callout tone="amber">{blocked.reason}</Callout>
         </div>
       )}
       {failed.length > 0 && !running && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
+        <div className={o.results}>
           {failed.map((r) => (
             <span key={r.id}>
               {r.title}: {r.reason}
             </span>
           ))}
           <div>
-            <Button variant="ghost" size="sm" onClick={() => run(failed.map((r) => ({ id: r.id, title: r.title })))}>
+            <ActionButton variant="secondary" onClick={() => run(failed.map((r) => ({ id: r.id, title: r.title })))}>
               Retry the {failed.length} that failed
-            </Button>
+            </ActionButton>
           </div>
         </div>
       )}
       {stuck.length > 0 && (
-        <details style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
-          <summary style={{ cursor: "pointer" }}>{stuck.length} need to be analysed again</summary>
-          <ul style={{ margin: "8px 0 0", paddingLeft: 18, lineHeight: 1.6 }}>
+        <details className={o.results}>
+          <summary>{stuck.length} need to be analysed again</summary>
+          <ul>
             {stuck.map((r) => (
               <li key={r.id}>
-                <Link href={`/signal/report/${r.id}`} style={{ color: "var(--ws-accent)" }}>
-                  {r.title}
-                </Link>
-                : {r.reason}
+                <Link href={`/signal/report/${r.id}`}>{r.title}</Link>: {r.reason}
               </li>
             ))}
           </ul>
         </details>
       )}
-    </Card>
+    </Panel>
   );
 }

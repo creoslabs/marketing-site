@@ -1,0 +1,87 @@
+/* Toasts in Signal's language: a small panel, one line, a mark that says the outcome (not just a colour). */
+
+.stack {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: 12px 14px;
+  pointer-events: auto;
+  background: var(--ws-card-bg);
+  border: 1px solid var(--ws-hairline);
+  border-radius: var(--ws-radius-control);
+  box-shadow: var(--ws-shadow-pop);
+  font: var(--sg-type-body);
+  color: var(--ws-ink);
+}
+
+.mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+
+.success .mark {
+  color: var(--ws-success);
+}
+
+.error {
+  border-color: color-mix(in srgb, var(--ws-warn) 40%, transparent);
+}
+
+.error .mark {
+  color: var(--ws-warn);
+}
+
+.text {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .stack {
+    right: 16px;
+    left: 16px;
+    bottom: 16px;
+    align-items: stretch;
+  }
+
+  .toast {
+    width: auto;
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: rise 0.18s ease both;
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

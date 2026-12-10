@@ -561,6 +561,7 @@ button:hover .cta-arrow {
   --sg-surface-active: #292d32; /* selected sidebar row */
   --sg-surface-control: #1b1d20; /* dropdowns and inputs inside a panel */
   --sg-hover-wash: rgba(255, 255, 255, 0.025); /* row hover */
+  --sg-scrim: rgba(0, 0, 0, 0.6); /* behind a dialog */
   --sg-panel-start: #17191e; /* gradient stops of --ws-card-bg, for panels that set their own angle */
   --sg-panel-end: #131519;
 

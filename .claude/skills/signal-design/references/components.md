@@ -45,7 +45,10 @@ The client-facing report: `FigmaReport` takes a `shared` prop (`SharedBranding`)
 | `AppMain` | Page frame wrapper | Applies page padding (36 left, 33 top, 47 bottom). Add `data-appbar="inset"` on the screen root where the file's header padding is 36 on the right. |
 | `Avatar` | People | Circle with initials; sizes 24 to 34. The workspace tile avatar is 34px with a gradient tile (see scope switcher). |
 | `Switch`, `Disclosure` | Boolean setting; show/hide detail | `Disclosure` is the one show/hide pattern (native `<details>`). |
-| `Modal` | Dialogs | Escape closes, `aria-modal`. **Does not trap or restore focus yet (D11)**: move focus to the first control on open and return it on close when you use it. Panel surface, `--ws-shadow-pop`. |
+| `Modal` | Dialogs | In Signal it draws `SignalDialog` (panel surface, `--sg-scrim`, `--ws-shadow-pop`); Escape closes, `aria-modal`, `aria-labelledby`, focus moves in, is trapped and returns to the opener (D11 done). Put `ActionButton`s in `footer`: secondary first, one primary. |
+| `SignalDialog` | Used by `Modal` and the confirm | `src/components/signal/dialog.tsx`. Use `Modal`, not this, in screens. |
+| `RouteNotice` / `SignalRouteError` / `SignalNotFound` | Route error and not-found pages | `src/components/signal/states.tsx`. A panel in the section's layout: overline, one title, one sentence, a retry and a way back. |
+| `SignalLoading` | `loading.tsx` | Six shapes (`cards`, `table`, `detail`, `form`, `overview`, `compare`) at the final block sizes. |
 | `FilterMenu`, `anchored-menu` | Filter dropdown menus | Check visuals before use in a new screen (not in the file). |
 | `Skeleton`, `RowListSkeleton`, `LoadingPage` | Loading | Match the final layout's blocks; no spinners over content. |
 | `UsageMeter` | Monthly allowance | Sidebar variant is the file's plan block. |

@@ -1,6 +1,9 @@
 "use client";
 
 import { createContext, useCallback, useContext, useRef, useState } from "react";
+import { Icon } from "@/components/app/icons";
+import { useDialogSkin } from "@/components/app/dialog-skin";
+import t from "@/components/signal/toast.module.css";
 
 type ToastVariant = "info" | "success" | "error";
 type Toast = { id: number; message: string; variant: ToastVariant };
@@ -18,6 +21,7 @@ const VARIANT_BORDER: Record<ToastVariant, string> = {
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(0);
+  const skin = useDialogSkin();
 
   const showToast = useCallback<ShowToast>((message, variant = "info") => {
     const id = ++nextId.current;
@@ -30,6 +34,20 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={showToast}>
       {children}
+      {skin === "signal" ? (
+        <div className={t.stack} aria-live="polite">
+          {toasts.map((x) => (
+            <div key={x.id} className={`${t.toast} ${x.variant === "success" ? t.success : x.variant === "error" ? t.error : ""}`} role={x.variant === "error" ? "alert" : "status"}>
+              {x.variant !== "info" && (
+                <span className={t.mark} aria-hidden="true">
+                  <Icon name={x.variant === "success" ? "check" : "alert"} size={14} />
+                </span>
+              )}
+              <p className={t.text}>{x.message}</p>
+            </div>
+          ))}
+        </div>
+      ) : (
       <div
         className="fixed bottom-[18px] right-[18px] flex flex-col gap-[8px]"
         style={{ zIndex: 300, pointerEvents: "none" }}
@@ -52,6 +70,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           </div>
         ))}
       </div>
+      )}
     </ToastContext.Provider>
   );
 }

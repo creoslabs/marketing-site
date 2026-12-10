@@ -1,9 +1,5 @@
-import { LoadingPage, SettingsSkeleton } from "@/components/app/skeletons";
+import { SignalLoading } from "@/components/signal/states";
 
-export default function AccountLoading() {
-  return (
-    <LoadingPage subWidth={420}>
-      <SettingsSkeleton sections={4} rows={3} />
-    </LoadingPage>
-  );
+export default function Loading() {
+  return <SignalLoading shape="form" />;
 }

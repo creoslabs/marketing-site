@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/app/modal";
-import { Button, appStyles as s } from "@/components/app/ui";
+import { ActionButton, Field, TextInput } from "@/components/signal/signal-ui";
 import { useToast } from "@/components/ws-toast";
 
 // Rename a creative for the team's use. The original file name is kept as metadata and is shown beneath the field; clearing the
@@ -30,29 +30,24 @@ export function RenameDialog({ assetId, current, filename, onClose }: { assetId:
       busy={busy}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>
+          <ActionButton variant="secondary" onClick={onClose} disabled={busy}>
             Cancel
-          </Button>
-          <Button variant="primary" onClick={save} disabled={busy}>
+          </ActionButton>
+          <ActionButton onClick={save} disabled={busy}>
             {busy ? "Saving…" : "Save"}
-          </Button>
+          </ActionButton>
         </>
       }
     >
       <form
-        style={{ display: "flex", flexDirection: "column", gap: 10 }}
         onSubmit={(e) => {
           e.preventDefault();
           void save();
         }}
       >
-        <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13, color: "var(--ws-ink-60)" }}>
-          Display name
-          <input className={s.input} autoFocus value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="For example, Testimonial V2" />
-        </label>
-        <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.5 }}>
-          Original file name, kept as it was: <b style={{ color: "var(--ws-ink-60)" }}>{filename}</b>. Leave the field empty to show the file name instead.
-        </span>
+        <Field label="Display name" htmlFor="rename-name" hint={`Original file name, kept as it was: ${filename}. Leave the field empty to show the file name instead.`}>
+          <TextInput id="rename-name" autoFocus value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="For example, Testimonial V2" />
+        </Field>
       </form>
     </Modal>
   );

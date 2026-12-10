@@ -1,11 +1,21 @@
 "use client";
 
-import { useEffect, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import styles from "./app.module.css";
 import { Icon } from "./icons";
+import { useDialogSkin } from "./dialog-skin";
+import { useDialogFocus } from "./use-dialog-focus";
+import { SignalDialog } from "@/components/signal/dialog";
 
-// Centered dialog: title bar with close, scrolling body, optional footer.
-export function Modal({
+// Centered dialog: title bar with close, scrolling body, optional footer. In Signal it is drawn as the Signal dialog; Outlier keeps this one.
+export function Modal(props: ModalProps) {
+  const skin = useDialogSkin();
+  return skin === "signal" ? <SignalDialog {...props} /> : <LegacyModal {...props} />;
+}
+
+type ModalProps = { title: string; onClose: () => void; width?: number; busy?: boolean; footer?: ReactNode; children: ReactNode };
+
+function LegacyModal({
   title,
   onClose,
   width = 480,
@@ -20,6 +30,8 @@ export function Modal({
   footer?: ReactNode;
   children: ReactNode;
 }) {
+  const panel = useRef<HTMLDivElement>(null);
+  useDialogFocus(panel);
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape" && !busy) onClose();
@@ -31,6 +43,8 @@ export function Modal({
   return (
     <div className={styles.overlay} onClick={() => !busy && onClose()}>
       <div
+        ref={panel}
+        tabIndex={-1}
         className={styles.modal}
         style={{ "--w": `${width}px` } as CSSProperties}
         role="dialog"

@@ -2,19 +2,19 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Card, Mono, appStyles as s } from "@/components/app/ui";
-import { Segmented } from "@/components/app/controls";
+import { Callout, Field, Panel, PanelHead, SelectInput } from "@/components/signal/signal-ui";
 import { labelFor } from "@/lib/signal/taxonomy";
 import { MIN_CLASSIFIED, opportunityMap, type CellState } from "@/lib/signal/opportunity";
 import { assetTitle } from "../presentation";
 import type { Asset } from "../data";
+import o from "./opportunities.module.css";
 
 const STATE_LABEL: Record<CellState, string> = { frequent: "Frequently observed", infrequent: "Infrequently observed", unobserved: "Not observed", insufficient: "Insufficient data" };
-const STATE_BG: Record<CellState, string> = { frequent: "var(--ws-accent)", infrequent: "var(--ws-amber-tint)", unobserved: "transparent", insufficient: "var(--ws-neutral-tint)" };
-const STATE_INK: Record<CellState, string> = { frequent: "var(--ws-accent-ink)", infrequent: "var(--ws-ink)", unobserved: "var(--ws-ink-45)", insufficient: "var(--ws-ink-45)" };
-// A shape as well as a colour, so the states do not rely on colour alone.
+const STATE_CLASS: Record<CellState, string> = { frequent: o.frequent, infrequent: o.infrequent, unobserved: o.unobserved, insufficient: o.insufficient };
+// A shape as well as a fill, so the states do not rely on colour alone.
 const MARK: Record<CellState, string> = { frequent: "●", infrequent: "◐", unobserved: "○", insufficient: "–" };
 
+// Which messaging angles and creative formats a client has used, and where it has not. One map, with its evidence a click away.
 export function OpportunityView({ assets }: { assets: Asset[] }) {
   const [format, setFormat] = useState<"all" | "video" | "static">("all");
   const [since, setSince] = useState<"all" | "90" | "30">("all");
@@ -25,121 +25,138 @@ export function OpportunityView({ assets }: { assets: Asset[] }) {
   const selected = picked ? cell(picked.angle, picked.format) : null;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
-        <Segmented label="Format" value={format} onChange={setFormat} options={[{ value: "all", label: "All" }, { value: "video", label: "Video" }, { value: "static", label: "Static" }]} />
-        <Segmented label="Assessed" value={since} onChange={setSince} options={[{ value: "all", label: "Any time" }, { value: "90", label: "Last 90 days" }, { value: "30", label: "Last 30 days" }]} />
-        <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>
+    <div className={o.page}>
+      <div className={o.filters}>
+        <div className={o.filter}>
+          <Field label="Format" htmlFor="opp-format">
+            <SelectInput id="opp-format" value={format} onChange={(e) => setFormat(e.target.value as typeof format)}>
+              <option value="all">All formats</option>
+              <option value="video">Video</option>
+              <option value="static">Static</option>
+            </SelectInput>
+          </Field>
+        </div>
+        <div className={o.filter}>
+          <Field label="Assessed" htmlFor="opp-since">
+            <SelectInput id="opp-since" value={since} onChange={(e) => setSince(e.target.value as typeof since)}>
+              <option value="all">Any time</option>
+              <option value="90">Last 90 days</option>
+              <option value="30">Last 30 days</option>
+            </SelectInput>
+          </Field>
+        </div>
+        <p className={o.sample}>
           {map.sample} creative{map.sample === 1 ? "" : "s"} with both labels{map.unclassified > 0 ? `, ${map.unclassified} left out for want of one` : ""}
-        </span>
+        </p>
       </div>
 
       {!map.enough && (
-        <Card style={{ padding: 18 }}>
-          <span style={{ fontSize: 14, lineHeight: 1.55, color: "var(--ws-ink-60)" }}>
-            The map needs at least {MIN_CLASSIFIED} creatives that Signal has labelled with both a messaging angle and a format before it calls anything frequent or missing. There are {map.sample} so far. Cells below show only what has been counted.
-          </span>
-        </Card>
+        <Callout tone="amber" title="Not enough labelled creative yet">
+          The map needs at least {MIN_CLASSIFIED} creatives that Signal has labelled with both a messaging angle and a format before it calls anything frequent or missing. There are {map.sample} so far. Cells show only what has been counted.
+        </Callout>
       )}
 
       {map.cells.length === 0 ? (
-        <Card style={{ padding: 18 }}>
-          <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>Nothing is labelled yet. Newly analysed creative is labelled automatically from its frames; you can correct any label on the creative&rsquo;s Review tab.</span>
-        </Card>
+        <Panel>
+          <PanelHead flat title="Nothing is labelled yet" sub="Newly analysed creative is labelled automatically from its frames. You can correct any label on the creative’s Review tab." />
+        </Panel>
       ) : (
-        <Card style={{ padding: 0, overflowX: "auto" }}>
-          <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 480 }}>
-            <caption style={{ textAlign: "left", padding: "14px 16px", fontSize: 13, color: "var(--ws-ink-60)" }}>Messaging angle (rows) by creative format (columns). Each cell is the number of creatives; select one to see them.</caption>
-            <thead>
-              <tr>
-                <th scope="col" style={{ padding: "8px 12px", textAlign: "left", fontSize: 12, color: "var(--ws-ink-45)" }}>Angle</th>
-                {map.formats.map((f) => (
-                  <th key={f.value} scope="col" style={{ padding: "8px 12px", fontSize: 12, color: "var(--ws-ink-60)", fontWeight: 600 }}>
-                    {f.label}
-                    <div style={{ fontWeight: 400, color: "var(--ws-ink-45)" }}>{f.total}</div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {map.angles.map((a) => (
-                <tr key={a.value}>
-                  <th scope="row" style={{ padding: "8px 12px", textAlign: "left", fontSize: 13, fontWeight: 600 }}>
-                    {a.label}
-                    <span style={{ fontWeight: 400, color: "var(--ws-ink-45)" }}> · {a.total}</span>
-                  </th>
-                  {map.formats.map((f) => {
-                    const c = cell(a.value, f.value)!;
-                    const on = picked?.angle === a.value && picked.format === f.value;
-                    return (
-                      <td key={f.value} style={{ padding: 4, textAlign: "center" }}>
-                        <button
-                          type="button"
-                          onClick={() => setPicked(on ? null : { angle: a.value, format: f.value })}
-                          aria-pressed={on}
-                          aria-label={`${a.label}, ${f.label}: ${c.count} creative${c.count === 1 ? "" : "s"}. ${STATE_LABEL[c.state]}`}
-                          style={{ width: "100%", minWidth: 70, height: 44, borderRadius: 8, border: on ? "2px solid var(--ws-ink)" : "1px solid var(--ws-hairline-strong)", background: STATE_BG[c.state], color: STATE_INK[c.state], font: "inherit", fontWeight: 700, cursor: "pointer" }}
-                        >
-                          <span aria-hidden="true" style={{ marginRight: 6 }}>{MARK[c.state]}</span>
-                          {c.count}
-                        </button>
-                      </td>
-                    );
-                  })}
+        <Panel flush>
+          <PanelHead overline="Opportunity map" title="Messaging angle by creative format" sub="Each cell is the number of creatives. Select one to see them." />
+          <div className={o.scroll}>
+            <table className={o.map}>
+              <caption className="sr-only">Messaging angle (rows) by creative format (columns), with the number of creatives in each cell.</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Angle</th>
+                  {map.formats.map((f) => (
+                    <th key={f.value} scope="col">
+                      {f.label}
+                      <small>{f.total}</small>
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+              </thead>
+              <tbody>
+                {map.angles.map((a) => (
+                  <tr key={a.value}>
+                    <th scope="row">
+                      {a.label}
+                      <small>{a.total}</small>
+                    </th>
+                    {map.formats.map((f) => {
+                      const c = cell(a.value, f.value)!;
+                      const on = picked?.angle === a.value && picked.format === f.value;
+                      return (
+                        <td key={f.value}>
+                          <button
+                            type="button"
+                            className={`${o.cell} ${STATE_CLASS[c.state]} ${on ? o.on : ""}`}
+                            onClick={() => setPicked(on ? null : { angle: a.value, format: f.value })}
+                            aria-pressed={on}
+                            aria-label={`${a.label}, ${f.label}: ${c.count} creative${c.count === 1 ? "" : "s"}. ${STATE_LABEL[c.state]}`}
+                          >
+                            <span aria-hidden="true">{MARK[c.state]}</span>
+                            {c.count}
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className={o.legend} aria-label="Legend">
+            {(Object.keys(STATE_LABEL) as CellState[]).map((st) => (
+              <li key={st}>
+                {MARK[st]} {STATE_LABEL[st]}
+              </li>
+            ))}
+          </ul>
+          <div style={{ height: 14 }} />
+        </Panel>
       )}
 
-      <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: 12, color: "var(--ws-ink-60)" }} aria-label="Legend">
-        {(Object.keys(STATE_LABEL) as CellState[]).map((st) => (
-          <span key={st}>
-            <span aria-hidden="true" style={{ display: "inline-block", width: 16, height: 16, borderRadius: 4, verticalAlign: "-3px", marginRight: 6, background: STATE_BG[st], border: "1px solid var(--ws-hairline-strong)" }} /> {MARK[st]} {STATE_LABEL[st]}
-          </span>
-        ))}
-      </div>
-
       {selected && (
-        <Card style={{ padding: 18, gap: 10 }}>
-          <Mono className={s.cardLabel}>
-            {labelFor("messagingAngle", selected.angle)} · {labelFor("visualFormat", selected.format)}
-          </Mono>
-          {selected.assetIds.length === 0 ? (
-            <span style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>No creative here combines these. That is a gap in what has been made, not evidence it would work.</span>
-          ) : (
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+        <Panel>
+          <PanelHead overline={`${labelFor("messagingAngle", selected.angle)} · ${labelFor("visualFormat", selected.format)}`} title={selected.assetIds.length === 0 ? "No creative combines these" : `${selected.assetIds.length} creative${selected.assetIds.length === 1 ? "" : "s"}`} sub={selected.assetIds.length === 0 ? "That is a gap in what has been made, not evidence it would work." : undefined} />
+          {selected.assetIds.length > 0 && (
+            <ul className={o.picked}>
               {selected.assetIds.map((id) => {
                 const a = byId.get(id);
                 return a ? (
                   <li key={id}>
-                    <Link href={`/signal/report/${id}`} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 14 }}>
+                    <Link href={`/signal/report/${id}`}>
                       <span>{assetTitle(a)}</span>
-                      <span style={{ color: "var(--ws-ink-60)" }}>{Math.round(a.score)} · {a.postedAt}</span>
+                      <small>
+                        {Math.round(a.score)} · {a.postedAt}
+                      </small>
                     </Link>
                   </li>
                 ) : null;
               })}
             </ul>
           )}
-        </Card>
+        </Panel>
       )}
 
       {map.hypotheses.length > 0 && (
-        <Card style={{ padding: 18, gap: 10 }}>
-          <Mono className={s.cardLabel}>Hypotheses to test</Mono>
-          <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 8, fontSize: 14, lineHeight: 1.5 }}>
+        <Panel>
+          <PanelHead overline="Hypotheses to test" title="Where this workspace has not tried" sub="Each is a gap in what has been made. None is a prediction." />
+          <ul className={o.picked}>
             {map.hypotheses.map((h) => (
-              <li key={h}>{h}</li>
+              <li key={h} style={{ padding: "8px 0", font: "var(--sg-type-body)", color: "var(--ws-ink)", borderBottom: "1px solid var(--ws-rule, var(--ws-hairline))" }}>
+                {h}
+              </li>
             ))}
           </ul>
-        </Card>
+        </Panel>
       )}
 
-      <span style={{ fontSize: 12, color: "var(--ws-ink-45)", lineHeight: 1.55 }}>
+      <p className={o.note}>
         This map covers this workspace&rsquo;s own creative only. Signal does not collect competitor advertising, so there is no competitor coverage to compare with. Labels are Signal&rsquo;s inference from the frames unless your team corrected them.
-      </span>
+      </p>
     </div>
   );
 }

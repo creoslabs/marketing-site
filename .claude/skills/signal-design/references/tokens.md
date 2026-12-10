@@ -153,3 +153,5 @@ The built screens copy the file exactly, and the file uses many near-identical g
 | Panel fills | `#17191c` `#17191e` `#171a1e` `#181a1f` `#191b1e` `#1a1d21` `#1b1d20` `#1b1e23` | the surface ladder above |
 
 Consolidating these changes pixels slightly and needs the owner's sign-off (decision D5).
+
+- `--sg-scrim` (`rgba(0,0,0,.6)`): the layer behind a dialog. Added 2026-12-10.

@@ -41,13 +41,13 @@ Rebuild each from the archetype named; do not restyle by copying their current C
 | `/signal/compare` | **Rebuilt** 2026-12-10, derived (CP-1 to CP-5); no entry from library or report | Comparison | Approval of the derived layout (D9); restore entry points (LB-8, RP-6) |
 | `/signal/insights` | **Rebuilt** 2026-12-10 (IS-1 to IS-5); the bar chart is built locally | Summary and list with real data only | Chart tokens (D6) |
 | `/signal/brand` | **Rebuilt** 2026-12-10 (BR-1 to BR-5); a tab of Settings | Settings and forms | none |
-| `/signal/opportunities` | Legacy list and classify panel; linked from the Insights header | Browse | none |
+| `/signal/opportunities` | **Rebuilt** 2026-12-10 (map in a panel, filters as fields, classify panel on primitives); fixture `/qa/opportunities` | Summary and list | none |
 | `/signal/overview` (all workspaces) | **Restyled** 2026-12-10 (AW-1 to AW-4); linked from Settings, Client workspaces | Summary and list | none |
-| `/signal/benchmarks` | Legacy; linked from the Insights header | Summary and list | |
-| Dialogs: share, rename, delete, upgrade, revision upload | Shared `Modal` with legacy content | Dialog | Pattern approval D7, focus fix D11 |
-| Toasts, confirm | `ws-toast`, `ws-confirm` legacy shapes | Dialog and toast patterns | D7 |
+| `/signal/benchmarks` | **Rebuilt** 2026-12-10 as `BenchmarksScreen` (fixture `/qa/benchmarks`). The route still redirects to the library (the owner hid it); Insights' header button therefore lands on the library | Summary and list | Owner: unhide the route or remove the Insights button |
+| Dialogs: share, rename, delete, upgrade, revision upload | **Rebuilt** 2026-12-10: `Modal` draws `SignalDialog` in Signal (Outlier keeps the legacy one), with focus moved in, trapped and restored (D11). Share and rename use Signal fields and buttons. Delete is a confirm. The upgrade prompt is an inline `Callout`, and revision upload has no dialog (a file picker). Built while the owner was away: D7 layout awaits review | Dialog | Review of the dialog layout (D7) |
+| Toasts, confirm | **Restyled** 2026-12-10 in Signal (panel look, a mark for success and error, `role` status/alert; confirm is a `SignalDialog`); Outlier keeps the legacy shapes | Dialog and toast patterns | Review (D7) |
 | `/workspace/admin`, `/workspace/admin/analytics` | **Rebuilt** 2026-12-10 in the workspace palette (AD-1 to PA-4) | Settings and forms; Summary and list | Decision D15 |
-| Route errors, `error.tsx`, `loading.tsx` | Legacy and skeleton shapes | States table in `layout-and-patterns.md` | |
+| Route errors, `error.tsx`, `not-found.tsx`, `loading.tsx` | **Rebuilt** 2026-12-10 for Signal and `/workspace`: `SignalRouteError`, `SignalNotFound`, `SignalLoading` (six shapes). The root `error.tsx` and `not-found.tsx` are the marketing site's and stay; `global-error.tsx` wears Signal's values inline. A mistyped address on the Signal host still shows the marketing 404 | States table in `layout-and-patterns.md` | Decide whether the Signal host gets its own root 404 |
 
 ## C2. Public pages (no frame in the file)
 
@@ -92,3 +92,11 @@ Dropdown/kebab menu · date-range control · pagination or "Show more" button st
 - **Client share page** is one scrolling page: the overview, then collapsible sections (Creative review, Technical checks, Platform notes). The link's view decides how many are open on load (executive: none, production: creative, comprehensive: all). Findings appear once, in the overview. No frame draws it.
 - **Export PDF dialog** follows the New analysis settings panel (eyebrow, sentence, rule, option cards, callout). One report type (client, light), no theme toggle, no strategist notes; branding choices are enforced by plan (`options.allowed`), locked ones show as disabled with the plan named. The route still accepts `reportType`, `theme` and `notes`; the dialog just no longer sends them. This is the first dialog on the Signal primitives: it is a candidate for the D7 dialog frame.
 - **Creative library list view**: a list toggle beside the grid toggle (the file draws grid and a folder button only; the folder button is kept, disabled). Rows are `Table` rows linking to the report.
+
+## Dialogs, toasts, confirms, states (built 2026-12-10 while the owner was away)
+
+- `SignalDialog` (`src/components/signal/dialog.tsx`): panel surface over `--sg-scrim`, 12px radius, heading, scrolling body, right-aligned actions (secondary first, one primary). The shared `Modal` renders it when `WsUIProvider`'s `skin` is `"signal"` (the default); Outlier's layout passes `skin="legacy"`.
+- Focus (D11): `useDialogFocus` moves focus into the dialog (an `autoFocus` field keeps it), keeps Tab inside, and returns focus to the opener. The legacy `Modal` uses it too.
+- Toast: one-line panel, a check or alert mark for success and error (info has none), `role="status"` or `"alert"`. No coloured left border.
+- Dead code found: `video-report.tsx`, `static-report.tsx`, `report-parts.tsx`, `compare-button.tsx` and `report-header-menu` hosts are not imported by a live page; their old `Modal` content was not rebuilt. Worth deleting.
+- Not restyled: the Google Sheets connect dialog in `src/components/integrations/integrations-view.tsx` (shared with Outlier): it wears the Signal dialog frame but keeps legacy inputs.

@@ -1,0 +1,142 @@
+/* Route-level states: the notice (error, not found) and the loading shapes. Layout and tokens only. */
+
+.notice {
+  max-width: 560px;
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.overline {
+  margin: 0;
+  font: var(--sg-type-eyebrow);
+  letter-spacing: var(--sg-tracking-overline);
+  color: var(--sg-ink-label);
+}
+
+.title {
+  margin: 0;
+  font: var(--sg-type-heading);
+  color: var(--ws-ink);
+}
+
+.sentence {
+  margin: 0;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ref {
+  margin: 12px 0 0;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+/* loading: blocks the size of the final ones, so nothing jumps when the page arrives */
+
+.sk {
+  border-radius: var(--ws-radius-control);
+}
+
+.panelSk {
+  border-radius: var(--sg-radius-panel);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.toolbar {
+  margin-top: 24px;
+  height: 55px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.card {
+  height: 277px;
+}
+
+.rows {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.row {
+  height: 56px;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 20px;
+  align-items: stretch;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.tall {
+  height: 405px;
+}
+
+.mid {
+  height: 320px;
+}
+
+@media (max-width: 760px) {
+  .cards,
+  .split,
+  .pair {
+    grid-template-columns: 1fr;
+  }
+
+  .card {
+    height: 220px;
+  }
+}
+
+.kickerSk {
+  width: 140px;
+  height: 10px;
+}
+
+.titleSk {
+  width: 320px;
+  max-width: 100%;
+  height: 32px;
+}
+
+.subSk {
+  width: 420px;
+  max-width: 100%;
+  height: 14px;
+}

@@ -37,6 +37,13 @@ const SCREENS: { path: string; name: string; heading: RegExp }[] = [
   { path: "/qa/signal-settings?tab=branding", name: "signal-settings-branding", heading: /^settings$/i },
   { path: "/qa/signal-settings?tab=billing", name: "signal-settings-billing", heading: /^settings$/i },
   { path: "/qa/signal-settings?tab=general", name: "signal-settings-general", heading: /^settings$/i },
+  { path: "/qa/opportunities?classify=1", name: "opportunities", heading: /creative opportunities/i },
+  { path: "/qa/opportunities?state=sparse", name: "opportunities-sparse", heading: /creative opportunities/i },
+  { path: "/qa/opportunities?state=empty", name: "opportunities-empty", heading: /creative opportunities/i },
+  { path: "/qa/benchmarks", name: "benchmarks", heading: /^benchmarks$/i },
+  { path: "/qa/benchmarks?state=empty", name: "benchmarks-empty", heading: /^benchmarks$/i },
+  { path: "/qa/states?view=error", name: "state-error", heading: /couldn.t load/i },
+  { path: "/qa/states?view=notfound", name: "state-notfound", heading: /isn.t here/i },
 ];
 
 for (const screen of SCREENS) {
@@ -165,4 +172,50 @@ test("the library switches between thumbnails and a list", async ({ page }, info
   await expect(page.getByRole("columnheader", { name: "Readiness" })).toBeVisible();
   await page.getByRole("button", { name: "Grid view" }).click();
   await expect(page.getByRole("table", { name: "Creatives" })).toHaveCount(0);
+});
+
+test("dialogs take focus, keep it, return it and close on Escape; a confirm names the action", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.goto("/qa/dialogs?view=rename", { waitUntil: "networkidle" });
+  const dialog = page.getByRole("dialog", { name: "Rename creative" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Display name")).toBeFocused();
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press("Tab");
+    expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.goto("/qa/dialogs?view=confirm-danger", { waitUntil: "networkidle" });
+  const confirm = page.getByRole("dialog", { name: /delete/i });
+  await expect(confirm).toBeVisible();
+  await expect(confirm.getByText("This can't be undone", { exact: false })).toBeVisible();
+  await expect(confirm.getByRole("button", { name: "Delete" })).toBeVisible();
+});
+
+test("toasts say the outcome in words and a mark", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.goto("/qa/dialogs?view=toast", { waitUntil: "networkidle" });
+  await expect(page.getByRole("alert").first()).toContainText("Couldn't create the link");
+  await expect(page.getByRole("status").first()).toContainText("Link copied");
+});
+
+test("the loading shapes render and the error offers a way forward", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  for (const v of ["cards", "table", "detail", "form", "overview", "compare"]) {
+    await page.goto(`/qa/states?view=loading-${v}`, { waitUntil: "networkidle" });
+    await expect(page.getByRole("status", { name: "Loading" })).toBeVisible();
+  }
+  await page.goto("/qa/states?view=error", { waitUntil: "networkidle" });
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to the library" })).toBeVisible();
+});
+
+test("the opportunity map names each state with a mark and opens the creatives behind a cell", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.goto("/qa/opportunities", { waitUntil: "networkidle" });
+  const cell = page.getByRole("button", { name: /Price and value, .*creative/ }).first();
+  await cell.click();
+  await expect(cell).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("link", { name: /Fixture/ }).first()).toBeVisible();
 });

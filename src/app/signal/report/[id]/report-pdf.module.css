@@ -43,9 +43,3 @@
   flex-direction: column;
   gap: 8px;
 }
-
-.foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}

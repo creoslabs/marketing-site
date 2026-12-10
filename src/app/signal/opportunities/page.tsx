@@ -5,6 +5,7 @@ import { redirectToWelcomeIfNew } from "@/lib/signal/onboarding";
 import { filterByClient } from "../data";
 import { getClients, getLibrary } from "../live-data";
 import { OpportunityView } from "./opportunity-view";
+import o from "./opportunities.module.css";
 import { ClassifyPanel } from "./classify-panel";
 import { getActiveOrg } from "@/lib/signal/org";
 import { atLeast } from "@/lib/signal/roles";
@@ -25,9 +26,11 @@ export default async function OpportunitiesPage(props: PageProps<"/signal/opport
   const unclassified = uniqueCreatives(assets.filter((a) => !a.archivedAt)).filter((a) => !a.classification || Object.keys(a.classification).length === 0);
   return (
     <AppMain>
+      <div className={o.page}>
       <PageHeader eyebrow={workspace ?? "Workspace"} line1="Creative opportunities" sub="Which messaging angles and creative formats this workspace has used, and where it has not. A gap is a hypothesis to test, not a finding." />
       {unclassified.length > 0 && <ClassifyPanel items={unclassified.map((a) => ({ id: a.id, title: assetTitle(a) }))} limit={MAX_BACKFILL_PER_DAY} canEdit={org ? atLeast(org.role, "member") : true} />}
       <OpportunityView assets={assets} />
+      </div>
     </AppMain>
   );
 }

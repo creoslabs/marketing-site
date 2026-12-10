@@ -4,7 +4,8 @@ import { useState } from "react";
 import posthog from "posthog-js";
 import { useToast } from "@/components/ws-toast";
 import { useConfirm } from "@/components/ws-confirm";
-import { Button, Mono, appStyles as s } from "@/components/app/ui";
+import { Button } from "@/components/app/ui";
+import { ActionButton, Callout, Field, SelectInput, TextInput } from "@/components/signal/signal-ui";
 import { Modal } from "@/components/app/modal";
 import type { ShareState } from "@/lib/signal/shares";
 
@@ -91,54 +92,56 @@ export function ShareButton({ assetId, initial, size, control }: { assetId: stri
         </Button>
       )}
       {open && (
-        <Modal title="Share this report" onClose={closeDialog} busy={busy} width={520}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            {share ? (
+        <Modal
+          title="Share this report"
+          onClose={closeDialog}
+          busy={busy}
+          width={520}
+          footer={
+            share ? (
               <>
-                <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
-                  Anyone with this link can read the report — no account needed. They can’t change anything, and they won’t see your other work.
-                </span>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <input className={s.input} readOnly value={share.url} onFocus={(e) => e.currentTarget.select()} aria-label="Share link" style={{ flex: 1, minWidth: 0 }} />
-                  <Button variant="primary" onClick={copy}>
-                    Copy
-                  </Button>
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
-                    {share.views} view{share.views === 1 ? "" : "s"}
-                    {share.lastViewedAt ? ` · last opened ${when(share.lastViewedAt)}` : " · not opened yet"}
-                  </Mono>
-                  <Mono className={s.cardLabel} style={{ fontSize: 10 }}>
-                    {share.expiresAt ? `Expires ${when(share.expiresAt)}` : "Never expires"} · views include your own
-                  </Mono>
-                </div>
-                <div>
-                  <Button variant="linkDanger" onClick={turnOff} disabled={busy}>
-                    Turn this link off
-                  </Button>
-                </div>
+                <ActionButton variant="dangerLink" onClick={turnOff} disabled={busy}>
+                  Turn this link off
+                </ActionButton>
+                <ActionButton onClick={copy}>Copy link</ActionButton>
               </>
             ) : (
               <>
-                <span style={{ fontSize: 14, color: "var(--ws-ink-60)", lineHeight: 1.5 }}>
-                  Create a read-only link to send a client. They see the score, the checks, what to fix and the findings, with your logo on it. You can switch it off whenever you like.
-                </span>
-                <select className={s.input} value={expiry} onChange={(e) => setExpiry(e.target.value)} aria-label="When the link expires">
+                <ActionButton variant="secondary" onClick={closeDialog} disabled={busy}>
+                  Cancel
+                </ActionButton>
+                <ActionButton onClick={create} disabled={busy}>
+                  {busy ? "Creating…" : "Create link"}
+                </ActionButton>
+              </>
+            )
+          }
+        >
+          {share ? (
+            <>
+              <p style={{ margin: 0 }}>Anyone with this link can read the report, no account needed. They can’t change anything, and they won’t see your other work.</p>
+              <Field label="Share link" htmlFor="share-url">
+                <TextInput id="share-url" readOnly value={share.url} onFocus={(e) => e.currentTarget.select()} />
+              </Field>
+              <Callout>
+                {share.views} view{share.views === 1 ? "" : "s"}
+                {share.lastViewedAt ? `, last opened ${when(share.lastViewedAt)}` : ", not opened yet"}. {share.expiresAt ? `Expires ${when(share.expiresAt)}.` : "Never expires."} Views include your own.
+              </Callout>
+            </>
+          ) : (
+            <>
+              <p style={{ margin: 0 }}>Create a read-only link to send a client. They see the score, the checks, what to fix and the findings, with your logo on it. You can switch it off whenever you like.</p>
+              <Field label="Link expiry" htmlFor="share-expiry">
+                <SelectInput id="share-expiry" value={expiry} onChange={(e) => setExpiry(e.target.value)}>
                   {EXPIRY_OPTIONS.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
                     </option>
                   ))}
-                </select>
-                <div>
-                  <Button variant="primary" onClick={create} disabled={busy}>
-                    {busy ? "Creating…" : "Create link"}
-                  </Button>
-                </div>
-              </>
-            )}
-          </div>
+                </SelectInput>
+              </Field>
+            </>
+          )}
         </Modal>
       )}
     </>

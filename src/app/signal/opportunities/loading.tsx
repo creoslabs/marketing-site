@@ -1,10 +1,5 @@
-import { LoadingPage, Skeleton } from "@/components/app/skeletons";
+import { SignalLoading } from "@/components/signal/states";
 
-export default function OpportunitiesLoading() {
-  return (
-    <LoadingPage>
-      <Skeleton style={{ height: 44, width: 420, maxWidth: "100%", borderRadius: "var(--ws-radius)" }} />
-      <Skeleton style={{ height: 360, borderRadius: "var(--ws-radius)" }} />
-    </LoadingPage>
-  );
+export default function Loading() {
+  return <SignalLoading shape="cards" />;
 }
