@@ -282,6 +282,7 @@ Rebuilt from the Signal design system, with every query, request, calculation an
 | CP-2 | The light "paper" summary card is a standard panel; the gap lists are panels with a count pill and a plain list |
 | CP-3 | The three chips under each title (shape, version, objective) and the platform line are one meta line |
 | CP-4 | The 52px score is the display size; accent still marks the leader; category bars are 4px meters |
+| CP-6 | Comparing creative from two different clients. The "Organisation-level comparison" note and its export block are gone: client workspaces are silos, so Compare starts from, offers and shows only the active client's creative, and a creative from another client in the address is ignored (`lib/signal/compare-select.ts`, tested). Also: ⌘K search now finds only the active client's creative |
 | CP-5 | The warning icon on "can't be compared fairly" and the emoji on the empty state are gone; the empty state is a panel with one button |
 
 **Insights** (`/signal/insights`)

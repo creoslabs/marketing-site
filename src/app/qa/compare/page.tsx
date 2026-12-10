@@ -11,7 +11,7 @@ import { SignalFrame } from "../signal-frame";
 export const metadata: Metadata = { title: "Compare fixture", robots: { index: false, follow: false } };
 
 // Compare on synthetic data, inside the real shell, with no session or database:
-// /qa/compare?mode=revision|two|incompatible|cross|empty|missing. Development only: 404 in production.
+// /qa/compare?mode=revision|two|incompatible|empty|missing. Development only: 404 in production.
 const FIXED = new Set(["Hook window text on screen", "Text legibility & hold time"]);
 
 function side(id: string, name: string, criteria: Criterion[], opts: { version?: string; revisionOf?: string | null } = {}): { side: Side; view: CompareSideView } {
@@ -50,7 +50,6 @@ export default async function CompareFixture({ searchParams }: { searchParams: P
           { id: "fx-b", filename: B.side.title, score: B.side.score },
           { id: "fx-c", filename: "Fall capsule · Cutdown 6s", score: 71 },
         ]}
-        crossClient={mode === "cross" ? { a: "Solace Skincare", b: "Fall Capsule" } : null}
         summary={summary}
         csv={[["Check", A.side.title, B.side.title]]}
         canEdit

@@ -1,7 +1,7 @@
 import { PLATFORM_LABEL } from "../data";
 import { assetShapeLabel, assetTitle } from "../presentation";
 import { objectiveLabel } from "../methodology";
-import { getAssetDetail, getClients, getLibrary, signPreviews } from "../live-data";
+import { getAssetDetail, getLibrary, signPreviews } from "../live-data";
 import { getActiveOrg } from "@/lib/signal/org";
 import { atLeast } from "@/lib/signal/roles";
 import { compare, type Side } from "@/lib/signal/compare";
@@ -11,14 +11,14 @@ import { CompareScreen, type CompareSideView } from "./compare-screen";
 
 export async function CompareView(props: PageProps<"/signal/compare">) {
   const { ids: idsParam, client: clientParam } = await props.searchParams;
-  // The client workspace the person is working in (the sidebar's choice, or ?client=). Compare starts from, and offers, only that client's creative.
+  // Client workspaces are silos: Compare only starts from, offers and shows creative from the one the person is working in (the sidebar's
+  // choice, or ?client=). See lib/signal/compare-select.ts.
   const scope = await getClientScope(clientParam);
   const requested = (typeof idsParam === "string" ? idsParam.split(",") : []).filter(Boolean);
 
   // The library rows carry each creative's preview, built once for the whole product: comparisons use the same thumbnails as the
   // library, not a second way of fetching them (the detail loader has no preview for a static, which is why those were blank).
-  const [{ assets: library }, org, clients] = await Promise.all([getLibrary("none"), getActiveOrg(), getClients()]);
-  const clientName = (id: string | null) => clients.find((c) => c.id === id)?.name ?? "No client";
+  const [{ assets: library }, org] = await Promise.all([getLibrary("none"), getActiveOrg()]);
   const byId = new Map(library.map((a) => [a.id, a]));
   const canEdit = org ? atLeast(org.role, "member") : true;
 
@@ -46,10 +46,7 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
   const cmp = compare(toSide(details[0]), toSide(details[1]));
   const sides = [cmp.a, cmp.b];
   const detailOf = (id: string) => details.find((d) => d.asset.id === id)!;
-  // The client beside each creative whenever the list spans more than one, so the person always knows whose work they are choosing.
-  const spansClients = new Set(sameFormat.map((a) => a.clientId)).size > 1;
-  const options = sameFormat.map((a) => ({ id: a.id, filename: spansClients ? `${assetTitle(a)} · ${clientName(a.clientId)}` : assetTitle(a), score: a.score }));
-  const crossClient = details[0].asset.clientId !== details[1].asset.clientId;
+  const options = sameFormat.map((a) => ({ id: a.id, filename: assetTitle(a), score: a.score }));
   const revision = cmp.relationship === "revision";
 
   const summary = !cmp.compatible
@@ -100,7 +97,6 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
       cmp={cmp}
       sides={[views[0], views[1]]}
       options={options}
-      crossClient={crossClient ? { a: clientName(details[0].asset.clientId), b: clientName(details[1].asset.clientId) } : null}
       summary={summary}
       csv={csv}
       canEdit={canEdit}

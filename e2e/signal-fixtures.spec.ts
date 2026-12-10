@@ -17,7 +17,6 @@ const SCREENS: { path: string; name: string; heading: RegExp }[] = [
   { path: "/qa/compare?mode=revision", name: "compare-revision", heading: /compare creatives/i },
   { path: "/qa/compare?mode=two", name: "compare-two", heading: /compare creatives/i },
   { path: "/qa/compare?mode=incompatible", name: "compare-incompatible", heading: /compare creatives/i },
-  { path: "/qa/compare?mode=cross", name: "compare-cross", heading: /compare creatives/i },
   { path: "/qa/compare?mode=empty", name: "compare-empty", heading: /compare creatives/i },
   { path: "/qa/insights?state=ready", name: "insights-ready", heading: /^insights$/i },
   { path: "/qa/insights?state=sparse", name: "insights-sparse", heading: /^insights$/i },

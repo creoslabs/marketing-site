@@ -5,7 +5,7 @@ import { RenameButton } from "../rename-asset";
 import { AssetPicker, ExportCompareButton, SwapButton } from "./compare-controls";
 import { AppMain, Button, PageHeader } from "@/components/app/ui";
 import { EmptyState } from "@/components/ws-empty-state";
-import { Callout, ItemList, Meter, Panel, PanelHead, Pill, type PillTone } from "@/components/signal/signal-ui";
+import { ItemList, Meter, Panel, PanelHead, Pill, type PillTone } from "@/components/signal/signal-ui";
 import type { Comparison, Gap } from "@/lib/signal/compare";
 import c from "./compare-screen.module.css";
 
@@ -31,7 +31,6 @@ export type CompareScreenProps =
       cmp: Comparison;
       sides: [CompareSideView, CompareSideView];
       options: Array<{ id: string; filename: string; score: number }>;
-      crossClient: { a: string; b: string } | null;
       summary: string | null;
       csv: string[][];
       canEdit: boolean;
@@ -70,7 +69,7 @@ export function CompareScreen(props: CompareScreenProps) {
     );
   }
 
-  const { cmp, sides, options, crossClient, summary, csv, canEdit } = props;
+  const { cmp, sides, options, summary, csv, canEdit } = props;
   const shownIds = sides.map((s) => s.id);
   const revision = cmp.relationship === "revision";
   return (
@@ -83,17 +82,10 @@ export function CompareScreen(props: CompareScreenProps) {
           actions={
             <span className={c.actions}>
               <SwapButton ids={shownIds} />
-              {/* An export across two clients is not offered: it is too easy to send one client the other's work. */}
-              {!crossClient && <ExportCompareButton rows={csv} filename="signal-compare.csv" />}
+              <ExportCompareButton rows={csv} filename="signal-compare.csv" />
             </span>
           }
         />
-
-        {crossClient && (
-          <Callout tone="amber" title="Organisation-level comparison">
-            These two creatives belong to different client workspaces: {crossClient.a} and {crossClient.b}. Export is switched off for this view so one client’s work is not sent to another.
-          </Callout>
-        )}
 
         <div className={c.sides}>
           {sides.map((side, i) => (
