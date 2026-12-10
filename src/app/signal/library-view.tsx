@@ -67,15 +67,14 @@ function Card({ asset }: { asset: Asset }) {
 }
 
 // The same creatives as one row each: a small preview, the name, where it runs, its score and readiness, and when it was analysed.
-function ListRows({ assets, clientNames }: { assets: Asset[]; clientNames: Record<string, string> }) {
-  const hasClients = assets.some((a) => a.clientId && clientNames[a.clientId]);
-  const columns = hasClients ? "minmax(0, 2.4fr) minmax(0, 1fr) minmax(0, 1.2fr) 64px minmax(0, 1.1fr) minmax(0, 0.9fr)" : "minmax(0, 2.6fr) minmax(0, 1.2fr) 64px minmax(0, 1.1fr) minmax(0, 0.9fr)";
+// No client column: the library is one client workspace, so every row is that client's.
+function ListRows({ assets }: { assets: Asset[] }) {
+  const columns = "minmax(0, 2.6fr) minmax(0, 1.2fr) 64px minmax(0, 1.1fr) minmax(0, 0.9fr)";
   return (
     <Panel flush className={l.listPanel}>
       <Table columns={columns} rowHeight={64} label="Creatives">
         <TableHead>
           <Cell header>Creative</Cell>
-          {hasClients && <Cell header>Client</Cell>}
           <Cell header>Platform</Cell>
           <Cell header>Score</Cell>
           <Cell header>Readiness</Cell>
@@ -97,7 +96,6 @@ function ListRows({ assets, clientNames }: { assets: Asset[]; clientNames: Recor
                   <span className={l.rowMeta}>{a.format === "video" ? "Video" : "Static"} · {ratioLabel(a)}</span>
                 </span>
               </Cell>
-              {hasClients && <Cell>{a.clientId ? (clientNames[a.clientId] ?? "") : ""}</Cell>}
               <Cell>{metaLine(a).split(" · ").slice(0, 2).join(" · ")}</Cell>
               <Cell>
                 <span className={l.rowScore} style={{ color: SCORE_COLOUR[band.tone] }}>
@@ -179,7 +177,7 @@ export function LibraryView({ rows, clientNames }: { rows: LibraryRowLite[]; cli
       {visible.length === 0 ? (
         <p className={l.empty}>No creatives match.</p>
       ) : view === "list" ? (
-        <ListRows assets={visible.slice(0, shown)} clientNames={clientNames} />
+        <ListRows assets={visible.slice(0, shown)} />
       ) : (
         <div className={l.grid}>
           {visible.slice(0, shown).map((a) => (
