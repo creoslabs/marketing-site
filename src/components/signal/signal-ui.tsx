@@ -139,8 +139,8 @@ export function Checkbox({ children, ...rest }: Omit<ComponentProps<"input">, "t
 
 // Signal's button for screens outside the shell (the shell restyles the shared Button itself). `primary` is the yellow action: one per
 // view. `scale="lg"` and `full` are for focused forms. Renders an anchor when given `href`.
-export function ActionButton({ variant = "primary", scale = "md", full, className, href, children, ...rest }: { variant?: "primary" | "secondary" | "link" | "dangerLink"; scale?: FieldScale; full?: boolean; href?: string; children: ReactNode } & Omit<ComponentProps<"button">, "children">) {
-  const cls = cx(u.btn, variant === "primary" && u.btnPrimary, variant === "secondary" && u.btnSecondary, (variant === "link" || variant === "dangerLink") && u.btnLink, variant === "dangerLink" && u.btnDangerLink, scale === "lg" && u.btnLg, full && u.btnFull, className);
+export function ActionButton({ variant = "primary", scale = "md", full, className, href, children, ...rest }: { variant?: "primary" | "secondary" | "link" | "dangerLink" | "danger"; scale?: FieldScale; full?: boolean; href?: string; children: ReactNode } & Omit<ComponentProps<"button">, "children">) {
+  const cls = cx(u.btn, variant === "primary" && u.btnPrimary, variant === "secondary" && u.btnSecondary, variant === "danger" && u.btnDanger, (variant === "link" || variant === "dangerLink") && u.btnLink, variant === "dangerLink" && u.btnDangerLink, scale === "lg" && u.btnLg, full && u.btnFull, className);
   if (href) {
     return (
       <a href={href} className={cls}>
@@ -228,5 +228,24 @@ export function ItemList({ items, empty }: { items: Array<{ key: string; label: 
         </li>
       ))}
     </ul>
+  );
+}
+
+// ------------------------------------------------------------------ Row --
+
+// One line of a settings panel: a label, its value, and an action on the right. While a value is being edited pass the form as
+// `form` (it takes the rest of the row) and `note` for a message beneath it. `quiet` greys a value that is not set.
+export function Row({ label, children, action, form, note, quiet }: { label: string; children?: ReactNode; action?: ReactNode; form?: ReactNode; note?: { tone: "error" | "ok" | "info"; text: ReactNode } | null; quiet?: boolean }) {
+  return (
+    <div className={u.srow}>
+      <span className={u.srowLabel}>{label}</span>
+      {form ? <div className={u.srowForm}>{form}</div> : <span className={cx(u.srowValue, quiet && u.srowQuiet)}>{children}</span>}
+      {!form && action && <span className={u.srowAction}>{action}</span>}
+      {note && (
+        <p className={cx(u.srowNote, note.tone === "error" && u.srowError, note.tone === "ok" && u.srowOk)} role={note.tone === "error" ? "alert" : "status"}>
+          {note.text}
+        </p>
+      )}
+    </div>
   );
 }

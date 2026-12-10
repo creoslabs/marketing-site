@@ -608,3 +608,95 @@ a.tr:hover,
   font: var(--sg-type-body);
   color: var(--sg-ink-muted);
 }
+
+/* ---------- settings row (label, value, action) ---------- */
+
+.srow {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--ws-rule-soft, var(--ws-hairline));
+  font: var(--sg-type-body);
+}
+
+.srow:first-child,
+.panelHead + .srow {
+  border-top: 0;
+}
+
+.srowLabel {
+  color: var(--sg-ink-label);
+  font: var(--sg-type-body-strong);
+}
+
+.srowValue {
+  min-width: 0;
+  color: var(--ws-ink);
+  overflow-wrap: anywhere;
+}
+
+.srowQuiet {
+  color: var(--sg-ink-muted);
+}
+
+.srowAction {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.srowForm {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.srowForm > input {
+  flex: 1;
+  min-width: 160px;
+  max-width: 300px;
+}
+
+.srowNote {
+  grid-column: 2 / -1;
+  margin: 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.srowError {
+  color: var(--ws-error);
+}
+
+.srowOk {
+  color: var(--ws-success);
+}
+
+.btnDanger {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--ws-warn) 50%, transparent);
+  color: var(--ws-warn-text);
+}
+
+.btnDanger:hover:not(:disabled) {
+  background: var(--ws-warn-tint);
+}
+
+@media (max-width: 760px) {
+  .srow {
+    grid-template-columns: 1fr auto;
+  }
+
+  .srowLabel {
+    grid-column: 1 / -1;
+  }
+
+  .srowForm,
+  .srowNote {
+    grid-column: 1 / -1;
+  }
+}

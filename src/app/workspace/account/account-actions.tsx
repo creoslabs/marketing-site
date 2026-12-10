@@ -2,23 +2,23 @@
 
 import { useConfirm } from "@/components/ws-confirm";
 import { useToast } from "@/components/ws-toast";
-import { Button } from "@/components/app/ui";
+import { ActionButton } from "@/components/signal/signal-ui";
 
 export function AddTimezoneButton() {
   const toast = useToast();
   return (
-    <Button variant="link" onClick={() => toast("Setting a time zone isn't available yet.")}>
+    <ActionButton variant="link" onClick={() => toast("Setting a time zone isn't available yet.")}>
       Set time zone
-    </Button>
+    </ActionButton>
   );
 }
 
 export function AvatarUploadButton() {
   const toast = useToast();
   return (
-    <Button variant="link" onClick={() => toast("Avatar upload isn't available yet.")}>
+    <ActionButton variant="link" onClick={() => toast("Avatar upload isn't available yet.")}>
       Upload
-    </Button>
+    </ActionButton>
   );
 }
 
@@ -39,8 +39,8 @@ export function DeleteAccountButton() {
   }
 
   return (
-    <Button variant="danger" onClick={handleDelete}>
+    <ActionButton variant="danger" onClick={handleDelete}>
       Delete account
-    </Button>
+    </ActionButton>
   );
 }

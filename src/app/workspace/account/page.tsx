@@ -1,12 +1,7 @@
 import type { Metadata } from "next";
 import { getUser, getDisplayName } from "@/lib/supabase/data";
 import { createClient } from "@/lib/supabase/server";
-import { AppMain, PageHeader, Avatar, Mono, appStyles as s } from "@/components/app/ui";
-import { SettingsRow, SettingsSection } from "@/components/app/settings";
-import { AddTimezoneButton, AvatarUploadButton, DeleteAccountButton } from "./account-actions";
-import { SignOutOthersButton } from "./sign-out-others-button";
-import { EditableNameRow, EditableEmailRow, EditablePasswordRow } from "./editable-fields";
-import { NotificationPreferences } from "./notification-preferences";
+import { AccountScreen } from "./account-screen";
 
 export const metadata: Metadata = {
   title: "Account — Creos Labs",
@@ -42,47 +37,5 @@ export default async function AccountPage() {
     .slice(0, 2)
     .toUpperCase();
 
-  return (
-    <AppMain>
-      <PageHeader
-        eyebrow={`Account · ${name}`}
-        line1="Your account."
-        line2="Across every tool."
-        sub="One login for Outlier, Signal and whatever comes out of the lab next."
-      />
-
-      <div style={{ display: "flex", flexDirection: "column" }}>
-        <SettingsSection title="Profile" description="Your name and how we identify you across Outlier and Signal.">
-          <EditableNameRow initialValue={name} />
-          <SettingsRow label="Avatar" action={<AvatarUploadButton />}>
-            <Avatar initials={(initials || "?").slice(0, 1)} size={32} paper />
-          </SettingsRow>
-          <SettingsRow label="Time zone" muted action={<AddTimezoneButton />}>
-            Not set
-          </SettingsRow>
-        </SettingsSection>
-
-        <SettingsSection title="Security" description="How you sign in, and where you’re signed in from.">
-          <SettingsRow label="Sign-in method">{providerLabel(user)}</SettingsRow>
-          <EditableEmailRow initialValue={email} />
-          {isEmailProvider && <EditablePasswordRow />}
-          <SettingsRow label="Sessions" action={<SignOutOthersButton />}>
-            This device
-          </SettingsRow>
-        </SettingsSection>
-
-        <SettingsSection title="Email notifications" description="Choose what Outlier and Signal can email you about.">
-          <NotificationPreferences initialDisabled={disabledNotifications} />
-        </SettingsSection>
-      </div>
-
-      <div className={s.dangerPanel}>
-        <div className={s.dangerText}>
-          <Mono style={{ fontSize: 11, color: "var(--ws-warn)" }}>Delete account</Mono>
-          <span>This can’t be undone. We’ll email a copy of your data before it’s deleted.</span>
-        </div>
-        <DeleteAccountButton />
-      </div>
-    </AppMain>
-  );
+  return <AccountScreen name={name} email={email} initials={initials} signInMethod={providerLabel(user)} isEmailProvider={isEmailProvider} disabledNotifications={disabledNotifications} />;
 }

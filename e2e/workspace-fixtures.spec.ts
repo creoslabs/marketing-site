@@ -12,6 +12,12 @@ const SCREENS: { path: string; name: string; heading: RegExp }[] = [
   { path: "/qa/workspace?state=empty", name: "workspace-home-empty", heading: /good afternoon, alex/i },
   { path: "/qa/workspace?state=soon", name: "workspace-home-outlier-soon", heading: /good afternoon, alex/i },
   { path: "/qa/workspace?state=unavailable", name: "workspace-home-unavailable", heading: /good afternoon, alex/i },
+  { path: "/qa/billing", name: "billing", heading: /billing and subscriptions/i },
+  { path: "/qa/billing?state=customer", name: "billing-outlier-soon", heading: /billing and subscriptions/i },
+  { path: "/qa/billing?state=none", name: "billing-no-plan", heading: /billing and subscriptions/i },
+  { path: "/qa/team", name: "team", heading: /your team/i },
+  { path: "/qa/account", name: "account", heading: /your account/i },
+  { path: "/qa/workspace-integrations", name: "workspace-integrations", heading: /^integrations$/i },
   { path: "/qa/admin?tab=accounts", name: "admin-accounts", heading: /^customers$/i },
   { path: "/qa/admin?tab=invitations", name: "admin-invitations", heading: /^customers$/i },
   { path: "/qa/admin?tab=activity", name: "admin-activity", heading: /^customers$/i },
@@ -76,4 +82,27 @@ test("Outlier shows as coming soon with a disabled button and no way in", async 
   await expect(outlier.getByRole("link")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Open Outlier" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Open Signal" })).toBeVisible();
+});
+
+test("Billing shows Outlier as coming soon to customers, and every workspace page carries the Signal look", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.goto("/qa/billing?state=customer", { waitUntil: "networkidle" });
+  await expect(page.getByRole("button", { name: "Coming soon" })).toBeDisabled();
+  await expect(page.getByRole("link", { name: "Ask about Outlier" })).toHaveCount(0);
+  // The workspace pages use the same palette as Signal: the shell skin and graphite ground.
+  for (const path of ["/qa/workspace", "/qa/billing", "/qa/team", "/qa/account", "/qa/admin"]) {
+    await page.goto(path, { waitUntil: "networkidle" });
+    expect(await page.locator(".ws-signal").first().evaluate((el) => getComputedStyle(el).getPropertyValue("--ws-ground").trim())).toBe("#101112");
+    await expect(page.locator('[data-skin="signal"]').first()).toBeVisible();
+  }
+});
+
+test("Account rows are labelled and editing opens a form with Save and Cancel", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "interaction is checked once");
+  await page.goto("/qa/account", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Edit" }).first().click();
+  await expect(page.getByLabel("Name", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveCount(0);
 });

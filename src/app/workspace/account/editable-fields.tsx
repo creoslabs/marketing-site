@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Button, appStyles as s } from "@/components/app/ui";
+import { ActionButton, Row, TextInput } from "@/components/signal/signal-ui";
 
 const CONFIG_ERROR = "Supabase isn't configured yet — add your project URL and anon key to .env.local.";
 
@@ -18,19 +18,15 @@ function tryCreateClient(): { client: ReturnType<typeof createClient> } | { erro
   }
 }
 
-function Key({ children }: { children: React.ReactNode }) {
-  return <span className={s.setKey}>{children}</span>;
-}
-
 function Actions({ saving, onCancel }: { saving: boolean; onCancel: () => void }) {
   return (
     <>
-      <Button type="submit" variant="primary" size="sm" disabled={saving}>
+      <ActionButton type="submit" disabled={saving}>
         {saving ? "Saving…" : "Save"}
-      </Button>
-      <Button variant="ghost" size="sm" onClick={onCancel}>
+      </ActionButton>
+      <ActionButton variant="secondary" onClick={onCancel}>
         Cancel
-      </Button>
+      </ActionButton>
     </>
   );
 }
@@ -70,32 +66,33 @@ export function EditableNameRow({ initialValue }: { initialValue: string }) {
   }
 
   return (
-    <div className={s.setRow}>
-      <Key>Name</Key>
-      {editing ? (
-        <form onSubmit={handleSave} className={s.setForm}>
-          <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} className={s.input} style={{ flex: 1, maxWidth: 300 }} aria-label="Name" />
-          <Actions
-            saving={saving}
-            onCancel={() => {
-              setDraft(value);
-              setError("");
-              setEditing(false);
-            }}
-          />
-        </form>
-      ) : (
-        <>
-          <span className={s.setVal}>{value}</span>
-          <Button variant="link" onClick={() => setEditing(true)}>
-            Edit
-          </Button>
-        </>
-      )}
-      {error && <p className={s.setError}>{error}</p>}
-    </div>
-  );
-}
+    <Row
+      label="Name"
+      action={
+        <ActionButton variant="link" onClick={() => setEditing(true)}>
+          Edit
+        </ActionButton>
+      }
+      note={error ? { tone: "error", text: error } : null}
+      form={
+        editing ? (
+          <form onSubmit={handleSave} style={{ display: "contents" }}>
+            <TextInput autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Name" />
+            <Actions
+              saving={saving}
+              onCancel={() => {
+                setDraft(value);
+                setError("");
+                setEditing(false);
+              }}
+            />
+          </form>
+        ) : undefined
+      }
+    >
+      {value}
+    </Row>
+  );}
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -136,47 +133,39 @@ export function EditableEmailRow({ initialValue }: { initialValue: string }) {
   }
 
   return (
-    <div className={s.setRow}>
-      <Key>Email</Key>
-      {editing ? (
-        <form onSubmit={handleSave} className={s.setForm}>
-          <input
-            autoFocus
-            type="email"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            className={s.input}
-            style={{ flex: 1, maxWidth: 300 }}
-            aria-label="Email"
-          />
-          <Actions
-            saving={saving}
-            onCancel={() => {
-              setDraft(initialValue);
-              setError("");
-              setEditing(false);
-            }}
-          />
-        </form>
-      ) : (
-        <>
-          <span className={s.setVal}>{initialValue || "—"}</span>
-          <Button
-            variant="link"
-            onClick={() => {
-              setDraft(initialValue);
-              setEditing(true);
-            }}
-          >
-            Edit
-          </Button>
-        </>
-      )}
-      {error && <p className={s.setError}>{error}</p>}
-      {pendingEmail && <p className={s.setOk}>Confirmation sent to {pendingEmail} — your sign-in email won&apos;t change until you confirm it.</p>}
-    </div>
-  );
-}
+    <Row
+      label="Email"
+      action={
+        <ActionButton
+          variant="link"
+          onClick={() => {
+            setDraft(initialValue);
+            setEditing(true);
+          }}
+        >
+          Edit
+        </ActionButton>
+      }
+      note={error ? { tone: "error", text: error } : pendingEmail ? { tone: "ok", text: `Confirmation sent to ${pendingEmail}. Your sign-in email won’t change until you confirm it.` } : null}
+      form={
+        editing ? (
+          <form onSubmit={handleSave} style={{ display: "contents" }}>
+            <TextInput autoFocus type="email" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Email" />
+            <Actions
+              saving={saving}
+              onCancel={() => {
+                setDraft(initialValue);
+                setError("");
+                setEditing(false);
+              }}
+            />
+          </form>
+        ) : undefined
+      }
+    >
+      {initialValue || "—"}
+    </Row>
+  );}
 
 export function EditablePasswordRow() {
   const [editing, setEditing] = useState(false);
@@ -218,51 +207,32 @@ export function EditablePasswordRow() {
   }
 
   return (
-    <div className={s.setRow}>
-      <Key>Password</Key>
-      {editing ? (
-        <form onSubmit={handleSave} className={s.setForm}>
-          <input
-            autoFocus
-            type="password"
-            placeholder="New password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className={s.input}
-            style={{ width: 180 }}
-            aria-label="New password"
-          />
-          <input
-            type="password"
-            placeholder="Confirm"
-            autoComplete="new-password"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            className={s.input}
-            style={{ width: 160 }}
-            aria-label="Confirm new password"
-          />
-          <Actions
-            saving={saving}
-            onCancel={() => {
-              setPassword("");
-              setConfirm("");
-              setError("");
-              setEditing(false);
-            }}
-          />
-        </form>
-      ) : (
-        <>
-          <span className={s.setVal}>••••••••••</span>
-          <Button variant="link" onClick={() => setEditing(true)}>
-            Change
-          </Button>
-        </>
-      )}
-      {error && <p className={s.setError}>{error}</p>}
-      {success && <p className={s.setOk}>Password updated.</p>}
-    </div>
-  );
-}
+    <Row
+      label="Password"
+      action={
+        <ActionButton variant="link" onClick={() => setEditing(true)}>
+          Change
+        </ActionButton>
+      }
+      note={error ? { tone: "error", text: error } : success ? { tone: "ok", text: "Password updated." } : null}
+      form={
+        editing ? (
+          <form onSubmit={handleSave} style={{ display: "contents" }}>
+            <TextInput autoFocus type="password" placeholder="New password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="New password" />
+            <TextInput type="password" placeholder="Confirm" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-label="Confirm new password" />
+            <Actions
+              saving={saving}
+              onCancel={() => {
+                setPassword("");
+                setConfirm("");
+                setError("");
+                setEditing(false);
+              }}
+            />
+          </form>
+        ) : undefined
+      }
+    >
+      ••••••••••
+    </Row>
+  );}

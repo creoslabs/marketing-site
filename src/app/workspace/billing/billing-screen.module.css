@@ -1,0 +1,173 @@
+/* Billing: layout only. Visual treatment comes from the Signal primitives, which take their colours from this product's palette. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 1100px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sectionTitle {
+  margin: 0;
+  font: var(--sg-type-title);
+  letter-spacing: var(--sg-tracking-title);
+  color: var(--ws-ink);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 16px;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.figure dt {
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+.figure dd {
+  margin: 0;
+  font: var(--sg-type-body-strong);
+  font-weight: 700;
+  color: var(--ws-ink);
+}
+
+.figure dd.quiet {
+  font-weight: 400;
+  color: var(--ws-ink-60);
+}
+
+.usage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.usageRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.usageNum {
+  font-weight: 700;
+  color: var(--ws-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  height: 4px;
+  overflow: hidden;
+  background: var(--sg-surface-hover);
+  border-radius: 9px;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--ws-accent);
+  border-radius: 9px;
+}
+
+.fillWarn {
+  background: var(--ws-warn);
+}
+
+.note {
+  margin: 0;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+.body {
+  margin: 0;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.planText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.planName {
+  font: var(--sg-type-body-strong);
+  font-weight: 700;
+  color: var(--ws-ink);
+}
+
+.planDetail {
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.dim {
+  opacity: 0.6;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.kv {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kv > div {
+  display: flex;
+  gap: 16px;
+  font: var(--sg-type-body);
+}
+
+.kv dt {
+  width: 90px;
+  flex: none;
+  color: var(--sg-ink-muted);
+}
+
+.kv dd {
+  margin: 0;
+  color: var(--ws-ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kv dd.quiet {
+  color: var(--sg-ink-muted);
+}
+
+.inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

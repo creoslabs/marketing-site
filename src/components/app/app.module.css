@@ -2507,23 +2507,23 @@ textarea.input {
 
 
 /* ---------- Signal shell, from the Signal Design File ----------
-   Everything below applies only when the shell is Signal's (data-product="signal"). */
+   Everything below applies only when the shell is Signal's (data-skin="signal"). */
 
-.shell[data-product="signal"] {
+.shell[data-skin="signal"] {
   --sb-w: 248px;
 }
 
-.shell[data-product="signal"] .sidebar {
+.shell[data-skin="signal"] .sidebar {
   background: var(--sg-surface-sidebar);
   border-right-color: var(--sg-line-sidebar);
 }
 
-.shell[data-product="signal"] .sbScroll {
+.shell[data-skin="signal"] .sbScroll {
   padding: 24px 14px 8px;
   gap: 16px;
 }
 
-.shell[data-product="signal"] .sbSelect {
+.shell[data-skin="signal"] .sbSelect {
   height: auto;
   min-height: 56px;
   padding: 10px;
@@ -2532,7 +2532,7 @@ textarea.input {
   background: #17191e;
 }
 
-.shell[data-product="signal"] .sbGroupLabel {
+.shell[data-skin="signal"] .sbGroupLabel {
   padding: 0 11px 8px;
   font-size: 9px;
   line-height: 14px;
@@ -2541,7 +2541,7 @@ textarea.input {
   color: var(--sg-ink-label);
 }
 
-.shell[data-product="signal"] .sbItem {
+.shell[data-skin="signal"] .sbItem {
   height: 40px;
   padding: 0 11px;
   font-size: 12px;
@@ -2550,22 +2550,22 @@ textarea.input {
   color: #acb6c1;
 }
 
-.shell[data-product="signal"] .sbItem:hover {
+.shell[data-skin="signal"] .sbItem:hover {
   background: #1f2227;
   color: var(--sg-ink-strong);
 }
 
-.shell[data-product="signal"] .sbItemActive {
+.shell[data-skin="signal"] .sbItemActive {
   background: var(--sg-surface-active);
   color: var(--sg-ink-strong);
   font-weight: 700;
 }
 
-.shell[data-product="signal"] .sbItemActive::before {
+.shell[data-skin="signal"] .sbItemActive::before {
   display: none;
 }
 
-.shell[data-product="signal"] .sbNew {
+.shell[data-skin="signal"] .sbNew {
   justify-content: flex-start;
   height: 40px;
   padding: 0 11px;
@@ -2578,34 +2578,34 @@ textarea.input {
   box-shadow: none;
 }
 
-.shell[data-product="signal"] .sbNew:hover:not(:disabled) {
+.shell[data-skin="signal"] .sbNew:hover:not(:disabled) {
   background: #1f2227;
   border-color: transparent;
   color: var(--sg-ink-strong);
 }
 
-.shell[data-product="signal"] .sbFoot {
+.shell[data-skin="signal"] .sbFoot {
   border-top: 0;
   padding: 8px 14px 18px;
 }
 
-.shell[data-product="signal"] .sbUsage {
+.shell[data-skin="signal"] .sbUsage {
   padding: 13px;
   border: 1px solid #2b2f31;
   border-radius: 10px;
   background: linear-gradient(162deg, #222118 6%, #18191b 94%);
 }
 
-.shell[data-product="signal"] .sbUsage:hover {
+.shell[data-skin="signal"] .sbUsage:hover {
   background: linear-gradient(162deg, #26251b 6%, #1b1c1e 94%);
 }
 
-.shell[data-product="signal"] .sbBar {
+.shell[data-skin="signal"] .sbBar {
   background: #30342f;
   border-radius: 9px;
 }
 
-.shell[data-product="signal"] .appbar {
+.shell[data-skin="signal"] .appbar {
   height: 68px;
   padding: 0 15px 0 36px;
   background: var(--sg-header-bg);
@@ -2614,7 +2614,7 @@ textarea.input {
   gap: 12px;
 }
 
-.shell[data-product="signal"] .appbar .search {
+.shell[data-skin="signal"] .appbar .search {
   width: 310px;
   margin-right: auto;
   height: 36px;
@@ -2625,13 +2625,13 @@ textarea.input {
   color: #a6b0bc;
 }
 
-.shell[data-product="signal"] .appbar .kbd {
+.shell[data-skin="signal"] .appbar .kbd {
   border-color: #30333a;
   color: #6e747e;
   border-radius: 4px;
 }
 
-.shell[data-product="signal"] .appbar .iconBtn {
+.shell[data-skin="signal"] .appbar .iconBtn {
   border: 0;
   background: transparent;
 }
@@ -2640,7 +2640,7 @@ textarea.input {
   display: none;
 }
 
-.shell[data-product="signal"] .appbarNew {
+.shell[data-skin="signal"] .appbarNew {
   display: inline-flex;
   height: 36px;
   padding: 0 15px;
@@ -2650,29 +2650,29 @@ textarea.input {
 }
 
 @media (max-width: 760px) {
-  .shell[data-product="signal"] .appbarNew {
+  .shell[data-skin="signal"] .appbarNew {
     display: none;
   }
 
-  .shell[data-product="signal"] .appbar {
+  .shell[data-skin="signal"] .appbar {
     height: 56px;
     padding: 0 16px;
   }
 
-  .shell[data-product="signal"] .appbar .search {
+  .shell[data-skin="signal"] .appbar .search {
     width: 200px;
     margin-right: 0;
   }
 }
 
-.shell[data-product="signal"] .h1 {
+.shell[data-skin="signal"] .h1 {
   font-size: 30px;
   line-height: 39px;
   font-weight: 700;
   letter-spacing: -1px;
 }
 
-.shell[data-product="signal"] .pageSub {
+.shell[data-skin="signal"] .pageSub {
   font-size: 12px;
   line-height: 20px;
   color: var(--ws-ink-60);
@@ -2692,45 +2692,45 @@ textarea.input {
   display: none;
 }
 
-.shell[data-product="signal"] {
+.shell[data-skin="signal"] {
   /* The yellow glow behind the page: a soft ellipse at the top right, fading to nothing (the file's radial gradient on "App"). */
   background:
     radial-gradient(ellipse 37.4vw 393px at 65% -106px, var(--sg-glow-page), rgba(242, 221, 85, 0)), /* sg-literal: transparent end stop of --sg-glow-page */
     var(--ws-ground);
 }
 
-.shell[data-product="signal"] .sbTop {
+.shell[data-skin="signal"] .sbTop {
   padding: 0 10px 16.865px;
 }
 
-.shell[data-product="signal"] .sbProductBtn {
+.shell[data-skin="signal"] .sbProductBtn {
   height: auto;
   padding: 0;
   background: transparent;
 }
 
-.shell[data-product="signal"] .sbProductBtn:hover {
+.shell[data-skin="signal"] .sbProductBtn:hover {
   background: transparent;
 }
 
-.shell[data-product="signal"] .sbProductBtn .sbChevron {
+.shell[data-skin="signal"] .sbProductBtn .sbChevron {
   display: none;
 }
 
-.shell[data-product="signal"] .sbSelectValue {
+.shell[data-skin="signal"] .sbSelectValue {
   font-size: 12px;
   line-height: 18px;
   font-weight: 500;
   color: var(--ws-ink);
 }
 
-.shell[data-product="signal"] .sbSelectKicker {
+.shell[data-skin="signal"] .sbSelectKicker {
   font-size: 10px;
   line-height: 15px;
   color: var(--ws-ink-45);
 }
 
-.shell[data-product="signal"] .sbUsageRow {
+.shell[data-skin="signal"] .sbUsageRow {
   font-size: 8px;
   line-height: 12px;
   font-weight: 700;
@@ -2739,26 +2739,26 @@ textarea.input {
   color: var(--ws-accent);
 }
 
-.shell[data-product="signal"] .sbUsageNum {
+.shell[data-skin="signal"] .sbUsageNum {
   font-size: 10px;
   line-height: 15px;
   letter-spacing: 0;
   color: #969c9f;
 }
 
-.shell[data-product="signal"] .sbBar {
+.shell[data-skin="signal"] .sbBar {
   height: 4px;
   margin: 10px 0 0;
 }
 
-.shell[data-product="signal"] .sbUsageNote {
+.shell[data-skin="signal"] .sbUsageNote {
   padding-top: 8px;
   font-size: 9px;
   line-height: 13.5px;
   color: #737a79;
 }
 
-.shell[data-product="signal"] .sbManage {
+.shell[data-skin="signal"] .sbManage {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -2768,14 +2768,14 @@ textarea.input {
   color: #d9ddda;
 }
 
-.shell[data-product="signal"] .sbFoot .sbItem:has(.sbAvatar) {
+.shell[data-skin="signal"] .sbFoot .sbItem:has(.sbAvatar) {
   height: auto;
   padding: 16px 6px 0;
   gap: 9px;
   background: transparent;
 }
 
-.shell[data-product="signal"] .sbAvatar > span {
+.shell[data-skin="signal"] .sbAvatar > span {
   --s: 34px !important;
   width: 34px;
   height: 34px;
@@ -2792,14 +2792,14 @@ textarea.input {
   flex: 1;
 }
 
-.shell[data-product="signal"] .sbWho .sbLabel {
+.shell[data-skin="signal"] .sbWho .sbLabel {
   font-size: 12px;
   line-height: 18px;
   font-weight: 500;
   color: var(--ws-ink);
 }
 
-.shell[data-product="signal"] .sbEmail {
+.shell[data-skin="signal"] .sbEmail {
   display: block;
   font-size: 10px;
   line-height: 15px;
@@ -2810,30 +2810,30 @@ textarea.input {
 }
 
 /* Buttons are 11px in the file, regular weight for secondary and bold for the yellow one. */
-.shell[data-product="signal"] .btn {
+.shell[data-skin="signal"] .btn {
   font-size: 11px;
   font-weight: 500;
   padding: 0 13px;
   gap: 7px;
 }
 
-.shell[data-product="signal"] .btnPrimary {
+.shell[data-skin="signal"] .btnPrimary {
   font-weight: 700;
   padding: 0 15px;
 }
 
-.shell[data-product="signal"] .main {
+.shell[data-skin="signal"] .main {
   padding: 33px 15px 47px 36px;
 }
 
 @media (max-width: 760px) {
-  .shell[data-product="signal"] .main {
+  .shell[data-skin="signal"] .main {
     padding-left: 16px;
     padding-right: 16px;
   }
 }
 
-.shell[data-product="signal"] .eyebrow {
+.shell[data-skin="signal"] .eyebrow {
   font-size: 9px;
   line-height: 14px;
   font-weight: 700;
@@ -2842,42 +2842,42 @@ textarea.input {
   color: var(--sg-ink-label);
 }
 
-.shell[data-product="signal"] .pageHeadText {
+.shell[data-skin="signal"] .pageHeadText {
   gap: 0;
 }
 
-.shell[data-product="signal"] .h1 {
+.shell[data-skin="signal"] .h1 {
   padding: 9px 0 5px;
 }
 
-.shell[data-product="signal"] .pageSub {
+.shell[data-skin="signal"] .pageSub {
   padding-top: 4.5px;
 }
 
-.shell[data-product="signal"] .pageSub {
+.shell[data-skin="signal"] .pageSub {
   max-width: 470px;
 }
 
-.shell[data-product="signal"] .pageHead {
+.shell[data-skin="signal"] .pageHead {
   align-items: flex-end;
 }
 
-.shell[data-product="signal"] .sbNew[aria-current="page"] {
+.shell[data-skin="signal"] .sbNew[aria-current="page"] {
   background: var(--sg-surface-active);
   color: var(--sg-ink-strong);
   font-weight: 700;
 }
 
 /* The file's header padding differs by screen (15px on the Overview, 36px on New analysis); a page opts in with data-appbar. */
-.shell[data-product="signal"]:has([data-appbar="inset"]) .appbar {
+.shell[data-skin="signal"]:has([data-appbar="inset"]) .appbar {
   padding-right: 36px;
 }
 
-.shell[data-product="signal"]:has([data-appbar="report"]) .appbar {
+.shell[data-skin="signal"]:has([data-appbar="report"]) .appbar {
   padding-right: 8px;
 }
 
-.shell[data-product="signal"]:has([data-appbar="report"]) .main {
+.shell[data-skin="signal"]:has([data-appbar="report"]) .main {
   padding-right: 8px;
 }
 
@@ -2919,7 +2919,7 @@ textarea.input {
 }
 
 /* New analysis is a row in the list (above), not a button, and the file's menu has no collapse button. */
-.shell[data-product="signal"] .sbNew,
-.shell[data-product="signal"] .sbCollapseBtn {
+.shell[data-skin="signal"] .sbNew,
+.shell[data-skin="signal"] .sbCollapseBtn {
   display: none;
 }

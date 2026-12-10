@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useToast } from "@/components/ws-toast";
 import { NOTIFICATION_CATEGORIES } from "@/lib/notification-prefs";
 import { Switch } from "@/components/app/controls";
-import { SettingsRow } from "@/components/app/settings";
+import { Row } from "@/components/signal/signal-ui";
 
 // Which product each email category belongs to — shown muted beside the label.
 const PRODUCT: Record<string, string> = {
@@ -50,13 +50,9 @@ export function NotificationPreferences({ initialDisabled }: { initialDisabled: 
   return (
     <>
       {NOTIFICATION_CATEGORIES.map((cat) => (
-        <SettingsRow
-          key={cat.key}
-          label={cat.label}
-          action={<Switch checked={!disabled.has(cat.key)} onChange={() => toggle(cat.key)} label={cat.label} disabled={pending === cat.key} />}
-        >
-          <small>{PRODUCT[cat.key]}</small>
-        </SettingsRow>
+        <Row key={cat.key} label={cat.label} action={<Switch checked={!disabled.has(cat.key)} onChange={() => toggle(cat.key)} label={cat.label} disabled={pending === cat.key} />}>
+          {PRODUCT[cat.key]}
+        </Row>
       ))}
     </>
   );

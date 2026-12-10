@@ -40,7 +40,7 @@ export async function IntegrationsPage({ product, searchParams }: { product: Pro
 
   return (
     <AppMain>
-      <PageHeader eyebrow="Settings · Integrations" line1="Integrations." line2="Where results go." sub="Send results to the tools your team already uses." />
+      <PageHeader eyebrow="Settings" line1="Integrations" sub="Send results to the tools your team already uses." />
       <IntegrationsView integrations={integrations} product={product} available={available} logos={logos} flash={flash} loadError={loadError} />
     </AppMain>
   );

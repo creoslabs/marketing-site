@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/components/ws-toast";
-import { Button } from "@/components/app/ui";
+import { ActionButton } from "@/components/signal/signal-ui";
 
 export function SignOutOthersButton() {
   const toast = useToast();
@@ -25,8 +25,8 @@ export function SignOutOthersButton() {
   }
 
   return (
-    <Button variant="link" onClick={handleClick} disabled={pending}>
+    <ActionButton variant="link" onClick={handleClick} disabled={pending}>
       {pending ? "Signing out…" : "Sign out others"}
-    </Button>
+    </ActionButton>
   );
 }

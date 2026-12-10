@@ -42,7 +42,7 @@ export default async function WorkspaceLayout({
     : null;
 
   return (
-    <div className="ws">
+    <div className="ws ws-signal">
       <WsUIProvider showOutlier={outlierVisible(email)}>
         <WorkspaceChrome name={name} email={email} initials={initials} isAdmin={isPlatformAdminEmail(email)} showOutlier={outlierVisible(email)} org={org} initialCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "collapsed"}>
           {children}

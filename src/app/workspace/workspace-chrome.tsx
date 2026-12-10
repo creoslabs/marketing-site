@@ -11,12 +11,19 @@ import type { Role } from "@/lib/signal/roles";
 function groupsFor(isAdmin: boolean): SidebarGroup[] {
   return [
     {
+      label: "Organisation",
       items: [
         { href: "/workspace", label: "Overview", icon: "home", exact: true },
         { href: "/workspace/products", label: "Products", icon: "grid" },
         { href: "/workspace/team", label: "Team", icon: "users" },
         { href: "/workspace/billing", label: "Billing and subscriptions", icon: "card" },
+      ],
+    },
+    {
+      label: "Account",
+      items: [
         { href: "/workspace/account", label: "Settings", icon: "sliders" },
+        { href: "/workspace/integrations", label: "Integrations", icon: "external" as const },
         ...(isAdmin ? [{ href: "/workspace/admin", label: "Admin", icon: "layers" as const }] : []),
       ],
     },

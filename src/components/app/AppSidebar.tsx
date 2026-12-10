@@ -261,7 +261,7 @@ export function AppShell({
   const dialog = mobile && drawerOpen;
 
   return (
-    <div className={styles.shell} data-collapsed={collapsed} data-product={product.key}>
+    <div className={styles.shell} data-collapsed={collapsed} data-product={product.key} data-skin={product.key === "outlier" ? undefined : "signal"}>
       <aside
         ref={asideRef}
         className={styles.sidebar}

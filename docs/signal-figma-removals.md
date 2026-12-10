@@ -318,7 +318,7 @@ Not checked: the real pages (they read the database).
 
 ## Admin and Product analytics (`/workspace/admin`, `/workspace/admin/analytics`; fixtures `/qa/admin`, `/qa/analytics`)
 
-Platform-operator pages in the **workspace palette** (not Signal's graphite): the Signal primitives now read their colours from whichever product they sit in (the shared `--sg-*` mapping in `globals.css`). Every request, query, permission check and number is unchanged. Old versions: `git show 472ce4e:<path>`.
+Platform-operator pages. They use Signal's look (graphite `#101112`, yellow `#f2dd55`, gradient panels, the Signal sidebar skin), like every workspace page (see the next section). Every request, query, permission check and number is unchanged. Old versions: `git show 472ce4e:<path>`.
 
 | ID | What changed |
 |---|---|
@@ -336,7 +336,7 @@ Charts are unchanged (they already used the palette tokens). Not checked: the re
 
 ## Workspace home (`/workspace`, also the product cards on `/workspace/products`; fixture `/qa/workspace`)
 
-Rebuilt in the workspace palette on the shared primitives; the data, links and notice rules (`lib/workspace/overview-*`) are unchanged.
+Rebuilt on the shared primitives in Signal's look; the data, links and notice rules (`lib/workspace/overview-*`) are unchanged.
 
 | ID | What changed |
 |---|---|
@@ -346,6 +346,21 @@ Rebuilt in the workspace palette on the shared primitives; the data, links and n
 | WH-4 | The "couldn't be read" message on a card is an amber note |
 
 Not changed: the greeting, which products show, the usage numbers, the empty sentences. Not checked: the real page (it needs a session and the database).
+
+## Workspace shell, Billing, Team, Account and Integrations (`/workspace/*`; fixtures `/qa/billing`, `/qa/team`, `/qa/account`, `/qa/workspace-integrations`)
+
+The workspace shell now wears Signal's look (decision D15, owner request): the layout is `ws ws-signal` and the shell has `data-skin="signal"` (the Signal sidebar, header, button and heading rules). Outlier's shell is unchanged until it is offered to customers. Data, requests and permission checks are unchanged everywhere. Old versions: `git show a05b4bf:<path>`.
+
+| ID | What changed |
+|---|---|
+| WS-1 | Sidebar: two groups ("Organisation": Overview, Products, Team, Billing and subscriptions; "Account": Settings, Integrations, Admin) |
+| WS-2 | Billing: panels instead of cards; the plan figures, a thin usage bar and "All Signal plans" behind a disclosure (was always open); the Payment method, Billing details and Invoices panels. The old "Alert"-style rows are gone |
+| WS-3 | Billing: for people who are not allowed into Outlier the Outlier row says "Coming soon" with a disabled button (was hidden); operators still see Early access |
+| WS-4 | Team: uses Signal's restyled panels (name and logo, members table, invite form, pending invitations); the old panels remain only if something else imports them |
+| WS-5 | Settings (`/workspace/account`): four panels (Profile, Security, Email notifications, Delete account) of label, value, action rows; editing a row opens its form in place with Save and Cancel; the delete button is an outlined red button |
+| WS-6 | Integrations: the shared connection cards in the new look; header "Integrations" (was "Integrations. Where results go.") |
+
+Not checked: the real pages (they need a session and the database).
 
 ## Things true across every screen
 
