@@ -1,7 +1,7 @@
 import { PLATFORM_LABEL } from "../data";
 import { assetShapeLabel, assetTitle } from "../presentation";
 import { objectiveLabel } from "../methodology";
-import { getAssetDetail, getLibrary, signPreviews } from "../live-data";
+import { getAssetDetail, getClients, getLibrary, signPreviews } from "../live-data";
 import { getActiveOrg } from "@/lib/signal/org";
 import { atLeast } from "@/lib/signal/roles";
 import { compare, type Side } from "@/lib/signal/compare";
@@ -18,18 +18,20 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
 
   // The library rows carry each creative's preview, built once for the whole product: comparisons use the same thumbnails as the
   // library, not a second way of fetching them (the detail loader has no preview for a static, which is why those were blank).
-  const [{ assets: library }, org] = await Promise.all([getLibrary("none"), getActiveOrg()]);
+  const [{ assets: library }, org, clients] = await Promise.all([getLibrary("none"), getActiveOrg(), getClients()]);
+  const workspaceName = clients.find((c) => c.id === scope.clientId)?.name ?? null;
   const byId = new Map(library.map((a) => [a.id, a]));
   const canEdit = org ? atLeast(org.role, "member") : true;
 
   const { ids, format, options: scopedOptions } = pickCompare(library, requested, scope.clientId);
   const sameFormat = scopedOptions;
 
-  if (!format || ids.length < 2) return <CompareScreen state="empty" />;
+  if (!format || ids.length < 2) return <CompareScreen state="empty" workspaceName={workspaceName} />;
 
   const [urls, detailsRaw] = await Promise.all([signPreviews(ids), Promise.all(ids.map((id) => getAssetDetail(id)))]);
-  const details = detailsRaw.filter((d): d is NonNullable<typeof d> => Boolean(d));
-  if (details.length < 2) return <CompareScreen state="missing" />;
+  // A second check on what was actually loaded: nothing from outside the active client workspace is ever shown.
+  const details = detailsRaw.filter((d): d is NonNullable<typeof d> => Boolean(d) && (scope.clientId === undefined || d!.asset.clientId === scope.clientId));
+  if (details.length < 2) return <CompareScreen state="missing" workspaceName={workspaceName} />;
 
   const toSide = (d: (typeof details)[number]): Side => ({
     id: d.asset.id,
@@ -94,6 +96,7 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
   return (
     <CompareScreen
       state="ready"
+      workspaceName={workspaceName}
       cmp={cmp}
       sides={[views[0], views[1]]}
       options={options}

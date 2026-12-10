@@ -25,9 +25,11 @@ export type CompareSideView = {
 };
 
 export type CompareScreenProps =
-  | { state: "empty" | "missing" }
+  | { state: "empty" | "missing"; workspaceName?: string | null }
   | {
       state: "ready";
+      // The client workspace being compared in; shown as the eyebrow so it is always clear whose creative this is.
+      workspaceName?: string | null;
       cmp: Comparison;
       sides: [CompareSideView, CompareSideView];
       options: Array<{ id: string; filename: string; score: number }>;
@@ -53,11 +55,11 @@ export function CompareScreen(props: CompareScreenProps) {
   if (props.state !== "ready") {
     return (
       <AppMain>
-        <PageHeader eyebrow="Workspace" line1="Compare creatives" sub="Two creatives side by side, or an original against its revision." />
+        <PageHeader eyebrow={props.workspaceName ?? "Workspace"} line1="Compare creatives" sub={props.workspaceName ? `Two creatives from ${props.workspaceName}, side by side, or an original against its revision.` : "Two creatives side by side, or an original against its revision."} />
         <Panel>
           <EmptyState
             title={props.state === "empty" ? "You need two creatives of the same format" : "Couldn’t load those creatives"}
-            description={props.state === "empty" ? "Analyse at least two videos or two statics, then pick them here." : "One of them may have been deleted. Pick two from the library."}
+            description={props.state === "empty" ? `Analyse at least two videos or two statics${props.workspaceName ? ` in ${props.workspaceName}` : ""}, then pick them here. Each client workspace is compared on its own.` : "One of them may have been deleted. Pick two from the library."}
             action={
               <Button variant="primary" href="/signal">
                 Open the library
@@ -69,16 +71,16 @@ export function CompareScreen(props: CompareScreenProps) {
     );
   }
 
-  const { cmp, sides, options, summary, csv, canEdit } = props;
+  const { cmp, sides, options, summary, csv, canEdit, workspaceName } = props;
   const shownIds = sides.map((s) => s.id);
   const revision = cmp.relationship === "revision";
   return (
     <AppMain>
       <div className={c.page}>
         <PageHeader
-          eyebrow="Workspace"
+          eyebrow={workspaceName ?? "Workspace"}
           line1="Compare creatives"
-          sub={revision ? "An original and its revision, in that order." : "Two creatives side by side. Scores are set against each other only when they were produced the same way."}
+          sub={revision ? "An original and its revision, in that order." : `Two creatives${workspaceName ? ` from ${workspaceName}` : ""} side by side. Scores are set against each other only when they were produced the same way.`}
           actions={
             <span className={c.actions}>
               <SwapButton ids={shownIds} />

@@ -43,6 +43,7 @@ export default async function CompareFixture({ searchParams }: { searchParams: P
     <SignalFrame>
       <CompareScreen
         state="ready"
+        workspaceName="Solace Skincare"
         cmp={cmp}
         sides={sides}
         options={[
