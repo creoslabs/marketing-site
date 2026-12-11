@@ -590,7 +590,7 @@ export function FigmaReport(p: FigmaReportProps) {
                   <span>{body}</span>
                 </span>
                 <span role="cell">
-                  <span className={`${r.state} ${s.cls}`} style={{ display: "block" }}>
+                  <span className={`${r.state} ${s.cls}`}>
                     {s.label}
                   </span>
                 </span>

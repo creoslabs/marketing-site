@@ -72,10 +72,10 @@ Dark theme first; light is checked after every dark screen matches. "Matched" me
 | Overview | yes | |
 | New analysis | yes | |
 | Creative library | yes | list view is ours (the file draws grid and folders only) |
-| Analysis overview, Creative tab, Technical tab | yes | Platform tab not yet compared |
+| Analysis overview, Creative, Technical and Platform tabs | yes | |
 | Integrations | yes | Settings tab strip is ours |
 | First-time setup, step 1 | yes | steps 2 to 4 share the same classes; not compared frame by frame |
-| Compare | yes | revision and vertical-vs-landscape frames not compared |
+| Compare, original vs revision, vertical vs landscape | yes (visual language) | previews sit on equal dark stages at their own ratio; scores take band colours; the revision view is titled "Original vs. revision". The "Visual comparison, no head-to-head score" mode for different placements is not built: the product withholds scores only for different scoring methods (see decisions) |
 | All workspaces | yes | the frame draws four illustrative stat cards and a four-row table; the screen keeps its real executive summary, attention list, portfolio table and intelligence panels in the same language. Title is now "All workspaces" (was "Portfolio overview") |
 | Brand profile | yes | the frame is a read-only summary; the screen keeps the editor, with the status card as the cream card. Title is "{client} brand profile" |
 | Library, mixed formats | yes | cards show the asset at its own ratio on a dark stage, with a ratio pill and the format word; no forced crop. Replaces the full-bleed crop of the first library frame. The format filter row and the Carousel type are not built (see decisions) |

@@ -81,8 +81,8 @@ export function CompareScreen(props: CompareScreenProps) {
       <div className={c.page}>
         <PageHeader
           eyebrow={workspaceName ?? "Workspace"}
-          line1="Compare"
-          line2="creatives"
+          line1={revision ? "Original vs." : "Compare"}
+          line2={revision ? "revision" : "creatives"}
           sub={revision ? "An original and its revision, in that order." : `Two creatives${workspaceName ? ` from ${workspaceName}` : ""} side by side. Scores are set against each other only when they were produced the same way.`}
           actions={
             <span className={c.actions}>
@@ -100,7 +100,7 @@ export function CompareScreen(props: CompareScreenProps) {
                 <AssetPicker current={side.id} position={i} ids={shownIds} options={options} className={c.picker} />
               </div>
               <Link href={`/signal/report/${side.id}`} aria-label={`Open the report for ${side.title}`} className={c.thumbLink}>
-                <Thumb asset={side.lib} frame={{ width: "100%", aspectRatio: String(side.ratio), maxHeight: 380, borderRadius: "var(--sg-radius-inset)", border: "1px solid var(--ws-hairline)" }} />
+                <Thumb asset={side.lib} frame={{ width: "100%", height: 330, background: "var(--sg-surface-inverse)", borderRadius: "var(--sg-radius-inset)" }} />
               </Link>
               <div className={c.titleRow}>
                 <Link href={`/signal/report/${side.id}`} className={c.titleLink}>
@@ -110,7 +110,7 @@ export function CompareScreen(props: CompareScreenProps) {
               </div>
               <p className={c.meta}>{side.meta}</p>
               <div className={c.scoreRow}>
-                <span className={`${c.score} ${cmp.leader === side.id ? c.scoreLead : ""}`}>{Math.round(side.score)}</span>
+                <span className={c.score} style={{ color: BAND_COLOUR[bandOf(side.score).tone as keyof typeof BAND_COLOUR] }}>{Math.round(side.score)}</span>
                 <span className={c.scoreNote}>readiness, as stored with this analysis</span>
               </div>
               {side.categories && (

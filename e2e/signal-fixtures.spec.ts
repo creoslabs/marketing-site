@@ -14,7 +14,7 @@ const SCREENS: { path: string; name: string; heading: RegExp }[] = [
   { path: "/qa/welcome", name: "welcome", heading: /set up your workspace/i },
   // Design-system references (see .claude/skills/signal-design): the token and component sheet, and a screen with no Figma frame.
   { path: "/qa/signal-system", name: "signal-system", heading: /signal design system/i },
-  { path: "/qa/compare?mode=revision", name: "compare-revision", heading: /compare creatives/i },
+  { path: "/qa/compare?mode=revision", name: "compare-revision", heading: /original vs\. revision/i },
   { path: "/qa/compare?mode=two", name: "compare-two", heading: /compare creatives/i },
   { path: "/qa/compare?mode=incompatible", name: "compare-incompatible", heading: /compare creatives/i },
   { path: "/qa/compare?mode=empty", name: "compare-empty", heading: /compare creatives/i },
