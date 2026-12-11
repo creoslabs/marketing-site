@@ -3,7 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { PLATFORM_LABEL, type Asset, type Platform } from "./data";
+import { type Asset } from "./data";
+import { platformFacts, platformGroup } from "./platform-info";
+import { PlatformTile } from "./dashboard/platform-tile";
 import { assetTitle } from "./presentation";
 import { Thumb } from "./library-grid";
 import { Cell, Panel, Pill, Table, TableHead, TableRow, type PillTone } from "@/components/signal/signal-ui";
@@ -17,8 +19,6 @@ import l from "./library-view.module.css";
 
 export type LibraryRowLite = { asset: Asset };
 
-const PLATFORM_GROUP: Record<string, string> = { Meta: "Meta", "Meta Stories": "Meta", "Meta Feed": "Meta", TikTok: "TikTok", "YouTube Shorts": "YouTube", "YouTube Demand Gen": "YouTube", "YouTube In-Stream": "YouTube", Snapchat: "Snapchat", Pinterest: "Pinterest" };
-const PLACEMENT: Partial<Record<Platform, string>> = { Meta: "Reels", "Meta Stories": "Stories", "Meta Feed": "Feed", "YouTube Shorts": "Shorts", "YouTube Demand Gen": "Demand Gen", "YouTube In-Stream": "In-Stream" };
 const GROUP_ORDER = ["Meta", "TikTok", "YouTube", "Snapchat", "Pinterest"];
 const PAGE = 60;
 const VIEW_KEY = "signal:library-view";
@@ -27,11 +27,15 @@ const BAND_PILL: Record<string, PillTone> = { toneReady: "good", toneMinor: "acc
 // The score takes the readiness band's colour: green when ready, yellow for minor fixes, amber to revise, red below that.
 const SCORE_COLOUR = BAND_COLOUR;
 
+// "Meta · Reels · 9:16": platform, placement, ratio. The platform's logo tile leads it on a card and a row.
 function metaLine(a: Asset) {
-  const first = a.platforms[0];
-  const group = first ? (PLATFORM_GROUP[first] ?? PLATFORM_LABEL[first]) : "";
-  const placement = first ? PLACEMENT[first] : undefined;
-  return [group, placement, ratioLabel(a)].filter(Boolean).join(" · ");
+  const f = platformFacts(a);
+  return [f.group, f.placement, ratioLabel(a)].filter(Boolean).join(" · ");
+}
+
+function WhereIt({ asset, size = 14 }: { asset: Asset; size?: number }) {
+  const f = platformFacts(asset);
+  return f.platform ? <PlatformTile platform={f.platform} size={size} /> : null;
 }
 
 function Card({ asset }: { asset: Asset }) {
@@ -52,7 +56,10 @@ function Card({ asset }: { asset: Asset }) {
           <div className={l.name} title={asset.filename}>
             {title}
           </div>
-          <div className={l.meta}>{metaLine(asset)}</div>
+          <div className={l.meta}>
+            <WhereIt asset={asset} />
+            <span>{metaLine(asset)}</span>
+          </div>
         </div>
         <span className={l.score}>{score}</span>
       </div>
@@ -72,13 +79,14 @@ function Card({ asset }: { asset: Asset }) {
 // The same creatives as one row each: a small preview, the name, where it runs, its score and readiness, and when it was analysed.
 // No client column: the library is one client workspace, so every row is that client's.
 function ListRows({ assets }: { assets: Asset[] }) {
-  const columns = "minmax(0, 2.6fr) minmax(0, 1.2fr) 64px minmax(0, 1.1fr) minmax(0, 0.9fr)";
+  const columns = "minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1fr) 64px minmax(0, 1.1fr) minmax(0, 0.9fr)";
   return (
     <Panel flush className={l.listPanel}>
       <Table columns={columns} rowHeight={64} label="Creatives">
         <TableHead>
           <Cell header>Creative</Cell>
           <Cell header>Platform</Cell>
+          <Cell header>Placement</Cell>
           <Cell header>Score</Cell>
           <Cell header>Readiness</Cell>
           <Cell header>Analyzed</Cell>
@@ -99,9 +107,15 @@ function ListRows({ assets }: { assets: Asset[] }) {
                   <span className={l.rowMeta}>{a.format === "video" ? "Video" : "Static"} · {ratioLabel(a)}</span>
                 </span>
               </Cell>
-              <Cell>{metaLine(a).split(" · ").slice(0, 2).join(" · ")}</Cell>
               <Cell>
-                <span className={l.rowScore} style={{ color: SCORE_COLOUR[band.tone] }}>
+                <span className={l.where}>
+                  <WhereIt asset={a} size={19} />
+                  <span>{(platformFacts(a).group || "—") + (platformFacts(a).more > 0 ? ` +${platformFacts(a).more}` : "")}</span>
+                </span>
+              </Cell>
+              <Cell>{platformFacts(a).placement ?? "—"}</Cell>
+              <Cell>
+                <span className={l.rowScore}>
                   {score}
                 </span>
               </Cell>
@@ -142,11 +156,11 @@ export function LibraryView({ rows, clientNames }: { rows: LibraryRowLite[]; cli
   }
 
   const live = rows.map((r) => r.asset).filter((a) => !a.archivedAt);
-  const groups = GROUP_ORDER.filter((g) => live.some((a) => a.platforms[0] && PLATFORM_GROUP[a.platforms[0]] === g));
+  const groups = GROUP_ORDER.filter((g) => live.some((a) => a.platforms[0] && platformGroup(a.platforms[0]) === g));
 
   const q = query.trim().toLowerCase();
   const visible = live
-    .filter((a) => group === "all" || (a.platforms[0] && PLATFORM_GROUP[a.platforms[0]] === group))
+    .filter((a) => group === "all" || (a.platforms[0] && platformGroup(a.platforms[0]) === group))
     .filter((a) => !q || `${a.filename} ${assetTitle(a)} ${a.clientId ? (clientNames[a.clientId] ?? "") : ""}`.toLowerCase().includes(q))
     .sort((x, y) => new Date(y.createdAtIso).getTime() - new Date(x.createdAtIso).getTime());
 

@@ -170,7 +170,13 @@ test("the library switches between thumbnails and a list", async ({ page }, info
   await page.getByRole("button", { name: "List view" }).click();
   await expect(page.getByRole("table", { name: "Creatives" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Readiness" })).toBeVisible();
+  // Platform and placement are two columns: the platform (with its logo) and where it runs.
+  await expect(page.getByRole("columnheader", { name: "Platform" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Placement" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Creatives" }).getByText("In-feed").first()).toBeVisible();
   await page.getByRole("button", { name: "Grid view" }).click();
+  // The grid cards say the same: platform, placement, ratio.
+  await expect(page.getByText(/TikTok · In-feed · 9:16/).first()).toBeVisible();
   await expect(page.getByRole("table", { name: "Creatives" })).toHaveCount(0);
 });
 

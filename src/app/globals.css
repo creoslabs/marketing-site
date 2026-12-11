@@ -540,6 +540,9 @@ button:hover .cta-arrow {
   --ws-success-tint: #222623;
   --ws-amber: #f5d448; /* status/average */
   --ws-amber-tint: #332b12;
+  --ws-warn: #d9897d; /* destructive and warning marks: the file's red (status poor), not the shared orange */
+  --ws-warn-text: #d9897d;
+  --ws-error: #d9897d;
   --ws-radius-control: 7px;
   --sg-radius-pill: 999px; /* action buttons and dropdowns are pills in the file; inputs stay 7px, panels 12px, filter tabs 6px */
 
@@ -641,6 +644,14 @@ button:hover .cta-arrow {
   --ws-success-tint: #eaf0ea;
   --ws-amber: #806300;
   --ws-amber-tint: #fff2bf;
+  --ws-warn: #a63f33; /* derived: a red that passes 5:1 on white and the raised surface (the file draws no destructive text in light) */
+  --ws-warn-text: #a63f33;
+  --ws-warn-ink: #ffffff;
+  --ws-warn-tint: #fbeae7; /* derived: the red tint for light (callouts, danger notices) */
+  --ws-warn-tint-border: #e6b8b1;
+  --ws-warn-tint-ink: #141412;
+  --ws-error: #a63f33;
+  --ws-error-tint: #fbeae7;
 
   --ws-card-bg: #ffffff;
   --ws-rule: #dedbd2;

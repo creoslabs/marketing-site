@@ -137,8 +137,11 @@ export function ScopeSwitcher({
 
       {open && (
         <div className={styles.sbMenu} style={pos} role="menu" aria-label="Workspaces">
-          <span className={styles.menuLabel} style={{ textTransform: "none", letterSpacing: 0, fontSize: 12 }}>
-            Workspaces in {orgName}
+          <span className={styles.menuLabel} style={{ display: "flex", flexDirection: "column", gap: 1, textTransform: "none", letterSpacing: 0 }}>
+            <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.81px", textTransform: "uppercase" }}>Workspaces</span>
+            <span style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--ws-ink)" }} title={orgName}>
+              {orgName}
+            </span>
           </span>
           {!hasWorkspaces && <p style={{ margin: 0, padding: "4px 12px 8px", fontSize: 13, lineHeight: 1.45, color: "var(--ws-ink-60)" }}>Add a workspace for each client to keep their creative, reports and history separate.</p>}
           {hasWorkspaces && clients.length > 5 && <input className={styles.input} placeholder="Find a workspace" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Find a workspace" style={{ margin: "4px 8px 6px", width: "calc(100% - 16px)" }} autoFocus />}

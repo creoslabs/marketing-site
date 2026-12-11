@@ -3,6 +3,8 @@ import { PLATFORM_SHORT, type Asset, type FailureStreak, type FailureTheme } fro
 import { MIN_PEERS_FOR_COMPARISON } from "../methodology";
 import { displayName } from "../presentation";
 import { AppMain, PageHeader } from "@/components/app/ui";
+import { BAND_COLOUR } from "../band-colour";
+import { bandOf } from "../dashboard/overview-helpers";
 import { ActionButton, Callout, ItemList, Meter, Panel, PanelHead, Pill } from "@/components/signal/signal-ui";
 import b from "./benchmarks.module.css";
 
@@ -37,7 +39,7 @@ function FormatColumn({ title, format, assets, median, platformMedians, trend }:
             <li key={asset.id}>
               <Link href={`/signal/report/${asset.id}`} className={b.row} title={asset.filename}>
                 <Pill>{PLATFORM_SHORT[asset.platforms[0]]}</Pill>
-                <Meter label={asset.filename} value={Math.round(asset.score)} />
+                <Meter label={asset.filename} value={Math.round(asset.score)} fill={BAND_COLOUR[bandOf(asset.score).tone as keyof typeof BAND_COLOUR]} />
               </Link>
             </li>
           ))}

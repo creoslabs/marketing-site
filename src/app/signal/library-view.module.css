@@ -246,7 +246,16 @@
   color: var(--ws-ink);
 }
 
+.meta > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   padding-top: 3px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -377,6 +386,17 @@
 }
 
 .rowScore {
+  color: var(--ws-ink);
   font: var(--sg-type-heading);
   font-variant-numeric: tabular-nums;
 }
+
+/* Platform column in the list: the logo tile and the platform's name, with "+N" for more placements. */
+.where {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+

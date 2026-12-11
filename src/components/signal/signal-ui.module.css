@@ -739,3 +739,13 @@ a.tr:hover,
   outline-offset: 2px;
   border-radius: var(--ws-radius-control);
 }
+
+/* Disabled primary: a quiet raised pill with muted text, in both themes (derived; see app.module.css). */
+.btnPrimary:disabled,
+.btnPrimary[aria-disabled="true"] {
+  opacity: 1;
+  background: var(--sg-surface-raised);
+  border-color: var(--sg-line-control);
+  box-shadow: none;
+  color: var(--sg-ink-muted);
+}

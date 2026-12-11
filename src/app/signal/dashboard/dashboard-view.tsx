@@ -169,6 +169,7 @@ export function DashboardView({
     <>
       <PageHeader
         eyebrow={<TodayLine />}
+        large
         line1={<Greeting firstName={firstName} />}
         line2={firstName || undefined}
         sub="Here’s how your creative is performing."

@@ -2986,3 +2986,19 @@ textarea.input {
 .shell[data-skin="signal"] .btn {
   border-radius: var(--sg-radius-pill);
 }
+
+/* A disabled primary in Signal is a quiet raised pill with muted text, not a washed-out yellow (derived: the file draws no disabled state).
+   It reads as "not yet", in both themes, and keeps its label legible. */
+.shell[data-skin="signal"] .btnPrimary:disabled,
+.shell[data-skin="signal"] .btnPrimary[aria-disabled="true"] {
+  opacity: 1;
+  background: var(--sg-surface-raised);
+  border-color: var(--sg-line-control);
+  color: var(--sg-ink-muted);
+}
+
+/* The Overview greeting: 34px, -0.035em (-1.19px), as the file draws it. */
+.shell[data-skin="signal"] .h1Large {
+  font-size: 34px;
+  line-height: 38px;
+}

@@ -206,18 +206,21 @@ export function PageHeader({
   line2,
   sub,
   actions,
+  large,
 }: {
   eyebrow?: ReactNode;
   line1: ReactNode;
   line2?: ReactNode;
   sub?: ReactNode;
   actions?: ReactNode;
+  // The Overview greeting is drawn larger (34px) than other page titles (30px) in the Signal file.
+  large?: boolean;
 }) {
   return (
     <div className={styles.pageHead}>
       <div className={styles.pageHeadText}>
         {eyebrowText(eyebrow) && <span className={cx(styles.mono, styles.eyebrow)}>{eyebrowText(eyebrow)}</span>}
-        <h1 className={cx(styles.disp, styles.h1)}>
+        <h1 className={cx(styles.disp, styles.h1, large && styles.h1Large)}>
           {line1}
           {line2 && (
             <>

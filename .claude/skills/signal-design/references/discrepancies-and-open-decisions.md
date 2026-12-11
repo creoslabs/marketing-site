@@ -147,3 +147,10 @@ The Copy file replaces the earlier palette and adds a light theme and new frames
 - **Plan label is grey** (`--sg-ink-label`) in both themes, as drawn; it was the accent.
 - **Report preview width** for non-tall assets is `min(342px x ratio, 100% - 366px)`: the frame's 608px for 16:9 on a wide screen, never squeezing the score card under 350px on a narrow one. The file draws only wide frames for the variants.
 - **Public sign-in pages and the shared client page** follow the theme cookie only; there is no switch on them. Whether a client should be able to choose a theme is undecided.
+
+### Refinement pass (2026-12-11)
+
+- **Destructive and warning red** (`--ws-warn`, `--ws-warn-text`, `--ws-error`): dark uses the file's red `#d9897d` (status poor); light uses a derived `#a63f33` (6.2:1 on white, 5.3:1 on the raised surface) with matching tints. The file draws no destructive text in light. The shared orange (`#ff7a59`) stays for Outlier and `/workspace`.
+- **Disabled primary button** is a quiet raised pill with muted text in both themes (derived; the file draws no disabled state). Before, it was 50% yellow, which read as a washed-out live button in light.
+- **Library: platform and placement** are separate facts (`src/app/signal/platform-info.ts`). The data's `Platform` is really a placement, so a row shows the platform's logo tile and name, then the placement (Reels, Stories, Feed, In-feed, Shorts, Demand Gen, In-stream). Snapchat and Pinterest have a single placement and show "—". Cards say the same in their meta line, led by the logo tile. The logo is the Overview's brand tile (`PlatformTile`), not a licensed mark. "In-feed" for TikTok is the file's own wording.
+- Benchmarks meters take band colour; the Overview greeting is 34px; the workspace menu header is two lines (overline, then the organisation name, ellipsised).
