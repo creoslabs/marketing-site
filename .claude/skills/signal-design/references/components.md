@@ -13,24 +13,27 @@ Live example of all of them together: `src/app/qa/signal-settings/` (Settings, T
 
 | Component | Anatomy and dimensions | States | Mirrors |
 |---|---|---|---|
-| `Panel` | Gradient `--ws-card-bg`, 1px `--ws-hairline`, radius 12, padding 18. `flush` removes padding (for tables). | none (a panel is not interactive) | Overview panel; New analysis panel |
-| `PanelHead` | Optional overline (9/13.5 bold, UPPER, `--sg-ink-label`), title (`heading` 16/22), sub (`caption` 10/15, `--ws-ink-60`), action on the right; 1px `--ws-rule-soft` divider below, 14px gaps. One title per panel. | none | New analysis "Analysis settings" head |
+| `Panel` | Flat `--ws-card-bg`, 1px `--ws-hairline`, radius 12, padding 18. `flush` removes padding (for tables). | none (a panel is not interactive) | Overview panel; New analysis panel |
+| `PanelHead` | Optional overline (9/13.5 bold, UPPER, `--sg-ink-label`), title (`heading` 16/22, **capitals, -0.035em**), sub (`caption` 10/15, `--ws-ink-60`), action on the right; 1px `--ws-rule-soft` divider below, 14px gaps. One title per panel. | none | New analysis "Analysis settings" head |
 | `Tabs` (client) | `role=tablist`; tab 40px high, 12/18 medium `--sg-ink-label`; gap 16; rule `--sg-line-tab`; selected: bold `--sg-ink-strong` with 2px `--ws-accent` underline. Arrow keys, Home, End move and select. | default, hover (text brightens), selected, focus-visible (2px ring) | Report tabs `2:3171` |
 | `Field` + `TextInput` / `SelectInput` | Label (`label` 11/15 medium `--sg-ink-label`) 6px above a 38px control, `--sg-surface-control` fill, 1px `--sg-line-control`, radius 7, text `body` 12/18, padding 0 14; select has the file's chevron (`/brand/signal/icons/chevron-down.svg`) at right 16px; optional hint (`caption`, `--sg-ink-muted`) or error (`caption`, `--ws-error`, `role=alert`). | default, focus-visible (2px accent ring), invalid (`aria-invalid` red border + message), disabled (use native `disabled`) | New analysis dropdown `1:3468` (file text is 9px; new fields use 12px, D3) |
 | `Table`, `TableHead`, `TableRow`, `Cell` | Grid table inside a flush `Panel`. `columns` is the grid template. Header: 38px, 8/12 bold UPPER, 0.6 tracking, `--ws-ink-60`, hairline below. Rows: min 56px (`rowHeight` to change), padding 8 17, 18px gap, `--ws-rule` dividers, `--sg-hover-wash` on hover. `Cell main` stacks a name over a `caption` line. Link rows (`href`) are anchors. Under 760px rows stack and the header hides. | default, hover, focus-visible on link rows | Overview Recent analyses `1:2353` |
-| `ActionButton` | Signal's own button for screens **outside the shell** (the shell restyles the shared `Button`). `primary` yellow with glow, `secondary` dark with hairline; `scale="lg"` is 13px bold with 12/15 padding, `full` is 100% wide; `href` renders an anchor. One primary per view. | default, hover, focus-visible, disabled (60%) | New analysis "Run analysis"; setup "next" |
+| `ActionButton` | Signal's own button for screens **outside the shell** (the shell restyles the shared `Button`). **Pill (999).** `primary` yellow, no glow; `secondary` raised surface with hairline; `scale="lg"` is 13px bold with 12/15 padding, `full` is 100% wide; `href` renders an anchor. One primary per view. | default, hover, focus-visible, disabled (60%) | New analysis "Run analysis"; setup "next" |
 | `Checkbox` | Native 16px checkbox, accent colour, dark colour scheme, clickable label that may contain links. | default, checked, focus-visible | none in the file (E); minimal |
 | `Field` / `TextInput` / `SelectInput` with `scale="lg"` | The focused-form scale: label 12/18 medium `--sg-ink-strong`, 7px gap, field 14/21 with 12px padding on `--sg-surface-field` with `--sg-line-strong` border. Use on sign-in, setup, invitations. | as above | Onboarding `5:585` |
 | `AuthShell`, `AuthIntro`, `AuthForm`, `AuthFields`, `AuthLink(s)`, `AuthError`, `AuthStatus`, `AuthNote` (`src/components/signal/auth.tsx`) | Page frame for public screens: 72px bar with the Creos Labs lockup and hairline, one 400px column on the Signal ground with the page glow; intro = optional accent kicker, `title-lg`, one `lede`; form column gap 16 (fields 14); links 12px underlined; errors `role=alert` in `--ws-error`; results `role=status` in lede size. Screens: `src/components/auth/*`, fixture `/qa/auth?view=...`. | | Onboarding form column |
 | `LinkTabs` | The tab strip where each tab is a link to a page (`nav` with `aria-current="page"`). Same look as `Tabs`. Use when sections are addressable (`?tab=`) or live on other routes: Settings. | default, hover, current, focus-visible | Report tabs |
 | `OptionCard` | One radio choice drawn as the platform card: min 50 high, radius 7, `--sg-surface-control` fill; selected = `--sg-surface-selected` fill, `--sg-line-selected` border, filled accent radio; native radio inside for keyboard and screen readers. Wrap in `role="radiogroup"`. | default, hover, selected, disabled (60%), focus-visible | New analysis platform cards `1:3438` |
 | `Cell wide` | A table cell spanning every column (an inline edit row). | | |
-| `Meter` | A labelled 4px bar with a value: label column 150px, `--sg-surface-hover` track, accent fill, value right-aligned in tabular figures; `value` null draws an empty bar and a dash. | static | Report score bars |
+| `Meter` | A labelled 4px bar with a value: label column 150px, `--sg-surface-hover` track, value right-aligned in tabular figures; `value` null draws an empty bar and a dash. `fill` takes the band colour (`BAND_COLOUR`) for a score; without it the bar is the accent (a progress meter). | static | Compare category bars, report score bars |
 | `Callout` | A message inside a page: 11/14 padding, radius 7, hairline, `--sg-surface-raised` (tones `amber`, `bad` use the status tint and a 40% border). Not for errors that stop work. | static | New analysis "Platform intelligence" note |
 | `ItemList` | Rows inside a panel: a label and a quiet detail on the right, `--ws-rule-soft` dividers; empty gives one muted sentence. | static | |
 | `TextArea` | `TextInput` styles, multi-line, vertical resize. | as `TextInput` | |
 | `PanelHead flat` | A panel head with no divider and no space under it, for a panel that is only a head. | | |
-| `Pill` | Height 20, padding 0 8, round, `caption`; tones `good`, `amber`, `bad`, `neutral`, `accent` use the status tint and ink pairs. Always a word. | static | Overview status chips (21.5px, 9px text in the file) |
+| `AccentTitle` (`src/components/signal/accent-title.tsx`) | Puts a page title's last word in `--ws-accent-text`. The capitals and tracking come from the heading's own class. One-word titles stay plain. Use in a screen's `h1`; in `PageHeader` use `line2`. | static | "SCORE YOUR NEXT <CREATIVE>" |
+| `Pill` | Height 20, padding 0 8, round, `caption`. `good`, `amber`, `bad` are **one quiet status pill**: `--ws-success-tint` fill, 1px `--sg-success-line`, `--sg-success-soft` text, and a 5px dot that carries the state (`--sg-status-good` / `-average` / `-poor`). `neutral` and `accent` are plain. Always a word. | static | "Ready", "Review", "Strong", "Improve" pills |
+
+Shared helpers: `BAND_COLOUR` (`src/app/signal/band-colour.ts`) maps a score band to `--sg-status-*`; `ThemeToggle` (`src/components/app/theme-toggle.tsx`) is the header sun/moon control; `Glyph` style masks (a one-colour SVG drawn in `currentColor`) are how an icon takes the theme or a tile colour (see the drop zone and setup preview).
 
 Rules: Signal primitives hold no literals; add a token first. Do not add props that restyle them (colour, radius, size); if a variant is needed, it is a new documented variant.
 
@@ -40,8 +43,8 @@ The client-facing report: `FigmaReport` takes a `shared` prop (`SharedBranding`)
 
 | Component | Use | Notes |
 |---|---|---|
-| `Button` (`variant="primary"` / `"ghost"` / `"danger"` / `"link"`, `size`, `icon`, `href`) | All buttons | Signal theme (`.shell[data-product="signal"]`): 36px high, radius 7, `control` 11px (500; 700 on primary), padding 0 13px (0 15px primary), gap 7. Primary = yellow with `--ws-btn-glow`; ghost = secondary (`#181a1f`, hairline `#32353d`, text `#c9cdd3`). Disabled = 50% opacity. **One primary per view.** `paper`/`ink` variants are not Signal. |
-| `PageHeader` (`eyebrow`, `line1`, `line2`, `sub`, `actions`) | Top of every screen | Themed: eyebrow 9/14 bold UPPER `--sg-ink-label`; h1 30px bold; sub 12/20 `--ws-ink-60`, max 470px; actions bottom-aligned right. `line2` (grey second line) is legacy: do not use in Signal. |
+| `Button` (`variant="primary"` / `"ghost"` / `"danger"` / `"link"`, `size`, `icon`, `href`) | All buttons | Signal theme (`.shell[data-skin="signal"]`): 36px high, **pill (999)**, `control` 11px (500; 700 on primary), padding 0 13px (0 15px primary), gap 7. Primary = `--ws-accent` yellow, no glow; ghost = secondary (`--ws-btn-secondary-bg`, `--ws-btn-secondary-border`, `--ws-btn-secondary-ink`). On a feature card the button is the black pill (`--sg-surface-inverse`, `--sg-ink-on-inverse`). Disabled = 50% opacity. **One primary per view.** `paper`/`ink` variants are not Signal. |
+| `PageHeader` (`eyebrow`, `line1`, `line2`, `sub`, `actions`) | Top of every screen | Themed: eyebrow 9/14 bold UPPER `--sg-ink-label`; **h1 30px bold, capitals, -0.035em**; sub 12/20 `--ws-ink-60`, max 470px; actions bottom-aligned right. **`line2` is the accent word in Signal** ("ALL <WORKSPACES>", "COMPARE <CREATIVES>"); outside Signal it stays the grey second line. |
 | `AppMain` | Page frame wrapper | Applies page padding (36 left, 33 top, 47 bottom). Add `data-appbar="inset"` on the screen root where the file's header padding is 36 on the right. |
 | `Avatar` | People | Circle with initials; sizes 24 to 34. The workspace tile avatar is 34px with a gradient tile (see scope switcher). |
 | `Switch`, `Disclosure` | Boolean setting; show/hide detail | `Disclosure` is the one show/hide pattern (native `<details>`). |
@@ -73,34 +76,65 @@ These render in Signal's palette but have legacy shape. They are shared with Out
 
 ## 4. Approved patterns that exist inside one screen (copy through tokens; promote on second use)
 
+### The cream feature card (the signature of v2)
+
+One light card per screen holds the screen's main object, on a dark or light page alike. `--sg-surface-feature` (`#f2f0ea`), 1px `--sg-line-feature-border`, radius 12 (9 to 11 for small ones), ink `--sg-ink-on-feature`. Inside it, re-point the tokens once on the card's own class so every rule below adapts:
+
+```css
+.card {
+  --ws-ink: var(--sg-ink-on-feature);
+  --ws-ink-60: var(--sg-ink-on-feature-soft);
+  --sg-ink-label: var(--sg-ink-on-feature-soft);
+  --ws-hairline: var(--sg-line-feature);
+  --sg-track: var(--sg-surface-feature-chip);
+  background: var(--sg-surface-feature);
+  border: 1px solid var(--sg-line-feature-border);
+}
+```
+
+Inside it: chips and inset rows `--sg-surface-feature-chip`; icon tiles `--sg-surface-feature-accent` with a mask glyph in `--sg-ink-accent-on-feature`; the button is the black pill (`--sg-surface-inverse`); bars take band colour on a `--sg-surface-feature-chip` track; dividers `--sg-line-feature`; status pills are `--sg-surface-feature` with ink text and a dot.
+
+Where the file uses it (build with this recipe, do not restyle): Overview "Latest analysis"; the workspace selector; the New analysis drop zone; Creative library cards; the report score card, the Creative review panel, the Technical review panel and the Platform readiness card; Integrations cards; setup preview panel; Compare creative cards; All workspaces stat cards; Brand profile status card; the shared report. **A screen has one or two; panels around them stay `--sg-surface-panel`.** Do not put a feature card inside a feature card.
+
+### Screen patterns
+
 | Pattern | Dimensions | Where (file) |
 |---|---|---|
-| Sidebar | 248 wide, `--sg-surface-sidebar`, 1px right rule; padding 24/14/18; logo mark 29 + wordmark; workspace tile (padding 10, radius 10, 34px gradient avatar, name 12/18 medium, kind 10 `--ws-ink-45`); nav groups "Workspace" and "Account" (overline 9/13.5, 0.7 tracking); row 40 high radius 8, icon 18, active `--sg-surface-active` with bold white text; kbd hint 9px in a 4px-radius 1px box; plan block radius 10 with gradient, "PRO PLAN" eyebrow in accent, 4px bar, "Manage plan →"; profile with 34px avatar and "•••" | `src/components/app/AppSidebar.tsx`, `signal-chrome.tsx`; `1:3227` |
-| Header | 68 high, blurred `--sg-header-bg`, search 310x36 (radius 7, kbd `⌘ K`), light/dark control (not built), bell 18 with 5px dot, primary "New analysis" 36 high | `1:3351` |
-| Page header, centred (wizard) | eyebrow 8/12 accent 1.3 tracking; display 30/38; sub 12/15 `--ws-ink-60`; 590 column | New analysis `1:3381` |
-| Stepper | 20px circles (active filled accent with `#171710` number; inactive 1px `#393c40`), labels 10/15, 1px `#313338` connectors, 470 wide | `1:3391` |
-| Drop zone | dashed 1px `--sg-line-hover`, radius 9, fill `#141618`, 53px icon tile radius 13, heading 16, 11px helper, secondary button, 9px fine print | `1:3411` |
-| Platform option card | min 50 high, radius 7, padding 8/10; 25px icon tile; name 9/13.5, sub 7/10.5; radio 12px; selected = tinted fill `#252419` + 1px `#77703d` border + filled accent radio | `1:3438` |
-| Info callout | radius 7, padding 11, fill `#222117`, icon 15, 8px title / 7px body (file); new callouts use `caption` text | `1:3474` |
-| Tile (Overview) | panel with overline title, one number, one delta | Overview `1:2353` |
-| Score gauge | 112px ring, number 30 to 40 bold, "/100", band label | Overview, report |
-| Progress bar | 4px, radius 9, track `#30342f`, fill accent | plan block, scores |
-| Recent-analyses row | 65 high, thumbnail 40x52, name 10/15 medium, meta 8/12, score + bar, status pill, chevron | `1:2353` |
-| Library card | image 4:5 with score ring, name, "Platform · Placement · ratio", footer band label | `1:3735` |
-| Report finding card | impact label, title, one sentence, "Add to action list" button | `2:3171` |
-| Section title | 18/24 bold -0.4 with a 10px sub on the right | Overview |
+| Sidebar | 248 wide, `--sg-surface-sidebar`, 1px right rule; padding 24/14/18; logo lockup (mark 29 + "SIGNAL" 18px bold capitals over the Creos Labs wordmark, both left-aligned; the mark's drawn height equals the stacked words); **workspace selector is the cream feature card** (min 56 high, radius 12, 34px gradient avatar, name 12/18 medium, kind 10); groups "Workspace" and "Account" (overline 9/13.5, 0.81px); row 40 high, radius 8, icon 18; **current row: accent text (`--ws-accent-text`), bold, `--sg-surface-active` fill, 1px `--ws-accent-tint-border`**; kbd hint 9px in a 4px-radius 1px box; plan block radius 10, **flat `--sg-surface-panel`**, "PRO PLAN" eyebrow in accent, 4px bar, "Manage plan"; profile with avatar and "..." | `AppSidebar.tsx`, `signal-chrome.tsx`; `1:2352` |
+| Header | 68 high, blurred `--sg-header-bg`, search 310x36 (radius 7, kbd), **sun/moon theme control** (two 28px segments, 7px radius), bell 18 with a 5px `--sg-error-dot`, primary **pill** "New analysis" 36 high | `1:2352`; `ThemeToggle` |
+| Page header | eyebrow (overline, `--sg-ink-label`; accent on Library variants), **capitals title with the last word in the accent**, one sentence, actions bottom-right as pills | every frame |
+| Page header, centred (wizard) | eyebrow 8/12 accent 1.3 tracking; display 30/38 capitals; sub 12/15; 590 column | New analysis `1:3223` |
+| Stepper | 20px circles (active filled accent with dark number; inactive 1px `--sg-line-control`), labels 10/15, 1px connectors, 470 wide | `1:3223` |
+| Drop zone | the cream feature card, radius 9, min 520 high, 53px icon tile (`--sg-surface-feature-accent`, radius 13, mask glyph in dark gold), "DROP YOUR CREATIVE HERE" 16 capitals, 11px helper, black "Choose file" pill, 9px fine print | `1:3223` |
+| Platform option card | min 50 high, radius 7, padding 8/10; 25px icon tile; name 9/13.5, sub 7/10.5; radio 12px; selected = `--sg-surface-selected` fill + 1px `--sg-line-selected` + filled accent radio | `1:3223` |
+| Info callout | radius 7, padding 11, `--ws-accent-tint` fill, icon 15; new callouts use `caption` text | `1:3223` |
+| Overview stat / side cards | panels with an overline title, one figure, one line; "Analyse a new creative" is a dashed-hairline card with an accent-tint icon tile | `1:2352` |
+| Score arc | half-ring 112 (Overview) or 128 (report), stroke `--sg-track` + band colour, number 24 to 40 bold, "/ 100" 8px | Overview, report |
+| Library card (grid) | cream feature card, radius 11; head row (ratio pill left, "Video" or "Static image" right); **dark stage (`--sg-surface-inverse`, radius 9, 190 high) showing the creative at its own ratio, uncropped**; name 12 bold, meta 9, score 17 (ink), 3px band-coloured bar, footer date and band word | Library `1:3735`, mixed `2018:2` |
+| Recent-analyses row | 65 high, thumbnail 40x52, name 10/15 medium, meta 8/12, score + 3px band bar, status pill, chevron | Overview |
+| Report hero | preview + cream score card (tier in capitals, arc, benchmark bar `--sg-status-good`, four sub-scores with band bars). **The preview takes the asset's ratio**: tall (under 0.66) keeps 250x405; wider is `min(405px x ratio, 58%)` wide at that ratio | Analysis `2:3171`, variants `2018:*` |
+| Finding card | panel; 27px neutral number badge (`--sg-surface-raised`, ink), impact label in ink (not accent), title 14 bold, one sentence, a "Passed" variant with a green check and "PASSED" in `--sg-status-good` | Report tabs |
+| Review panel | cream feature card with a capitals title (23 / 24), an optional green score box, a timeline (3-6px track, yellow range, green mark) and cream chip rows with dot pills | Creative / Technical / Platform |
+| Placement table | inset `--sg-surface-feature-chip` table inside the cream card; header 10 bold UPPER; rows 62 high; status pill `--sg-surface-feature` with a dot | Platform `2:5799` |
+| Integration card | cream, radius 11; 42px black logo tile; category tag (4px radius, 1px line); name 16 bold; one sentence; status dot + word; black "Connect" pill | Integrations `5:186` |
+| Section title | capitals 18/24 -0.035em with a caption on the right | Overview, report |
+| Compare card | cream, a pill picker (`--sg-surface-feature-chip`), a **330px dark stage** per creative (equal height, native ratio), title 20, big score in band colour, category meters | Compare `2010:2` |
+| All workspaces stat card | cream, overline label, one figure (30 to 34 bold), one line; one card per figure | `2010:520` |
+| Status card (Brand) | cream, overline "STATUS", title in capitals, one sentence | `2010:714` |
+| Setup preview panel | cream feature card, 14 radius, a capitals title (22), a darker inset card of rows, a "Start with one creative" chip at the foot | Onboarding `5:585` |
+| Progress bar | 3 to 4px, radius 9, `--sg-track`, fill accent (usage) or band colour (score) | plan block, scores |
 
 ## 5. Interaction states
 
-The Figma file draws **default state only**. States below are implementation, kept consistent; they are open decision D4's cousin, D7, until the owner approves them.
+The Figma file draws **default state only**. States below are implementation, kept consistent (D7).
 
 | State | Rule |
 |---|---|
-| Hover | Surfaces step one rung up the surface ladder (`--sg-surface-hover`); text brightens to `--sg-ink-strong`; primary yellow goes to `--ws-accent-hover`; secondary button border to `--ws-ink-60`. No movement, no shadow. |
-| Focus-visible | 2px `--ws-accent-text` outline, 2px offset (`-2px` inside clipped rows). Never removed. |
+| Hover | Surfaces step one rung up the surface ladder (`--sg-surface-hover`); text brightens to `--sg-ink-strong`; primary yellow goes to `--ws-accent-hover`; a feature card's border goes to `--ws-accent`; secondary button border to `--sg-line-hover`. No movement, no shadow. |
+| Focus-visible | 2px `--ws-accent-text` outline, 2px offset (`-2px` inside clipped rows). Never removed. In light it is the dark gold. |
 | Active/pressed | `transform: scale(.97)` on buttons only, 100ms. |
 | Disabled | 50% opacity, `cursor: not-allowed`, `disabled` or `aria-disabled`. Say why in nearby text when the reason is not obvious. |
-| Selected | Accent underline (tabs), tinted fill plus accent border (option cards), `--sg-surface-active` (nav). |
+| Selected | Accent underline (tabs), tinted fill plus accent border (option cards), accent text with an accent hairline (current nav row), `--ws-accent-tint` (current filter chip). |
 | Loading | Skeleton blocks in the final layout; buttons show the verb in progress ("Saving...") and stay the same width. |
 | Error | Message beside the thing that failed, a plain sentence, the fix as a button. Fields: red border plus `role=alert` text. |
 | Empty | One sentence of what will be here and a button that makes something appear. |

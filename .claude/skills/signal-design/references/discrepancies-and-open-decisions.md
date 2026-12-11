@@ -1,18 +1,18 @@
 # Discrepancies, gaps and open decisions
 
-Audit date 2026-12-10. The approved Figma file takes precedence; nothing below was changed in the live application while documenting it unless stated. Per-screen differences made on purpose while building the file's screens are in `docs/signal-figma-removals.md` (IDs OV, NA, LB, IN, OB, RP, PD, SM).
+Audit date 2026-12-10; updated 2026-12-11 for Signal Design File v2 (dark and light pages, warm palette, capitals titles, cream feature card). Where an older row below quotes a cool-graphite value or the earlier file's frame ids, the v2 values in `tokens.md` and the registry replace it. The approved Figma file takes precedence; nothing below was changed in the live application while documenting it unless stated. Per-screen differences made on purpose while building the file's screens are in `docs/signal-figma-removals.md` (IDs OV, NA, LB, IN, OB, RP, PD, SM).
 
 ## A. Implementation differs from the approved file
 
 | # | Where | File | Implementation | Status |
 |---|---|---|---|---|
 | A1 | Typeface, everywhere | Helvetica Now Display (Regular, Medium, Bold) | `"Helvetica Neue", Helvetica, Arial` (`--sg-font`) | Open: D1 |
-| A2 | Overview heading | New analysis frame: 30/38, -0.8px. Overview heading is built at 30/39, -1px | Differs from the other screens | Verify against node `1:2352` before normalising; left as built |
+| A2 | Overview greeting | v2: 34px, capitals, -0.035em (-1.19px), the name in the accent | Built as the shared page title (30px caps, -0.035em) with the name as `line2` | Size differs from the frame (30 against 34); left as the shared title |
 | A3 | New analysis, objective | "Conversions" shown | Starts on "General best practices" (the scoring default) | Intentional |
 | A4 | Workspace tile | "NL" for Northline Studio | Two initials of the name ("NS") | Intentional (initials cannot be derived) |
 | A5 | Library | Score colour amber at 71; platforms Meta, TikTok, LinkedIn; folder button | Product bands (yellow at 71); real platforms; folder button inert | Intentional, logged LB |
 | A6 | Menu | "Settings" and "Help & resources" | Settings opens organisation settings; Help opens an email to support | Intentional, logged SM |
-| A7 | Header | Light/dark control, bell unread dot | Not built | Needs D2 and a notifications source |
+| A7 | Header | Sun/moon control, bell unread dot | Control built (`ThemeToggle`, cookie `signal-theme`); the bell dot needs a notifications source | Control done; dot open |
 | A8 | New analysis fields | Dropdown text 9px, option sub-labels 7px | Same on that screen; new fields use 12px (`Field`) | Open: D3 |
 | A9 | Interaction states | Not drawn (default state only) | Hover, active, disabled, loading derived | Open: D7 |
 | A10 | Mobile | Not drawn | Derived at 760px | Open: D4 |
@@ -23,7 +23,7 @@ Audit date 2026-12-10. The approved Figma file takes precedence; nothing below w
 
 Do not copy these into new work; they are kept on approved screens because the owner chose "Keep as file".
 
-- Page-title tracking: -0.8px on New analysis and report; 0 on Integrations (`5:443`).
+- (v2) Page-title tracking is now consistent at -0.035em in capitals; the Technical tab's "Placement preview" panel and a few frames keep old cool greys from the repaint (`#23272d`, `#282c32`, `#313338`, `#393c40`).
 - Nav labels: 12/18 for Overview, New analysis, Library, Settings, Help; **13/22** for Compare and Insights (`13:7`, `13:13`).
 - Button weight: "New analysis" (header) Bold; "Run analysis" Medium; both are primary buttons at 11px.
 - About 40 near-identical greys for text and borders (see `tokens.md`, "File-internal drift").
@@ -81,7 +81,7 @@ Dropdown/kebab menu · date-range control · pagination or "Show more" button st
 | D10 | Field border contrast (1.4:1 in the file; WCAG 1.4.11 asks for 3:1 to identify a field) | Raise the new `Field` border to about `#6a7078` and a fill difference, and ask whether New analysis follows. The public sign-in and invitation fields now use the setup frame's border (`--sg-line-strong`, about 1.5:1), so this matters most there |
 | D11 | `Modal` focus management (move focus in, trap, restore) | Engineering fix in `src/components/app/modal.tsx` after checking Outlier and `/workspace` |
 | D12 | Migrate each approved screen's local panel/table/tab/chip CSS onto the Signal primitives | When each screen is next touched, with a zero-diff screenshot check |
-| D14 | Public pages are shared by Outlier, `/workspace` and Signal users: sign-in now shows Signal's graphite and `#f2dd55` yellow (Creos brand yellow is `#ffd60a`) | Keep one look for all products; confirm, or give Outlier and `/workspace` their own frame later |
+| D14 | Public pages are shared by Outlier, `/workspace` and Signal users: sign-in shows Signal's v2 dark palette (`#0b0b0a` ground, `#ffd60a` accent, which is also the Creos brand yellow) | Keep one look for all products; confirm, or give Outlier and `/workspace` their own frame later |
 | D15 | Workspace pages palette | Decided by the owner 2026-12-10: the workspace pages (home, Products, Team, Billing, Settings, Integrations, Admin, Product analytics) use Signal's look: graphite `#101112`, yellow `#f2dd55`, gradient panels and the Signal sidebar skin (`data-skin="signal"`). Outlier keeps the old shell until it is offered to customers |
 | D13 | Menu placement of the pages the file's menu does not list | Applied: Integrations and Brand profile are Settings tabs; Benchmarks and Creative opportunities are buttons in Insights; All workspaces is a button in Settings, Client workspaces. Sidebar rows stay highlighted on those pages |
 

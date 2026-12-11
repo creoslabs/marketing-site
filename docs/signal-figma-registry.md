@@ -6,13 +6,13 @@ The approved Signal frames, mapped to the application routes and the dev fixture
 
 | | |
 |---|---|
-| File | **Signal Design File (Copy)**, Figma file key `EoV0kvAbg4yKVxF58ad9e0` |
-| URL | https://www.figma.com/design/EoV0kvAbg4yKVxF58ad9e0/Signal-Design-File--Copy- |
+| File | **Signal Design File v2** (earlier named "Signal Design File (Copy)"), Figma file key `EoV0kvAbg4yKVxF58ad9e0` |
+| URL | https://www.figma.com/design/EoV0kvAbg4yKVxF58ad9e0/Signal-Design-File-v2 |
 | Dark page | "Signal - Dark Mode", node `0:1` |
 | Light page | "Signal · Light mode", node `2024:2` |
 | Supersedes | The earlier file `mFtNWiPtaZmsyctFe9MYSo` (cool graphite palette, accent `#f2dd55`, dark only). Its node ids are kept in `.claude/skills/signal-design/references/tokens.md` as history. |
 
-Frame URL pattern: `https://www.figma.com/design/EoV0kvAbg4yKVxF58ad9e0/Signal-Design-File--Copy-?node-id=<id with : replaced by ->`, for example Overview (dark) `1:2352` is `?node-id=1-2352`.
+Frame URL pattern: `https://www.figma.com/design/EoV0kvAbg4yKVxF58ad9e0/Signal-Design-File-v2?node-id=<id with : replaced by ->`, for example Overview (dark) `1:2352` is `?node-id=1-2352`.
 
 The file's own variables (`--sds-*`, "Corner/Medium", "Size/Caption 2") are a generic library default, not Signal tokens (the one real pair is `status/good #269258` and `status/average #f5d448`). Every other value is read from the frames and recorded in `.claude/skills/signal-design/references/tokens.md`.
 
@@ -81,6 +81,6 @@ Dark theme first; light is checked after every dark screen matches. "Matched" me
 | Library, mixed formats | yes | cards show the asset at its own ratio on a dark stage, with a ratio pill and the format word; no forced crop. Replaces the full-bleed crop of the first library frame. The format filter row and the Carousel type are not built (see decisions) |
 | Analysis overview, five format variants | yes (16:9 checked; 1:1, 4:5 and carousel follow the same rule) | the preview takes the asset's ratio; tall assets keep the 250 x 405 box |
 | Client-facing shared report | partly | same cards, titles and colours as the report; dot grid added. The frame's layout (four category cards, two-column improvements, a publishing readiness table, a Download PDF button) is not built, see decisions |
-| PDF | yes, unchanged | the PDF frames in the Copy file keep the earlier palette (masthead `#171a1e`, accent `#f2dd55`, cool greys), which is what the generator already uses; there is no dark or light variant of the PDF |
+| PDF | yes, unchanged | the PDF frames in the v2 file keep the earlier palette (masthead `#171a1e`, accent `#f2dd55`, cool greys), which is what the generator already uses; there is no dark or light variant of the PDF |
 
 Light theme: tokens are complete for every screen above; no screen has been compared against its light frame yet.

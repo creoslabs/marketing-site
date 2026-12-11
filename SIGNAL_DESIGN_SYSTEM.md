@@ -4,7 +4,7 @@
 
 The file is named for the migration brief. The system itself is product-agnostic: every token and primitive below is shared by Signal, Outlier and the `/workspace` pages through the `.ws` scope. Signal-specific layouts and branding stay in Signal's own files.
 
-Dark is the only theme. Light mode was deferred by the owner on 2026-12-09, and the semantic token names are kept so a light palette can be added later without touching components.
+Signal has two approved themes, dark (default) and light, from Signal Design File v2. They are two value sets for one set of semantic token names (`.ws.ws-signal` and `.ws.ws-signal[data-theme="light"]`); components never branch on the theme. The theme is the cookie `signal-theme`, set by the header sun/moon control.
 
 ## Where things live
 

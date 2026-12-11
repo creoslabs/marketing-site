@@ -64,3 +64,22 @@ The system supports new list, form, detail and wizard-style screens from existin
 4. Capture 1280 and 390; compare with the closest approved screen side by side.
 5. `npx tsc --noEmit`, `npx eslint <files>`, `npm run check:design`.
 6. Re-capture the untouched fixtures and confirm they are unchanged.
+
+## 7. v2 rebuild (2026-12-11): what was checked, and how to repeat it
+
+The warm palette, the light theme and the new frames were applied screen by screen in dark (light comparison still to do). Per screen: fetch the dark frame (`get_screenshot` at its node id from the registry), open the fixture at the frame's width, compare side by side, fix, re-look. Screens matched in dark: shell, Overview, New analysis, Creative library (grid, mixed formats), Analysis overview with Creative, Technical and Platform tabs and the 16:9 variant, Integrations, setup step 1, Compare (cards), All workspaces, Brand profile. The shared report took the dot grid only; the PDF needed no change. The status table is in `docs/signal-figma-registry.md`.
+
+Evidence and tests: type check, eslint and `npm run check:design` clean; Playwright `signal-fixtures`, `report-fixture` and `shell-fixture` (desktop, tablet, mobile projects) pass, including an overflow check at 390.
+
+Findings worth keeping as rules (each is now in `SKILL.md`):
+
+| Finding | Rule |
+|---|---|
+| Re-pointing tokens on the card (`--ws-ink: var(--sg-ink-on-feature)`) themed every inner rule at once, including nested primitives | The cream card is built by re-pointing tokens, not by colouring children |
+| A rule with higher specificity (`.preview[data-fit]`) beat a media-query width and caused 9px of mobile overflow | After adding a more specific rule, re-check the responsive overrides; run the 390px overflow spec |
+| An inline `style={{ display: "block" }}` silently defeated a stylesheet pill | Look for inline `display` when a class has no effect; remove it |
+| `--ws-amber` is dark gold in light, so a yellow fill built on it vanished | Fills use `--sg-status-*`; `--ws-amber` is a text colour |
+| The file's two library frames disagree (cropped previews against native ratio) | Where two frames disagree, build the one that serves the real data (mixed shapes), and log it |
+| A frame's data (four invented category scores) did not exist in the product | Build the look; never the invented figures |
+
+To validate the next screen: fixture route with `SignalFrame`; build per `SKILL.md`; add to `SCREENS` in `e2e/signal-fixtures.spec.ts`; capture dark and light at the frame's width, 1280 and 390; compare with both frames; run the checks in section 6.
