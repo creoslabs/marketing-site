@@ -1520,7 +1520,7 @@
   display: flex;
   flex-direction: column;
   background:
-    radial-gradient(ellipse 37.4vw 393px at 65% -106px, var(--sg-glow-page), transparent),
+    var(--sg-dot-grid, none) 0 0 / 22px 22px,
     var(--ws-ground);
   color: var(--sg-ink-strong);
 }

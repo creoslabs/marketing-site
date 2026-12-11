@@ -80,6 +80,7 @@ Dark theme first; light is checked after every dark screen matches. "Matched" me
 | Brand profile | yes | the frame is a read-only summary; the screen keeps the editor, with the status card as the cream card. Title is "{client} brand profile" |
 | Library, mixed formats | yes | cards show the asset at its own ratio on a dark stage, with a ratio pill and the format word; no forced crop. Replaces the full-bleed crop of the first library frame. The format filter row and the Carousel type are not built (see decisions) |
 | Analysis overview, five format variants | yes (16:9 checked; 1:1, 4:5 and carousel follow the same rule) | the preview takes the asset's ratio; tall assets keep the 250 x 405 box |
-| Client-facing shared report, PDF | no | |
+| Client-facing shared report | partly | same cards, titles and colours as the report; dot grid added. The frame's layout (four category cards, two-column improvements, a publishing readiness table, a Download PDF button) is not built, see decisions |
+| PDF | yes, unchanged | the PDF frames in the Copy file keep the earlier palette (masthead `#171a1e`, accent `#f2dd55`, cool greys), which is what the generator already uses; there is no dark or light variant of the PDF |
 
 Light theme: tokens are complete for every screen above; no screen has been compared against its light frame yet.
