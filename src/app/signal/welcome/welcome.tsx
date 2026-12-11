@@ -5,6 +5,7 @@ import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ws-toast";
 import { SignalLogo } from "@/components/app/signal-logo";
+import { AccentTitle } from "@/components/signal/accent-title";
 import w from "./welcome.module.css";
 
 // First-time setup, as drawn in the Signal Design File: four steps (Workspace, Platforms, Integrations, First analysis), the form on the
@@ -39,6 +40,12 @@ function Icon({ src, w: width, h }: { src: string; w: number; h: number }) {
   return <NextImage src={src} alt="" width={width} height={h} unoptimized />;
 }
 
+// A single-colour mark drawn in the surrounding tile's text colour, so it takes the theme (dark gold on the cream card) instead of a baked fill.
+function Glyph({ src, w: width, h }: { src: string; w: number; h: number }) {
+  const m = `url(${src}) center / contain no-repeat`;
+  return <span aria-hidden="true" style={{ display: "block", width, height: h, background: "currentColor", mask: m, WebkitMask: m }} />;
+}
+
 function Row({ icon, title, body, num }: { icon: React.ReactNode; title: string; body: string; num?: string }) {
   return (
     <div className={w.row}>
@@ -56,7 +63,7 @@ function Takeaway({ icon, title, body }: { icon: string; title: string; body: st
   return (
     <div className={w.takeaway}>
       <span className={w.homeTile}>
-        <Icon src={icon} w={18} h={18} />
+        <Glyph src={icon} w={18} h={18} />
       </span>
       <span className={w.takeText}>
         <span className={w.rowTitle}>{title}</span>
@@ -79,16 +86,16 @@ function Preview({ step, workspace }: { step: Step; workspace: string }) {
           <div className={w.card}>
             <div className={w.homeHead}>
               <span className={w.homeTile}>
-                <Icon src={`${B}/workspace.svg`} w={18} h={18} />
+                <Glyph src={`${B}/workspace.svg`} w={18} h={18} />
               </span>
               <span className={w.takeText}>
                 <span className={w.homeName}>{workspace.trim() || "Your workspace"}</span>
                 <span className={w.rowBody}>Workspace preview</span>
               </span>
             </div>
-            <Row icon={<Icon src={`${B}/workspace.svg`} w={18} h={18} />} title="Creative library" body="Find the assets your team has uploaded." />
-            <Row icon={<Icon src={`${B}/reports.svg`} w={18} h={18} />} title="Analysis reports" body="Review creative, technical, and platform findings." />
-            <Row icon={<Icon src={`${B}/revisions.svg`} w={18} h={18} />} title="Revisions" body="Keep updated creative with the original analysis." />
+            <Row icon={<Glyph src={`${B}/workspace.svg`} w={18} h={18} />} title="Creative library" body="Find the assets your team has uploaded." />
+            <Row icon={<Glyph src={`${B}/reports.svg`} w={18} h={18} />} title="Analysis reports" body="Review creative, technical, and platform findings." />
+            <Row icon={<Glyph src={`${B}/revisions.svg`} w={18} h={18} />} title="Revisions" body="Keep updated creative with the original analysis." />
           </div>
         </div>
         <Takeaway icon={`${B}/one-creative.svg`} title="Start with one creative" body="You don’t need to invite your team or connect an app to run an analysis." />
@@ -151,7 +158,7 @@ function Preview({ step, workspace }: { step: Step; workspace: string }) {
           </div>
           <div className={w.card}>
             <Row icon={<Icon src={`${B}/google-drive-2.svg`} w={21} h={18.763} />} title="Bring in a creative" body="Import an asset from Google Drive." num="01" />
-            <Row icon={<Icon src={`${B}/review.svg`} w={18} h={18} />} title="Review it in Signal" body="Check creative, technical, and platform findings." num="02" />
+            <Row icon={<Glyph src={`${B}/review.svg`} w={18} h={18} />} title="Review it in Signal" body="Check creative, technical, and platform findings." num="02" />
             <Row icon={<Icon src={`${B}/slack.svg`} w={21} h={21} />} title="Share the next steps" body="Post findings to Slack or save them in Notion." num="03" />
           </div>
         </div>
@@ -263,7 +270,9 @@ export function Welcome({ agencyName, email, workspaceId, initialStep = 0 }: { a
 
             <div className={w.intro}>
               <p className={w.kicker}>STEP 0{step + 1} / 04</p>
-              <h1 className={w.title}>{["Set up your workspace", "Choose your primary platform", "Connect the tools you use", "Run your first analysis"][step]}</h1>
+              <h1 className={w.title}>
+                <AccentTitle>{["Set up your workspace", "Choose your primary platform", "Connect the tools you use", "Run your first analysis"][step]}</AccentTitle>
+              </h1>
               <p className={w.lede}>
                 {
                   [

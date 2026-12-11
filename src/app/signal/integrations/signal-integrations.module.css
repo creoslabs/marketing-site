@@ -162,8 +162,14 @@
   min-width: 0;
   box-sizing: border-box;
   padding: 14px 16px;
-  background: var(--sg-surface-panel);
-  border: 1px solid var(--sg-line-soft);
+  /* The cream feature card (Figma: Integrations cards), in both themes. */
+  --ws-ink: var(--sg-ink-on-feature);
+  --ws-ink-60: var(--sg-ink-on-feature-soft);
+  --sg-ink-strong: var(--sg-ink-on-feature);
+  --sg-ink-label: var(--sg-ink-on-feature-soft);
+  --sg-line-soft: var(--sg-line-feature);
+  background: var(--sg-surface-feature);
+  border: 1px solid var(--sg-line-feature-border);
   border-radius: 11px;
 }
 
@@ -179,7 +185,7 @@
   display: grid;
   place-items: center;
   border-radius: 8px;
-  background: var(--sg-surface-raised);
+  background: var(--sg-surface-inverse);
 }
 
 .category {
@@ -247,7 +253,7 @@
   height: 5px;
   flex: none;
   border-radius: 3px;
-  background: #71d2a4;
+  background: var(--sg-ink-on-feature-soft);
 }
 
 .attn {
@@ -262,10 +268,10 @@
   flex: none;
   display: inline-flex;
   padding: 6px 11px;
-  background: var(--sg-surface-raised);
-  border: 1px solid var(--sg-line-soft);
-  border-radius: 6px;
-  color: var(--sg-ink-strong);
+  background: var(--sg-surface-inverse);
+  border: 1px solid var(--sg-surface-inverse);
+  border-radius: var(--sg-radius-pill);
+  color: var(--sg-ink-on-inverse);
   font: inherit;
   font-size: 11px;
   line-height: 16px;

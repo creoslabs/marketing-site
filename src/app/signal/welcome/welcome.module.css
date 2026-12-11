@@ -365,8 +365,14 @@
   justify-content: space-between;
   gap: 20px;
   padding: 24px;
-  background: var(--sg-surface-panel);
-  border: 1px solid var(--sg-line-control);
+  /* The cream feature card (Figma: First-time setup, right panel), in both themes. */
+  --ws-ink-60: var(--sg-ink-on-feature-soft);
+  --sg-ink-strong: var(--sg-ink-on-feature);
+  --sg-line-control: var(--sg-line-feature);
+  --sg-surface-hover: var(--sg-surface-feature-chip);
+  --sg-surface-raised: var(--sg-surface-feature);
+  background: var(--sg-surface-feature);
+  border: 1px solid var(--sg-line-feature-border);
   border-radius: 14px;
 }
 
@@ -388,14 +394,16 @@
   line-height: 15px;
   font-weight: 700;
   letter-spacing: 1px;
-  color: var(--ws-accent);
+  color: var(--sg-ink-accent-on-feature);
 }
 
 .previewTitle {
   margin: 0;
-  font-size: 25px;
-  line-height: 33px;
+  font-size: 22px;
+  line-height: 28px;
   font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
   color: var(--sg-ink-strong);
 }
 
@@ -432,7 +440,8 @@
   display: grid;
   place-items: center;
   border-radius: 8px;
-  background: var(--sg-surface-raised);
+  background: var(--sg-surface-feature-chip);
+  color: var(--sg-ink-accent-on-feature);
 }
 
 .rowText {
@@ -478,7 +487,8 @@
   display: grid;
   place-items: center;
   border-radius: 8px;
-  background: var(--ws-accent-tint);
+  background: var(--sg-surface-feature-accent);
+  color: var(--sg-ink-accent-on-feature);
 }
 
 .homeName {
@@ -493,7 +503,7 @@
   align-items: center;
   gap: 12px;
   padding: 12px 13px;
-  background: var(--sg-surface-raised);
+  background: var(--sg-surface-feature-chip);
   border: 1px solid var(--sg-line-control);
   border-radius: 8px;
 }
@@ -524,8 +534,8 @@
 .exampleChip {
   padding: 4px 7px;
   border-radius: 4px;
-  background: var(--ws-accent-tint);
-  color: var(--ws-accent);
+  background: var(--sg-surface-feature-accent);
+  color: var(--sg-ink-accent-on-feature);
   font-size: 9px;
   line-height: 14px;
   font-weight: 500;
