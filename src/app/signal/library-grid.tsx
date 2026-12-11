@@ -595,7 +595,7 @@ export function LibraryGrid({
           {view === "list" && <ColumnChooser visible={columns} onChange={chooseColumns} />}
           <div role="group" aria-label="View" style={{ display: "flex", gap: 2 }}>
             {(["grid", "list"] as const).map((v) => (
-              <button key={v} type="button" className={s.iconBtn} aria-label={`${v === "grid" ? "Grid" : "Table"} view`} aria-pressed={view === v} onClick={() => chooseView(v)} style={view === v ? { color: "var(--ws-accent)" } : undefined}>
+              <button key={v} type="button" className={s.iconBtn} aria-label={`${v === "grid" ? "Grid" : "Table"} view`} aria-pressed={view === v} onClick={() => chooseView(v)} style={view === v ? { color: "var(--ws-accent-text)" } : undefined}>
                 <Icon name={v === "grid" ? "grid" : "list"} />
               </button>
             ))}
@@ -613,7 +613,7 @@ export function LibraryGrid({
           <span>
             Showing {visible.length} of {pool.length} creative{pool.length === 1 ? "" : "s"}
           </span>
-          <button type="button" onClick={clear} style={{ all: "unset", cursor: "pointer", color: "var(--ws-accent)", fontWeight: 600 }}>
+          <button type="button" onClick={clear} style={{ all: "unset", cursor: "pointer", color: "var(--ws-accent-text)", fontWeight: 600 }}>
             Clear filters
           </button>
         </div>

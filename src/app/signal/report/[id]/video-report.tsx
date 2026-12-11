@@ -343,7 +343,7 @@ export function VideoReport({
       </span>
       {full && (
         <Card style={{ padding: "12px 14px", gap: 4, borderRadius: "var(--ws-radius)" }}>
-          <Mono style={{ fontSize: 10, color: "var(--ws-accent)" }}>At {formatTime(t)}</Mono>
+          <Mono style={{ fontSize: 10, color: "var(--ws-accent-text)" }}>At {formatTime(t)}</Mono>
           <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
             {rows.find((f) => Math.abs(f.t - t) <= 1)?.body ?? "Nothing flagged at this frame."}
           </span>

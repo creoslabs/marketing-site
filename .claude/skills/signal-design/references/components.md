@@ -78,7 +78,7 @@ These render in Signal's palette but have legacy shape. They are shared with Out
 
 ### The cream feature card (the signature of v2)
 
-One light card per screen holds the screen's main object, on a dark or light page alike. `--sg-surface-feature` (`#f2f0ea`), 1px `--sg-line-feature-border`, radius 12 (9 to 11 for small ones), ink `--sg-ink-on-feature`. Inside it, re-point the tokens once on the card's own class so every rule below adapts:
+One light card per screen holds the screen's main object, on a dark or light page alike. `--sg-surface-feature` (`#f2f0ea` in dark, `#ece9e0` in light), 1px `--sg-line-feature-border`, radius 12 (9 to 11 for small ones), ink `--sg-ink-on-feature`. Library and integration cards are the **repeated** variant, `--sg-surface-feature-card` (cream in dark, **white** in light); the workspace selector is `--sg-surface-selector`; inset rows use `--sg-surface-feature-inset` (`#e6e1d5`) and `--sg-surface-feature-row` (`#ede9de`). Inside it, re-point the tokens once on the card's own class so every rule below adapts:
 
 ```css
 .card {

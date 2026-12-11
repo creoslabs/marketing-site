@@ -23,7 +23,7 @@
   font-weight: 700;
   letter-spacing: 1.3px;
   text-align: center;
-  color: var(--ws-accent);
+  color: var(--ws-accent-text);
 }
 
 .title {
@@ -145,7 +145,7 @@
   --ws-ink-60: var(--sg-ink-on-feature-soft);
   --sg-ink-label: var(--sg-ink-on-feature-soft);
   background: var(--sg-surface-feature);
-  border: 1px solid var(--sg-surface-feature);
+  border: 1px dashed var(--sg-line-feature); /* dashed in both themes (the file) */
   border-radius: 9px;
   text-align: center;
   cursor: pointer;
@@ -216,8 +216,8 @@
   padding: 0 13px;
   box-sizing: border-box;
   border-radius: var(--sg-radius-pill);
-  background: var(--sg-surface-panel);
-  border: 1px solid var(--sg-line-control);
+  background: var(--ws-btn-secondary-bg);
+  border: 1px solid var(--ws-btn-secondary-border);
   color: var(--ws-ink);
   font: inherit;
   font-size: 11px;
@@ -319,7 +319,7 @@
   min-height: 50px;
   padding: 8px 10px;
   box-sizing: border-box;
-  background: var(--sg-surface-panel);
+  background: var(--sg-surface-control);
   border: 1px solid var(--sg-line-control);
   border-radius: 7px;
   color: inherit;
@@ -383,7 +383,7 @@
   padding: 0 40px 0 14px;
   appearance: none;
   -webkit-appearance: none;
-  background: var(--sg-surface-panel) url("/brand/signal/icons/chevron-down.svg") no-repeat right 16px center;
+  background: var(--sg-surface-control) url("/brand/signal/icons/chevron-down.svg") no-repeat right 16px center;
   border: 1px solid var(--sg-line-control);
   border-radius: var(--sg-radius-pill);
   color: var(--ws-ink-60);
@@ -437,7 +437,7 @@
   border: 0;
   border-radius: var(--sg-radius-pill);
   background: var(--ws-accent);
-  box-shadow: 0 0 12px rgba(185, 242, 124, 0.08);
+  box-shadow: var(--ws-btn-glow);
   color: var(--ws-accent-ink);
   font: inherit;
   font-size: 11px;

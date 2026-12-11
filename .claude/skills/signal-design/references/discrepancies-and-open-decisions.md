@@ -137,3 +137,13 @@ The Copy file replaces the earlier palette and adds a light theme and new frames
 
 - **Client-facing shared report.** The page keeps the report's own overview (score card, findings, platform readiness) and its section details, themed like the report. The frame draws a different arrangement: four category cards (Best practice, Creative, Technical, Platform fit), the improvements in two columns, a publishing-readiness table, "Shared by" with a Download PDF button, and a Signal lockup in the bar. Not built: the four categories are not the product's categories (its category scores are Opening hook, Messaging and so on, and Platform fit is not a score), so drawing them would invent figures; there is no public PDF download. Owner's call: whether the client page should be restructured to the frame, and which real scores it would show. The page follows the viewer's theme cookie, so a client with no cookie sees dark; whether clients get light is also undecided.
 - **PDF.** The Copy file did not repaint the PDF; its frames use the earlier palette, which the generator already matches. No change made.
+
+### Light rebuild (2026-12-11)
+
+- **Three creams in light.** The file's hero cards are `#ece9e0`, the workspace selector `#f2f0ea`, and repeated cards (library, integrations) **white**. In dark all three are `#f2f0ea`. Split into `--sg-surface-feature`, `--sg-surface-selector` and `--sg-surface-feature-card`.
+- **Inset rows are `#e6e1d5` in both themes** (placement table, timeline rows, setup example), and setup rows `#ede9de`; built from `--sg-surface-feature-inset` and `-row`.
+- **No glow on buttons** in either theme (`--ws-btn-glow: none`); three stylesheets still carried the old green glow and now read the token.
+- **Trend line on Overview is green** (`--sg-status-good`) in both themes, as drawn; it was the accent.
+- **Plan label is grey** (`--sg-ink-label`) in both themes, as drawn; it was the accent.
+- **Report preview width** for non-tall assets is `min(342px x ratio, 100% - 366px)`: the frame's 608px for 16:9 on a wide screen, never squeezing the score card under 350px on a narrow one. The file draws only wide frames for the variants.
+- **Public sign-in pages and the shared client page** follow the theme cookie only; there is no switch on them. Whether a client should be able to choose a theme is undecided.

@@ -52,7 +52,7 @@
   box-sizing: border-box;
   border-radius: var(--sg-radius-pill);
   background: var(--ws-accent);
-  box-shadow: 0 0 12px rgba(185, 242, 124, 0.08);
+  box-shadow: var(--ws-btn-glow);
   color: var(--ws-accent-ink);
   font-size: 11px;
   line-height: 16.5px;
@@ -107,7 +107,7 @@
 }
 
 .search input::placeholder {
-  color: rgba(232, 234, 237, 0.5);
+  color: var(--sg-ink-muted);
 }
 
 .chips {
@@ -135,7 +135,7 @@
 .chipOn {
   background: var(--ws-accent-tint);
   border-color: var(--sg-line-selected);
-  color: var(--ws-accent);
+  color: var(--ws-accent-text);
 }
 
 .views {
@@ -178,7 +178,7 @@
   --ws-ink: var(--sg-ink-on-feature);
   --sg-ink-label: var(--sg-ink-on-feature-soft);
   --sg-track: var(--sg-surface-feature-chip);
-  background: var(--sg-surface-feature);
+  background: var(--sg-surface-feature-card);
   border: 1px solid var(--sg-line-feature-border);
   border-radius: 11px;
   overflow: hidden;

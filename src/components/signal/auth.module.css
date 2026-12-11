@@ -59,7 +59,7 @@
   font: var(--sg-type-caption-strong);
   letter-spacing: 1.1px;
   text-transform: uppercase;
-  color: var(--ws-accent);
+  color: var(--ws-accent-text);
 }
 
 .title {

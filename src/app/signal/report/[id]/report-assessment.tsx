@@ -154,7 +154,7 @@ export function TechnicalSection({ results, platform }: { results: TechnicalResu
                   {r.references.map((ref, i) => (
                     <span key={ref.url}>
                       {i > 0 && ", "}
-                      <a href={ref.url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ws-accent)" }}>
+                      <a href={ref.url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ws-accent-text)" }}>
                         {ref.label}
                       </a>
                     </span>
@@ -298,7 +298,7 @@ export function PracticesSection({ platform, format }: { platform: keyof typeof 
       <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
         <span style={{ fontSize: 13, lineHeight: 1.45 }}>{p.advice}</span>
         {p.source && (
-          <a href={p.source.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: "var(--ws-accent)" }}>
+          <a href={p.source.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: "var(--ws-accent-text)" }}>
             {p.source.label}
           </a>
         )}

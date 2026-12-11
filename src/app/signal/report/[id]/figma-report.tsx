@@ -61,6 +61,8 @@ export type SharedBranding = {
   // #rrggbb replacing the accent, or null for Signal's own.
   accent: string | null;
   initialTab: ReportTab;
+  // The viewer's theme cookie, read on the server; absent means dark.
+  theme?: "dark" | "light";
 };
 
 // Black or near-white text, whichever reads on the accent.
@@ -725,7 +727,7 @@ export function FigmaReport(p: FigmaReportProps) {
   // The client-facing frame: the workspace's mark (or name) and who prepared it at the top, its own footer and contact line at the bottom.
   const accentStyle = shared.accent ? ({ "--ws-accent": shared.accent, "--ws-accent-text": shared.accent, "--ws-accent-hover": shared.accent, "--ws-accent-ink": inkOn(shared.accent), "--ws-accent-tint": `color-mix(in srgb, ${shared.accent} 16%, var(--ws-ground))` } as React.CSSProperties) : undefined;
   return (
-    <div className={`ws ws-signal ${r.sharedPage}`} style={accentStyle}>
+    <div className={`ws ws-signal ${r.sharedPage}`} data-theme={shared.theme ?? "dark"} style={accentStyle}>
       <header className={r.masthead}>
         {shared.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- a signed Storage URL, not a static asset next/image can optimize

@@ -24,7 +24,7 @@ function Classified({ asset, dimension }: { asset: Asset; dimension: string }) {
   return (
     <span title={title} style={{ fontStyle: c.source === "inferred" ? "italic" : "normal" }}>
       {labelFor(dimension, c.value)}
-      {c.source === "user" && <Icon name="check" size={11} style={{ marginLeft: 4, color: "var(--ws-accent)" }} />}
+      {c.source === "user" && <Icon name="check" size={11} style={{ marginLeft: 4, color: "var(--ws-accent-text)" }} />}
     </span>
   );
 }

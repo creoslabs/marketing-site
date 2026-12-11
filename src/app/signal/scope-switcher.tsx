@@ -151,7 +151,7 @@ export function ScopeSwitcher({
                   <Mark name={c.name} size={24} />
                   <span style={{ flex: 1, minWidth: 0, textAlign: "left", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
                   <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>{c.assetCount}</span>
-                  {c.id === current?.id && <Icon name="check" size={14} style={{ color: "var(--ws-accent)" }} />}
+                  {c.id === current?.id && <Icon name="check" size={14} style={{ color: "var(--ws-accent-text)" }} />}
                 </button>
               ))
             )}

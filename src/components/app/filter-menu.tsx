@@ -68,7 +68,7 @@ export function FilterMenu<T extends string>({
               role="option"
               aria-selected={o.value === value}
               className={styles.menuItem}
-              style={o.value === value ? { color: "var(--ws-accent)" } : undefined}
+              style={o.value === value ? { color: "var(--ws-accent-text)" } : undefined}
               onClick={() => {
                 onChange(o.value);
                 setOpen(false);

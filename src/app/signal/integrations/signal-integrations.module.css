@@ -21,7 +21,7 @@
   line-height: 15px;
   font-weight: 700;
   letter-spacing: 0.9px;
-  color: var(--ws-accent);
+  color: var(--ws-accent-text);
 }
 
 .title {
@@ -92,11 +92,11 @@
 
 .tabOn {
   background: var(--ws-accent-tint);
-  color: var(--ws-accent);
+  color: var(--ws-accent-text);
 }
 
 .tabOn span:last-child {
-  color: var(--ws-accent);
+  color: var(--ws-accent-text);
 }
 
 .search {
@@ -168,7 +168,7 @@
   --sg-ink-strong: var(--sg-ink-on-feature);
   --sg-ink-label: var(--sg-ink-on-feature-soft);
   --sg-line-soft: var(--sg-line-feature);
-  background: var(--sg-surface-feature);
+  background: var(--sg-surface-feature-card);
   border: 1px solid var(--sg-line-feature-border);
   border-radius: 11px;
 }

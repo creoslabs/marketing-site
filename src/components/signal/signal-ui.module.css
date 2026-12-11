@@ -514,7 +514,7 @@ a.tr:hover,
 
 .accent {
   background: var(--ws-accent-tint);
-  color: var(--ws-accent);
+  color: var(--ws-accent-text);
 }
 
 @media (max-width: 760px) {

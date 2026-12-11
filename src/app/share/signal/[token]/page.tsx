@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { THEME_COOKIE, parseTheme } from "@/components/app/theme-pref";
 import { getSharedAssetDetail } from "@/app/signal/live-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { signedLogoUrl } from "@/lib/signal/org";
@@ -122,6 +124,7 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
         contact: branded.contact || null,
         accent: branded.mode === "signal" || branded.accent.toLowerCase() === SIGNAL_ACCENT ? null : branded.accent,
         initialTab: TAB_FOR_VIEW[initialView],
+        theme: parseTheme((await cookies()).get(THEME_COOKIE)?.value),
       }}
     />
   );

@@ -52,7 +52,7 @@ Never change scoring, analysis, data, billing or entitlement behaviour as part o
 - Do not edit `src/components/app/*` or the shared `.ws` block for a Signal-only need; they serve Outlier and `/workspace` too (see `SIGNAL_DESIGN_SYSTEM.md`). Signal's shell rules are scoped `.shell[data-skin="signal"]`.
 
 ### The cream feature card
-- One feature card (`--sg-surface-feature`) holds the screen's main object: the latest analysis, the drop zone, a library card, the score card, a review panel, an integration, a creative in Compare, a stat. It is cream in **both** themes.
+- One feature card holds the screen's main object: the latest analysis, the drop zone, the score card, a review panel, a creative in Compare, a stat. It is `--sg-surface-feature` (`#f2f0ea` dark, `#ece9e0` light). **Repeated cards** (library, integrations) use `--sg-surface-feature-card` (cream on dark, white on light); the workspace selector is `--sg-surface-selector`; inset rows are `--sg-surface-feature-inset` and `-row`. Text on all of them uses the same re-pointed `--sg-ink-on-feature` tokens.
 - Build it by **re-pointing tokens on the card's own class** (`--ws-ink: var(--sg-ink-on-feature)` and so on, recipe in `references/components.md`), not by colouring each child. Buttons inside it are the black pill (`--sg-surface-inverse`); chips and tracks are `--sg-surface-feature-chip`.
 - One or two per screen; never nested; surrounding panels stay `--sg-surface-panel`.
 

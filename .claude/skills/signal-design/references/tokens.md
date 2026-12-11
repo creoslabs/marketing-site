@@ -31,8 +31,12 @@ Values are dark / light. "derived" = not drawn in the file (a hover step); logge
 | `--sg-surface-hover` | `#242320` derived | `#e6e3da` derived | Hover |
 | `--sg-surface-selected` | `#292721` | `#eeeae0` | Selected option card (with `--sg-line-selected`) |
 | `--sg-surface-active` | `#1c1b19` | `#eeece5` | Current sidebar row (with an accent hairline) |
-| `--sg-surface-feature` | `#f2f0ea` | `#f2f0ea` | **The cream feature card**, same in both themes (see Patterns) |
-| `--sg-surface-feature-chip` | `#ece8dd` | `#d9d3c6` | Chips, tracks, inset rows on the feature card |
+| `--sg-surface-feature` | `#f2f0ea` | `#ece9e0` | **The cream hero card**: latest analysis, drop zone, score and review cards, Compare cards, stat cards, setup and brand cards |
+| `--sg-surface-feature-card` | `#f2f0ea` | `#ffffff` | **Repeated cards** (library, integrations): cream on dark, white on light |
+| `--sg-surface-selector` | `#f2f0ea` | `#f2f0ea` | The workspace selector: the same cream in both |
+| `--sg-surface-feature-chip` | `#ece8dd` | `#d9d3c6` | Chips and tracks on the feature card |
+| `--sg-surface-feature-inset` | `#e6e1d5` | `#e6e1d5` | An inset row or table on the feature card (placement table, timeline rows, setup example) |
+| `--sg-surface-feature-row` | `#ede9de` | `#ede9de` | A row inside an inset card (setup rows, takeaway) |
 | `--sg-surface-feature-accent` | `#e9dfb9` | `#e9dfb9` | Icon tile on the feature card |
 | `--sg-surface-inverse` | `#0b0b0a` | `#0b0b0a` | The black pill button and dark stages, black in both themes |
 | `--sg-track` | `#3a3934` | `#dedbd2` | Empty part of a bar, meter or the score arc |
@@ -50,7 +54,7 @@ Values are dark / light. "derived" = not drawn in the file (a hover step); logge
 | `--sg-line-hover` | `#55534d` | `#bdb8aa` derived | Hover border |
 | `--sg-line-selected` | `#77703d` | `#c7a424` | Border of a selected option card |
 | `--sg-line-feature` | `#cbc7bb` | `#cbc7bb` | Divider on the feature card |
-| `--sg-line-feature-border` | `#f2f0ea` | `#dedbd1` | Border of the feature card |
+| `--sg-line-feature-border` | `#f2f0ea` | `#dedbd1` | Border of the feature card. The drop zone is a **dashed** 1px `--sg-line-feature` in both themes |
 
 ### Text
 

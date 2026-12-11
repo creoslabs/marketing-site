@@ -315,7 +315,7 @@
   place-items: center;
   border-radius: 9px;
   background: var(--ws-accent-tint);
-  color: var(--ws-accent);
+  color: var(--ws-accent-text);
 }
 
 .analyseText {
@@ -424,7 +424,7 @@
 }
 
 .deltaUp {
-  color: #73d7a6;
+  color: var(--sg-status-good);
 }
 
 .deltaDown {
@@ -515,7 +515,7 @@
 }
 
 a.row:hover {
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--sg-hover-wash);
 }
 
 a.row:focus-visible {
@@ -749,7 +749,7 @@ a.row:focus-visible {
   padding: 4px 6px;
   border-radius: 5px;
   background: var(--ws-accent-tint);
-  color: var(--ws-accent);
+  color: var(--ws-accent-text);
   font-size: 9px;
   line-height: 13.5px;
   font-variant-numeric: tabular-nums;

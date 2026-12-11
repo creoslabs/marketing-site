@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { THEME_COOKIE, parseTheme } from "@/components/app/theme-pref";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -45,8 +47,9 @@ export function ReportFixtureBody({ versions = 1 }: { versions?: number }) {
 export default async function ReportFixture({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   if (process.env.NODE_ENV === "production") notFound();
   const { versions } = await searchParams;
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
-    <div className="ws ws-signal" style={{ minHeight: "100vh" }}>
+    <div className="ws ws-signal" data-theme={theme} style={{ minHeight: "100vh" }}>
       <WsUIProvider>
         <ReportFixtureBody versions={fixtureVersions(versions)} />
       </WsUIProvider>

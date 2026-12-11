@@ -229,3 +229,28 @@ test("pages under Settings have a way back to it", async ({ page }, info) => {
   await page.goto("/qa/workspaces", { waitUntil: "networkidle" });
   await expect(page.getByRole("link", { name: "Settings" }).first()).toBeVisible();
 });
+
+test("the theme switch flips every token, survives a reload and a page change, and light has no white-on-white text", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.context().clearCookies();
+  await page.goto("/qa/overview", { waitUntil: "networkidle" });
+  const root = page.locator(".ws-signal").first();
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  const ground = () => root.evaluate((el) => getComputedStyle(el).getPropertyValue("--ws-ground").trim());
+  expect(await ground()).toBe("#0b0b0a");
+  await page.getByRole("button", { name: "Light theme" }).click();
+  await expect(root).toHaveAttribute("data-theme", "light");
+  expect(await ground()).toBe("#f5f4f0");
+  await expect(page.getByRole("button", { name: "Light theme" })).toHaveAttribute("aria-pressed", "true");
+  // The choice is a cookie, so a reload and another screen both come back light with no flash.
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(page.locator(".ws-signal").first()).toHaveAttribute("data-theme", "light");
+  await page.goto("/qa/library", { waitUntil: "networkidle" });
+  await expect(page.locator(".ws-signal").first()).toHaveAttribute("data-theme", "light");
+  // In light the page text is dark on a light ground.
+  const ink = await page.locator("h1").first().evaluate((el) => getComputedStyle(el).color);
+  expect(ink).not.toBe("rgb(242, 240, 234)");
+  await page.getByRole("button", { name: "Dark theme" }).click();
+  await expect(page.locator(".ws-signal").first()).toHaveAttribute("data-theme", "dark");
+  await page.context().clearCookies();
+});

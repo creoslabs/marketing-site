@@ -49,7 +49,7 @@ export function ReportAnswersCard({ answers, onOpenRecommendations }: { answers:
                   <li key={a.text}>{a.text}</li>
                 ))}
               </ol>
-              <button type="button" onClick={onOpenRecommendations} style={{ all: "unset", cursor: "pointer", fontSize: 13, fontWeight: 600, color: "var(--ws-accent)" }}>
+              <button type="button" onClick={onOpenRecommendations} style={{ all: "unset", cursor: "pointer", fontSize: 13, fontWeight: 600, color: "var(--ws-accent-text)" }}>
                 {change.more > 0 ? `See all ${change.more + 1} recommendations` : "See the recommendation"}
               </button>
             </>

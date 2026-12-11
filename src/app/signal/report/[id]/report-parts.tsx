@@ -143,7 +143,7 @@ export function ReportHeader({
             </Link>
           )}
           {nextVersion && (
-            <Link href={`/signal/report/${nextVersion.id}`} style={{ fontWeight: 600, color: "var(--ws-accent)" }}>
+            <Link href={`/signal/report/${nextVersion.id}`} style={{ fontWeight: 600, color: "var(--ws-accent-text)" }}>
               Newer revision: {readableTitle(nextVersion.filename)} ({nextVersion.score}) →
             </Link>
           )}

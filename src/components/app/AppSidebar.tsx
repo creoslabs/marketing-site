@@ -108,7 +108,7 @@ function ProductMenu({ showOutlier, current, name }: { showOutlier: boolean; cur
             ) : (
               <Link key={e.key} href={e.href} role="menuitem" onClick={() => setOpen(false)} className={cx(styles.menuItem, e.key !== current && styles.menuItemMuted)} aria-current={e.key === current ? "true" : undefined}>
                 {e.label}
-                {e.key === current && <span style={{ color: "var(--ws-accent)" }}>•</span>}
+                {e.key === current && <span style={{ color: "var(--ws-accent-text)" }}>•</span>}
               </Link>
             )
           ))}

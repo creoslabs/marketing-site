@@ -566,6 +566,10 @@ button:hover .cta-arrow {
   --sg-surface-control: #1c1b19; /* dropdowns and inputs inside a panel */
   --sg-surface-feature: #f2f0ea; /* the one light card on the dark page: Overview "Latest analysis" */
   --sg-surface-feature-chip: #ece8dd; /* chips and tracks on the feature card */
+  --sg-surface-feature-card: #f2f0ea; /* repeated cards (library, integrations): cream in dark, white in light */
+  --sg-surface-selector: #f2f0ea; /* the workspace selector: the same cream in both themes */
+  --sg-surface-feature-inset: #e6e1d5; /* an inset row or table on the feature card (both themes) */
+  --sg-surface-feature-row: #ede9de; /* a row inside an inset card (setup preview) */
   --sg-surface-feature-accent: #e9dfb9; /* icon tile on the feature card */
   --sg-ink-accent-on-feature: #806300; /* accent as text/icon on the feature card */
   --sg-surface-inverse: #0b0b0a; /* the black pill button on the feature card: black in both themes */
@@ -656,8 +660,12 @@ button:hover .cta-arrow {
   --sg-surface-selected: #eeeae0;
   --sg-surface-active: #eeece5;
   --sg-surface-control: #eeece5;
-  --sg-surface-feature: #f2f0ea;
+  --sg-surface-feature: #ece9e0; /* the hero cards are #ece9e0 in light (the file); the selector stays #f2f0ea */
   --sg-surface-feature-chip: #d9d3c6;
+  --sg-surface-feature-card: #ffffff;
+  --sg-surface-selector: #f2f0ea;
+  --sg-surface-feature-inset: #e6e1d5;
+  --sg-surface-feature-row: #ede9de;
   --sg-surface-feature-accent: #e9dfb9;
   --sg-ink-accent-on-feature: #806300;
   --sg-surface-inverse: #0b0b0a;

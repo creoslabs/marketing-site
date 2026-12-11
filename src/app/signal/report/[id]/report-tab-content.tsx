@@ -1019,7 +1019,7 @@ export function MethodologyTab({
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.7 }}>
               {[...sources].map(([url, label]) => (
                 <li key={url}>
-                  <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ws-accent)" }}>
+                  <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ws-accent-text)" }}>
                     {label}
                   </a>
                 </li>

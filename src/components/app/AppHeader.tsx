@@ -97,7 +97,7 @@ function ProductSwitcher({ current, showOutlier }: { current: Exclude<AppProduct
                 className={cx(styles.menuItem, e.key !== current && styles.menuItemMuted)}
               >
                 {e.label}
-                {e.key === current && <span style={{ color: "var(--ws-accent)" }}>•</span>}
+                {e.key === current && <span style={{ color: "var(--ws-accent-text)" }}>•</span>}
               </Link>
             )
           ))}

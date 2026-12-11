@@ -230,7 +230,7 @@
 }
 .chipInk {
   background: var(--ws-paper-ink);
-  color: var(--ws-accent);
+  color: var(--ws-accent-text);
 }
 .chipFail {
   background: var(--ws-fail-soft);
@@ -379,7 +379,7 @@
 }
 
 .statValueAccent {
-  color: var(--ws-accent);
+  color: var(--ws-accent-text);
 }
 
 .statNote {
@@ -1195,7 +1195,7 @@
   margin: 0;
   padding-left: 176px;
   font-size: 13px;
-  color: var(--ws-accent);
+  color: var(--ws-accent-text);
 }
 
 .input {
@@ -2532,14 +2532,14 @@ textarea.input {
   border: 1px solid var(--sg-line-feature-border);
   border-radius: 12px;
   /* The workspace selector is the feature card's cream in both themes (Figma: sidebar "Container"), so the text inside takes the feature values. */
-  background: var(--sg-surface-feature);
+  background: var(--sg-surface-selector);
   --ws-ink: var(--sg-ink-on-feature);
   --ws-ink-45: var(--sg-ink-on-feature-soft);
   --sg-ink-label: var(--sg-ink-on-feature-soft);
 }
 
 .shell[data-skin="signal"] .sbSelect:hover {
-  background: var(--sg-surface-feature);
+  background: var(--sg-surface-selector);
   border-color: var(--sg-line-feature);
 }
 
@@ -2750,7 +2750,7 @@ textarea.input {
   font-weight: 700;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: var(--ws-accent);
+  color: var(--sg-ink-label); /* grey in the file, both themes */
 }
 
 .shell[data-skin="signal"] .sbUsageNum {

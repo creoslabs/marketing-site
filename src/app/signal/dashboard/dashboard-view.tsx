@@ -106,12 +106,12 @@ function Spark({ points }: { points: { month: string; average: number; n: number
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Average readiness by month: ${points.map((p) => `${month(p.month)} ${p.average} from ${p.n} creatives`).join(", ")}`} preserveAspectRatio="none" style={{ height: H }}>
         <defs>
           <linearGradient id="overview-spark-fill" x1="0" y1="4.6" x2="0" y2={H} gradientUnits="userSpaceOnUse">
-            <stop stopColor="var(--ws-accent)" stopOpacity="0.24" />
-            <stop offset="1" stopColor="var(--ws-accent)" stopOpacity="0" />
+            <stop stopColor="var(--sg-status-good)" stopOpacity="0.24" />
+            <stop offset="1" stopColor="var(--sg-status-good)" stopOpacity="0" />
           </linearGradient>
         </defs>
         <path d={`${line} L${W},${H} L0,${H} Z`} fill="url(#overview-spark-fill)" />
-        <path d={line} fill="none" stroke="var(--ws-accent)" strokeWidth="1.64143" vectorEffect="non-scaling-stroke" />
+        <path d={line} fill="none" stroke="var(--sg-status-good)" strokeWidth="1.64143" vectorEffect="non-scaling-stroke" />
       </svg>
       <div className={o.sparkAxis} aria-hidden="true">
         <span>{month(points[0].month)}</span>
@@ -334,7 +334,7 @@ export function DashboardView({
                   <span style={{ fontSize: 12, color: "var(--ws-ink-45)", display: "flex", gap: 12 }}>
                     Based on {i.basis} creative{i.basis === 1 ? "" : "s"}
                     {i.href && (
-                      <Link href={i.href} style={{ fontWeight: 600, color: "var(--ws-accent)" }}>
+                      <Link href={i.href} style={{ fontWeight: 600, color: "var(--ws-accent-text)" }}>
                         View these
                       </Link>
                     )}

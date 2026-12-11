@@ -231,7 +231,7 @@ export function FixPlanCard({
             <span aria-hidden="true" style={{ color: "var(--ws-ink-45)" }}>
               →
             </span>
-            <span className={cx(s.disp, s.tabular)} style={{ fontSize: 42, letterSpacing: "-0.05em", color: "var(--ws-accent)" }}>
+            <span className={cx(s.disp, s.tabular)} style={{ fontSize: 42, letterSpacing: "-0.05em", color: "var(--ws-accent-text)" }}>
               {projection.projected}
             </span>
             <Chip variant="accent">+{delta}</Chip>

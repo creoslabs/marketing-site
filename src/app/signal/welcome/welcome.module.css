@@ -84,7 +84,7 @@
 }
 
 .progress .done::before {
-  background: #8f833c;
+  background: var(--sg-line-selected);
 }
 
 .progress .now {
@@ -108,7 +108,7 @@
   line-height: 15px;
   font-weight: 700;
   letter-spacing: 1.1px;
-  color: var(--ws-accent);
+  color: var(--ws-accent-text);
 }
 
 .title {
@@ -181,7 +181,7 @@
   align-items: center;
   gap: 9px;
   padding: 10px 12px;
-  background: var(--sg-surface-raised);
+  background: var(--sg-surface-field);
   border: 1px solid var(--sg-line-strong);
   border-radius: 7px;
   font-size: 12px;
@@ -209,7 +209,7 @@
 
 .optionOn {
   background: var(--ws-accent-tint);
-  border-color: #81733d;
+  border-color: var(--sg-line-selected);
 }
 
 .optionBody {
@@ -369,8 +369,8 @@
   --ws-ink-60: var(--sg-ink-on-feature-soft);
   --sg-ink-strong: var(--sg-ink-on-feature);
   --sg-line-control: var(--sg-line-feature);
-  --sg-surface-hover: var(--sg-surface-feature-chip);
-  --sg-surface-raised: var(--sg-surface-feature);
+  --sg-surface-hover: var(--sg-surface-feature-inset);
+  --sg-surface-raised: var(--sg-surface-feature-row);
   background: var(--sg-surface-feature);
   border: 1px solid var(--sg-line-feature-border);
   border-radius: 14px;
@@ -440,7 +440,7 @@
   display: grid;
   place-items: center;
   border-radius: 8px;
-  background: var(--sg-surface-feature-chip);
+  background: var(--sg-surface-feature-inset);
   color: var(--sg-ink-accent-on-feature);
 }
 
@@ -503,7 +503,7 @@
   align-items: center;
   gap: 12px;
   padding: 12px 13px;
-  background: var(--sg-surface-feature-chip);
+  background: var(--sg-surface-feature-row);
   border: 1px solid var(--sg-line-control);
   border-radius: 8px;
 }
@@ -647,7 +647,7 @@
   line-height: 15px;
   font-weight: 700;
   letter-spacing: 1px;
-  color: var(--ws-accent);
+  color: var(--ws-accent-text);
 }
 
 .scoreNum {
