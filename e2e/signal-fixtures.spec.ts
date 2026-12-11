@@ -260,3 +260,18 @@ test("the theme switch flips every token, survives a reload and a page change, a
   await expect(page.locator(".ws-signal").first()).toHaveAttribute("data-theme", "dark");
   await page.context().clearCookies();
 });
+
+test("findings show their headings and open to the detail, by mouse and by keyboard", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.goto("/qa/report", { waitUntil: "networkidle" });
+  const detail = page.getByText("Keep the closing offer and call to action on screen for at least three seconds.");
+  await expect(page.getByRole("heading", { name: "Hold the closing offer on screen" })).toBeVisible();
+  await expect(detail).toBeHidden();
+  const summary = page.locator("summary", { hasText: "Hold the closing offer on screen" });
+  await summary.click();
+  await expect(detail).toBeVisible();
+  await summary.press("Enter");
+  await expect(detail).toBeHidden();
+  await summary.press("Space");
+  await expect(detail).toBeVisible();
+});

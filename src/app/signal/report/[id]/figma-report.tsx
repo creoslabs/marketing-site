@@ -88,38 +88,33 @@ function whereOf(rec: Recommendation): string {
 }
 
 function Finding({ index, rec, passed }: { index: number; rec?: Recommendation; passed?: { where: string; title: string; body: string } }) {
-  if (passed) {
-    return (
-      <article className={r.finding} style={{ background: "linear-gradient(171.45deg, var(--sg-surface-panel) 7.735%, var(--sg-surface-panel) 92.265%)" }}>
-        <span className={`${r.num} ${r.passedNum}`}>
-          <Icon name="check" w={15} h={15} />
-        </span>
-        <div className={r.findText}>
-          <div className={r.meta}>
-            <span className={`${r.impact} ${r.impactPassed}`}>Passed</span>
-            <span className={r.where2}>{passed.where}</span>
-          </div>
-          <h3 className={r.findTitle}>{passed.title}</h3>
-          <p className={r.findBody}>{passed.body}</p>
-        </div>
-        <span className={`${r.pts} ${r.ptsPassed}`}>Passed</span>
-      </article>
-    );
-  }
-  const rr = rec!;
+  const detail = passed ? passed.body : rec!.summary;
   return (
-    <article className={r.finding}>
-      <span className={r.num}>{index}</span>
-      <div className={r.findText}>
-        <div className={r.meta}>
-          <span className={r.impact}>{IMPACT[rr.priority]}</span>
-          <span className={r.where2}>{whereOf(rr)}</span>
-        </div>
-        <h3 className={r.findTitle}>{rr.title}</h3>
-        <p className={r.findBody}>{rr.summary}</p>
+    <details className={r.finding}>
+      <summary className={r.findSummary}>
+        {passed ? (
+          <span className={`${r.num} ${r.passedNum}`}>
+            <Icon name="check" w={15} h={15} />
+          </span>
+        ) : (
+          <span className={r.num}>{index}</span>
+        )}
+        <span className={r.findText}>
+          <span className={r.meta}>
+            <span className={passed ? `${r.impact} ${r.impactPassed}` : r.impact}>{passed ? "Passed" : IMPACT[rec!.priority]}</span>
+            <span className={r.where2}>{passed ? passed.where : whereOf(rec!)}</span>
+          </span>
+          <h3 className={r.findTitle}>{passed ? passed.title : rec!.title}</h3>
+        </span>
+        <span className={r.findTrail}>
+          {passed && <span className={`${r.pts} ${r.ptsPassed}`}>Passed</span>}
+          <span className={r.chev} aria-hidden="true" />
+        </span>
+      </summary>
+      <div className={r.findDetail}>
+        <p className={r.findBody}>{detail}</p>
       </div>
-      <span />
-    </article>
+    </details>
   );
 }
 

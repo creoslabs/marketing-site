@@ -523,16 +523,60 @@
   padding-top: 10px;
 }
 
+/* A finding is a disclosure: the number, the impact and the title show; the detail opens on demand (native <details>, so it is keyboard and
+   screen-reader operable without script). */
 .finding {
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
-  gap: 14px;
   box-sizing: border-box;
-  min-height: 125px;
-  padding: 17px;
   background: var(--sg-surface-panel);
   border: 1px solid var(--ws-hairline);
   border-radius: 12px;
+}
+
+.findSummary {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 17px;
+  border-radius: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.findSummary::-webkit-details-marker {
+  display: none;
+}
+
+.findSummary:hover {
+  background: var(--sg-hover-wash);
+}
+
+.findSummary:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: -2px;
+}
+
+.findTrail {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.chev {
+  width: 14px;
+  height: 14px;
+  background: var(--sg-ink-label);
+  mask: url(/brand/signal/icons/chevron-down.svg) center / contain no-repeat;
+  -webkit-mask: url(/brand/signal/icons/chevron-down.svg) center / contain no-repeat;
+  transition: transform 150ms ease;
+}
+
+.finding[open] .chev {
+  transform: rotate(180deg);
+}
+
+.findDetail {
+  padding: 0 17px 16px 61px; /* aligned under the title: 17 padding + 30 badge + 14 gap */
 }
 
 .num {
@@ -583,7 +627,7 @@
 
 .findTitle {
   margin: 0;
-  padding-top: 6px;
+  padding-top: 4px;
   font-size: 14px;
   line-height: 18px;
   font-weight: 700;
@@ -592,7 +636,6 @@
 
 .findBody {
   margin: 0;
-  padding-top: 4px;
   max-width: 610px;
   font-size: 11px;
   line-height: 16px;
