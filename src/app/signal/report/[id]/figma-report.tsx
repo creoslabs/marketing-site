@@ -12,6 +12,8 @@ import { PLATFORM_LABEL, type Asset, type MomentumPoint, type Platform, type Vid
 import { formatClock } from "../../format";
 import { objectiveLabel, type Assessment, type ExecSummary } from "../../methodology";
 import { assetTitle, timestampLabel, type Recommendation } from "../../presentation";
+import { AccentTitle } from "@/components/signal/accent-title";
+import { BAND_COLOUR } from "../../band-colour";
 import { bandOf, ratioLabel } from "../../dashboard/overview-helpers";
 import { PlatformTile } from "../../dashboard/platform-tile";
 import { ExportPdfButton, type PdfOptions } from "./report-pdf";
@@ -317,7 +319,7 @@ export function FigmaReport(p: FigmaReportProps) {
             <div className={r.ring} role="img" aria-label={`Readiness ${Math.round(primary.readiness)} out of 100`}>
               <svg width="128" height="70.3929" viewBox="0 0 128 70.3929" fill="none" aria-hidden="true">
                 <path d="M9.60547 63.9936A54.395 54.395 0 0 1 118.395 63.9936" stroke="var(--sg-track)" strokeWidth="11.1989" strokeLinecap="round" />
-                <path d="M9.60547 63.9936A54.395 54.395 0 0 1 118.395 63.9936" stroke="var(--ws-accent)" strokeWidth="11.1989" strokeLinecap="round" pathLength={100} strokeDasharray={`${Math.max(0, Math.min(100, Math.round(primary.readiness)))} 100`} />
+                <path d="M9.60547 63.9936A54.395 54.395 0 0 1 118.395 63.9936" stroke={BAND_COLOUR[bandOf(primary.readiness).tone as keyof typeof BAND_COLOUR]} strokeWidth="11.1989" strokeLinecap="round" pathLength={100} strokeDasharray={`${Math.max(0, Math.min(100, Math.round(primary.readiness)))} 100`} />
               </svg>
               <span className={r.ringNum}>{Math.round(primary.readiness)}</span>
               <span className={r.ringOf}>/ 100</span>
@@ -341,7 +343,7 @@ export function FigmaReport(p: FigmaReportProps) {
               <span className={r.subName}>Best practice</span>
               <span className={r.subValue}>{Math.round(state.strategicScore)}</span>
               <span className={r.subBar}>
-                <i style={{ width: `${Math.max(0, Math.min(100, state.strategicScore))}%` }} />
+                <i style={{ width: `${Math.max(0, Math.min(100, state.strategicScore))}%`, background: BAND_COLOUR[bandOf(state.strategicScore).tone as keyof typeof BAND_COLOUR] }} />
               </span>
               <span className={r.subNote}>{strategicChecks > 0 ? `${state.strategic.strong} / ${strategicChecks} checks strong` : "No checks scored"}</span>
             </div>
@@ -349,7 +351,7 @@ export function FigmaReport(p: FigmaReportProps) {
               <span className={r.subName}>Technical</span>
               <span className={r.subValue}>{state.technicalScore === null ? "—" : Math.round(state.technicalScore)}</span>
               <span className={r.subBar}>
-                <i style={{ width: `${state.technicalScore === null ? 0 : Math.max(0, Math.min(100, state.technicalScore))}%` }} />
+                <i style={{ width: `${state.technicalScore === null ? 0 : Math.max(0, Math.min(100, state.technicalScore))}%`, background: state.technicalScore === null ? undefined : BAND_COLOUR[bandOf(state.technicalScore).tone as keyof typeof BAND_COLOUR] }} />
               </span>
               <span className={r.subNote}>{state.technical.failed > 0 ? sevenNote(state.technical.failed, "requirement not met", "requirements not met") : state.technical.verified > 0 ? "All verified requirements met" : "Not verified"}</span>
             </div>
@@ -660,7 +662,7 @@ export function FigmaReport(p: FigmaReportProps) {
             {isVideo && duration ? <span className={r.chip}>Duration · {Math.round(duration)}s</span> : null}
           </div>
           <h1 className={r.h1} title={shared ? undefined : asset.filename}>
-            {title}
+            <AccentTitle>{title}</AccentTitle>
           </h1>
           <p className={r.sub}>Analyzed {asset.postedAt} · {band.label}</p>
         </div>

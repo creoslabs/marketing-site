@@ -257,8 +257,16 @@
   box-sizing: border-box;
   min-height: 405px;
   padding: 26px;
-  background: linear-gradient(154.94deg, var(--sg-surface-tile) 7.735%, var(--sg-surface-inset) 92.265%);
-  border: 1px solid var(--ws-hairline);
+  /* The cream feature card (Figma: Analysis overview, score card): text, lines and tracks take the feature values in both themes. */
+  --ws-ink: var(--sg-ink-on-feature);
+  --ws-ink-60: var(--sg-ink-on-feature-soft);
+  --ws-ink-45: var(--sg-ink-on-feature-soft);
+  --sg-ink-label: var(--sg-ink-on-feature-soft);
+  --ws-hairline: var(--sg-line-feature);
+  --ws-rule: var(--sg-line-feature);
+  --sg-track: var(--sg-surface-feature-chip);
+  background: var(--sg-surface-feature);
+  border: 1px solid var(--sg-line-feature-border);
   border-radius: 12px;
   display: flex;
   flex-direction: column;
@@ -295,6 +303,8 @@
   font-size: 21px;
   line-height: 27px;
   font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
   color: var(--ws-ink);
 }
 
@@ -356,7 +366,7 @@
   font-size: 11px;
   line-height: 16.5px;
   font-weight: 700;
-  color: var(--ws-accent);
+  color: var(--ws-ink);
 }
 
 .benchBar {
@@ -365,14 +375,14 @@
   margin: 3px 0;
   height: 7px;
   border-radius: 6px;
-  background: linear-gradient(90deg, var(--sg-surface-raised), var(--sg-track));
+  background: var(--sg-track);
 }
 
 .benchFill {
   display: block;
   height: 7px;
   border-radius: 6px;
-  background: linear-gradient(90deg, #827a38, var(--ws-accent)); /* sg-literal: the file's bar start tone, used once */
+  background: var(--sg-status-good);
 }
 
 .you {
@@ -381,8 +391,8 @@
   transform: translateX(-100%);
   padding: 2px 4px;
   border-radius: 3px;
-  background: var(--ws-accent);
-  color: var(--ws-accent-ink);
+  background: var(--sg-status-good);
+  color: var(--sg-ink-on-inverse);
   font-size: 6px;
   line-height: 9px;
   font-weight: 700;
@@ -437,7 +447,7 @@
   display: block;
   height: 4px;
   border-radius: 4px;
-  background: var(--ws-accent);
+  background: var(--sg-status-good);
 }
 
 .subNote {
@@ -481,7 +491,8 @@
   font-size: 18px;
   line-height: 24px;
   font-weight: 700;
-  letter-spacing: -0.35px;
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
   color: var(--ws-ink);
 }
 
@@ -506,7 +517,7 @@
   box-sizing: border-box;
   min-height: 125px;
   padding: 17px;
-  background: linear-gradient(170.576deg, var(--sg-surface-tile) 7.735%, var(--sg-surface-inset) 92.265%);
+  background: var(--sg-surface-panel);
   border: 1px solid var(--ws-hairline);
   border-radius: 12px;
 }
@@ -517,8 +528,8 @@
   display: grid;
   place-items: center;
   border-radius: 13.5px;
-  background: var(--ws-accent-tint);
-  color: var(--ws-accent);
+  background: var(--sg-surface-raised);
+  color: var(--ws-ink);
   font-size: 10px;
   line-height: 15px;
   font-weight: 700;
@@ -544,11 +555,11 @@
   font-weight: 700;
   letter-spacing: 0.65px;
   text-transform: uppercase;
-  color: #e6cd4e;
+  color: var(--ws-ink);
 }
 
 .impactPassed {
-  color: #68c99b;
+  color: var(--sg-status-good);
 }
 
 .where2 {
@@ -604,8 +615,21 @@
 }
 
 .ptsPassed {
-  background: var(--sg-surface-raised);
-  color: #68cf9e;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: var(--sg-radius-pill);
+  background: var(--ws-success-tint);
+  box-shadow: inset 0 0 0 1px var(--sg-success-line);
+  color: var(--sg-success-soft);
+}
+
+.ptsPassed::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--sg-status-good);
 }
 
 .empty {
@@ -654,7 +678,7 @@
 }
 
 .readiness {
-  background: linear-gradient(156.227deg, var(--sg-surface-tile) 7.735%, var(--sg-surface-inset) 92.265%);
+  background: var(--sg-surface-panel);
   min-height: 206px;
 }
 
@@ -715,36 +739,48 @@
   min-width: 42px;
   height: 17px;
   box-sizing: border-box;
-  padding: 3px 8px;
-  border-radius: 4px;
-  text-align: center;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: var(--sg-radius-pill);
+  background: var(--ws-success-tint);
+  box-shadow: inset 0 0 0 1px var(--sg-success-line);
+  color: var(--sg-success-soft);
   font-size: 7px;
   line-height: 11px;
   font-weight: 500;
 }
 
+/* The state is the word; the dot carries the colour (Figma: Platform readiness "Ready" and "Review"). */
+.state::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sg-status-good);
+}
+
 .stateReady {
-  background: var(--sg-track);
-  color: #69cc9e;
+  --state: ready;
 }
 
-.stateReview {
-  background: var(--ws-accent-tint);
-  color: var(--ws-accent);
+.stateReview::before {
+  background: var(--sg-status-average);
 }
 
-.stateRisk {
-  background: var(--ws-accent-tint);
-  color: #ffc1a2;
+.stateRisk::before {
+  background: var(--sg-status-poor);
 }
 
-.stateInfo {
-  background: var(--sg-track);
-  color: var(--sg-ink-strong);
+.stateInfo::before {
+  background: var(--sg-ink-faint);
 }
 
 .timeline {
-  background: linear-gradient(160.948deg, var(--sg-surface-tile) 7.735%, var(--sg-surface-inset) 92.265%);
+  background: var(--sg-surface-panel);
 }
 
 .strip {
@@ -810,7 +846,7 @@
 }
 
 .note2 {
-  background: linear-gradient(159.1deg, var(--sg-surface-tile) 7.735%, var(--sg-surface-inset) 92.265%);
+  background: var(--sg-surface-panel);
 }
 
 .noteTitle {
@@ -845,7 +881,7 @@
   gap: 8px;
   box-sizing: border-box;
   padding: 14px 15px;
-  background: linear-gradient(173.413deg, var(--sg-surface-tile) 7.735%, var(--sg-surface-inset) 92.265%);
+  background: var(--sg-surface-panel);
   border: 1px solid var(--ws-hairline);
   border-radius: 12px;
   color: inherit;
@@ -885,8 +921,16 @@
   min-height: 405px;
   box-sizing: border-box;
   padding: 21px;
-  background: var(--sg-surface-raised);
-  border: 1px solid var(--sg-line-strong);
+  /* The cream feature card (Figma: Creative tab, review panel). */
+  --ws-ink: var(--sg-ink-on-feature);
+  --ws-ink-60: var(--sg-ink-on-feature-soft);
+  --sg-ink-label: var(--sg-ink-on-feature-soft);
+  --sg-ink-strong: var(--sg-ink-on-feature);
+  --sg-line-strong: var(--sg-line-feature);
+  --sg-track: var(--sg-surface-feature-chip);
+  --sg-surface-hover: var(--sg-surface-feature-chip);
+  background: var(--sg-surface-feature);
+  border: 1px solid var(--sg-line-feature-border);
   border-radius: 12px;
 }
 
@@ -901,10 +945,13 @@
 
 .reviewTitle {
   margin: 8px 0 0;
-  max-width: 345px;
+  max-width: none;
+  padding-right: 96px;
   font-size: 23px;
   line-height: 29px;
   font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
   color: var(--sg-ink-strong);
 }
 
@@ -927,8 +974,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  background: var(--ws-accent-tint);
-  color: var(--ws-accent);
+  background: var(--sg-status-good);
+  color: var(--sg-ink-on-feature);
 }
 
 .scoreBox b {
@@ -980,7 +1027,7 @@
   top: 0;
   height: 6px;
   border-radius: 3px;
-  background: var(--ws-accent);
+  background: var(--sg-status-average);
 }
 
 .barMark {
@@ -989,7 +1036,7 @@
   width: 8px;
   height: 14px;
   border-radius: 4px;
-  background: var(--sg-success-soft);
+  background: var(--sg-status-good);
 }
 
 .ticks {
@@ -1023,23 +1070,32 @@
   min-width: 84px;
   height: 24px;
   box-sizing: border-box;
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0 8px;
-  border-radius: 4px;
+  border-radius: var(--sg-radius-pill);
+  background: var(--sg-surface-feature);
+  color: var(--ws-ink);
   font-size: 10px;
   line-height: 16px;
   font-weight: 500;
 }
 
-.lineGreen {
-  background: var(--sg-track);
-  color: var(--sg-success-soft);
+.lineChip::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin-right: 5px;
+  border-radius: 50%;
 }
 
-.lineYellow {
-  background: var(--ws-accent-tint);
-  color: var(--ws-accent);
+.lineGreen::before {
+  background: var(--sg-status-good);
+}
+
+.lineYellow::before {
+  background: var(--sg-status-average);
 }
 
 .lineText {
@@ -1162,8 +1218,16 @@
   min-height: 405px;
   box-sizing: border-box;
   padding: 16px 19px;
-  background: var(--sg-surface-raised);
-  border: 1px solid var(--sg-line-strong);
+  /* The cream feature card (Figma: Technical tab, review panel). */
+  --ws-ink: var(--sg-ink-on-feature);
+  --ws-ink-60: var(--sg-ink-on-feature-soft);
+  --sg-ink-label: var(--sg-ink-on-feature-soft);
+  --sg-ink-strong: var(--sg-ink-on-feature);
+  --sg-line-strong: var(--sg-line-feature);
+  --sg-track: var(--sg-surface-feature-chip);
+  --sg-surface-hover: var(--sg-surface-feature-chip);
+  background: var(--sg-surface-feature);
+  border: 1px solid var(--sg-line-feature-border);
   border-radius: 12px;
 }
 
@@ -1172,6 +1236,8 @@
   font-size: 23px;
   line-height: 30px;
   font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
   color: var(--sg-ink-strong);
 }
 
@@ -1223,6 +1289,9 @@
 }
 
 .placementNote .state {
+  background: var(--sg-surface-feature);
+  box-shadow: none;
+  color: var(--ws-ink);
   position: absolute;
   top: 12px;
   right: 14px;

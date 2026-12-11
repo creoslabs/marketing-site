@@ -475,19 +475,33 @@ a.tr:hover,
   white-space: nowrap;
 }
 
-.good {
-  background: var(--ws-success-tint);
-  color: var(--ws-success);
-}
-
-.amber {
-  background: var(--ws-amber-tint);
-  color: var(--ws-amber);
-}
-
+/* Status pills (Figma: "Ready", "Review", "Strong", "Improve"): one quiet pill, a 1px line, a word, and a dot that carries the state. */
+.good,
+.amber,
 .bad {
-  background: var(--ws-warn-tint);
-  color: var(--ws-warn-text);
+  gap: 5px;
+  background: var(--ws-success-tint);
+  box-shadow: inset 0 0 0 1px var(--sg-success-line);
+  color: var(--sg-success-soft);
+}
+
+.good::before,
+.amber::before,
+.bad::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sg-status-good);
+}
+
+.amber::before {
+  background: var(--sg-status-average);
+}
+
+.bad::before {
+  background: var(--sg-status-poor);
 }
 
 .neutral {
