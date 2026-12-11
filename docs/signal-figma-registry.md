@@ -64,7 +64,10 @@ Settings, Team, Billing, Account, Insights, Benchmarks, Creative opportunities, 
 
 Kept current as screens are rebuilt. "Verified" means looked at in the browser, dark and light, at 1280 and 390, next to the frame.
 
-| Screen | Tokens (both themes) | Layout matches frame | Verified |
+| Screen | Tokens (both themes) | Layout matches frame | Verified (dark and light, 1280 and 390) |
 |---|---|---|---|
-| Shell (sidebar, header, theme control) | yes | in progress | no |
-| Everything else | literals converted to tokens (first pass) | not yet compared | no |
+| Shell: sidebar, header, theme control, logo | yes | yes (dot grid on the dark page not built) | yes, fixture `/qa/overview` |
+| Overview | yes | yes, except the greeting (see open decisions) | yes |
+| All other screens in the table above | literals mapped to tokens (first pass, script) | not compared yet | no |
+
+Order of the remaining work: New analysis, Creative library (list and mixed formats), Analysis overview and its four tabs (then the five format variants), Integrations, First-time setup, Compare (three frames), All workspaces, Client-facing shared report, Brand profile, PDF.
