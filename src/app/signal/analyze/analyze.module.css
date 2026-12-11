@@ -32,7 +32,8 @@
   font-size: 30px;
   line-height: 38px;
   font-weight: 700;
-  letter-spacing: -0.8px;
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
   text-align: center;
   color: var(--ws-ink);
 }
@@ -139,11 +140,22 @@
   justify-content: center;
   min-height: 520px;
   padding: 24px;
-  background: var(--sg-surface-panel);
-  border: 1px dashed var(--sg-line-control);
+  /* The cream feature card (Figma: New analysis, the drop zone), in both themes; its text and button take the feature values. */
+  --ws-ink: var(--sg-ink-on-feature);
+  --ws-ink-60: var(--sg-ink-on-feature-soft);
+  --sg-ink-label: var(--sg-ink-on-feature-soft);
+  background: var(--sg-surface-feature);
+  border: 1px solid var(--sg-surface-feature);
   border-radius: 9px;
   text-align: center;
   cursor: pointer;
+}
+
+.drop .btn {
+  border-radius: 999px;
+  background: var(--sg-surface-inverse);
+  border-color: var(--sg-surface-inverse);
+  color: var(--sg-ink-on-inverse);
 }
 
 .dropSmall {
@@ -152,7 +164,6 @@
 
 .dropOver {
   border-color: var(--ws-accent);
-  background: var(--sg-surface-panel);
 }
 
 .drop:focus-visible {
@@ -166,7 +177,17 @@
   display: grid;
   place-items: center;
   border-radius: 13px;
-  background: var(--ws-accent-tint);
+  background: var(--sg-surface-feature-accent);
+  color: var(--sg-ink-accent-on-feature);
+}
+
+/* The upload mark drawn in the tile's own colour (dark gold on the cream card), so it follows the theme rather than a baked fill. */
+.dropGlyph {
+  width: 25px;
+  height: 25px;
+  background: currentColor;
+  mask: url(/brand/signal/icons/upload.svg) center / contain no-repeat;
+  -webkit-mask: url(/brand/signal/icons/upload.svg) center / contain no-repeat;
 }
 
 .dropTitle {
@@ -175,6 +196,7 @@
   font-size: 16px;
   line-height: 22px;
   font-weight: 700;
+  text-transform: uppercase;
   color: var(--ws-ink);
 }
 
@@ -193,7 +215,7 @@
   height: 36px;
   padding: 0 13px;
   box-sizing: border-box;
-  border-radius: 7px;
+  border-radius: var(--sg-radius-pill);
   background: var(--sg-surface-panel);
   border: 1px solid var(--sg-line-control);
   color: var(--ws-ink);
@@ -363,7 +385,7 @@
   -webkit-appearance: none;
   background: var(--sg-surface-panel) url("/brand/signal/icons/chevron-down.svg") no-repeat right 16px center;
   border: 1px solid var(--sg-line-control);
-  border-radius: 7px;
+  border-radius: var(--sg-radius-pill);
   color: var(--ws-ink-60);
   font: inherit;
   font-size: 9px;
@@ -413,7 +435,7 @@
   box-sizing: border-box;
   padding: 0 15px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--sg-radius-pill);
   background: var(--ws-accent);
   box-shadow: 0 0 12px rgba(185, 242, 124, 0.08);
   color: var(--ws-accent-ink);

@@ -1906,6 +1906,8 @@ textarea.input {
 }
 
 .shellMain {
+  background-image: var(--sg-dot-grid, none);
+  background-size: 22px 22px;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -2656,7 +2658,7 @@ textarea.input {
   display: inline-flex;
   height: 36px;
   padding: 0 15px;
-  border-radius: 7px;
+  border-radius: var(--sg-radius-pill);
   font-size: 11px;
   font-weight: 700;
 }
@@ -2969,4 +2971,18 @@ textarea.input {
     width: 36px;
     height: 36px;
   }
+}
+
+/* Page titles in Signal: capitals, tight tracking, one accent word (Figma: every page title, e.g. "SCORE YOUR NEXT CREATIVE", "GOOD MORNING, ALEX"). */
+.shell[data-skin="signal"] .h1 {
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
+}
+.shell[data-skin="signal"] .h1Grey {
+  color: var(--ws-accent-text);
+}
+
+/* Action buttons are pills in Signal (Figma: Export report, View all, Run analysis). */
+.shell[data-skin="signal"] .btn {
+  border-radius: var(--sg-radius-pill);
 }

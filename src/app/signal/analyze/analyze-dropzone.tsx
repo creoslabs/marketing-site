@@ -467,7 +467,7 @@ export function AnalyzeDropzone({
           >
             <input ref={inputRef} type="file" multiple accept="video/*,image/*" style={{ display: "none" }} onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
             <span className={a.dropIcon}>
-              <NextImage src="/brand/signal/icons/upload.svg" alt="" width={25} height={25} unoptimized />
+              <span className={a.dropGlyph} aria-hidden="true" />
             </span>
             <h2 className={a.dropTitle}>{empty ? "Drop your creative here" : "Add more creative"}</h2>
             <p className={a.dropSub}>{empty ? "or click to browse from your computer" : "Drop more files, or choose them"}</p>

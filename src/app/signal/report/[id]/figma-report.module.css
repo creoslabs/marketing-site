@@ -69,7 +69,8 @@
   font-size: 30px;
   line-height: 38px;
   font-weight: 700;
-  letter-spacing: -0.8px;
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
   color: var(--ws-ink);
   overflow-wrap: anywhere;
 }
@@ -98,7 +99,7 @@
   box-sizing: border-box;
   background: var(--sg-surface-panel);
   border: 1px solid var(--sg-line-control);
-  border-radius: 7px;
+  border-radius: var(--sg-radius-pill);
   color: var(--ws-ink);
   font: inherit;
   font-size: 12px;

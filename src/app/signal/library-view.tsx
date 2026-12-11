@@ -8,6 +8,7 @@ import { assetTitle } from "./presentation";
 import { Thumb } from "./library-grid";
 import { Cell, Panel, Pill, Table, TableHead, TableRow, type PillTone } from "@/components/signal/signal-ui";
 import { bandOf, ratioLabel } from "./dashboard/overview-helpers";
+import { AccentTitle } from "@/components/signal/accent-title";
 import { BAND_COLOUR } from "./band-colour";
 import l from "./library-view.module.css";
 
@@ -50,13 +51,11 @@ function Card({ asset }: { asset: Asset }) {
           </div>
           <div className={l.meta}>{metaLine(asset)}</div>
         </div>
-        <span className={l.score} style={{ color: SCORE_COLOUR[band.tone] }}>
-          {score}
-        </span>
+        <span className={l.score}>{score}</span>
       </div>
       <div className={l.barWrap}>
         <div className={l.bar} aria-hidden="true">
-          <i style={{ width: `${Math.max(0, Math.min(100, score))}%` }} />
+          <i style={{ width: `${Math.max(0, Math.min(100, score))}%`, background: SCORE_COLOUR[band.tone] }} />
         </div>
       </div>
       <div className={l.foot}>
@@ -202,7 +201,9 @@ export function LibraryHead({ canUpload, analyseHref }: { canUpload: boolean; an
     <div className={l.head}>
       <div>
         <p className={l.kicker}>CREATIVE WORKSPACE</p>
-        <h1 className={l.title}>Creative library</h1>
+        <h1 className={l.title}>
+          <AccentTitle>Creative library</AccentTitle>
+        </h1>
         <p className={l.sub}>Review, compare, and organize every analyzed creative.</p>
       </div>
       {canUpload && (

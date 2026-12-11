@@ -541,6 +541,7 @@ button:hover .cta-arrow {
   --ws-amber: #f5d448; /* status/average */
   --ws-amber-tint: #332b12;
   --ws-radius-control: 7px;
+  --sg-radius-pill: 999px; /* action buttons and dropdowns are pills in the file; inputs stay 7px, panels 12px, filter tabs 6px */
 
   /* Signal-only surfaces named in the file. The file draws flat panels in both themes (no gradient). */
   --ws-card-bg: #151513;
@@ -565,6 +566,8 @@ button:hover .cta-arrow {
   --sg-surface-control: #1c1b19; /* dropdowns and inputs inside a panel */
   --sg-surface-feature: #f2f0ea; /* the one light card on the dark page: Overview "Latest analysis" */
   --sg-surface-feature-chip: #ece8dd; /* chips and tracks on the feature card */
+  --sg-surface-feature-accent: #e9dfb9; /* icon tile on the feature card */
+  --sg-ink-accent-on-feature: #806300; /* accent as text/icon on the feature card */
   --sg-surface-inverse: #0b0b0a; /* the black pill button on the feature card: black in both themes */
   --sg-ink-on-inverse: #f2f0ea;
   --sg-hover-wash: rgba(255, 255, 255, 0.025); /* row hover */
@@ -606,7 +609,8 @@ button:hover .cta-arrow {
   --sg-error-dot: #d9897d; /* the unread mark on the bell */
 
   /* Effects. */
-  --sg-glow-page: transparent; /* the file draws a dot grid on the dark page instead of a glow */
+  --sg-glow-page: transparent;
+  --sg-dot-grid: url("/brand/signal/dot-grid.png"); /* the file's 22px dot tile behind the dark page (asset ae86c2c8864e2a65) */
   --sg-header-bg: rgba(11, 11, 10, 0.88); /* #0b0b0ae0, with blur(18px) */
 }
 
@@ -654,6 +658,8 @@ button:hover .cta-arrow {
   --sg-surface-control: #eeece5;
   --sg-surface-feature: #f2f0ea;
   --sg-surface-feature-chip: #d9d3c6;
+  --sg-surface-feature-accent: #e9dfb9;
+  --sg-ink-accent-on-feature: #806300;
   --sg-surface-inverse: #0b0b0a;
   --sg-ink-on-inverse: #f2f0ea;
   --sg-hover-wash: rgba(20, 20, 18, 0.03);
@@ -691,6 +697,7 @@ button:hover .cta-arrow {
   --sg-error-dot: #d9897d;
 
   --sg-glow-page: transparent;
+  --sg-dot-grid: none; /* the light page has no dot grid */
   --sg-header-bg: rgba(255, 255, 255, 0.88); /* #ffffffe0 */
 }
 

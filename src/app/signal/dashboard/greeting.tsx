@@ -11,7 +11,7 @@ const noHour = () => null;
 export function Greeting({ firstName }: { firstName?: string | null }) {
   const hour = useSyncExternalStore(subscribe, hourNow, noHour);
   const lead = hour === null ? "Welcome back" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  return <>{firstName ? `${lead}, ${firstName}` : lead}</>;
+  return <>{firstName ? `${lead},` : lead}</>;
 }
 
 const today = () => {

@@ -322,7 +322,7 @@ select.inputLg {
   padding: 0 15px;
   box-sizing: border-box;
   border: 1px solid transparent;
-  border-radius: var(--ws-radius-control);
+  border-radius: var(--sg-radius-pill);
   font: var(--sg-type-control);
   white-space: nowrap;
   text-decoration: none;

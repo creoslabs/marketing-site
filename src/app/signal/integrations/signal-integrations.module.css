@@ -29,6 +29,8 @@
   font-size: 30px;
   line-height: 38px;
   font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
   color: var(--sg-ink-strong);
 }
 

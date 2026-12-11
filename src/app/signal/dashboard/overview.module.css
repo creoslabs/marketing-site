@@ -263,7 +263,7 @@
   width: 100%;
   box-sizing: border-box;
   border: 1px solid var(--sg-surface-inverse);
-  border-radius: 7px;
+  border-radius: var(--sg-radius-pill);
   background: var(--sg-surface-inverse);
   color: var(--sg-ink-on-inverse);
   font-size: 10px;
@@ -471,7 +471,8 @@
   font-size: 18px;
   line-height: 24px;
   font-weight: 700;
-  letter-spacing: -0.4px;
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
   color: var(--ws-ink);
 }
 

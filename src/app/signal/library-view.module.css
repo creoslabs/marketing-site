@@ -30,7 +30,8 @@
   font-size: 30px;
   line-height: 38px;
   font-weight: 700;
-  letter-spacing: -0.8px;
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
   color: var(--ws-ink);
 }
 
@@ -49,7 +50,7 @@
   height: 36px;
   padding: 0 15px;
   box-sizing: border-box;
-  border-radius: 7px;
+  border-radius: var(--sg-radius-pill);
   background: var(--ws-accent);
   box-shadow: 0 0 12px rgba(185, 242, 124, 0.08);
   color: var(--ws-accent-ink);
@@ -173,8 +174,12 @@
   justify-content: center;
   min-height: 277.5px;
   box-sizing: border-box;
-  background: var(--sg-surface-panel);
-  border: 1px solid var(--ws-hairline);
+  /* The cream feature card (Figma: Creative library cards): text, line and track take the feature values in both themes. */
+  --ws-ink: var(--sg-ink-on-feature);
+  --sg-ink-label: var(--sg-ink-on-feature-soft);
+  --sg-track: var(--sg-surface-feature-chip);
+  background: var(--sg-surface-feature);
+  border: 1px solid var(--sg-line-feature-border);
   border-radius: 11px;
   overflow: hidden;
   color: inherit;
@@ -182,7 +187,7 @@
 }
 
 .card:hover {
-  border-color: var(--sg-line-control);
+  border-color: var(--ws-accent);
 }
 
 .preview {
@@ -239,6 +244,7 @@
 
 .score {
   flex: none;
+  color: var(--ws-ink);
   font-size: 17px;
   line-height: normal;
   font-weight: 500;
@@ -252,14 +258,14 @@
 .bar {
   height: 3px;
   border-radius: 3px;
-  background: var(--sg-surface-raised);
+  background: var(--sg-track);
   overflow: hidden;
 }
 
 .bar i {
   display: block;
   height: 3px;
-  background: var(--ws-accent);
+  background: var(--sg-status-good);
 }
 
 .foot {
