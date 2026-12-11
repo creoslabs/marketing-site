@@ -64,10 +64,18 @@ Settings, Team, Billing, Account, Insights, Benchmarks, Creative opportunities, 
 
 Kept current as screens are rebuilt. "Verified" means looked at in the browser, dark and light, at 1280 and 390, next to the frame.
 
-| Screen | Tokens (both themes) | Layout matches frame | Verified (dark and light, 1280 and 390) |
-|---|---|---|---|
-| Shell: sidebar, header, theme control, logo | yes | yes (dot grid on the dark page not built) | yes, fixture `/qa/overview` |
-| Overview | yes | yes, except the greeting (see open decisions) | yes |
-| All other screens in the table above | literals mapped to tokens (first pass, script) | not compared yet | no |
+Dark theme first; light is checked after every dark screen matches. "Matched" means looked at in the browser at its frame's width, next to the frame, and corrected.
 
-Order of the remaining work: New analysis, Creative library (list and mixed formats), Analysis overview and its four tabs (then the five format variants), Integrations, First-time setup, Compare (three frames), All workspaces, Client-facing shared report, Brand profile, PDF.
+| Screen | Dark matched | Notes |
+|---|---|---|
+| Shell: sidebar, header, theme control, logo, dot grid | yes | |
+| Overview | yes | |
+| New analysis | yes | |
+| Creative library | yes | list view is ours (the file draws grid and folders only) |
+| Analysis overview, Creative tab, Technical tab | yes | Platform tab not yet compared |
+| Integrations | yes | Settings tab strip is ours |
+| First-time setup, step 1 | yes | steps 2 to 4 share the same classes; not compared frame by frame |
+| Compare | yes | revision and vertical-vs-landscape frames not compared |
+| All workspaces, Brand profile, Client-facing shared report, Library mixed formats, five analysis format variants, PDF | no | |
+
+Light theme: tokens are complete for every screen above; no screen has been compared against its light frame yet.

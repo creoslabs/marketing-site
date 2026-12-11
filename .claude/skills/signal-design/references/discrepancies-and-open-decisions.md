@@ -116,3 +116,12 @@ The Copy file replaces the earlier palette and adds a light theme and new frames
 - **Score bands to colours:** the file draws three (good `#269258`, average `#f5d448`, and a red mark); the app has four bands. Ready is good, Minor fixes is average, Revise and Bad are both the red mark. The words beside the colour carry the difference.
 - **Hover steps are derived**, not drawn: `--sg-surface-hover` (dark `#242320`, light `#e6e3da`), `--sg-line-hover` (light), `--ws-accent-hover`.
 - **Logo:** the file draws "Signal" in mixed case; the product keeps the capitals the owner chose from the public site.
+
+### Dark rebuild, decisions taken (Signal Design File (Copy))
+
+- **Page titles are capitals with tight tracking (-0.035em) and the last word in the accent** ("SCORE YOUR NEXT CREATIVE"). Done once: `.shell[data-skin="signal"] .h1` for the shared page header (`line2` is the accent word) and `AccentTitle` for screen headings. Section headings ("RECENT ANALYSES") are capitals too; panel headings stay sentence case.
+- **The cream feature card** (`--sg-surface-feature`) carries the screen's main object in both themes: Overview latest analysis, workspace selector, drop zone, library cards, report score card, review panels, integration cards, setup preview, Compare creatives. Inside it the text, line and track tokens are re-pointed (`--ws-ink: var(--sg-ink-on-feature)` and so on), so inner rules need no change.
+- **Action buttons and dropdowns are pills** (`--sg-radius-pill`); inputs stay 7px, panels 12px, filter tabs 6px.
+- **Scores take their band's colour** (`band-colour.ts`): Ready green, Minor fixes and Revise yellow, Major revision red. The file draws three colours for four bands; the words carry the difference.
+- **Status pills are one quiet pill with a dot** (good, average, poor), not a tinted word.
+- **Not built from the frames:** the Technical tab's "Placement preview" panel colour, the "Next creative test" side card on the Creative tab (the app shows it only when the analysis has test ideas), "Add to action list" links (removed earlier at the owner's request).

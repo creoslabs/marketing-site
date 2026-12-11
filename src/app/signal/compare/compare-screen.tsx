@@ -4,6 +4,8 @@ import { Thumb } from "../library-grid";
 import { RenameButton } from "../rename-asset";
 import { AssetPicker, ExportCompareButton, SwapButton } from "./compare-controls";
 import { AppMain, Button, PageHeader } from "@/components/app/ui";
+import { BAND_COLOUR } from "../band-colour";
+import { bandOf } from "../dashboard/overview-helpers";
 import { EmptyState } from "@/components/ws-empty-state";
 import { ItemList, Meter, Panel, PanelHead, Pill, type PillTone } from "@/components/signal/signal-ui";
 import type { Comparison, Gap } from "@/lib/signal/compare";
@@ -55,7 +57,7 @@ export function CompareScreen(props: CompareScreenProps) {
   if (props.state !== "ready") {
     return (
       <AppMain>
-        <PageHeader eyebrow={props.workspaceName ?? "Workspace"} line1="Compare creatives" sub={props.workspaceName ? `Two creatives from ${props.workspaceName}, side by side, or an original against its revision.` : "Two creatives side by side, or an original against its revision."} />
+        <PageHeader eyebrow={props.workspaceName ?? "Workspace"} line1="Compare" line2="creatives" sub={props.workspaceName ? `Two creatives from ${props.workspaceName}, side by side, or an original against its revision.` : "Two creatives side by side, or an original against its revision."} />
         <Panel>
           <EmptyState
             title={props.state === "empty" ? "You need two creatives of the same format" : "Couldn’t load those creatives"}
@@ -79,7 +81,8 @@ export function CompareScreen(props: CompareScreenProps) {
       <div className={c.page}>
         <PageHeader
           eyebrow={workspaceName ?? "Workspace"}
-          line1="Compare creatives"
+          line1="Compare"
+          line2="creatives"
           sub={revision ? "An original and its revision, in that order." : `Two creatives${workspaceName ? ` from ${workspaceName}` : ""} side by side. Scores are set against each other only when they were produced the same way.`}
           actions={
             <span className={c.actions}>
@@ -113,7 +116,7 @@ export function CompareScreen(props: CompareScreenProps) {
               {side.categories && (
                 <div className={c.meters}>
                   {side.categories.map((cat) => (
-                    <Meter key={cat.label} label={cat.label} value={cat.value} />
+                    <Meter key={cat.label} label={cat.label} value={cat.value} fill={cat.value === null ? undefined : BAND_COLOUR[bandOf(cat.value).tone as keyof typeof BAND_COLOUR]} />
                   ))}
                 </div>
               )}

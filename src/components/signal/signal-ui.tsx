@@ -203,12 +203,13 @@ export function OptionCard({ name, checked, disabled, onSelect, title, note }: {
 // ---------------------------------------------------------------- Meter --
 
 // A labelled 4px bar with its value (0 to 100). `value` null draws an empty bar and a dash.
-export function Meter({ label, value }: { label: string; value: number | null }) {
+// `fill` overrides the bar colour (a score bar takes its band's colour); without it the bar is the accent.
+export function Meter({ label, value, fill }: { label: string; value: number | null; fill?: string }) {
   return (
     <div className={u.meter}>
       <span>{label}</span>
       <span className={u.meterTrack} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value ?? undefined}>
-        <span className={u.meterFill} style={{ width: `${value ?? 0}%` }} />
+        <span className={u.meterFill} style={{ width: `${value ?? 0}%`, background: fill }} />
       </span>
       <b className={u.meterValue}>{value ?? "—"}</b>
     </div>

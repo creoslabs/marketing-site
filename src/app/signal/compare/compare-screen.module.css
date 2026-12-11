@@ -13,10 +13,18 @@
   align-items: start;
 }
 
-.side {
+.sides .side {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  /* The cream feature card (Figma: Compare, each creative), in both themes. */
+  --ws-ink: var(--sg-ink-on-feature);
+  --ws-ink-60: var(--sg-ink-on-feature-soft);
+  --sg-ink-label: var(--sg-ink-on-feature-soft);
+  --sg-ink-muted: var(--sg-ink-on-feature-soft);
+  --sg-surface-hover: var(--sg-surface-feature-chip);
+  background: var(--sg-surface-feature);
+  border-color: var(--sg-line-feature-border);
 }
 
 .sideHead {
@@ -35,6 +43,10 @@
 }
 
 .picker {
+  border-radius: var(--sg-radius-pill);
+  background: var(--sg-surface-feature-chip);
+  border-color: var(--sg-line-feature);
+  color: var(--ws-ink);
   width: auto;
   max-width: 240px;
   height: var(--sg-control-h);
@@ -91,7 +103,7 @@
 }
 
 .scoreLead {
-  color: var(--ws-accent);
+  color: var(--ws-ink);
 }
 
 .scoreNote {
