@@ -121,7 +121,7 @@ export function BrandEditor({ clientId, clientName, draft, approved, versions, d
 
   return (
     <div className={b.editor}>
-      <Panel>
+      <Panel className={b.feature}>
         <PanelHead
           flat
           overline="Status"

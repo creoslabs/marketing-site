@@ -30,7 +30,7 @@ export function BrandScreen(props: BrandScreenProps) {
   return (
     <AppMain>
       <div className={s.page}>
-        <PageHeader eyebrow={clientName} line1="Brand profile" sub="What Signal knows about this brand. It is context for checking creative against the brand, kept separate from platform readiness and the readiness score." />
+        <PageHeader eyebrow={clientName} line1={`${clientName} brand`} line2="profile" sub="What Signal knows about this brand. It is context for checking creative against the brand, kept separate from platform readiness and the readiness score." />
         <LinkTabs label="Settings sections" items={settingsTabItems()} current="/signal/brand" />
         {!schemaReady && <Callout tone="amber">{migrationMessage}</Callout>}
         <BrandEditor key={`${clientId}:${brandEditorKey(draft ?? approved)}`} clientId={clientId} clientName={clientName} draft={draft} approved={approved} versions={profiles} documents={documents} canEdit={canEdit} />

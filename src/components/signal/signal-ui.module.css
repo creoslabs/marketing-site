@@ -54,9 +54,12 @@
   color: var(--sg-ink-label);
 }
 
+/* Panel headings are capitals with tight tracking (Figma: "WORKSPACE PERFORMANCE", "VOICE AND MESSAGING"). */
 .title {
   margin: 0;
   font: var(--sg-type-heading);
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
   color: var(--ws-ink);
 }
 

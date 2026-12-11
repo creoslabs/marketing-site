@@ -76,6 +76,8 @@ Dark theme first; light is checked after every dark screen matches. "Matched" me
 | Integrations | yes | Settings tab strip is ours |
 | First-time setup, step 1 | yes | steps 2 to 4 share the same classes; not compared frame by frame |
 | Compare | yes | revision and vertical-vs-landscape frames not compared |
-| All workspaces, Brand profile, Client-facing shared report, Library mixed formats, five analysis format variants, PDF | no | |
+| All workspaces | yes | the frame draws four illustrative stat cards and a four-row table; the screen keeps its real executive summary, attention list, portfolio table and intelligence panels in the same language. Title is now "All workspaces" (was "Portfolio overview") |
+| Brand profile | yes | the frame is a read-only summary; the screen keeps the editor, with the status card as the cream card. Title is "{client} brand profile" |
+| Client-facing shared report, Library mixed formats, five analysis format variants, PDF | no | |
 
 Light theme: tokens are complete for every screen above; no screen has been compared against its light frame yet.

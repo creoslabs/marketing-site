@@ -134,7 +134,8 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
         <BackLink href="/signal/team?tab=workspaces">Settings</BackLink>
         <PageHeader
           eyebrow={orgName}
-          line1="Portfolio overview"
+          line1="All"
+          line2="workspaces"
           sub="Monitor creative readiness, review activity and client workspaces across your organisation."
           actions={
             <div className={s.controls}>

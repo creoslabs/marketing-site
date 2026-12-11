@@ -7,6 +7,15 @@
   max-width: 900px;
 }
 
+/* The status card at the top is the cream feature card (Figma: Brand profile, "Brand identity"), in both themes. */
+.feature {
+  --ws-ink: var(--sg-ink-on-feature);
+  --ws-ink-60: var(--sg-ink-on-feature-soft);
+  --sg-ink-label: var(--sg-ink-on-feature-soft);
+  background: var(--sg-surface-feature);
+  border-color: var(--sg-line-feature-border);
+}
+
 .note {
   margin: 14px 0 0;
   font: var(--sg-type-body);
@@ -60,6 +69,8 @@
 
 .groupTitle {
   font: var(--sg-type-heading);
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
   color: var(--ws-ink);
 }
 

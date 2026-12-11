@@ -125,3 +125,6 @@ The Copy file replaces the earlier palette and adds a light theme and new frames
 - **Scores take their band's colour** (`band-colour.ts`): Ready green, Minor fixes and Revise yellow, Major revision red. The file draws three colours for four bands; the words carry the difference.
 - **Status pills are one quiet pill with a dot** (good, average, poor), not a tinted word.
 - **Not built from the frames:** the Technical tab's "Placement preview" panel colour, the "Next creative test" side card on the Creative tab (the app shows it only when the analysis has test ideas), "Add to action list" links (removed earlier at the owner's request).
+
+- **Panel headings are capitals** (`PanelHead` title, the Brand sections, "Workspace performance" style headings), as the file draws them. Body titles inside a card stay sentence case.
+- **All workspaces and Brand profile keep their real function.** The frames draw illustrative summaries (four workspaces, a read-only brand card); the screens have an executive summary, attention queue, portfolio table, intelligence panels and a full brand editor. Only the visual language was applied (cream stat cards, capitals headings, pills, accent title). Titles changed to the frame's: "All workspaces" and "{client} brand profile".
