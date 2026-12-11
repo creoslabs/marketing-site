@@ -8,13 +8,14 @@ import { PLATFORM_LABEL, type Asset, type Platform } from "../data";
 import { assetTitle } from "../presentation";
 import { Thumb } from "../library-grid";
 import { bandOf, placementLabel, ratioLabel } from "./overview-helpers";
+import { BAND_COLOUR } from "../band-colour";
 import { PlatformTile } from "./platform-tile";
 import s from "./overview.module.css";
 
 // The most recently assessed creatives, newest first. The platform filter narrows the rows shown here; it does not reach the figures
 // elsewhere on the page.
-// The score bar takes the band's colour, as in the file: green when ready, lime for minor fixes, amber to revise.
-const BAR: Record<string, string> = { toneReady: "#55d49f", toneMinor: "#a7e66d", toneRevise: "#f2c35d", toneBad: "#ff7a59" };
+// The score bar takes the band's colour (see band-colour.ts).
+const BAR = BAND_COLOUR;
 
 export function RecentAnalyses({ assets }: { assets: Asset[] }) {
   const [platform, setPlatform] = useState<Platform | "all">("all");

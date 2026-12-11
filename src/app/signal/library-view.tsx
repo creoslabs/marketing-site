@@ -8,6 +8,7 @@ import { assetTitle } from "./presentation";
 import { Thumb } from "./library-grid";
 import { Cell, Panel, Pill, Table, TableHead, TableRow, type PillTone } from "@/components/signal/signal-ui";
 import { bandOf, ratioLabel } from "./dashboard/overview-helpers";
+import { BAND_COLOUR } from "./band-colour";
 import l from "./library-view.module.css";
 
 // The Creative library as drawn in the Signal Design File: a search box, a row of platform chips, a view switch and a three-column grid
@@ -23,7 +24,7 @@ const VIEW_KEY = "signal:library-view";
 const BAND_PILL: Record<string, PillTone> = { toneReady: "good", toneMinor: "accent", toneRevise: "amber", toneBad: "bad" };
 
 // The score takes the readiness band's colour: green when ready, yellow for minor fixes, amber to revise, red below that.
-const SCORE_COLOUR = { toneReady: "var(--ws-success)", toneMinor: "var(--ws-accent)", toneRevise: "var(--ws-amber)", toneBad: "var(--ws-warn)" } as const;
+const SCORE_COLOUR = BAND_COLOUR;
 
 function metaLine(a: Asset) {
   const first = a.platforms[0];

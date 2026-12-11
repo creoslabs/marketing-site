@@ -565,6 +565,8 @@ button:hover .cta-arrow {
   --sg-surface-control: #1c1b19; /* dropdowns and inputs inside a panel */
   --sg-surface-feature: #f2f0ea; /* the one light card on the dark page: Overview "Latest analysis" */
   --sg-surface-feature-chip: #ece8dd; /* chips and tracks on the feature card */
+  --sg-surface-inverse: #0b0b0a; /* the black pill button on the feature card: black in both themes */
+  --sg-ink-on-inverse: #f2f0ea;
   --sg-hover-wash: rgba(255, 255, 255, 0.025); /* row hover */
   --sg-scrim: rgba(0, 0, 0, 0.6); /* behind a dialog */
   --sg-panel-start: #151513; /* gradient stops of --ws-card-bg, for panels that set their own angle (flat now) */
@@ -580,6 +582,7 @@ button:hover .cta-arrow {
   --sg-line-tab: #2a2925; /* rule under a tab strip */
   --sg-line-selected: #77703d; /* border of a selected option card */
   --sg-line-feature: #cbc7bb; /* divider on the feature card */
+  --sg-line-feature-border: #f2f0ea; /* border of the feature card */
 
   /* Text. ink = --ws-ink, secondary = --ws-ink-60, label = --sg-ink-label. --sg-ink-faint is the file's #55534d (2.5:1 on the dark
      ground): only where the file draws it, never for new text. New text uses --sg-ink-muted or stronger (AA on every Signal surface). */
@@ -591,8 +594,13 @@ button:hover .cta-arrow {
   --sg-ink-on-feature: #0b0b0a; /* text on the feature card */
   --sg-ink-on-feature-soft: #55534d;
   --sg-ink-on-accent: #0b0b0a;
+  --sg-logo-top: #ecebe7; /* the mark's upper chevrons */
+  --sg-logo-wordmark: #f2f0ea; /* the Creos Labs wordmark under the product name */
 
   /* Status. Always paired with an icon and a word. */
+  --sg-status-good: #269258; /* the file's status/good: score arc, bars, ticks */
+  --sg-status-average: #f5d448; /* the file's status/average */
+  --sg-status-poor: #d9897d; /* the file's red mark; also the unread dot */
   --sg-success-soft: #f2f3ef; /* text of a success pill */
   --sg-success-line: #454d47; /* border of a success pill */
   --sg-error-dot: #d9897d; /* the unread mark on the bell */
@@ -646,6 +654,8 @@ button:hover .cta-arrow {
   --sg-surface-control: #eeece5;
   --sg-surface-feature: #f2f0ea;
   --sg-surface-feature-chip: #d9d3c6;
+  --sg-surface-inverse: #0b0b0a;
+  --sg-ink-on-inverse: #f2f0ea;
   --sg-hover-wash: rgba(20, 20, 18, 0.03);
   --sg-scrim: rgba(20, 20, 18, 0.4);
   --sg-panel-start: #ffffff;
@@ -660,6 +670,7 @@ button:hover .cta-arrow {
   --sg-line-tab: #dedbd2;
   --sg-line-selected: #c7a424;
   --sg-line-feature: #cbc7bb;
+  --sg-line-feature-border: #dedbd1;
 
   --sg-ink-strong: #141412;
   --sg-ink-secondary: #37362f;
@@ -669,7 +680,12 @@ button:hover .cta-arrow {
   --sg-ink-on-feature: #141412;
   --sg-ink-on-feature-soft: #55534d;
   --sg-ink-on-accent: #141412;
+  --sg-logo-top: #141412;
+  --sg-logo-wordmark: #38372f; /* the file's "Wordmark ink" */
 
+  --sg-status-good: #269258;
+  --sg-status-average: #f5d448;
+  --sg-status-poor: #d9897d;
   --sg-success-soft: #304336;
   --sg-success-line: #c6d2c7;
   --sg-error-dot: #d9897d;

@@ -1,5 +1,3 @@
-import Image from "next/image";
-
 // The Signal mark and wordmark lockup from the Signal Design File: six chevrons, light above the middle and yellow below it, then
 // "Signal" with the Creos Labs wordmark beneath. The mark is the file's own vector paths; "Creos Labs" is the brand pack's wordmark (the homepage type treatment), as a vector, so it stays sharp at every pixel density.
 const PATHS = [
@@ -22,7 +20,7 @@ export function SignalLogoMark({ size = 32.8 }: { size?: number }) {
           <rect x="-4" y="11.91" width="32" height="16" />
         </clipPath>
       </defs>
-      <g clipPath="url(#signal-logo-top)" stroke="#ECEBE7" strokeWidth="1.8125" strokeMiterlimit="8">
+      <g clipPath="url(#signal-logo-top)" style={{ stroke: "var(--sg-logo-top, #ECEBE7)" }} strokeWidth="1.8125" strokeMiterlimit="8">
         {PATHS.map((d) => (
           <path key={d} d={d} />
         ))}
@@ -44,7 +42,8 @@ export function SignalLogo() {
       <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", textAlign: "left", gap: 6, minWidth: 0 }}>
         {/* The product name as the public Signal site sets it: Helvetica Neue Bold, capitals, 18px. */}
         <span style={{ fontSize: 18, lineHeight: "13px", fontWeight: 700, textTransform: "uppercase", color: "var(--ws-ink)" }}>Signal</span>
-        <Image src="/brand/creos/creos-labs-wordmark-on-dark.svg" alt="Creos Labs" width={68} height={8} unoptimized style={{ width: 68, height: "auto", display: "block", opacity: 0.85 }} />
+        {/* The brand pack's wordmark as a mask, so it takes the theme's colour (white on dark, the file's "Wordmark ink" on light). */}
+        <span role="img" aria-label="Creos Labs" style={{ display: "block", width: 68, height: 8.3, background: "var(--sg-logo-wordmark, #F2F0EA)", opacity: 0.85, maskImage: "url(/brand/creos/creos-labs-wordmark-on-dark.svg)", WebkitMaskImage: "url(/brand/creos/creos-labs-wordmark-on-dark.svg)", maskSize: "100% 100%", WebkitMaskSize: "100% 100%", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" }} />
       </span>
     </span>
   );

@@ -5,11 +5,11 @@ description: The design system and design rules for Signal (Creos Labs' ad-creat
 
 # Signal design
 
-Signal must feel **simple, professional, premium and intentional**. This skill is how that is kept true without a Figma mockup for every screen. It was extracted from the approved Signal Design File (Figma `mFtNWiPtaZmsyctFe9MYSo`) and the screens built from it.
+Signal must feel **simple, professional, premium and intentional**. This skill is how that is kept true without a Figma mockup for every screen. It is extracted from the approved **Signal Design File (Copy)** (Figma `EoV0kvAbg4yKVxF58ad9e0`, a dark page and a light page) and the screens built from it. **The frame-to-route registry is `docs/signal-figma-registry.md`: read it to find the frame for a screen, and update it when a frame or route changes.** The earlier file `mFtNWiPtaZmsyctFe9MYSo` (cool graphite, accent `#f2dd55`) is superseded; its values survive only as history in `references/tokens.md`.
 
 ## 1. Authority, in order
 
-1. **The approved Figma file** wins over everything, for the screens it draws: Overview, New analysis, Creative library, Integrations, First-time setup (4 steps), Report (4 tabs) and the 3-page PDF. Its values are in `references/tokens.md` and `references/components.md` with node ids.
+1. **The approved Figma file** (dark and light pages) wins over everything, for the screens it draws: Overview, New analysis, Creative library (and mixed formats), Report (4 tabs and the five format variants), Integrations, First-time setup (4 steps), Compare (three frames), All workspaces, Client-facing shared report, Brand profile and the 3-page PDF. Its values are in `references/tokens.md` and `references/components.md` with node ids.
 2. **This skill and its references** apply to everything the file does not draw (Settings, Compare, Insights, Brand profile, Opportunities, dialogs, empty/error/loading states, mobile). They extend the file's language; they do not replace it.
 3. **The shared tokens** (`--ws-*`, `--sg-*` in `src/app/globals.css`) and **shared components** are the implementation of 1 and 2.
 4. **Legacy code is evidence, not authority.** A pattern in old Signal code (Team, Compare, Insights, Brand, Opportunities, All workspaces, the shared `Chip`, `Alert`, `StatsRow`, `Segmented`) is not approved just because it exists. `references/discrepancies-and-open-decisions.md` lists what differs from the file.
@@ -65,7 +65,7 @@ Never change scoring, analysis, data, billing or entitlement behaviour as part o
 ### Accessibility, responsive, light and dark
 - Details and tests: `references/accessibility-and-responsive.md`. Summary: visible 2px accent focus ring on everything interactive; status is a word (and icon), never colour alone; targets 36px desktop, 44px on touch; contrast AA for new text; reduced motion respected; keyboard order follows reading order; every control has an accessible name.
 - Responsive: the breakpoint is 760px (sidebar becomes a drawer, header 56px, padding 16px, tables stack, two-column grids become one). The Figma file draws no mobile layouts; those rules are derived and logged as open decision D4.
-- Light and dark: **dark is the only approved theme.** The file draws a light/dark toggle but no light frames, and PRODUCT.md defers light mode. Write every colour as a semantic token so a light palette can be added later without touching screens; do not invent light values. The PDF is the only light surface.
+- Light and dark: **both are approved**, drawn one-to-one in the file. `.ws.ws-signal` (dark, default) and `.ws.ws-signal[data-theme="light"]` define the same semantic names in `src/app/globals.css`; the theme is a cookie (`signal-theme`) set by the header sun/moon control. A screen uses token names only and is themed by construction: never write a hex, and never branch on the theme in a component. Verify every screen in both themes. The PDF stays a single light surface.
 
 ## 5. Approved and prohibited
 

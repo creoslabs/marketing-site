@@ -70,7 +70,7 @@ Dropdown/kebab menu · date-range control · pagination or "Show more" button st
 | ID | Decision | Recommendation |
 |---|---|---|
 | D1 | Typeface: license and load Helvetica Now Display, or keep the Helvetica Neue stack | Keep the stack until the licence is confirmed; Helvetica Now Display metrics are close, so loading it later is a one-line change to `--sg-font` |
-| D2 | Light mode: build it or not; the file has a toggle but no light frames | Do not build the toggle until light frames exist; keep tokens semantic |
+| D2 | Light mode: build it or not | **Resolved.** The Signal Design File (Copy) draws every screen in dark and light (page `2024:2`). Built as a second token set with a cookie-backed header control; see `docs/signal-figma-registry.md` |
 | D3 | Smallest text allowed in new work | 12px reading text, 10px secondary, 8 to 9px only for overlines and key hints, never 7px; keeps the approved screens as drawn |
 | D4 | Mobile and tablet: approve the derived rules (760px breakpoint, drawer, stacked tables) or draw frames | Approve; draw frames for Overview and report first |
 | D5 | Consolidate the near-duplicate greys and borders on approved screens | Do it screen by screen with a pixel diff; expect differences of 1 to 3 levels per channel |
@@ -105,3 +105,14 @@ Dropdown/kebab menu · date-range control · pagination or "Show more" button st
 
 - **Integrations** now carries the Settings tab strip under its heading block (the file's frame has none; added so the page is not a dead end). It is in `IntegrationsIntro`, so the fixture shows it too.
 - **Portfolio overview** (All workspaces) has a `BackLink` to Settings, Client workspaces. `BackLink` is a new primitive in `signal-ui.tsx`.
+
+## Theme rebuild from the Signal Design File (Copy) (in progress)
+
+The Copy file replaces the earlier palette and adds a light theme and new frames. Built so far: both token sets, the cookie-backed header control, the shell (logo, workspace selector, current-page row, plan block), the Overview feature card, band-coloured scores (`src/app/signal/band-colour.ts`). Open items:
+
+- **Screens not yet compared to their frames, in either theme:** New analysis, Creative library (and mixed formats), Report tabs and the five format variants, Integrations, First-time setup, Compare (three frames), All workspaces, Client-facing shared report, Brand profile, PDF. Their colour literals were mapped to tokens by a script (first pass); layout differences against the new frames are unchecked.
+- **Dot grid** on the dark page (22px tile, file asset) is not built.
+- **Overview heading:** the file draws "GOOD MORNING, ALEX" in capitals with the name in the accent; the app keeps its mixed-case greeting. Not changed without the owner's say.
+- **Score bands to colours:** the file draws three (good `#269258`, average `#f5d448`, and a red mark); the app has four bands. Ready is good, Minor fixes is average, Revise and Bad are both the red mark. The words beside the colour carry the difference.
+- **Hover steps are derived**, not drawn: `--sg-surface-hover` (dark `#242320`, light `#e6e3da`), `--sg-line-hover` (light), `--ws-accent-hover`.
+- **Logo:** the file draws "Signal" in mixed case; the product keeps the capitals the owner chose from the public site.

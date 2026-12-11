@@ -28,9 +28,22 @@
 
 /* ---------- latest analysis ---------- */
 
+/* The one light card on the dark page (Figma: Overview, "Latest analysis"; the same cream card in the light theme). Inside it the text, line and
+   track tokens are re-pointed at the feature values, so every rule below reads the same names and adapts. */
 .latest {
   display: flex;
   flex-direction: column;
+  --ws-ink: var(--sg-ink-on-feature);
+  --ws-ink-60: var(--sg-ink-on-feature-soft);
+  --ws-ink-45: var(--sg-ink-on-feature-soft);
+  --sg-ink-label: var(--sg-ink-on-feature-soft);
+  --sg-ink-muted: var(--sg-ink-on-feature-soft);
+  --ws-hairline: var(--sg-line-feature);
+  --ws-hairline-strong: var(--sg-line-feature);
+  --ws-rule-soft: var(--sg-line-feature);
+  --sg-track: var(--sg-surface-feature-chip);
+  background: var(--sg-surface-feature);
+  border-color: var(--sg-line-feature-border);
 }
 
 .cardTitle {
@@ -249,10 +262,10 @@
   height: 36px;
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--ws-hairline-strong);
+  border: 1px solid var(--sg-surface-inverse);
   border-radius: 7px;
-  background: var(--sg-surface-panel);
-  color: var(--ws-ink);
+  background: var(--sg-surface-inverse);
+  color: var(--sg-ink-on-inverse);
   font-size: 10px;
   line-height: 15px;
   text-decoration: none;

@@ -2527,9 +2527,18 @@ textarea.input {
   height: auto;
   min-height: 56px;
   padding: 10px;
-  border: 1px solid var(--ws-hairline);
-  border-radius: 10px;
-  background: var(--sg-surface-panel);
+  border: 1px solid var(--sg-line-feature-border);
+  border-radius: 12px;
+  /* The workspace selector is the feature card's cream in both themes (Figma: sidebar "Container"), so the text inside takes the feature values. */
+  background: var(--sg-surface-feature);
+  --ws-ink: var(--sg-ink-on-feature);
+  --ws-ink-45: var(--sg-ink-on-feature-soft);
+  --sg-ink-label: var(--sg-ink-on-feature-soft);
+}
+
+.shell[data-skin="signal"] .sbSelect:hover {
+  background: var(--sg-surface-feature);
+  border-color: var(--sg-line-feature);
 }
 
 .shell[data-skin="signal"] .sbGroupLabel {
@@ -2557,7 +2566,10 @@ textarea.input {
 
 .shell[data-skin="signal"] .sbItemActive {
   background: var(--sg-surface-active);
-  color: var(--sg-ink-strong);
+  /* The current page: the accent as text with an accent hairline (Figma: sidebar "Overview"). */
+  color: var(--ws-accent-text);
+  border: 1px solid var(--ws-accent-tint-border);
+  padding: 0 10px;
   font-weight: 700;
 }
 
@@ -2593,11 +2605,11 @@ textarea.input {
   padding: 13px;
   border: 1px solid var(--ws-hairline);
   border-radius: 10px;
-  background: linear-gradient(162deg, var(--ws-accent-tint) 6%, var(--sg-surface-panel) 94%);
+  background: var(--sg-surface-panel); /* flat in both themes (Figma: sidebar plan block) */
 }
 
 .shell[data-skin="signal"] .sbUsage:hover {
-  background: linear-gradient(162deg, var(--ws-accent-tint) 6%, var(--sg-surface-panel) 94%);
+  background: var(--sg-surface-panel); /* flat in both themes (Figma: sidebar plan block) */
 }
 
 .shell[data-skin="signal"] .sbBar {

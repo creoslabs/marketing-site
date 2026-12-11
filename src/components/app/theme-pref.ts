@@ -2,4 +2,8 @@
 // is not a string on the server). Dark is the default; the cookie only ever holds "light" or "dark".
 export const THEME_COOKIE = "signal-theme";
 export type SignalTheme = "dark" | "light";
+// Remembers the choice for a year, so the server renders the right theme on the next load.
+export function rememberTheme(theme: SignalTheme) {
+  document.cookie = `${THEME_COOKIE}=${theme}; path=/; max-age=31536000; samesite=lax`;
+}
 export const parseTheme = (value: string | undefined): SignalTheme => (value === "light" ? "light" : "dark");

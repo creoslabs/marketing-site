@@ -10,6 +10,7 @@ import { Greeting, TodayLine } from "./greeting";
 import { PlatformTile } from "./platform-tile";
 import { RecentAnalyses } from "./recent-analyses";
 import { aspectOf, bandOf, placementLabel, ratioLabel } from "./overview-helpers";
+import { BAND_COLOUR } from "../band-colour";
 import o from "./overview.module.css";
 
 // What the overview shows for a workspace. Every figure comes with the number of creatives behind it, and a section with too little
@@ -71,7 +72,7 @@ function Gauge({ score }: { score: number }) {
     <div className={o.gauge} role="img" aria-label={`Readiness ${value} out of 100`}>
       <svg width="112" height="61.5938" viewBox="0 0 112 61.5938" fill="none" aria-hidden="true">
         <path d={arc} stroke="var(--sg-track)" strokeWidth="9.79901" strokeLinecap="round" />
-        {value > 0 && <path d={arc} stroke="var(--ws-accent)" strokeWidth="9.79901" strokeLinecap="round" pathLength={100} strokeDasharray={`${value} 100`} />}
+        {value > 0 && <path d={arc} stroke={BAND_COLOUR[bandOf(value).tone as keyof typeof BAND_COLOUR]} strokeWidth="9.79901" strokeLinecap="round" pathLength={100} strokeDasharray={`${value} 100`} />}
       </svg>
       <span className={o.gaugeNum}>{value}</span>
       <span className={o.gaugeOf}>/ 100</span>
@@ -211,7 +212,7 @@ export function DashboardView({
                       <span className={o.subName}>{sc.label}</span>
                       <span className={o.subValue}>{sc.value == null ? "—" : Math.round(sc.value)}</span>
                       <span className={o.bar} aria-hidden="true">
-                        <span className={o.barFill} style={{ width: `${sc.value == null ? 0 : Math.max(0, Math.min(100, sc.value))}%` }} />
+                        <span className={o.barFill} style={{ width: `${sc.value == null ? 0 : Math.max(0, Math.min(100, sc.value))}%`, background: sc.value == null ? undefined : BAND_COLOUR[bandOf(sc.value).tone as keyof typeof BAND_COLOUR] }} />
                       </span>
                     </div>
                   ))}

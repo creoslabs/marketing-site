@@ -1,5 +1,23 @@
 # Signal tokens
 
+> **Current palette (Signal Design File (Copy), `EoV0kvAbg4yKVxF58ad9e0`).** The tables below were extracted from the earlier file (`mFtNWiPtaZmsyctFe9MYSo`) and describe the superseded cool-graphite palette; token NAMES and roles are unchanged, only values moved. The live values are the `.ws.ws-signal` (dark) and `.ws.ws-signal[data-theme="light"]` blocks in `src/app/globals.css`, each value commented with its role. Summary of the new system:
+>
+> | Role | Dark | Light |
+> |---|---|---|
+> | Ground `--ws-ground` | `#0b0b0a` | `#f5f4f0` |
+> | Panel, sidebar, header | `#151513`, `#0b0b0a` | `#ffffff` |
+> | Raised, control, table header | `#1c1b19` | `#eeece5` |
+> | Hairline / strong line | `#2a2925` / `#3a3934` | `#dedbd2` / `#d5d0c5` |
+> | Ink / secondary / label | `#f2f0ea` / `#b9b6ae` / `#9a978f` | `#141412` / `#514f46` / `#605e53` |
+> | Accent (fill) | `#ffd60a` | `#ffd500` |
+> | Accent as text | `#ffd60a` | `#806300` |
+> | Accent tint / border | `#332b0c` / `#ffd60a5c` | `#fff0b2` / `#c7a4245c` |
+> | Feature card (Overview "Latest analysis", workspace selector) | `#f2f0ea`, ink `#0b0b0a` | `#f2f0ea`, ink `#141412` |
+> | Status good / average / poor | `#269258` / `#f5d448` / `#d9897d` | same |
+> | Success pill text / border / fill | `#f2f3ef` / `#454d47` / `#222623` | `#304336` / `#c6d2c7` / `#eaf0ea` |
+>
+> The file draws small captions in `#55534d` (2.5:1 on the dark ground). That is `--sg-ink-faint`, used only where the file draws it; `--ws-ink-45` and `--sg-ink-muted` are AA-safe. The primary button has no glow (`--ws-btn-glow: none`) and panels are flat (no gradient). The dark page also carries a 22px dot grid (file asset `ae86c2c8864e2a65.png`, not yet built). Values marked "derived" in the CSS (hover steps) are not drawn in the file; they are logged in `discrepancies-and-open-decisions.md`.
+
 Source of truth: the `.ws.ws-signal` block in `src/app/globals.css` (Signal's palette over the shared `.ws` tokens). Values below were extracted from the Signal Design File (Figma `mFtNWiPtaZmsyctFe9MYSo`) and checked against the built screens. Figma nodes: Overview `1:2352`, New analysis `1:3223`, Creative library `1:3735`, Report tabs `2:3171` `2:4047` `2:4923` `2:5799`, Integrations `5:186`, Onboarding `5:585` `5:600` `5:615` `5:630`, PDF `9:2` `9:47` `9:92`.
 
 Two prefixes: `--ws-*` are shared by Signal, Outlier and `/workspace` (Signal overrides some); `--sg-*` exist only for Signal. In Signal code use whichever one names the thing; do not add a literal.

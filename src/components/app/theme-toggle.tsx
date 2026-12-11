@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import styles from "./app.module.css";
-import { THEME_COOKIE, type SignalTheme } from "./theme-pref";
+import { rememberTheme, type SignalTheme } from "./theme-pref";
 
 // The header's sun / moon control (Figma: Overview header, "Appearance"). The theme lives on the nearest `.ws-signal` root as
 // data-theme, which the server sets from the cookie, so every token flips at once and there is no flash on load. This control reads and
@@ -23,7 +23,7 @@ export function ThemeToggle() {
   function choose(next: SignalTheme) {
     const el = root();
     if (el) el.dataset.theme = next;
-    document.cookie = `${THEME_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
+    rememberTheme(next);
   }
 
   return (
