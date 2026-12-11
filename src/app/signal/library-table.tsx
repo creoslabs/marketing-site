@@ -204,7 +204,7 @@ export function LibraryTable({
                 </td>
                 <td style={td}>
                   <Link href={`/signal/report/${asset.id}`} style={{ display: "flex", alignItems: "center", gap: 12, color: "inherit", minWidth: 0 }}>
-                    <span style={{ width: 76, height: 48, flex: "none", borderRadius: "var(--ws-radius-sm)", background: "#0f0f0e", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--ws-ink-45)" }}>
+                    <span style={{ width: 76, height: 48, flex: "none", borderRadius: "var(--ws-radius-sm)", background: "var(--ws-ground)", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--ws-ink-45)" }}>
                       {asset.assetUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL
                         <img src={asset.assetUrl} alt="" loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "contain" }} />

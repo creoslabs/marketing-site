@@ -7,6 +7,7 @@ import { WsUIProvider } from "@/components/ws-ui-provider";
 import { isPlatformAdminEmail } from "@/lib/platform-admin";
 import { getActiveOrg, getMemberships } from "@/lib/signal/org";
 import { SIDEBAR_COOKIE } from "@/components/app/sidebar-pref";
+import { THEME_COOKIE, parseTheme } from "@/components/app/theme-pref";
 
 function deriveInitials(name: string) {
   return (
@@ -42,7 +43,7 @@ export default async function WorkspaceLayout({
     : null;
 
   return (
-    <div className="ws ws-signal">
+    <div className="ws ws-signal" data-theme={parseTheme(jar.get(THEME_COOKIE)?.value)}>
       <WsUIProvider showOutlier={outlierVisible(email)}>
         <WorkspaceChrome name={name} email={email} initials={initials} isAdmin={isPlatformAdminEmail(email)} showOutlier={outlierVisible(email)} org={org} initialCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "collapsed"}>
           {children}

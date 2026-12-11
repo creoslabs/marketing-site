@@ -12,7 +12,7 @@ const BRAND: Record<string, { bg: string; glyph: string; ink?: string }> = {
 function brandOf(platform: Platform) {
   if (platform.startsWith("Meta")) return BRAND.Meta;
   if (platform.startsWith("YouTube")) return BRAND.YouTube;
-  return BRAND[platform] ?? { bg: "#30343a", glyph: platform.slice(0, 1) };
+  return BRAND[platform] ?? { bg: "var(--sg-track)", glyph: platform.slice(0, 1) };
 }
 
 export function PlatformTile({ platform, size = 19 }: { platform: Platform; size?: number }) {

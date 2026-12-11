@@ -98,7 +98,7 @@
   min-width: 0;
   border: 0;
   background: transparent;
-  color: #e8eaed;
+  color: var(--ws-ink);
   font: inherit;
   font-size: 10px;
   line-height: 15px;
@@ -132,8 +132,8 @@
 }
 
 .chipOn {
-  background: #2d2a1c;
-  border-color: #4a4630;
+  background: var(--ws-accent-tint);
+  border-color: var(--sg-line-selected);
   color: var(--ws-accent);
 }
 
@@ -142,7 +142,7 @@
   display: flex;
   gap: 2px;
   padding-left: 10px;
-  border-left: 1px solid #303237;
+  border-left: 1px solid var(--sg-line-control);
 }
 
 .view {
@@ -157,7 +157,7 @@
 }
 
 .viewOn {
-  background: #2b2d31;
+  background: var(--sg-surface-raised);
 }
 
 .grid {
@@ -182,7 +182,7 @@
 }
 
 .card:hover {
-  border-color: #3f4247;
+  border-color: var(--sg-line-control);
 }
 
 .preview {
@@ -224,7 +224,7 @@
   font-size: 12px;
   line-height: 16px;
   font-weight: 700;
-  color: #d9dce0;
+  color: var(--ws-ink);
 }
 
 .meta {
@@ -252,7 +252,7 @@
 .bar {
   height: 3px;
   border-radius: 3px;
-  background: #2e3034;
+  background: var(--sg-surface-raised);
   overflow: hidden;
 }
 

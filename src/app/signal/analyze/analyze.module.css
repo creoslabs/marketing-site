@@ -69,11 +69,11 @@
   display: grid;
   place-items: center;
   border-radius: 10px;
-  border: 1px solid #393c40;
+  border: 1px solid var(--sg-line-control);
   font-size: 8px;
   line-height: 12px;
   font-weight: 700;
-  color: #626870;
+  color: var(--ws-ink-45);
 }
 
 .stepLabel {
@@ -86,7 +86,7 @@
 .stepOn .stepNum {
   background: var(--ws-accent);
   border-color: var(--ws-accent);
-  color: #171710;
+  color: var(--ws-accent-ink);
 }
 
 .stepOn .stepLabel {
@@ -104,7 +104,7 @@
   content: "";
   display: block;
   height: 1px;
-  background: #313338;
+  background: var(--sg-track);
 }
 
 .card {
@@ -139,8 +139,8 @@
   justify-content: center;
   min-height: 520px;
   padding: 24px;
-  background: #141618;
-  border: 1px dashed #46494d;
+  background: var(--sg-surface-panel);
+  border: 1px dashed var(--sg-line-control);
   border-radius: 9px;
   text-align: center;
   cursor: pointer;
@@ -152,7 +152,7 @@
 
 .dropOver {
   border-color: var(--ws-accent);
-  background: #191a17;
+  background: var(--sg-surface-panel);
 }
 
 .drop:focus-visible {
@@ -166,7 +166,7 @@
   display: grid;
   place-items: center;
   border-radius: 13px;
-  background: #2c2a1d;
+  background: var(--ws-accent-tint);
 }
 
 .dropTitle {
@@ -194,9 +194,9 @@
   padding: 0 13px;
   box-sizing: border-box;
   border-radius: 7px;
-  background: #181a1f;
-  border: 1px solid #32353d;
-  color: #c9cdd3;
+  background: var(--sg-surface-panel);
+  border: 1px solid var(--sg-line-control);
+  color: var(--ws-ink);
   font: inherit;
   font-size: 11px;
   line-height: 16.5px;
@@ -245,7 +245,7 @@
 
 .settingsHead {
   padding-bottom: 15px;
-  border-bottom: 1px solid #2b2d30;
+  border-bottom: 1px solid var(--ws-hairline);
 }
 
 .settingsTitle {
@@ -274,7 +274,7 @@
   font-size: 11px;
   line-height: 15px;
   font-weight: 500;
-  color: #b4b8bd;
+  color: var(--ws-ink-60);
 }
 
 .labelGap {
@@ -297,8 +297,8 @@
   min-height: 50px;
   padding: 8px 10px;
   box-sizing: border-box;
-  background: #1b1d20;
-  border: 1px solid #303338;
+  background: var(--sg-surface-panel);
+  border: 1px solid var(--sg-line-control);
   border-radius: 7px;
   color: inherit;
   font: inherit;
@@ -311,8 +311,8 @@
 }
 
 .radioOn {
-  background: #252419;
-  border-color: #77703d;
+  background: var(--ws-accent-tint);
+  border-color: var(--sg-line-selected);
 }
 
 .radioIcon {
@@ -320,7 +320,7 @@
   width: 25px;
   height: 25px;
   border-radius: 5px;
-  background: #2b2e32;
+  background: var(--sg-surface-raised);
   display: grid;
   place-items: center;
 }
@@ -329,7 +329,7 @@
   display: block;
   font-size: 9px;
   line-height: 13.5px;
-  color: #cdd0d5;
+  color: var(--ws-ink);
 }
 
 .radioNote {
@@ -337,7 +337,7 @@
   padding-top: 2px;
   font-size: 7px;
   line-height: 10.5px;
-  color: #666c74;
+  color: var(--ws-ink-45);
 }
 
 .dot {
@@ -345,11 +345,11 @@
   height: 12px;
   box-sizing: border-box;
   border-radius: 6px;
-  border: 1px solid #4a4d51;
+  border: 1px solid var(--sg-line-control);
 }
 
 .dotOn {
-  border: 3px solid #2b2a20;
+  border: 3px solid var(--sg-line-selected);
   background: var(--ws-accent);
   box-shadow: 0 0 0 1px var(--ws-accent);
 }
@@ -361,10 +361,10 @@
   padding: 0 40px 0 14px;
   appearance: none;
   -webkit-appearance: none;
-  background: #1b1d20 url("/brand/signal/icons/chevron-down.svg") no-repeat right 16px center;
-  border: 1px solid #34373b;
+  background: var(--sg-surface-panel) url("/brand/signal/icons/chevron-down.svg") no-repeat right 16px center;
+  border: 1px solid var(--sg-line-control);
   border-radius: 7px;
-  color: #c4c8cd;
+  color: var(--ws-ink-60);
   font: inherit;
   font-size: 9px;
   cursor: pointer;
@@ -376,7 +376,7 @@
   align-items: flex-start;
   margin-top: 17px;
   padding: 11px;
-  background: #222117;
+  background: var(--ws-accent-tint);
   border-radius: 7px;
 }
 
@@ -389,7 +389,7 @@
   font-size: 8px;
   line-height: 12px;
   font-weight: 700;
-  color: #c8c5ad;
+  color: var(--ws-ink-60);
 }
 
 .noteBody {
@@ -399,7 +399,7 @@
   padding-top: 3px;
   font-size: 7px;
   line-height: 9.8px;
-  color: #777568;
+  color: var(--ws-ink-45);
 }
 
 .run {
@@ -432,7 +432,7 @@
 /* ---------- states the file does not draw (kept so the page still works) ---------- */
 
 .queue {
-  background: #141618;
+  background: var(--sg-surface-panel);
   border: 1px solid var(--ws-hairline);
   border-radius: 9px;
   padding: 4px 14px 8px;

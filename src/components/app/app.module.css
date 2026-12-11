@@ -175,7 +175,7 @@
 .btnDanger {
   background: transparent;
   color: var(--ws-warn);
-  border-color: #5a2e22;
+  border-color: var(--sg-line-selected);
 }
 .btnDanger:hover:not(:disabled) {
   border-color: var(--ws-warn);
@@ -282,7 +282,7 @@
 }
 
 .cardLabelPaper {
-  color: #55534d;
+  color: var(--ws-ink-45);
 }
 
 .cardLink {
@@ -455,7 +455,7 @@
   flex: none;
   border-radius: var(--ws-radius);
   overflow: hidden;
-  background: radial-gradient(120% 80% at 30% 20%, #34322c 0%, #1a1917 55%, #0f0f0e 100%);
+  background: radial-gradient(120% 80% at 30% 20%, var(--sg-track) 0%, var(--sg-surface-panel) 55%, var(--ws-ground) 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2529,7 +2529,7 @@ textarea.input {
   padding: 10px;
   border: 1px solid var(--ws-hairline);
   border-radius: 10px;
-  background: #17191e;
+  background: var(--sg-surface-panel);
 }
 
 .shell[data-skin="signal"] .sbGroupLabel {
@@ -2547,11 +2547,11 @@ textarea.input {
   font-size: 12px;
   line-height: 18px;
   font-weight: 400;
-  color: #acb6c1;
+  color: var(--ws-ink-60);
 }
 
 .shell[data-skin="signal"] .sbItem:hover {
-  background: #1f2227;
+  background: var(--sg-surface-raised);
   color: var(--sg-ink-strong);
 }
 
@@ -2572,14 +2572,14 @@ textarea.input {
   gap: 11px;
   font-size: 12px;
   font-weight: 400;
-  color: #acb6c1;
+  color: var(--ws-ink-60);
   background: transparent;
   border-color: transparent;
   box-shadow: none;
 }
 
 .shell[data-skin="signal"] .sbNew:hover:not(:disabled) {
-  background: #1f2227;
+  background: var(--sg-surface-raised);
   border-color: transparent;
   color: var(--sg-ink-strong);
 }
@@ -2591,17 +2591,17 @@ textarea.input {
 
 .shell[data-skin="signal"] .sbUsage {
   padding: 13px;
-  border: 1px solid #2b2f31;
+  border: 1px solid var(--ws-hairline);
   border-radius: 10px;
-  background: linear-gradient(162deg, #222118 6%, #18191b 94%);
+  background: linear-gradient(162deg, var(--ws-accent-tint) 6%, var(--sg-surface-panel) 94%);
 }
 
 .shell[data-skin="signal"] .sbUsage:hover {
-  background: linear-gradient(162deg, #26251b 6%, #1b1c1e 94%);
+  background: linear-gradient(162deg, var(--ws-accent-tint) 6%, var(--sg-surface-panel) 94%);
 }
 
 .shell[data-skin="signal"] .sbBar {
-  background: #30342f;
+  background: var(--sg-track);
   border-radius: 9px;
 }
 
@@ -2619,15 +2619,15 @@ textarea.input {
   margin-right: auto;
   height: 36px;
   background: var(--sg-surface-field);
-  border-color: #2c323a;
+  border-color: var(--sg-line-control);
   border-radius: 7px;
   font-size: 12px;
-  color: #a6b0bc;
+  color: var(--ws-ink-60);
 }
 
 .shell[data-skin="signal"] .appbar .kbd {
-  border-color: #30333a;
-  color: #6e747e;
+  border-color: var(--sg-line-control);
+  color: var(--ws-ink-45);
   border-radius: 4px;
 }
 
@@ -2743,7 +2743,7 @@ textarea.input {
   font-size: 10px;
   line-height: 15px;
   letter-spacing: 0;
-  color: #969c9f;
+  color: var(--sg-ink-label);
 }
 
 .shell[data-skin="signal"] .sbBar {
@@ -2755,7 +2755,7 @@ textarea.input {
   padding-top: 8px;
   font-size: 9px;
   line-height: 13.5px;
-  color: #737a79;
+  color: var(--ws-ink-45);
 }
 
 .shell[data-skin="signal"] .sbManage {
@@ -2765,7 +2765,7 @@ textarea.input {
   padding-top: 9px;
   font-size: 10px;
   line-height: 15px;
-  color: #d9ddda;
+  color: var(--ws-ink);
 }
 
 .shell[data-skin="signal"] .sbFoot .sbItem:has(.sbAvatar) {
@@ -2902,12 +2902,12 @@ textarea.input {
   margin-left: auto;
   flex: none;
   padding: 2px 4px;
-  border: 1px solid #34373d;
+  border: 1px solid var(--sg-line-control);
   border-radius: 4px;
   font-size: 9px;
   line-height: 13.5px;
   font-weight: 500;
-  color: #60666f;
+  color: var(--ws-ink-45);
 }
 
 .sbDots {
@@ -2915,11 +2915,46 @@ textarea.input {
   flex: none;
   font-size: 16px;
   line-height: 24px;
-  color: #6f747c;
+  color: var(--ws-ink-45);
 }
 
 /* New analysis is a row in the list (above), not a button, and the file's menu has no collapse button. */
 .shell[data-skin="signal"] .sbNew,
 .shell[data-skin="signal"] .sbCollapseBtn {
   display: none;
+}
+
+/* The light / dark switch in the top bar (Figma: Overview header, "Appearance"): two 28px segments in one hairline pill. */
+.themeToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--ws-radius-control);
+  border: 1px solid var(--sg-line-control, var(--ws-hairline-strong));
+  background: var(--sg-surface-field, var(--ws-surface));
+}
+.themeBtn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--sg-ink-muted, var(--ws-ink-45));
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.themeBtn[aria-pressed="true"] {
+  background: var(--ws-accent-tint);
+  color: var(--ws-accent-text);
+}
+@media (pointer: coarse) {
+  .themeBtn {
+    width: 36px;
+    height: 36px;
+  }
 }

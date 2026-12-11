@@ -86,7 +86,7 @@ function whereOf(rec: Recommendation): string {
 function Finding({ index, rec, passed }: { index: number; rec?: Recommendation; passed?: { where: string; title: string; body: string } }) {
   if (passed) {
     return (
-      <article className={r.finding} style={{ background: "linear-gradient(171.45deg, #191b1e 7.735%, #151618 92.265%)" }}>
+      <article className={r.finding} style={{ background: "linear-gradient(171.45deg, var(--sg-surface-panel) 7.735%, var(--sg-surface-panel) 92.265%)" }}>
         <span className={`${r.num} ${r.passedNum}`}>
           <Icon name="check" w={15} h={15} />
         </span>
@@ -316,8 +316,8 @@ export function FigmaReport(p: FigmaReportProps) {
             </div>
             <div className={r.ring} role="img" aria-label={`Readiness ${Math.round(primary.readiness)} out of 100`}>
               <svg width="128" height="70.3929" viewBox="0 0 128 70.3929" fill="none" aria-hidden="true">
-                <path d="M9.60547 63.9936A54.395 54.395 0 0 1 118.395 63.9936" stroke="#30343A" strokeWidth="11.1989" strokeLinecap="round" />
-                <path d="M9.60547 63.9936A54.395 54.395 0 0 1 118.395 63.9936" stroke="#F2DD55" strokeWidth="11.1989" strokeLinecap="round" pathLength={100} strokeDasharray={`${Math.max(0, Math.min(100, Math.round(primary.readiness)))} 100`} />
+                <path d="M9.60547 63.9936A54.395 54.395 0 0 1 118.395 63.9936" stroke="var(--sg-track)" strokeWidth="11.1989" strokeLinecap="round" />
+                <path d="M9.60547 63.9936A54.395 54.395 0 0 1 118.395 63.9936" stroke="var(--ws-accent)" strokeWidth="11.1989" strokeLinecap="round" pathLength={100} strokeDasharray={`${Math.max(0, Math.min(100, Math.round(primary.readiness)))} 100`} />
               </svg>
               <span className={r.ringNum}>{Math.round(primary.readiness)}</span>
               <span className={r.ringOf}>/ 100</span>
@@ -460,7 +460,7 @@ export function FigmaReport(p: FigmaReportProps) {
         <div className={r.side}>
           {p.testIdeas[0] && (
             <aside className={`${r.sideCard} ${r.note2}`}>
-              <p className={r.sideKicker} style={{ color: "#f2dd55" }}>
+              <p className={r.sideKicker} style={{ color: "var(--ws-accent-text)" }}>
                 NEXT CREATIVE TEST
               </p>
               <p className={r.noteTitle}>{p.testIdeas[0]}</p>
@@ -535,7 +535,7 @@ export function FigmaReport(p: FigmaReportProps) {
         )}
         <div className={r.side}>
           <aside className={`${r.sideCard} ${r.note2}`}>
-            <p className={r.sideKicker} style={{ color: "#f2dd55" }}>
+            <p className={r.sideKicker} style={{ color: "var(--ws-accent-text)" }}>
               PLACEMENT QA
             </p>
             <p className={r.noteTitle}>Before sign-off</p>
@@ -606,7 +606,7 @@ export function FigmaReport(p: FigmaReportProps) {
         )}
         <div className={r.side}>
           <aside className={`${r.sideCard} ${r.note2}`}>
-            <p className={r.sideKicker} style={{ color: "#f2dd55" }}>
+            <p className={r.sideKicker} style={{ color: "var(--ws-accent-text)" }}>
               BEFORE PUBLISHING
             </p>
             <p className={r.noteTitle}>Preview the placements</p>

@@ -509,84 +509,173 @@ button:hover .cta-arrow {
   min-height: 100vh;
 }
 
-/* Signal's own palette, taken from the Signal Design File (Figma). It overrides the shared tokens only where a page carries both classes
-   (.ws .ws-signal), so Outlier and the workspace pages keep the shared palette. Radii, spacing and motion stay shared. */
+/* Signal's own palette, taken from the Signal Design File (Copy), Figma EoV0kvAbg4yKVxF58ad9e0: page "Signal - Dark Mode" (0:1) and
+   page "Signal · Light mode" (2024:2). It overrides the shared tokens only where a page carries both classes (.ws .ws-signal), so
+   Outlier and the workspace pages keep the shared palette. Radii, spacing and motion stay shared.
+
+   Two themes, ONE set of semantic names. `.ws.ws-signal` is the dark theme (the default); `.ws.ws-signal[data-theme="light"]` below
+   redefines the same names for light. Screens use the names only, never a hex, so a screen is themed by construction.
+   Documentation, with the Figma node each value came from: .claude/skills/signal-design/references/tokens.md and
+   docs/signal-figma-registry.md. A value marked "derived" is not drawn in the file; it is the nearest step needed for a state the file
+   does not draw (hover), and is listed in references/discrepancies-and-open-decisions.md. */
 .ws.ws-signal {
-  --ws-ground: #101112;
-  --ws-surface: #16181c;
-  --ws-surface-header: #1b1e23;
-  --ws-ink: #f3f5f7;
-  --ws-ink-60: #a7b2be;
-  --ws-ink-45: #737985;
-  --ws-hairline: #303235;
-  --ws-hairline-strong: #353940;
-  --ws-accent: #f2dd55;
-  --ws-accent-hover: #f6e67c;
-  --ws-accent-ink: #151811;
-  --ws-accent-text: #f2dd55;
-  --ws-accent-text-hover: #f6e67c;
-  --ws-accent-tint: #302c1b;
-  --ws-accent-tint-border: rgba(242, 221, 85, 0.4);
-  --ws-eyebrow: #f2dd55;
-  --ws-success: #71d2a4;
-  --ws-success-tint: #1c312a;
-  --ws-amber: #e9c271;
-  --ws-amber-tint: #342c1b;
+  color-scheme: dark;
+  --ws-ground: #0b0b0a;
+  --ws-surface: #151513;
+  --ws-surface-header: #1c1b19;
+  --ws-ink: #f2f0ea;
+  --ws-ink-60: #b9b6ae;
+  --ws-ink-45: #9a978f; /* the file draws small captions in #55534d (2.5:1); that is --sg-ink-faint. This one passes AA. */
+  --ws-hairline: #2a2925;
+  --ws-hairline-strong: #3a3934;
+  --ws-accent: #ffd60a;
+  --ws-accent-hover: #ffe142; /* derived */
+  --ws-accent-ink: #0b0b0a;
+  --ws-accent-text: #ffd60a;
+  --ws-accent-text-hover: #ffe142; /* derived */
+  --ws-accent-tint: #332b0c;
+  --ws-accent-tint-border: rgba(255, 214, 10, 0.36); /* #ffd60a5c */
+  --ws-eyebrow: #ffd60a;
+  --ws-success: #269258; /* status/good */
+  --ws-success-tint: #222623;
+  --ws-amber: #f5d448; /* status/average */
+  --ws-amber-tint: #332b12;
   --ws-radius-control: 7px;
 
-  /* Signal-only surfaces named in the file. */
-  --ws-card-bg: linear-gradient(154deg, #17191e 7.7%, #131519 92.3%);
-  --ws-rule: #272a30;
-  --ws-rule-soft: #292c32;
-  --ws-btn-secondary-bg: #181a1f;
-  --ws-btn-secondary-border: #32353d;
-  --ws-btn-secondary-ink: #c9cdd3;
-  --ws-btn-glow: 0 0 12px rgba(185, 242, 124, 0.08);
+  /* Signal-only surfaces named in the file. The file draws flat panels in both themes (no gradient). */
+  --ws-card-bg: #151513;
+  --ws-rule: #2a2925;
+  --ws-rule-soft: #2a2925;
+  --ws-btn-secondary-bg: #1c1b19;
+  --ws-btn-secondary-border: #3a3934;
+  --ws-btn-secondary-ink: #d6d3cb;
+  --ws-btn-glow: none; /* the file's primary button has no glow */
 
-  /* ===== Signal design tokens (--sg-*): Signal's palette (the palette-neutral ones are in the shared block above) =====
-     Every value below is taken from the Signal Design File (Figma) or measured from the screens built from it. Documentation, with the
-     Figma node each value came from: .claude/skills/signal-design/references/tokens.md. New Signal work uses these tokens and the
-     shared --ws-* ones above; it does not write colours, sizes or radii as literals. */
-
-  /* Surfaces, darkest to lightest. */
-  --sg-surface-ground: #101112; /* page ground (same as --ws-ground) */
-  --sg-surface-sidebar: #131416;
-  --sg-surface-inset: #151618; /* wells and drop zones sitting inside a panel */
-  --sg-surface-field: #171a1e; /* search and text fields */
-  --sg-surface-panel: #17191c; /* flat panel; the gradient version is --ws-card-bg */
-  --sg-surface-raised: #1a1d21; /* rows, tiles and chips sitting on a panel */
-  --sg-surface-tile: #191b1e;
-  --sg-surface-hover: #20242a;
-  --sg-surface-selected: #252419; /* selected option card (accent-tinted) */
-  --sg-surface-active: #292d32; /* selected sidebar row */
-  --sg-surface-control: #1b1d20; /* dropdowns and inputs inside a panel */
+  /* Surfaces, darkest to lightest (dark theme). */
+  --sg-surface-ground: #0b0b0a; /* page ground (same as --ws-ground) */
+  --sg-surface-sidebar: #0b0b0a;
+  --sg-surface-inset: #0b0b0a; /* wells and drop zones sitting inside a panel: the ground colour, one step deeper than the panel */
+  --sg-surface-field: #151513; /* search and text fields */
+  --sg-surface-panel: #151513; /* panel (flat); --ws-card-bg is the same */
+  --sg-surface-raised: #1c1b19; /* rows, tiles and chips sitting on a panel; table header */
+  --sg-surface-tile: #1c1b19;
+  --sg-surface-hover: #242320; /* derived: between raised and selected */
+  --sg-surface-selected: #292721; /* selected option card (accent-tinted) */
+  --sg-surface-active: #1c1b19; /* selected sidebar row (with an accent border) */
+  --sg-surface-control: #1c1b19; /* dropdowns and inputs inside a panel */
+  --sg-surface-feature: #f2f0ea; /* the one light card on the dark page: Overview "Latest analysis" */
+  --sg-surface-feature-chip: #ece8dd; /* chips and tracks on the feature card */
   --sg-hover-wash: rgba(255, 255, 255, 0.025); /* row hover */
   --sg-scrim: rgba(0, 0, 0, 0.6); /* behind a dialog */
-  --sg-panel-start: #17191e; /* gradient stops of --ws-card-bg, for panels that set their own angle */
-  --sg-panel-end: #131519;
+  --sg-panel-start: #151513; /* gradient stops of --ws-card-bg, for panels that set their own angle (flat now) */
+  --sg-panel-end: #151513;
+  --sg-track: #3a3934; /* empty part of a meter, a bar or the score arc */
 
-  /* Lines. --ws-hairline (#303235) is the standard panel border; --ws-rule and --ws-rule-soft are the inner dividers. */
-  --sg-line-soft: #30353b;
-  --sg-line-strong: #353b43;
-  --sg-line-hover: #4a4f58;
-  --sg-line-sidebar: #22242a;
-  --sg-line-control: #34373b; /* border of inputs and dropdowns */
-  --sg-line-tab: #292b2e; /* rule under a tab strip */
+  /* Lines. --ws-hairline is the standard panel border; --ws-rule and --ws-rule-soft are the inner dividers. */
+  --sg-line-soft: #3a3934;
+  --sg-line-strong: #3a3934;
+  --sg-line-hover: #55534d;
+  --sg-line-sidebar: #2a2925;
+  --sg-line-control: #3a3934; /* border of inputs and dropdowns */
+  --sg-line-tab: #2a2925; /* rule under a tab strip */
   --sg-line-selected: #77703d; /* border of a selected option card */
+  --sg-line-feature: #cbc7bb; /* divider on the feature card */
 
-  /* Text. ink = --ws-ink, secondary = --ws-ink-60, file-muted = --ws-ink-45 (4.0 to 4.3:1: only where the file draws it). New text that
-     is not a heading or label uses --sg-ink-muted or lighter: it passes WCAG AA (4.9:1 or more on every Signal surface). */
-  --sg-ink-strong: #f4f5f7;
-  --sg-ink-label: #a1acb9;
-  --sg-ink-muted: #858b94;
+  /* Text. ink = --ws-ink, secondary = --ws-ink-60, label = --sg-ink-label. --sg-ink-faint is the file's #55534d (2.5:1 on the dark
+     ground): only where the file draws it, never for new text. New text uses --sg-ink-muted or stronger (AA on every Signal surface). */
+  --sg-ink-strong: #f2f0ea;
+  --sg-ink-secondary: #d6d3cb; /* button labels, nav labels */
+  --sg-ink-label: #9a978f;
+  --sg-ink-muted: #9a978f;
+  --sg-ink-faint: #55534d;
+  --sg-ink-on-feature: #0b0b0a; /* text on the feature card */
+  --sg-ink-on-feature-soft: #55534d;
+  --sg-ink-on-accent: #0b0b0a;
 
   /* Status. Always paired with an icon and a word. */
-  --sg-success-soft: #8eddb0;
+  --sg-success-soft: #f2f3ef; /* text of a success pill */
+  --sg-success-line: #454d47; /* border of a success pill */
   --sg-error-dot: #d9897d; /* the unread mark on the bell */
 
   /* Effects. */
-  --sg-glow-page: rgba(242, 221, 85, 0.055);
-  --sg-header-bg: rgba(13, 14, 17, 0.88);
+  --sg-glow-page: transparent; /* the file draws a dot grid on the dark page instead of a glow */
+  --sg-header-bg: rgba(11, 11, 10, 0.88); /* #0b0b0ae0, with blur(18px) */
+}
+
+/* Light theme: same names, the file's light frames (page 2024:2). */
+.ws.ws-signal[data-theme="light"] {
+  color-scheme: light;
+  --ws-ground: #f5f4f0;
+  --ws-surface: #ffffff;
+  --ws-surface-header: #eeece5;
+  --ws-ink: #141412;
+  --ws-ink-60: #514f46;
+  --ws-ink-45: #605e53;
+  --ws-hairline: #dedbd2;
+  --ws-hairline-strong: #d5d0c5;
+  --ws-accent: #ffd500;
+  --ws-accent-hover: #ffdf33; /* derived */
+  --ws-accent-ink: #141412;
+  --ws-accent-text: #806300; /* the accent as TEXT on light surfaces */
+  --ws-accent-text-hover: #6b5300; /* derived */
+  --ws-accent-tint: #fff0b2;
+  --ws-accent-tint-border: rgba(199, 164, 36, 0.36); /* #c7a4245c */
+  --ws-eyebrow: #806300;
+  --ws-success: #269258;
+  --ws-success-tint: #eaf0ea;
+  --ws-amber: #806300;
+  --ws-amber-tint: #fff2bf;
+
+  --ws-card-bg: #ffffff;
+  --ws-rule: #dedbd2;
+  --ws-rule-soft: #dedbd2;
+  --ws-btn-secondary-bg: #eeece5;
+  --ws-btn-secondary-border: #d5d0c5;
+  --ws-btn-secondary-ink: #37362f;
+
+  --sg-surface-ground: #f5f4f0;
+  --sg-surface-sidebar: #ffffff;
+  --sg-surface-inset: #f5f4f0;
+  --sg-surface-field: #ffffff;
+  --sg-surface-panel: #ffffff;
+  --sg-surface-raised: #eeece5;
+  --sg-surface-tile: #eeece5;
+  --sg-surface-hover: #e6e3da; /* derived */
+  --sg-surface-selected: #eeeae0;
+  --sg-surface-active: #eeece5;
+  --sg-surface-control: #eeece5;
+  --sg-surface-feature: #f2f0ea;
+  --sg-surface-feature-chip: #d9d3c6;
+  --sg-hover-wash: rgba(20, 20, 18, 0.03);
+  --sg-scrim: rgba(20, 20, 18, 0.4);
+  --sg-panel-start: #ffffff;
+  --sg-panel-end: #ffffff;
+  --sg-track: #dedbd2;
+
+  --sg-line-soft: #d5d0c5;
+  --sg-line-strong: #d5d0c5;
+  --sg-line-hover: #bdb8aa; /* derived */
+  --sg-line-sidebar: #dedbd2;
+  --sg-line-control: #d5d0c5;
+  --sg-line-tab: #dedbd2;
+  --sg-line-selected: #c7a424;
+  --sg-line-feature: #cbc7bb;
+
+  --sg-ink-strong: #141412;
+  --sg-ink-secondary: #37362f;
+  --sg-ink-label: #605e53;
+  --sg-ink-muted: #605e53;
+  --sg-ink-faint: #55534d;
+  --sg-ink-on-feature: #141412;
+  --sg-ink-on-feature-soft: #55534d;
+  --sg-ink-on-accent: #141412;
+
+  --sg-success-soft: #304336;
+  --sg-success-line: #c6d2c7;
+  --sg-error-dot: #d9897d;
+
+  --sg-glow-page: transparent;
+  --sg-header-bg: rgba(255, 255, 255, 0.88); /* #ffffffe0 */
 }
 
 :where(.ws) :where(a) {

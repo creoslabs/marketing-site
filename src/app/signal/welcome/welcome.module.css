@@ -4,7 +4,7 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #101112;
+  background: var(--ws-ground);
   color: var(--sg-ink-strong);
 }
 
@@ -17,8 +17,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 52px;
-  background: #0d0e11;
-  border-bottom: 1px solid #293038;
+  background: var(--ws-ground);
+  border-bottom: 1px solid var(--ws-hairline);
 }
 
 .setupLabel {
@@ -27,7 +27,7 @@
   line-height: 15px;
   font-weight: 700;
   letter-spacing: 1.1px;
-  color: #a3adb8;
+  color: var(--ws-ink-60);
 }
 
 .layout {
@@ -80,7 +80,7 @@
   display: block;
   height: 3px;
   border-radius: 1.5px;
-  background: #343a42;
+  background: var(--sg-track);
 }
 
 .progress .done::before {
@@ -123,7 +123,7 @@
   margin: 0;
   font-size: 14px;
   line-height: 22px;
-  color: #b6c0cb;
+  color: var(--ws-ink-60);
 }
 
 .fields {
@@ -171,7 +171,7 @@
   margin: 0;
   font-size: 11px;
   line-height: 16px;
-  color: #a3adb8;
+  color: var(--ws-ink-60);
 }
 
 .account {
@@ -185,7 +185,7 @@
   font-size: 12px;
   line-height: 18px;
   font-weight: 500;
-  color: #b6c0cb;
+  color: var(--ws-ink-60);
 }
 
 .option {
@@ -206,7 +206,7 @@
 }
 
 .optionOn {
-  background: #272419;
+  background: var(--ws-accent-tint);
   border-color: #81733d;
 }
 
@@ -241,7 +241,7 @@
   padding-top: 2px;
   font-size: 12px;
   line-height: 17px;
-  color: #b6c0cb;
+  color: var(--ws-ink-60);
 }
 
 .connect {
@@ -275,7 +275,7 @@
   line-height: 15px;
   font-weight: 700;
   letter-spacing: 1.1px;
-  color: #a3adb8;
+  color: var(--ws-ink-60);
 }
 
 .summaryRow {
@@ -285,7 +285,7 @@
   gap: 12px;
   font-size: 12px;
   line-height: 18px;
-  color: #b6c0cb;
+  color: var(--ws-ink-60);
 }
 
 .summaryRow b {
@@ -332,7 +332,7 @@
   border: 0;
   border-radius: 7px;
   background: var(--ws-accent);
-  color: #211d0f;
+  color: var(--ws-ink-45);
   font: inherit;
   font-size: 13px;
   line-height: 20px;
@@ -363,8 +363,8 @@
   justify-content: space-between;
   gap: 20px;
   padding: 24px;
-  background: #181b1f;
-  border: 1px solid #30363e;
+  background: var(--sg-surface-panel);
+  border: 1px solid var(--sg-line-control);
   border-radius: 14px;
 }
 
@@ -401,7 +401,7 @@
   margin: 0;
   font-size: 13px;
   line-height: 20px;
-  color: #b6c0cb;
+  color: var(--ws-ink-60);
 }
 
 .card {
@@ -410,7 +410,7 @@
   gap: 10px;
   padding: 13px;
   background: var(--sg-surface-hover);
-  border: 1px solid #363c44;
+  border: 1px solid var(--sg-line-control);
   border-radius: 10px;
 }
 
@@ -430,7 +430,7 @@
   display: grid;
   place-items: center;
   border-radius: 8px;
-  background: #292e35;
+  background: var(--sg-surface-raised);
 }
 
 .rowText {
@@ -451,7 +451,7 @@
 .rowBody {
   font-size: 11px;
   line-height: 16px;
-  color: #b6c0cb;
+  color: var(--ws-ink-60);
 }
 
 .rowNum {
@@ -460,7 +460,7 @@
   line-height: 15px;
   font-weight: 700;
   letter-spacing: 1px;
-  color: #a3adb8;
+  color: var(--ws-ink-60);
 }
 
 .homeHead {
@@ -476,7 +476,7 @@
   display: grid;
   place-items: center;
   border-radius: 8px;
-  background: #332d1a;
+  background: var(--ws-accent-tint);
 }
 
 .homeName {
@@ -492,7 +492,7 @@
   gap: 12px;
   padding: 12px 13px;
   background: var(--sg-surface-raised);
-  border: 1px solid #363c44;
+  border: 1px solid var(--sg-line-control);
   border-radius: 8px;
 }
 
@@ -522,7 +522,7 @@
 .exampleChip {
   padding: 4px 7px;
   border-radius: 4px;
-  background: #332d1a;
+  background: var(--ws-accent-tint);
   color: var(--ws-accent);
   font-size: 9px;
   line-height: 14px;
@@ -588,14 +588,14 @@
 .checkBody {
   font-size: 10px;
   line-height: 15px;
-  color: #b6c0cb;
+  color: var(--ws-ink-60);
 }
 
 .caption {
   margin: 0;
   font-size: 10px;
   line-height: 15px;
-  color: #a3adb8;
+  color: var(--ws-ink-60);
 }
 
 .scoreRow {
@@ -648,7 +648,7 @@
 .scoreName {
   font-size: 11px;
   line-height: 17px;
-  color: #b6c0cb;
+  color: var(--ws-ink-60);
 }
 
 .cats {
@@ -678,7 +678,7 @@
 .cat span {
   font-size: 10px;
   line-height: 15px;
-  color: #b6c0cb;
+  color: var(--ws-ink-60);
 }
 
 @media (max-width: 900px) {

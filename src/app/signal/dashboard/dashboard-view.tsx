@@ -70,8 +70,8 @@ function Gauge({ score }: { score: number }) {
   return (
     <div className={o.gauge} role="img" aria-label={`Readiness ${value} out of 100`}>
       <svg width="112" height="61.5938" viewBox="0 0 112 61.5938" fill="none" aria-hidden="true">
-        <path d={arc} stroke="#30343A" strokeWidth="9.79901" strokeLinecap="round" />
-        {value > 0 && <path d={arc} stroke="#F2DD55" strokeWidth="9.79901" strokeLinecap="round" pathLength={100} strokeDasharray={`${value} 100`} />}
+        <path d={arc} stroke="var(--sg-track)" strokeWidth="9.79901" strokeLinecap="round" />
+        {value > 0 && <path d={arc} stroke="var(--ws-accent)" strokeWidth="9.79901" strokeLinecap="round" pathLength={100} strokeDasharray={`${value} 100`} />}
       </svg>
       <span className={o.gaugeNum}>{value}</span>
       <span className={o.gaugeOf}>/ 100</span>
@@ -105,12 +105,12 @@ function Spark({ points }: { points: { month: string; average: number; n: number
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Average readiness by month: ${points.map((p) => `${month(p.month)} ${p.average} from ${p.n} creatives`).join(", ")}`} preserveAspectRatio="none" style={{ height: H }}>
         <defs>
           <linearGradient id="overview-spark-fill" x1="0" y1="4.6" x2="0" y2={H} gradientUnits="userSpaceOnUse">
-            <stop stopColor="#F2DD55" stopOpacity="0.24" />
-            <stop offset="1" stopColor="#F2DD55" stopOpacity="0" />
+            <stop stopColor="var(--ws-accent)" stopOpacity="0.24" />
+            <stop offset="1" stopColor="var(--ws-accent)" stopOpacity="0" />
           </linearGradient>
         </defs>
         <path d={`${line} L${W},${H} L0,${H} Z`} fill="url(#overview-spark-fill)" />
-        <path d={line} fill="none" stroke="#F2DD55" strokeWidth="1.64143" vectorEffect="non-scaling-stroke" />
+        <path d={line} fill="none" stroke="var(--ws-accent)" strokeWidth="1.64143" vectorEffect="non-scaling-stroke" />
       </svg>
       <div className={o.sparkAxis} aria-hidden="true">
         <span>{month(points[0].month)}</span>

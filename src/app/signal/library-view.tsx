@@ -23,7 +23,7 @@ const VIEW_KEY = "signal:library-view";
 const BAND_PILL: Record<string, PillTone> = { toneReady: "good", toneMinor: "accent", toneRevise: "amber", toneBad: "bad" };
 
 // The score takes the readiness band's colour: green when ready, yellow for minor fixes, amber to revise, red below that.
-const SCORE_COLOUR = { toneReady: "#62ce9b", toneMinor: "#f2dd55", toneRevise: "#e9b857", toneBad: "var(--ws-warn)" } as const;
+const SCORE_COLOUR = { toneReady: "var(--ws-success)", toneMinor: "var(--ws-accent)", toneRevise: "var(--ws-amber)", toneBad: "var(--ws-warn)" } as const;
 
 function metaLine(a: Asset) {
   const first = a.platforms[0];

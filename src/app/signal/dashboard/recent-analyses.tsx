@@ -30,7 +30,7 @@ export function RecentAnalyses({ assets }: { assets: Asset[] }) {
         </div>
         <div className={s.sectionTools}>
           {platforms.length > 1 && (
-            <select aria-label="Filter by placement" value={platform} onChange={(e) => setPlatform(e.target.value as Platform | "all")} style={{ width: "auto", minWidth: 115, fontSize: 10, backgroundColor: "#17191e", borderColor: "#30343a", color: "#aeb3bb" }} className={appStyles.input}>
+            <select aria-label="Filter by placement" value={platform} onChange={(e) => setPlatform(e.target.value as Platform | "all")} style={{ width: "auto", minWidth: 115, fontSize: 10, backgroundColor: "var(--sg-surface-panel)", borderColor: "var(--sg-track)", color: "var(--ws-ink-60)" }} className={appStyles.input}>
               <option value="all">All placements</option>
               {platforms.map((p) => (
                 <option key={p} value={p}>

@@ -11,6 +11,7 @@ import { getOrgEntitlements } from "@/lib/signal/entitlements-server";
 import { WsUIProvider } from "@/components/ws-ui-provider";
 import type { SidebarUsage } from "@/components/app/AppSidebar";
 import { SIDEBAR_COOKIE } from "@/components/app/sidebar-pref";
+import { THEME_COOKIE, parseTheme } from "@/components/app/theme-pref";
 import { getAllowance, getWorkspaceAllowance } from "@/lib/signal/usage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PLAN_LABEL } from "@/app/signal/report-branding";
@@ -61,10 +62,12 @@ export default async function SignalLayout({ children }: { children: React.React
   const usage: SidebarUsage | null = allowance
     ? { planLabel: PLAN_LABEL[allowance.plan], used: allowance.used, limit: allowance.unlimited ? null : allowance.limit, remaining: allowance.unlimited ? null : allowance.remaining, resetsOn: allowance.resetsOn, state: allowance.state }
     : null;
-  const initialCollapsed = (await cookies()).get(SIDEBAR_COOKIE)?.value === "collapsed";
+  const jar = await cookies();
+  const initialCollapsed = jar.get(SIDEBAR_COOKIE)?.value === "collapsed";
+  const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
 
   return (
-    <div className="ws ws-signal">
+    <div className="ws ws-signal" data-theme={theme}>
       <WsUIProvider showOutlier={outlierVisible(email)}>
         <SignalChrome name={name} email={email} initials={initials} scope={scopeData} showOutlier={outlierVisible(email)} showOverview={showOverview} usage={usage} initialCollapsed={initialCollapsed} canAnalyse={org ? can.upload(org.role) : true} newAnalysisHref="/signal/analyze" limits={wsAllowance ? { used: wsAllowance.used, limit: wsAllowance.limit, canAdd: wsAllowance.canAdd } : null}>
           {children}

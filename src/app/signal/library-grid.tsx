@@ -71,7 +71,7 @@ export function Thumb({ asset, frame, fit = "contain" }: { asset: Asset; frame: 
   const [failed, setFailed] = useState(false);
   const icon: IconName = asset.format === "video" ? "video" : "image";
   return (
-    <div style={{ background: "#0f0f0e", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", color: "var(--ws-ink-45)", position: "relative", ...frame }}>
+    <div style={{ background: "var(--ws-ground)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", color: "var(--ws-ink-45)", position: "relative", ...frame }}>
       {asset.assetUrl && !failed ? (
         // eslint-disable-next-line @next/next/no-img-element -- a signed Supabase Storage URL, not a static asset next/image can optimize
         <img src={asset.assetUrl} alt="" onError={() => setFailed(true)} style={{ width: "100%", height: "100%", objectFit: fit, display: "block" }} />

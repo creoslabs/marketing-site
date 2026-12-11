@@ -305,19 +305,19 @@ export function TopFixCard({ topFix, onViewDetails }: { topFix: TopFix; onViewDe
   if (!topFix.title) return null;
   return (
     <Card paper ring>
-      <Mono className={s.cardLabel} style={{ fontSize: 10, color: "#55534d" }}>
+      <Mono className={s.cardLabel} style={{ fontSize: 10, color: "var(--ws-ink-45)" }}>
         Highest-impact change · {topFix.refinement || topFix.clears === 0 ? "creative refinement" : `addresses ${topFix.clears} check${topFix.clears === 1 ? "" : "s"}`}
         {topFix.priority ? ` · ${topFix.priority} priority` : ""}
       </Mono>
       <span style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.3 }}>{topFix.title}</span>
-      <span style={{ fontSize: 14, color: "#46443f", lineHeight: 1.5 }}>{topFix.body}</span>
+      <span style={{ fontSize: 14, color: "var(--ws-ink-45)", lineHeight: 1.5 }}>{topFix.body}</span>
       {topFix.timestamps && topFix.timestamps.length > 0 && (
-        <span style={{ fontSize: 13, color: "#46443f" }}>
+        <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>
           <b>Where:</b> {topFix.timestamps.map((t) => formatClock(t)).join(", ")}
         </span>
       )}
       {topFix.benefit && (
-        <span style={{ fontSize: 13, color: "#46443f", lineHeight: 1.45 }}>
+        <span style={{ fontSize: 13, color: "var(--ws-ink-45)", lineHeight: 1.45 }}>
           <b>Why it helps:</b> {topFix.benefit}
         </span>
       )}

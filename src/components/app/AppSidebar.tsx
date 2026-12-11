@@ -11,6 +11,7 @@ import { useOutside, useProductEntries } from "./AppHeader";
 import { BrandMark } from "@/components/brand";
 import { SignalLogo } from "./signal-logo";
 import { NotificationBell } from "@/components/notification-bell";
+import { ThemeToggle } from "./theme-toggle";
 import { useCommandPalette } from "@/components/ws-command-palette";
 import { createClient } from "@/lib/supabase/client";
 import { useProductHref } from "@/lib/use-product-href";
@@ -332,6 +333,7 @@ export function AppShell({
             <span>{product.key === "signal" ? "Search creatives, clients..." : "Search"}</span>
             <span className={cx(styles.mono, styles.kbd)}>{product.key === "signal" ? "⌘ K" : "⌘K"}</span>
           </button>
+          {product.key !== "outlier" && <ThemeToggle />}
           <NotificationBell />
           {canAnalyse && (
             <Link href={newAnalysisHref} className={cx(styles.btn, styles.btnPrimary, styles.btnSm)} style={{ display: mobile ? "inline-flex" : "none" }} aria-label="New analysis">
