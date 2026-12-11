@@ -78,6 +78,8 @@ Dark theme first; light is checked after every dark screen matches. "Matched" me
 | Compare | yes | revision and vertical-vs-landscape frames not compared |
 | All workspaces | yes | the frame draws four illustrative stat cards and a four-row table; the screen keeps its real executive summary, attention list, portfolio table and intelligence panels in the same language. Title is now "All workspaces" (was "Portfolio overview") |
 | Brand profile | yes | the frame is a read-only summary; the screen keeps the editor, with the status card as the cream card. Title is "{client} brand profile" |
-| Client-facing shared report, Library mixed formats, five analysis format variants, PDF | no | |
+| Library, mixed formats | yes | cards show the asset at its own ratio on a dark stage, with a ratio pill and the format word; no forced crop. Replaces the full-bleed crop of the first library frame. The format filter row and the Carousel type are not built (see decisions) |
+| Analysis overview, five format variants | yes (16:9 checked; 1:1, 4:5 and carousel follow the same rule) | the preview takes the asset's ratio; tall assets keep the 250 x 405 box |
+| Client-facing shared report, PDF | no | |
 
 Light theme: tokens are complete for every screen above; no screen has been compared against its light frame yet.

@@ -212,6 +212,18 @@
   overflow: hidden;
 }
 
+.preview[data-fit="native"] {
+  width: min(calc(405px * var(--r)), 58%);
+  height: auto;
+  aspect-ratio: var(--r);
+  align-self: flex-start;
+}
+
+.preview[data-fit="native"] .play {
+  top: 50%;
+  margin-top: -25px;
+}
+
 .previewImg {
   position: absolute;
   inset: 0;
@@ -1457,6 +1469,7 @@
 
 @media (max-width: 640px) {
   .preview,
+  .preview[data-fit="native"],
   .overlayCard {
     width: 100%;
   }

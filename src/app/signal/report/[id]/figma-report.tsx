@@ -14,7 +14,7 @@ import { objectiveLabel, type Assessment, type ExecSummary } from "../../methodo
 import { assetTitle, timestampLabel, type Recommendation } from "../../presentation";
 import { AccentTitle } from "@/components/signal/accent-title";
 import { BAND_COLOUR } from "../../band-colour";
-import { bandOf, ratioLabel } from "../../dashboard/overview-helpers";
+import { aspectOf, bandOf, ratioLabel } from "../../dashboard/overview-helpers";
 import { PlatformTile } from "../../dashboard/platform-tile";
 import { ExportPdfButton, type PdfOptions } from "./report-pdf";
 import { ShareButton } from "./share-button";
@@ -183,8 +183,10 @@ export function FigmaReport(p: FigmaReportProps) {
   const passedStrategic = state.strengths[0];
   const passedTechnical = primary.technical.find((t) => t.status === "pass");
 
+  // The preview takes the asset's own ratio (Figma: Analysis overview, one frame per format): tall assets keep the 250 x 405 box, wider ones are as wide as their ratio allows at that height.
+  const ratio = aspectOf(asset);
   const hero = (
-    <div className={r.preview}>
+    <div className={r.preview} data-fit={ratio < 0.66 ? "tall" : "native"} style={{ "--r": ratio } as React.CSSProperties}>
       <div className={r.previewImg}>
         {frameUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- a signed storage URL or a data URL, not a static asset next/image can optimize

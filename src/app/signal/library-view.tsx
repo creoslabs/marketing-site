@@ -40,9 +40,12 @@ function Card({ asset }: { asset: Asset }) {
   const band = bandOf(score);
   return (
     <Link href={`/signal/report/${asset.id}`} className={l.card} aria-label={`${title}, readiness ${score}, ${band.label}. Open report`}>
-      <div className={l.preview}>
-        <Thumb asset={asset} fit="cover" frame={{ width: "100%", height: 190 }} />
+      <div className={l.cardHead}>
         <span className={l.ratio}>{ratioLabel(asset)}</span>
+        <span>{asset.format === "video" ? "Video" : "Static image"}</span>
+      </div>
+      <div className={l.preview}>
+        <Thumb asset={asset} fit="contain" frame={{ width: "100%", height: 190, background: "transparent" }} />
       </div>
       <div className={l.titleRow}>
         <div className={l.titleText}>
