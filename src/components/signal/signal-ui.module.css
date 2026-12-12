@@ -368,6 +368,9 @@ select.inputLg {
 
 .btnLink {
   height: auto;
+  /* 24px is the WCAG 2.2 floor for a target; the padding alone made these 22px. */
+  min-height: 24px;
+  min-width: 24px;
   padding: 2px 0;
   background: transparent;
   border: 0;
@@ -723,6 +726,7 @@ a.tr:hover,
 .back {
   display: inline-flex;
   align-items: center;
+  min-height: 24px; /* WCAG 2.2 target floor */
   gap: 4px;
   align-self: flex-start;
   font: var(--sg-type-body);

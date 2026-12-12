@@ -2648,6 +2648,21 @@ textarea.input {
 .shell[data-skin="signal"] .appbar .iconBtn {
   border: 0;
   background: transparent;
+  /* A flex row on a phone squeezed these to 23px wide; the hit area stays the 36px circle. */
+  flex: none;
+}
+
+/* Text-style buttons ("Remove", "Cancel", "Rename") were 18px high. WCAG 2.2 sets 24px as the floor, and a finger needs the
+   44px control height the touch block gives every other control. Signal only: Outlier and /workspace keep their own. */
+.shell[data-skin="signal"] .btnLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+@media (pointer: coarse) {
+  .shell[data-skin="signal"] .btnLink {
+    min-height: 44px;
+  }
 }
 
 .appbarNew {

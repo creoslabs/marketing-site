@@ -148,6 +148,9 @@
 }
 
 .rowLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px; /* WCAG 2.2 target floor */
   color: var(--ws-ink);
 }
 

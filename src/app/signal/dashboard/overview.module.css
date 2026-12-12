@@ -400,6 +400,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 24px; /* WCAG 2.2 target floor */
   color: var(--ws-ink-60);
   text-decoration: none;
 }

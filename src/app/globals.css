@@ -653,6 +653,10 @@ button:hover .cta-arrow {
   --ws-warn-tint-ink: #141412;
   --ws-error: #a63f33;
   --ws-error-tint: #fbeae7;
+  /* Neutral ("not applicable", "insufficient data") was only defined for dark, so a light cell kept a near-black fill with grey
+     text at 2.6:1. Derived for light: the raised surface, with an ink that passes AA on it. */
+  --ws-neutral: #6b695f;
+  --ws-neutral-tint: #eeece5;
 
   --ws-card-bg: #ffffff;
   --ws-rule: #dedbd2;
