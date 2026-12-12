@@ -9,6 +9,10 @@
       "schedule": "30 14 * * *"
     },
     {
+      "path": "/api/cron/analysis-retry",
+      "schedule": "0 15 * * *"
+    },
+    {
       "path": "/api/cron/integrations-weekly",
       "schedule": "0 14 * * 1"
     }

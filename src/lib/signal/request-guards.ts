@@ -40,3 +40,50 @@ export function startedTooFast(startedInLastMinute: number): boolean {
 
 export const TOO_FAST_MESSAGE = "Analyses are being started very quickly for this organisation. Wait a moment, then try again.";
 export const STALE_RUN_ERROR = "The analysis didn't finish and was stopped. It wasn't counted against your allowance.";
+
+// ---------------------------------------------------------------------------
+// Automatic re-runs
+// ---------------------------------------------------------------------------
+
+// A failure is put into a coarse class. Only the class (never the message, which can name a file) is stored on the
+// run and sent to analytics. Order matters: the most specific match wins.
+export type ErrorClass = "stale" | "provider" | "timeout" | "download" | "persist" | "analysis";
+
+export function errorClassOf(message: string): ErrorClass {
+  if (message === STALE_RUN_ERROR) return "stale";
+  if (/overloaded|rate.?limit|too many requests|\b(429|500|502|503|504|529)\b|econnreset|etimedout|socket hang up|fetch failed|network|service unavailable|bad gateway/i.test(message)) return "provider";
+  if (/timeout|timed out|aborted/i.test(message)) return "timeout";
+  if (/download/i.test(message)) return "download";
+  if (/keyframe|persist/i.test(message)) return "persist";
+  return "analysis";
+}
+
+// Worth a second try: the cause is outside the file (the AI service was busy, a network blip, a storage hiccup). A run that
+// failed inside the analysis itself (an unreadable or unsupported file) would fail the same way again, and each try costs real
+// money, so those are left for the person. So is a run that crashed ("stale"): it ran for minutes before the function was
+// stopped, which points at the file being too heavy for the limit, and trying again would spend the same minutes again.
+const TRANSIENT: ErrorClass[] = ["provider", "timeout", "download", "persist"];
+
+// The first run plus two automatic re-runs.
+export const MAX_ATTEMPTS = 3;
+
+// Minutes to wait after the failure before the next try: long enough for a busy provider to recover, short enough that the
+// person is still waiting for the result.
+const BACKOFF_MINUTES = [5, 15];
+
+export type RetryDecision = { retry: false; reason: "permanent" | "exhausted" } | { retry: true; at: Date };
+
+export function retryDecision(args: { attempts: number; errorClass: ErrorClass; now: Date }): RetryDecision {
+  if (!TRANSIENT.includes(args.errorClass)) return { retry: false, reason: "permanent" };
+  if (args.attempts >= MAX_ATTEMPTS) return { retry: false, reason: "exhausted" };
+  const wait = BACKOFF_MINUTES[Math.min(args.attempts, BACKOFF_MINUTES.length) - 1] ?? BACKOFF_MINUTES[BACKOFF_MINUTES.length - 1];
+  return { retry: true, at: new Date(args.now.getTime() + wait * 60_000) };
+}
+
+// A re-run is dropped when the person got there first: a newer run of the same upload is live or finished.
+export function supersededBy(self: string, runs: ExistingRun[], now: Date): ExistingRun | null {
+  return duplicateOf(runs.filter((r) => r.id !== self), now);
+}
+
+// What the person is told when a run failed but another try is queued. The real message stays on the run.
+export const RETRY_QUEUED_MESSAGE = "Signal couldn't finish this analysis just now and will try again automatically. It will appear in your library when it's done, and it won't be counted twice.";

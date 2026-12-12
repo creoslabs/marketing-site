@@ -46,6 +46,8 @@ export const ADOPTION: { event: string; label: string; area: string }[] = [
   { event: "analysis_started", label: "Analyses started", area: "Analysis" },
   { event: "analysis_completed", label: "Analyses completed", area: "Analysis" },
   { event: "analysis_failed", label: "Analyses failed", area: "Analysis" },
+  { event: "analysis_retry_started", label: "Analyses re-run automatically", area: "Analysis" },
+  { event: "analysis_retry_exhausted", label: "Analyses that failed every try", area: "Analysis" },
   { event: "revision_uploaded", label: "Revisions uploaded", area: "Analysis" },
   { event: "creative_comparison_completed", label: "Comparisons completed", area: "Analysis" },
   { event: "report_viewed", label: "Reports viewed", area: "Reports and sharing" },

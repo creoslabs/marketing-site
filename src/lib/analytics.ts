@@ -26,6 +26,9 @@ export type AnalyticsEvent =
   | "analysis_started"
   | "analysis_completed"
   | "analysis_failed"
+  | "analysis_retry_started"
+  | "analysis_retry_exhausted"
+  | "analysis_failure_spike"
   | "report_viewed"
   | "recommendation_resolved"
   | "revision_uploaded"
@@ -54,6 +57,12 @@ const ALLOWED = new Set([
   "tokens_input",
   "tokens_output",
   "surface",
+  "attempt",
+  "will_retry",
+  "recovered",
+  "failed_runs",
+  "runs",
+  "window_minutes",
 ]);
 
 const LABEL = /^[a-z0-9_.:-]{1,40}$/i;
