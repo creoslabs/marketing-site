@@ -20,6 +20,7 @@ import { PlatformTile } from "../../dashboard/platform-tile";
 import { ExportPdfButton, type PdfOptions } from "./report-pdf";
 import { ShareButton } from "./share-button";
 import type { ShareState } from "@/lib/signal/shares";
+import type { ReviewStatus } from "@/lib/signal/review";
 import r from "./figma-report.module.css";
 
 // The report as drawn in the Signal Design File: a header, four tabs (Overview, Creative, Technical, Platform), and in each a hero above a
@@ -47,6 +48,8 @@ export type FigmaReportProps = {
   canShare?: boolean;
   share?: ShareState | null;
   canEdit?: boolean;
+  // Whether a person has marked this analysis complete. Absent where it cannot be read (the fixture, before migration 0032).
+  analysisStatus?: ReviewStatus;
   clientName?: string | null;
   // The client-facing page (/share/signal/[token]): read-only, branded by the workspace's report settings, no app navigation, no
   // sharing, export or editing, and no comparison with the workspace's other work. White-label shows no Signal or Creos Labs text.
@@ -136,6 +139,8 @@ export function FigmaReport(p: FigmaReportProps) {
   const [shareOpen, setShareOpen] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [savingStatus, setSavingStatus] = useState(false);
+  const complete = p.analysisStatus === "analysis_complete";
   // What the team already marked resolved or dismissed stays out of the lists.
   const status: Record<string, string> = shared ? {} : p.recStatus;
 
@@ -162,6 +167,18 @@ export function FigmaReport(p: FigmaReportProps) {
       toast(err instanceof Error ? err.message : "Couldn’t analyse that revision.", "error");
       setUploading(false);
     }
+  }
+
+  // The one decision a person makes about a creative: done when they are happy with the score and its trade-offs. The server checks
+  // the role and that the creative is in their organisation.
+  async function setAnalysisStatus(next: ReviewStatus) {
+    setSavingStatus(true);
+    const res = await fetch(`/api/signal/assets/${asset.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "status", status: next }) });
+    const j = (await res.json().catch(() => null)) as { error?: string } | null;
+    setSavingStatus(false);
+    if (!res.ok) return toast(j?.error ?? "That didn’t save.", "error");
+    toast(next === "analysis_complete" ? "Analysis marked complete." : "Analysis reopened.", "success");
+    router.refresh();
   }
 
   // ----- the moments the timeline names -----
@@ -664,7 +681,7 @@ export function FigmaReport(p: FigmaReportProps) {
           <h1 className={r.h1} title={shared ? undefined : asset.filename}>
             <AccentTitle>{title}</AccentTitle>
           </h1>
-          <p className={r.sub}>Analyzed {asset.postedAt} · {band.label}</p>
+          <p className={r.sub}>Analyzed {asset.postedAt} · {band.label}{complete ? " · Analysis complete" : ""}</p>
         </div>
         {!shared && (
         <div className={r.actions}>
@@ -672,6 +689,11 @@ export function FigmaReport(p: FigmaReportProps) {
           <button type="button" className={r.btn} onClick={() => fileRef.current?.click()} disabled={uploading || !p.canEdit}>
             {uploading ? "Analysing…" : "Upload revision"}
           </button>
+          {p.analysisStatus && (
+            <button type="button" className={r.btn} onClick={() => void setAnalysisStatus(complete ? "in_progress" : "analysis_complete")} disabled={savingStatus || !p.canEdit}>
+              {complete ? "Reopen analysis" : "Mark analysis complete"}
+            </button>
+          )}
           <button type="button" className={r.btn} onClick={() => setShareOpen(true)} disabled={!p.canShare}>
             Share report
           </button>

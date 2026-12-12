@@ -37,7 +37,7 @@ export function reportAnswers(args: { exec: ExecSummary; assessment: Assessment;
     headline = `${exec.tier}, but the score is provisional.`;
   } else if (exec.readiness >= 85) {
     verdict = "ready";
-    headline = "Yes, it is ready for human review and testing.";
+    headline = "Yes, it is ready for testing.";
   } else if (exec.readiness >= 70) {
     verdict = "close";
     headline = "Nearly: minor improvements are recommended first.";

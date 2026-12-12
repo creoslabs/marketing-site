@@ -10,6 +10,7 @@ import { DASH_RECENT, uniqueCreatives } from "@/lib/signal/dashboard";
 import { displayName } from "../presentation";
 import { getUser, getDisplayName } from "@/lib/supabase/data";
 import { DashboardView } from "./dashboard-view";
+import { normaliseStatus } from "@/lib/signal/review";
 
 export const metadata: Metadata = { title: "Overview — Signal", robots: { index: false, follow: false } };
 
@@ -49,7 +50,7 @@ export default async function OverviewPage(props: PageProps<"/signal/dashboard">
   const weaknesses = weakThemes.map((t, i) => ({ name: t.name, label: displayName(t.name), weak: coverage[i].weakIds.length, applicable: coverage[i].applicable })).filter((w) => w.weak > 0);
 
   // Only the thumbnails the page shows (the recent and needs-attention lists) are prepared, not the whole library's.
-  const shown = [...assets].filter((a) => !a.archivedAt).sort((a, b) => new Date(b.createdAtIso).getTime() - new Date(a.createdAtIso).getTime()).slice(0, DASH_RECENT).map((a) => a.id).concat(uniqueCreatives(assets.filter((a) => !a.archivedAt)).filter((a) => (a.reviewStatus ?? "assessment_complete") === "revision_required" || a.score < 50).sort((a, b) => a.score - b.score).slice(0, 4).map((a) => a.id));
+  const shown = [...assets].filter((a) => !a.archivedAt).sort((a, b) => new Date(b.createdAtIso).getTime() - new Date(a.createdAtIso).getTime()).slice(0, DASH_RECENT).map((a) => a.id).concat(uniqueCreatives(assets.filter((a) => !a.archivedAt)).filter((a) => normaliseStatus(a.reviewStatus) !== "analysis_complete" && a.score < 50).sort((a, b) => a.score - b.score).slice(0, 4).map((a) => a.id));
   const urls = await signPreviews(shown);
   const withPreviews = assets.map((a) => (urls.has(a.id) ? { ...a, assetUrl: urls.get(a.id) } : a));
   return (

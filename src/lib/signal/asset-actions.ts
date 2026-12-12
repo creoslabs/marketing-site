@@ -1,7 +1,7 @@
 import { parseCorrection, recordCorrection, sanitiseStored, type Correction } from "./context-correction";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { atLeast, type Role } from "./roles";
-import { isReviewStatus, isApproval, reviewCan, validateTransition, type ReviewStatus } from "./review";
+import { isReviewStatus, normaliseStatus, validateTransition, type ReviewStatus } from "./review";
 import { DIMENSIONS, dimensionOf } from "./taxonomy";
 
 // Everything a person can do to one or more assets from the library or a report, behind one definition so the single and the
@@ -14,7 +14,6 @@ type Db = SupabaseClient<any>;
 
 export type AssetAction =
   | { type: "status"; status: ReviewStatus; note?: string }
-  | { type: "reviewer"; reviewerId: string | null }
   | { type: "campaign"; campaign: string | null }
   // A name for the team's use. Null clears it, so the file name shows again. The file name itself is never changed.
   | { type: "rename"; name: string | null }
@@ -40,12 +39,10 @@ export function parseAction(raw: unknown): { ok: true; action: AssetAction } | {
   const r = raw as Record<string, unknown>;
   switch (r.type) {
     case "status": {
-      if (!isReviewStatus(r.status)) return { ok: false, error: "That isn't a review status." };
+      if (!isReviewStatus(r.status)) return { ok: false, error: "That isn't a status Signal uses." };
       const note = clean(r.note, 1000);
       return { ok: true, action: { type: "status", status: r.status, ...(note ? { note } : {}) } };
     }
-    case "reviewer":
-      return { ok: true, action: { type: "reviewer", reviewerId: typeof r.reviewerId === "string" && /^[0-9a-f-]{36}$/i.test(r.reviewerId) ? r.reviewerId : null } };
     case "campaign": {
       const campaign = clean(r.campaign, 80);
       return { ok: true, action: { type: "campaign", campaign: campaign || null } };
@@ -86,17 +83,16 @@ export function parseAction(raw: unknown): { ok: true; action: AssetAction } | {
   }
 }
 
-// The lowest role that may do each action. Approval is higher (see review.ts).
+// The lowest role that may do each action.
 export function roleAllows(action: AssetAction, role: Role): { ok: true } | { ok: false; reason: string } {
   if (!atLeast(role, "member")) return { ok: false, reason: "Your role can look at creative but not change it." };
-  if (action.type === "status" && isApproval(action.status) && !reviewCan.approve(role)) return { ok: false, reason: "Only an admin or owner can approve a creative for testing." };
   return { ok: true };
 }
 
 export type ActionContext = { admin: Db; orgId: string; userId: string; role: Role; clientId: string | null | undefined };
 export type ActionResult = { updated: number; skipped: { id: string; reason: string }[] };
 
-type AssetRow = { id: string; org_id: string | null; client_id: string | null; review_status: string | null; reviewer_id: string | null };
+type AssetRow = { id: string; org_id: string | null; client_id: string | null; review_status: string | null };
 
 // Apply one action to up to MAX_BULK assets. Assets that are not in the organisation (or the active workspace) are skipped as "not
 // found", the same answer as for an asset that does not exist, so one organisation cannot learn another's ids.
@@ -106,7 +102,7 @@ export async function applyAssetAction(ctx: ActionContext, ids: string[], action
   const unique = [...new Set(ids)].slice(0, MAX_BULK);
 
   // A first read can fail until migration 0032 has been run; then there is nothing to update.
-  const { data, error } = await ctx.admin.from("signal_assets").select("id, org_id, client_id, review_status, reviewer_id").in("id", unique).returns<AssetRow[]>();
+  const { data, error } = await ctx.admin.from("signal_assets").select("id, org_id, client_id, review_status").in("id", unique).returns<AssetRow[]>();
   if (error) return { updated: 0, skipped: unique.map((id) => ({ id, reason: "This needs the latest database update." })) };
   const found = new Map((data ?? []).map((a) => [a.id, a]));
   const inScope = (a: AssetRow | undefined) => !!a && a.org_id === ctx.orgId && (ctx.clientId === undefined || ctx.clientId === null ? true : a.client_id === ctx.clientId);
@@ -121,17 +117,11 @@ export async function applyAssetAction(ctx: ActionContext, ids: string[], action
   if (targets.length === 0) return { updated: 0, skipped };
   const targetIds = targets.map((t) => t.id);
 
-  // A reviewer has to be a member of this organisation.
-  if (action.type === "reviewer" && action.reviewerId) {
-    const { data: member } = await ctx.admin.from("organisation_members").select("user_id").eq("org_id", ctx.orgId).eq("user_id", action.reviewerId).maybeSingle();
-    if (!member) return { updated: 0, skipped: [...skipped, ...targetIds.map((id) => ({ id, reason: "That person isn't in this organisation." }))] };
-  }
-
-  const event = (asset: AssetRow, kind: "status" | "reviewer" | "approval", from: string | null, to: string | null, note?: string) => ({
+  const event = (asset: AssetRow, from: string | null, to: string | null, note?: string) => ({
     asset_id: asset.id,
     org_id: ctx.orgId,
     actor_id: ctx.userId,
-    kind,
+    kind: "status" as const,
     from_value: from,
     to_value: to,
     note: note ?? null,
@@ -145,29 +135,20 @@ export async function applyAssetAction(ctx: ActionContext, ids: string[], action
       const events: ReturnType<typeof event>[] = [];
       const ok: string[] = [];
       for (const t of targets) {
-        const from = isReviewStatus(t.review_status) ? t.review_status : "assessment_complete";
+        const from = normaliseStatus(t.review_status);
         const verdict = validateTransition(from, action.status, ctx.role);
         if (!verdict.ok) {
           skipped.push({ id: t.id, reason: verdict.reason });
           continue;
         }
         ok.push(t.id);
-        events.push(event(t, isApproval(action.status) ? "approval" : "status", from, action.status, action.note));
+        events.push(event(t, from, action.status, action.note));
       }
       if (ok.length) {
         const { error: e } = await ctx.admin.from("signal_assets").update({ review_status: action.status }).in("id", ok);
         if (e) return { updated: 0, skipped: [...skipped, ...ok.map((id) => ({ id, reason: "Couldn't save." }))] };
         await ctx.admin.from("signal_review_events").insert(events);
         updated = ok.length;
-      }
-      break;
-    }
-    case "reviewer": {
-      const { error: e } = await ctx.admin.from("signal_assets").update({ reviewer_id: action.reviewerId }).in("id", targetIds);
-      if (e) fail("Couldn't save.");
-      else {
-        await ctx.admin.from("signal_review_events").insert(targets.map((t) => event(t, "reviewer", t.reviewer_id, action.reviewerId)));
-        updated = targetIds.length;
       }
       break;
     }

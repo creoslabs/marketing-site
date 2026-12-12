@@ -55,7 +55,7 @@ function AttentionRow({ i }: { i: AttentionItem }) {
             High
           </span>
         )}
-        {(i.kind === "revision" || i.kind === "review") && (
+        {i.kind === "revision" && (
           <span className={s.count} aria-label={`${i.count} creatives`}>
             {i.count}
           </span>
@@ -136,7 +136,7 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
           eyebrow={orgName}
           line1="All"
           line2="workspaces"
-          sub="Monitor creative readiness, review activity and client workspaces across your organisation."
+          sub="Monitor creative readiness, completed analyses and client workspaces across your organisation."
           actions={
             <div className={s.controls}>
               <RangeControl current={range.key} from={isoDay(range.from)} to={isoDay(lastDay)} maxDate={isoDay(now)} />
@@ -183,12 +183,12 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
               <span className={s.kpiValue}>{fmt(p.kpis.tasksInProgress)}</span>
               <span className={s.kpiCtx}>Revision tasks your team marked in progress</span>
             </div>
-            <Link className={s.kpi} href={toTable("review")} aria-label={`Creatives awaiting review: ${p.kpis.awaitingReview}. Show the workspaces`}>
+            <Link className={s.kpi} href={toTable("complete")} aria-label={`Creatives with analysis complete: ${p.kpis.analysisComplete}. Show the workspaces`}>
               <span className={s.kpiLabel}>
-                Awaiting review <span className={s.scopeTag}>Now</span>
+                Analysis complete <span className={s.scopeTag}>Now</span>
               </span>
-              <span className={s.kpiValue}>{fmt(p.kpis.awaitingReview)}</span>
-              <span className={s.kpiCtx}>Ready for human review</span>
+              <span className={s.kpiValue}>{fmt(p.kpis.analysisComplete)}</span>
+              <span className={s.kpiCtx}>Marked complete by your team</span>
             </Link>
             <div className={s.kpi}>
               <span className={s.kpiLabel}>Revisions analysed</span>

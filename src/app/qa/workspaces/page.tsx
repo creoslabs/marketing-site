@@ -29,14 +29,13 @@ export default async function WorkspacesFixture({ searchParams }: { searchParams
   const clients: ClientRow[] =
     state === "empty"
       ? []
-      : names.map(([name, analysed, needsAttention, tasksInProgress, awaitingReview, revisions, last, st], i) => ({ id: `c${i}`, name, logoUrl: null, analysed, revisions, needsAttention, tasksInProgress, awaitingReview, total: analysed, lastActivityAt: last < 0 ? null : ago(last), state: st }));
+      : names.map(([name, analysed, needsAttention, tasksInProgress, analysisComplete, revisions, last, st], i) => ({ id: `c${i}`, name, logoUrl: null, analysed, revisions, needsAttention, tasksInProgress, analysisComplete, total: analysed, lastActivityAt: last < 0 ? null : ago(last), state: st }));
 
   const attention: AttentionItem[] =
     state === "empty"
       ? []
       : [
           { clientId: "c0", clientName: "Solace Skincare", logoUrl: null, kind: "revision", count: 3, priority: "high", text: "3 creatives need revision before launch", actionLabel: "Review them", query: { client: "c0", readiness: "revise" } },
-          { clientId: "c2", clientName: "Brightside Agency", logoUrl: null, kind: "review", count: 2, priority: "normal", text: "2 creatives are waiting for human review", actionLabel: "Open the queue", query: { client: "c2", review: "ready_for_review" } },
           { clientId: "c3", clientName: "Old Harbour Coffee", logoUrl: null, kind: "inactive", count: 0, priority: "normal", text: "No activity for 45 days", actionLabel: "Open workspace", query: { client: "c3" } },
           { clientId: "c4", clientName: "Meridian Travel", logoUrl: null, kind: "not_started", count: 0, priority: "normal", text: "No creative analysed yet", actionLabel: "Analyse a creative", query: {} },
         ];
@@ -45,7 +44,7 @@ export default async function WorkspacesFixture({ searchParams }: { searchParams
 
   const portfolio: Portfolio = {
     range,
-    kpis: { activeWorkspaces: { value: state === "empty" ? 0 : 3, previous: 2 }, analysed: { value: state === "empty" ? 0 : 30, previous: 24 }, revisions: { value: state === "empty" ? 0 : 7, previous: 7 }, needsAttention: state === "empty" ? 0 : 5, awaitingReview: state === "empty" ? 0 : 3, tasksInProgress: state === "empty" ? 0 : 3, totalAnalysed: state === "empty" ? 0 : 30 },
+    kpis: { activeWorkspaces: { value: state === "empty" ? 0 : 3, previous: 2 }, analysed: { value: state === "empty" ? 0 : 30, previous: 24 }, revisions: { value: state === "empty" ? 0 : 7, previous: 7 }, needsAttention: state === "empty" ? 0 : 5, analysisComplete: state === "empty" ? 0 : 3, tasksInProgress: state === "empty" ? 0 : 3, totalAnalysed: state === "empty" ? 0 : 30 },
     clients,
     attention,
     weaknesses:
@@ -66,7 +65,7 @@ export default async function WorkspacesFixture({ searchParams }: { searchParams
         ? []
         : [
             { id: "e1", at: ago(0), kind: "analysed", text: "Spring serum 15s v2 was analysed", clientId: "c0", clientName: "Solace Skincare", assetId: "a1", actor: "Alex Morgan" },
-            { id: "e2", at: ago(1), kind: "review", text: "Hero cutdown 6s was approved for testing", clientId: "c1", clientName: "Fall Capsule", assetId: "a2", actor: "Priya Shah" },
+            { id: "e2", at: ago(1), kind: "review", text: "Hero cutdown 6s was marked analysis complete", clientId: "c1", clientName: "Fall Capsule", assetId: "a2", actor: "Priya Shah" },
             { id: "e3", at: ago(4), kind: "workspace", text: "Meridian Travel was created", clientId: "c4", clientName: "Meridian Travel", assetId: null, actor: "Alex Morgan" },
           ],
   };

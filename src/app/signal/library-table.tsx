@@ -5,7 +5,7 @@ import Link from "next/link";
 import { PLATFORM_LABEL, type Asset } from "./data";
 import { objectiveLabel, readinessTier } from "./methodology";
 import { assetShapeLabel, assetTitle, readinessTone } from "./presentation";
-import { REVIEW_LABEL } from "@/lib/signal/review";
+import { REVIEW_LABEL, normaliseStatus } from "@/lib/signal/review";
 import { DIMENSIONS, labelFor } from "@/lib/signal/taxonomy";
 import { Tag, appStyles as s, cx } from "@/components/app/ui";
 import { Icon, type IconName } from "@/components/app/icons";
@@ -70,7 +70,7 @@ export const COLUMNS: Column[] = [
   },
   { key: "strategic", label: "Strategic", defaultOn: false, sort: (a) => a.strategicScore ?? -1, render: ({ row }) => (row.asset.strategicScore != null ? <span className={s.tabular}>{row.asset.strategicScore}</span> : <span title="Analyses made before Signal kept this are not recomputed">{dash}</span>) },
   { key: "technical", label: "Technical", defaultOn: false, sort: (a) => a.technicalScore ?? -1, render: ({ row }) => (row.asset.technicalScore != null ? <span className={s.tabular}>{row.asset.technicalScore}</span> : <span title="Not available for this analysis">{dash}</span>) },
-  { key: "review", label: "Review status", defaultOn: true, sort: (a) => a.reviewStatus ?? "", render: ({ row }) => <ReviewTag status={row.asset.reviewStatus} /> },
+  { key: "review", label: "Status", defaultOn: true, sort: (a) => a.reviewStatus ?? "", render: ({ row }) => <ReviewTag status={row.asset.reviewStatus} /> },
   { key: "format", label: "Format", defaultOn: false, sort: (a) => a.format, render: ({ row }) => <span>{row.asset.format === "video" ? "Video" : "Static"}</span> },
   classColumn("visualFormat", "Creative format", true),
   classColumn("messagingAngle", "Messaging angle", true),
@@ -90,11 +90,11 @@ export const COLUMNS: Column[] = [
 export const DEFAULT_COLUMNS = COLUMNS.filter((c) => c.defaultOn).map((c) => c.key);
 
 export function ReviewTag({ status }: { status: Asset["reviewStatus"] }) {
-  const st = status ?? "assessment_complete";
-  const warn = st === "revision_required" || st === "awaiting_revised";
+  const st = normaliseStatus(status);
+  const done = st === "analysis_complete";
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: st === "approved_for_testing" ? "var(--ws-success)" : warn ? "var(--ws-amber)" : "var(--ws-ink-60)", whiteSpace: "nowrap" }}>
-      {st === "approved_for_testing" && <Icon name="check" size={12} />}
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: done ? "var(--ws-success)" : "var(--ws-ink-60)", whiteSpace: "nowrap" }}>
+      {done && <Icon name="check" size={12} />}
       {REVIEW_LABEL[st]}
     </span>
   );

@@ -1,5 +1,6 @@
 import { LEGACY_METHODOLOGY_VERSION, MIN_PEERS_FOR_COMPARISON } from "@/app/signal/methodology";
 import { distribution, labelFor } from "./taxonomy";
+import { normaliseStatus } from "./review";
 import type { Asset } from "@/app/signal/data";
 
 // What the workspace overview shows, worked out from analyses already stored. No model is called, and every figure comes with
@@ -43,8 +44,7 @@ export type Health = {
   mixedMethods: boolean;
   readyToTest: number;
   needRevision: number;
-  underReview: number;
-  approved: number;
+  complete: number;
 };
 
 export function health(all: Asset[]): Health {
@@ -52,7 +52,7 @@ export function health(all: Asset[]): Health {
   const unique = uniqueCreatives(live);
   const cohort = currentCohort(unique);
   const avg = mean(cohort.assets.map((a) => a.score));
-  const status = (a: Asset) => a.reviewStatus ?? "assessment_complete";
+  const status = (a: Asset) => normaliseStatus(a.reviewStatus);
   return {
     analyses: live.length,
     unique: unique.length,
@@ -62,9 +62,9 @@ export function health(all: Asset[]): Health {
     mixedMethods: cohort.mixed,
     // "Ready" is the assessment (85 or more); it is not an approval.
     readyToTest: unique.filter((a) => Math.round(a.score) >= 85).length,
-    needRevision: unique.filter((a) => Math.round(a.score) < 70 || status(a) === "revision_required").length,
-    underReview: unique.filter((a) => ["revision_required", "awaiting_revised", "ready_for_review"].includes(status(a))).length,
-    approved: unique.filter((a) => status(a) === "approved_for_testing").length,
+    // Still open and under 70. A creative marked complete was judged good enough as it is.
+    needRevision: unique.filter((a) => Math.round(a.score) < 70 && status(a) !== "analysis_complete").length,
+    complete: unique.filter((a) => status(a) === "analysis_complete").length,
   };
 }
 

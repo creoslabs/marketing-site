@@ -25,7 +25,6 @@ import { objectiveLabel } from "../../methodology";
 import { MODES, VISIBLE_TABS, isAnalysis, useReportView, visibleTabOf } from "./report-nav";
 import { CategoryStrip } from "./category-strip";
 import { Modal } from "@/components/app/modal";
-import { REVIEW_LABEL } from "@/lib/signal/review";
 import { FindingsList, MessagingToTest, MethodologyTab, PlacementMatrix, RecommendationsTab, TabBar, TabPanel, messagingAvailable, type FindingRow } from "./report-tab-content";
 import { StrategyTab } from "./report-strategy";
 import { RevisionsTab } from "./report-revisions";
@@ -69,17 +68,15 @@ export function StaticReport({
   review,
   brand = null,
   canReview = false,
-  canApprove = false,
 }: {
   recStatus: Record<string, string>;
   recommendations: Recommendation[];
   canEdit: boolean;
-  // The human review of this creative (status, notes, history, tags, classification). Null before migration 0032.
+  // The status of this creative (in progress or analysis complete), its notes, history, tags and classification. Null before migration 0032.
   review?: ReviewData | null;
   // The workspace's approved brand profile and the latest alignment against it. Null when there is no approved profile, and then there is no brand section.
   brand?: BrandReportData | null;
   canReview?: boolean;
-  canApprove?: boolean;
   pdf: PdfOptions;
   access: AccessFlags;
   assessments: Assessment[];
@@ -244,7 +241,7 @@ export function StaticReport({
 
   return (
     <AppMain className={s.reportMain}>
-      <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} canRename={canEdit} versions={{ count: versionTrail.length, index: Math.max(0, versionTrail.findIndex((v) => v.current)), onOpen: () => setPanel("revisions") }} review={review ? { label: REVIEW_LABEL[review.status], onOpen: () => setPanel("review") } : null} />
+      <ReportHeader asset={asset} pdf={pdf} previousVersion={previousVersion} nextVersion={nextVersion} clientName={clientName} canShare={canShare} share={share} canRename={canEdit} versions={{ count: versionTrail.length, index: Math.max(0, versionTrail.findIndex((v) => v.current)), onOpen: () => setPanel("revisions") }} review={review ? { status: review.status, canChange: canReview, onOpen: () => setPanel("review") } : null} />
       <TabBar tabs={VISIBLE_TABS.map((x) => (x.id === "recommendations" && openRecs > 0 ? { ...x, label: `Recommendations · ${openRecs}` } : x))} active={visibleTabOf(tab)} onChange={setTab} />
 
       <TabPanel id="overview" active={tab}>
@@ -373,8 +370,8 @@ export function StaticReport({
         </Modal>
       )}
       {review && panel === "review" && (
-        <Modal title="Human review" width={880} onClose={() => setPanel(null)}>
-          <ReviewTab assetId={asset.id} data={review} canReview={canReview} canApprove={canApprove} aiScore={asset.score} outstanding={openRecs} revision={versionTrail.length > 1 ? `Revision ${versionTrail.findIndex((v) => v.current) + 1} of ${versionTrail.length}` : "Original"} />
+        <Modal title="Analysis status" width={880} onClose={() => setPanel(null)}>
+          <ReviewTab assetId={asset.id} data={review} canReview={canReview} outstanding={openRecs} revision={versionTrail.length > 1 ? `Revision ${versionTrail.findIndex((v) => v.current) + 1} of ${versionTrail.length}` : "Original"} />
         </Modal>
       )}
     </AppMain>

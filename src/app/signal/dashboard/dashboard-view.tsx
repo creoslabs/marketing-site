@@ -5,7 +5,7 @@ import type { Asset } from "../data";
 import { assetTitle } from "../presentation";
 import { Thumb } from "../library-grid";
 import { DASH_RECENT, averagesByFormat, health, insights, monthlyAverages, readinessChange, revisionImprovement, scoreDistribution, uniqueCreatives } from "@/lib/signal/dashboard";
-import { REVIEW_LABEL } from "@/lib/signal/review";
+import { REVIEW_LABEL, normaliseStatus } from "@/lib/signal/review";
 import { Greeting, TodayLine } from "./greeting";
 import { PlatformTile } from "./platform-tile";
 import { RecentAnalyses } from "./recent-analyses";
@@ -145,7 +145,7 @@ export function DashboardView({
 
   const live = assets.filter((a) => !a.archivedAt);
   const recent = [...live].sort((a, b) => new Date(b.createdAtIso).getTime() - new Date(a.createdAtIso).getTime()).slice(0, DASH_RECENT);
-  const attention = uniqueCreatives(live).filter((a) => (a.reviewStatus ?? "assessment_complete") === "revision_required" || a.score < 50).sort((a, b) => a.score - b.score).slice(0, 4);
+  const attention = uniqueCreatives(live).filter((a) => normaliseStatus(a.reviewStatus) !== "analysis_complete" && a.score < 50).sort((a, b) => a.score - b.score).slice(0, 4);
   const primaryAvg = byFormat[0];
   const latest = recent[0] ?? null;
   const latestBand = latest ? bandOf(latest.score) : null;
@@ -315,8 +315,8 @@ export function DashboardView({
           />
           <Tile label="Creatives assessed" icon="layers" value={String(h.unique)} note={h.analyses !== h.unique ? `${h.analyses} analyses of ${h.unique} unique files` : "Unique files"} href="/signal" />
           <Tile label="Ready to test" icon="check" value={String(h.readyToTest)} note="Readiness 85 or more. An assessment, not an approval" href="/signal?readiness=ready" />
-          <Tile label="Need revision" icon="alert" value={String(h.needRevision)} note="Under 70, or marked revision required" href="/signal?readiness=revise" />
-          <Tile label="Under review" icon="user" value={String(h.underReview)} note={h.approved > 0 ? `${h.approved} approved for testing` : "Open human reviews"} href="/signal?review=open" />
+          <Tile label="Need revision" icon="alert" value={String(h.needRevision)} note="Under 70 and not yet marked complete" href="/signal?readiness=revise" />
+          <Tile label="Analysis complete" icon="file" value={String(h.complete)} note="Marked complete by your team" href="/signal?review=analysis_complete" />
           <Tile label="Change, last 30 days" icon="refresh" value={change ? `${change.delta >= 0 ? "+" : ""}${change.delta}` : "—"} note={change ? `${change.current} now vs ${change.previous} before (${change.nCurrent} and ${change.nPrevious} creatives)` : "Needs 3 creatives in each of two 30-day periods"} />
         </section>
 
@@ -433,7 +433,7 @@ export function DashboardView({
                     <Thumb asset={a} frame={{ width: 56, height: 36, flex: "none", borderRadius: 6 }} />
                     <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{assetTitle(a)}</span>
                     <span style={{ color: "var(--ws-amber)", whiteSpace: "nowrap" }}>
-                      {Math.round(a.score)} · {REVIEW_LABEL[a.reviewStatus ?? "assessment_complete"]}
+                      {Math.round(a.score)} · {REVIEW_LABEL[normaliseStatus(a.reviewStatus)]}
                     </span>
                   </Link>
                 </li>

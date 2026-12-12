@@ -163,9 +163,8 @@ export type Asset = {
   displayName?: string | null;
   strategicScore?: number | null;
   technicalScore?: number | null;
-  // Where the creative stands in a human review (separate from the AI assessment), who is reviewing it, and tags.
+  // Whether a person has marked the analysis complete (separate from the AI assessment), and tags.
   reviewStatus?: import("@/lib/signal/review").ReviewStatus;
-  reviewerId?: string | null;
   archivedAt?: string | null;
   tags?: string[];
   // The creative described with the controlled taxonomy, with a person's corrections applied (see lib/signal/taxonomy.ts).

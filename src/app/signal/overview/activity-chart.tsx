@@ -8,7 +8,7 @@ const METRICS = [
   { key: "analysed", label: "Creatives analysed", unit: "analysed" },
   { key: "revise", label: "Needing revision", unit: "needing revision" },
   { key: "revisions", label: "Revisions analysed", unit: "revisions analysed" },
-  { key: "reviews", label: "Reviews completed", unit: "reviews completed" },
+  { key: "reviews", label: "Analyses completed", unit: "analyses completed" },
 ] as const;
 type MetricKey = (typeof METRICS)[number]["key"];
 

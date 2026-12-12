@@ -12,6 +12,8 @@ import { Icon } from "@/components/app/icons";
 import { type PdfOptions } from "./report-pdf";
 import { ReportHeaderMenu } from "./report-header-menu";
 import { ReanalyzeButton } from "./reanalyze-button";
+import { useStatusAction } from "./report-review";
+import { REVIEW_LABEL, type ReviewStatus } from "@/lib/signal/review";
 import { Modal } from "@/components/app/modal";
 import type { ShareState } from "@/lib/signal/shares";
 
@@ -69,13 +71,14 @@ export function ReportHeader({
   share?: ShareState | null;
   // The version selector: shown only when there is more than one version. The panel it opens is the revision history.
   versions?: { count: number; index: number; onOpen: () => void };
-  // The human review status (never the AI assessment), opening the review panel.
-  review?: { label: string; onOpen: () => void } | null;
+  // Whether the analysis is marked complete (a person's decision, never the AI assessment), and how to open the status panel.
+  review?: { status: ReviewStatus; canChange: boolean; onOpen: () => void } | null;
   // Members and above may rename a creative.
   canRename?: boolean;
 }) {
   const title = assetTitle(asset);
   const [details, setDetails] = useState(false);
+  const statusAction = useStatusAction(asset.id);
   const muted = { color: "var(--ws-ink-60)" } as const;
   return (
     <header style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -98,8 +101,13 @@ export function ReportHeader({
           {title}
         </h1>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flex: "0 1 auto" }}>
+          {review?.canChange && review.status === "in_progress" && (
+            <Button variant="ghost" size="sm" disabled={statusAction.busy} onClick={() => statusAction.setStatus("analysis_complete")}>
+              Mark analysis complete
+            </Button>
+          )}
           <ReanalyzeButton assetId={asset.id} platforms={asset.platforms} size="sm" variant="ghost" />
-          <ReportHeaderMenu assetId={asset.id} filename={asset.filename} displayName={asset.displayName ?? null} canRename={canRename} pdf={pdf} onOpenRevisions={versions?.onOpen} share={canShare ? { initial: share ?? null } : null} review={review ?? null} onOpenDetails={() => setDetails(true)} />
+          <ReportHeaderMenu assetId={asset.id} filename={asset.filename} displayName={asset.displayName ?? null} canRename={canRename} pdf={pdf} onOpenRevisions={versions?.onOpen} share={canShare ? { initial: share ?? null } : null} review={review ? { label: REVIEW_LABEL[review.status], onOpen: review.onOpen } : null} onOpenDetails={() => setDetails(true)} />
         </div>
       </div>
 
@@ -109,6 +117,14 @@ export function ReportHeader({
         <span>{asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + ")}</span>
         <span aria-hidden="true">·</span>
         <span>Analysed {asset.postedAt}</span>
+        {review && (
+          <>
+            <span aria-hidden="true">·</span>
+            <button type="button" onClick={review.onOpen} aria-haspopup="dialog" title="Open the analysis status" style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6, minHeight: 24, fontWeight: 600, color: review.status === "analysis_complete" ? "var(--ws-success)" : "var(--ws-ink)", textDecoration: "underline", textUnderlineOffset: 3 }}>
+              {REVIEW_LABEL[review.status]}
+            </button>
+          </>
+        )}
         {versions && versions.count > 1 && (
           <>
             <span aria-hidden="true">·</span>

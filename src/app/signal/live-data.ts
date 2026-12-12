@@ -5,7 +5,7 @@ import { getActiveOrg } from "@/lib/signal/org";
 import type { AudioStatus } from "@/lib/signal/audio-evidence";
 import { sanitiseContext, type CreativeContext } from "@/lib/signal/applicability";
 import { applyCorrection, sanitiseStored, type StoredCorrection } from "@/lib/signal/context-correction";
-import { isReviewStatus } from "@/lib/signal/review";
+import { normaliseStatus } from "@/lib/signal/review";
 import { resolveClassification, sanitiseClassification } from "@/lib/signal/taxonomy";
 import { validateRecommendations, validateReportConsistency, type IntegrityReport } from "@/lib/signal/integrity";
 import { buildRecommendations, reportCounts, styleIsDeliberate, testIdeasOf, topFixView, type Recommendation } from "./presentation";
@@ -100,7 +100,6 @@ type LibraryRow = {
   display_name?: string | null;
   // Migration 0032.
   review_status?: string | null;
-  reviewer_id?: string | null;
   strategic_score?: number | null;
   technical_score?: number | null;
   archived_at?: string | null;
@@ -142,9 +141,9 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
   };
   // Newer columns arrive with later migrations; each query falls back to the
   // ones before it, so an older database still loads.
-  let { data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash, display_name, review_status, reviewer_id, strategic_score, technical_score, archived_at, concept_id, version_label, classification:analysis_meta->classification`);
+  let { data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash, display_name, review_status, strategic_score, technical_score, archived_at, concept_id, version_label, classification:analysis_meta->classification`);
   // Without migration 0034 there is no display_name: the same columns without it.
-  if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash, review_status, reviewer_id, strategic_score, technical_score, archived_at, concept_id, version_label, classification:analysis_meta->classification`));
+  if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash, review_status, strategic_score, technical_score, archived_at, concept_id, version_label, classification:analysis_meta->classification`));
   if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash`));
   if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version`));
   if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of`));
@@ -242,8 +241,7 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
     displayName: row.display_name ?? null,
     strategicScore: typeof row.strategic_score === "number" ? row.strategic_score : null,
     technicalScore: typeof row.technical_score === "number" ? row.technical_score : null,
-    reviewStatus: isReviewStatus(row.review_status) ? row.review_status : "assessment_complete",
-    reviewerId: row.reviewer_id ?? null,
+    reviewStatus: normaliseStatus(row.review_status),
     archivedAt: row.archived_at ?? null,
     tags: tagsByAsset.get(row.id) ?? [],
     classification: resolveClassification(sanitiseStoredClassification(row.classification) ?? sanitiseStoredClassification(backfillByAsset.get(row.id)), overridesByAsset.get(row.id)),

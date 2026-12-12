@@ -1,4 +1,5 @@
 import { displayName } from "@/app/signal/labels";
+import { normaliseStatus } from "./review";
 import { criterionDef } from "./criterion-registry";
 
 // The organisation-wide view for accounts with several client workspaces. Pure, so every number can be tested against fixtures and
@@ -13,13 +14,12 @@ import { criterionDef } from "./criterion-registry";
 //   Analysed            creatives (finished, not archived) whose analysis was made inside the period.
 //   Needs attention     CURRENT. Finished, unarchived creatives whose readiness rounds to under 70 ("Revision recommended"), the
 //                       library's own `readiness=revise` filter.
-//   Awaiting review     CURRENT. Review status "Ready for human review", the library's `review=ready_for_review` filter.
+//   Analysis complete   CURRENT. Creatives a person has marked "Analysis complete", the library's `review=analysis_complete` filter.
 //   Tasks in progress   CURRENT. Revision tasks a person has marked "in progress". Tasks nobody has marked are not counted: the
 //                       list of tasks is derived from the analysis when a report is opened and is not stored, so the number of
 //                       unmarked ones cannot be read without rebuilding every report.
 //   Revisions           a creative that is linked to an original (revision_of) and was analysed inside the period.
-//   Reviews completed   a person's decision on a creative: an approval, or a move from "Ready for human review" to
-//                       "Revision required".
+//   Analyses completed  a person marking a creative's analysis complete (an earlier approval counts the same).
 //   Inactive            a workspace that has had creative before but no activity for QUIET_AFTER_DAYS days, whatever the range.
 //   Not started         a workspace with no creative yet.
 
@@ -103,7 +103,7 @@ const inRange = (iso: string, from: Date, to: Date) => {
   const t = new Date(iso).getTime();
   return t >= from.getTime() && t < to.getTime();
 };
-const status = (a: PAsset) => a.reviewStatus || "assessment_complete";
+const status = (a: PAsset) => normaliseStatus(a.reviewStatus);
 
 export type Delta = { value: number; previous: number };
 export type ClientRow = {
@@ -116,7 +116,7 @@ export type ClientRow = {
   // Current
   needsAttention: number;
   tasksInProgress: number;
-  awaitingReview: number;
+  analysisComplete: number;
   total: number;
   lastActivityAt: string | null;
   state: "active" | "inactive" | "not_started";
@@ -126,7 +126,7 @@ export type AttentionItem = {
   clientId: string;
   clientName: string;
   logoUrl: string | null;
-  kind: "revision" | "review" | "inactive" | "not_started";
+  kind: "revision" | "inactive" | "not_started";
   count: number;
   priority: "high" | "normal";
   text: string;
@@ -178,7 +178,7 @@ export type Portfolio = {
     analysed: Delta;
     revisions: Delta;
     needsAttention: number;
-    awaitingReview: number;
+    analysisComplete: number;
     tasksInProgress: number;
     totalAnalysed: number;
   };
@@ -203,8 +203,9 @@ export function bucketsFor(range: Range): { start: Date; end: Date; label: strin
   return out;
 }
 
+// A person marking an analysis complete (an earlier approval is the same decision). Reopening is not counted.
 export const isCompleteReview = (e: PReviewEvent) =>
-  e.kind === "approval" || (e.kind === "status" && e.from === "ready_for_review" && e.to === "revision_required") || (e.kind === "status" && e.to === "approved_for_testing");
+  e.kind === "approval" || (e.kind === "status" && normaliseStatus(e.to) === "analysis_complete" && normaliseStatus(e.from) !== "analysis_complete");
 
 function median(xs: number[]): number | null {
   if (xs.length === 0) return null;
@@ -251,7 +252,7 @@ export function summarisePortfolio(input: PortfolioInput): Portfolio {
       revisions: analysedIn(range.from, range.to).filter((a) => a.clientId === c.id && revisionOf(a)).length,
       needsAttention: own.filter(revise).length,
       tasksInProgress: own.reduce((n, a) => n + Object.values(a.recStatus ?? {}).filter((v) => v === "in_progress").length, 0),
-      awaitingReview: own.filter((a) => status(a) === "ready_for_review").length,
+      analysisComplete: own.filter((a) => status(a) === "analysis_complete").length,
       total: own.length,
       lastActivityAt: lastAt === null ? null : new Date(lastAt).toISOString(),
       state,
@@ -266,9 +267,6 @@ export function summarisePortfolio(input: PortfolioInput): Portfolio {
     if (c.needsAttention > 0) {
       attention.push({ ...base, kind: "revision", count: c.needsAttention, priority: c.needsAttention >= 3 && c.needsAttention * 2 >= c.total ? "high" : "normal", text: `${plural(c.needsAttention, "creative")} ${c.needsAttention === 1 ? "needs" : "need"} revision.`, actionLabel: "View creatives", query: { client: c.id, readiness: "revise" } });
     }
-    if (c.awaitingReview > 0) {
-      attention.push({ ...base, kind: "review", count: c.awaitingReview, priority: "normal", text: `${plural(c.awaitingReview, "creative")} ${c.awaitingReview === 1 ? "is" : "are"} ready for human review.`, actionLabel: "Review creatives", query: { client: c.id, review: "ready_for_review" } });
-    }
     if (c.state === "inactive") {
       attention.push({ ...base, kind: "inactive", count: 1, priority: "normal", text: `No activity for over ${QUIET_AFTER_DAYS} days.`, actionLabel: "Open workspace", query: { client: c.id } });
     }
@@ -276,7 +274,7 @@ export function summarisePortfolio(input: PortfolioInput): Portfolio {
       attention.push({ ...base, kind: "not_started", count: 1, priority: "normal", text: "No creative analysed yet.", actionLabel: "Analyse a creative", query: { client: c.id } });
     }
   }
-  const weight = (i: AttentionItem) => (i.priority === "high" ? 0 : 1) * 1000 + (i.kind === "revision" ? 0 : i.kind === "review" ? 1 : i.kind === "inactive" ? 2 : 3) * 100 - Math.min(99, i.count);
+  const weight = (i: AttentionItem) => (i.priority === "high" ? 0 : 1) * 1000 + (i.kind === "revision" ? 0 : i.kind === "inactive" ? 1 : 2) * 100 - Math.min(99, i.count);
   attention.sort((a, b) => weight(a) - weight(b) || a.clientName.localeCompare(b.clientName));
 
   // ---- Recurring weaknesses: creatives affected out of creatives the criterion applied to, inside the period.
@@ -402,7 +400,7 @@ export function summarisePortfolio(input: PortfolioInput): Portfolio {
   for (const e of completed.filter((x) => inRange(x.createdAt, range.from, range.to))) {
     const a = byId.get(e.assetId);
     if (!a) continue;
-    feed.push({ id: `r:${e.assetId}:${e.createdAt}`, at: e.createdAt, kind: "review", text: `${e.to === "revision_required" ? "Sent back for revision" : "Approved for testing"}: ${a.title}`, clientId: a.clientId, clientName: cname(a.clientId), assetId: a.id, actor: name(e.actorId) });
+    feed.push({ id: `r:${e.assetId}:${e.createdAt}`, at: e.createdAt, kind: "review", text: `Analysis marked complete: ${a.title}`, clientId: a.clientId, clientName: cname(a.clientId), assetId: a.id, actor: name(e.actorId) });
   }
   for (const s of input.shares.filter((x) => inRange(x.createdAt, range.from, range.to))) {
     const a = byId.get(s.assetId);
@@ -421,7 +419,7 @@ export function summarisePortfolio(input: PortfolioInput): Portfolio {
       analysed: { value: periodAssets.length, previous: analysedIn(range.prevFrom, range.prevTo).length },
       revisions: { value: periodAssets.filter(revisionOf).length, previous: analysedIn(range.prevFrom, range.prevTo).filter(revisionOf).length },
       needsAttention: live.filter(revise).length,
-      awaitingReview: live.filter((a) => status(a) === "ready_for_review").length,
+      analysisComplete: live.filter((a) => status(a) === "analysis_complete").length,
       tasksInProgress: clients.reduce((n, c) => n + c.tasksInProgress, 0),
       totalAnalysed: live.length,
     },

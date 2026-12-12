@@ -10,7 +10,7 @@ import type { TabId } from "./report-tab-content";
 //                      strategy  how the creative was read: context, structure, placement fit, what to test, brand alignment
 //                      checks    every check with its evidence, the technical requirements, how scoring works
 //                      evidence  the sampled frames, the timeline and the findings
-// Revision history and human review are panels opened from the asset header, not tabs.
+// Revision history and the analysis status are panels opened from the asset header, not tabs.
 //
 // Internally the analysis modes are the sections "strategy", "assessment" and "timeline", so the content that renders in each is unchanged.
 export type Section = "overview" | "recommendations" | "strategy" | "assessment" | "timeline";

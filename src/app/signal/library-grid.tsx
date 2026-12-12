@@ -16,7 +16,7 @@ import { EmptyState } from "@/components/ws-empty-state";
 import { useToast } from "@/components/ws-toast";
 import { RenameDialog } from "./rename-asset";
 import { LibraryTable, ColumnChooser, COLUMNS, DEFAULT_COLUMNS, ReviewTag } from "./library-table";
-import { MANUAL_STATUSES, REVIEW_LABEL, REVIEW_STATUSES, type ReviewStatus } from "@/lib/signal/review";
+import { REVIEW_LABEL, REVIEW_STATUSES, normaliseStatus, type ReviewStatus } from "@/lib/signal/review";
 import { labelFor } from "@/lib/signal/taxonomy";
 
 // One library entry: the asset, and how it relates to the others (a revision of
@@ -252,7 +252,7 @@ function ExportMenu({ assetIds, label = "Export" }: { assetIds: string[]; label?
 
 // What can be done to the selected creatives. Each is one request to the bulk route, which checks the person's role and that
 // every creative is in their organisation and workspace again on the server; this only decides what to offer.
-function BulkBar({ ids, canEdit, canApprove, canExport, viewingArchived, onDone, onClear }: { ids: string[]; canEdit: boolean; canApprove: boolean; canExport: boolean; viewingArchived: boolean; onDone: () => void; onClear: () => void }) {
+function BulkBar({ ids, canEdit, canExport, viewingArchived, onDone, onClear }: { ids: string[]; canEdit: boolean; canExport: boolean; viewingArchived: boolean; onDone: () => void; onClear: () => void }) {
   const router = useRouter();
   const toast = useToast();
   const [menu, setMenu] = useState<null | "status" | "campaign" | "tag">(null);
@@ -283,11 +283,11 @@ function BulkBar({ ids, canEdit, canApprove, canExport, viewingArchived, onDone,
         <>
           <div style={{ position: "relative" }}>
             <button type="button" className={cx(s.btn, s.btnSm, s.btnGhost)} disabled={busy} aria-haspopup="menu" aria-expanded={menu === "status"} onClick={() => setMenu(menu === "status" ? null : "status")}>
-              Review status
+              Status
             </button>
             {menu === "status" && (
               <div className={cx(s.menu, s.menuLeft)} role="menu" style={{ minWidth: 240 }}>
-                {MANUAL_STATUSES.filter((st) => canApprove || st !== "approved_for_testing").map((st) => (
+                {REVIEW_STATUSES.map((st) => (
                   <button key={st} type="button" role="menuitem" className={s.menuItem} onClick={() => run({ type: "status", status: st }, `Marked ${REVIEW_LABEL[st].toLowerCase()}.`)}>
                     {REVIEW_LABEL[st]}
                   </button>
@@ -339,8 +339,6 @@ function BulkBar({ ids, canEdit, canApprove, canExport, viewingArchived, onDone,
 }
 
 const PAGE = 60;
-// The statuses that mean a review is still open.
-const OPEN_REVIEW: ReviewStatus[] = ["revision_required", "awaiting_revised", "ready_for_review"];
 const COLUMNS_KEY = "signal:library-columns";
 
 export function LibraryGrid({
@@ -350,7 +348,6 @@ export function LibraryGrid({
   canExport,
   canUpload,
   canEdit = false,
-  canApprove = false,
   initial,
 }: {
   rows: LibraryRow[];
@@ -358,11 +355,10 @@ export function LibraryGrid({
   campaigns: string[];
   canExport: boolean;
   canUpload: boolean;
-  // Member or above: may change review status, campaign, tags and archive. Approval needs an admin.
+  // Member or above: may change status, campaign, tags and archive.
   canEdit?: boolean;
-  canApprove?: boolean;
   // Filters set by a link (a dashboard tile opens the library already filtered).
-  initial?: { readiness?: ReadinessFilter; review?: ReviewStatus | "open"; unclassified?: boolean };
+  initial?: { readiness?: ReadinessFilter; review?: ReviewStatus; unclassified?: boolean };
 }) {
   const [query, setQuery] = useState("");
   const [format, setFormat] = useState<Format | "all">("all");
@@ -370,7 +366,7 @@ export function LibraryGrid({
   const [campaign, setCampaign] = useState("all");
   const [readiness, setReadiness] = useState<ReadinessFilter>(initial?.readiness ?? "all");
   const [dates, setDates] = useState<DateFilter>("all");
-  const [review, setReview] = useState<ReviewStatus | "all" | "open">(initial?.review ?? "all");
+  const [review, setReview] = useState<ReviewStatus | "all">(initial?.review ?? "all");
   const [angle, setAngle] = useState("all");
   const [hook, setHook] = useState("all");
   const [stage, setStage] = useState("all");
@@ -427,7 +423,7 @@ export function LibraryGrid({
   const platformsPresent = PLATFORMS.filter((p) => pool.some((r) => r.asset.platforms.includes(p)));
   const present = (dimension: string) => [...new Set(pool.map((r) => r.asset.classification?.[dimension]?.value).filter((x): x is string => Boolean(x)))].sort();
   const tagsPresent = [...new Set(pool.flatMap((r) => r.asset.tags ?? []))].sort();
-  const statusesPresent = REVIEW_STATUSES.filter((st) => pool.some((r) => (r.asset.reviewStatus ?? "assessment_complete") === st));
+  const statusesPresent = REVIEW_STATUSES.filter((st) => pool.some((r) => normaliseStatus(r.asset.reviewStatus) === st));
   const secondary = [platform, campaign, readiness, dates, review, angle, hook, stage, tag].filter((v) => v !== "all").length + (scoreMin || scoreMax ? 1 : 0) + (unclassified ? 1 : 0);
   const filtering = query !== "" || format !== "all" || secondary > 0;
   const workspaceOf = (a: Asset) => (a.clientId ? (clientNames[a.clientId] ?? null) : null);
@@ -441,7 +437,7 @@ export function LibraryGrid({
       if (format !== "all" && a.format !== format) return false;
       if (platform !== "all" && !a.platforms.includes(platform)) return false;
       if (campaign !== "all" && a.campaign !== campaign) return false;
-      if (review === "open" ? !OPEN_REVIEW.includes(a.reviewStatus ?? "assessment_complete") : review !== "all" && (a.reviewStatus ?? "assessment_complete") !== review) return false;
+      if (review !== "all" && normaliseStatus(a.reviewStatus) !== review) return false;
       if (angle !== "all" && a.classification?.messagingAngle?.value !== angle) return false;
       if (hook !== "all" && a.classification?.hookTactic?.value !== hook) return false;
       if (stage !== "all" && a.classification?.funnelStage?.value !== stage) return false;
@@ -528,7 +524,7 @@ export function LibraryGrid({
             <div className={cx(s.menu, s.menuLeft)} role="dialog" aria-label="Filters" style={{ minWidth: 300, maxHeight: "70vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: 12, padding: 16 }}>
               {platformsPresent.length > 1 && <Select label="Placement" value={platform} onChange={(v) => setPlatform(v as Platform | "all")} options={[{ value: "all", label: "All placements" }, ...platformsPresent.map((p) => ({ value: p, label: PLATFORM_LABEL[p] }))]} />}
               {campaigns.length > 0 && <Select label="Campaign" value={campaign} onChange={setCampaign} options={[{ value: "all", label: "All campaigns" }, ...campaigns.map((c) => ({ value: c, label: c }))]} />}
-              {(statusesPresent.length > 1 || review === "open") && <Select label="Review status" value={review} onChange={(v) => setReview(v as ReviewStatus | "all" | "open")} options={[{ value: "all", label: "Any status" }, { value: "open", label: "Open reviews" }, ...statusesPresent.map((st) => ({ value: st, label: REVIEW_LABEL[st] }))]} />}
+              {(statusesPresent.length > 1 || review !== "all") && <Select label="Status" value={review} onChange={(v) => setReview(v as ReviewStatus | "all")} options={[{ value: "all", label: "Any status" }, ...statusesPresent.map((st) => ({ value: st, label: REVIEW_LABEL[st] }))]} />}
               {present("messagingAngle").length > 0 && <Select label="Messaging angle" value={angle} onChange={setAngle} options={[{ value: "all", label: "Any angle" }, ...optionsOf("messagingAngle")]} />}
               {present("hookTactic").length > 0 && <Select label="Hook tactic" value={hook} onChange={setHook} options={[{ value: "all", label: "Any hook" }, ...optionsOf("hookTactic")]} />}
               {present("funnelStage").length > 0 && <Select label="Funnel stage" value={stage} onChange={setStage} options={[{ value: "all", label: "Any stage" }, ...optionsOf("funnelStage")]} />}
@@ -620,7 +616,7 @@ export function LibraryGrid({
       )}
 
       {selectedIds.length > 0 && (canEdit || canExport) && (
-        <BulkBar ids={selectedIds} canEdit={canEdit} canApprove={canApprove} canExport={canExport} viewingArchived={archived} onDone={() => setSelected(new Set())} onClear={() => setSelected(new Set())} />
+        <BulkBar ids={selectedIds} canEdit={canEdit} canExport={canExport} viewingArchived={archived} onDone={() => setSelected(new Set())} onClear={() => setSelected(new Set())} />
       )}
 
       {visible.length === 0 ? (

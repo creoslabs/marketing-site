@@ -84,7 +84,7 @@ export async function loadPortfolio(orgId: string, range: Range, now = new Date(
     title: assetTitle({ filename: str(r.filename) ?? "Untitled", displayName: str(r.display_name) }),
     createdAt: String(r.created_at),
     score: typeof r.score === "number" ? r.score : null,
-    reviewStatus: str(r.review_status) ?? "assessment_complete",
+    reviewStatus: str(r.review_status) ?? "in_progress",
     archivedAt: str(r.archived_at),
     revisionOf: str(r.revision_of),
     recStatus: r.recommendation_status && typeof r.recommendation_status === "object" ? (r.recommendation_status as Record<string, string>) : {},

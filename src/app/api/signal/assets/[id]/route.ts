@@ -49,7 +49,7 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/signal/a
   return NextResponse.json({ ok: true });
 }
 
-// One action on one creative from its report: a review status, a reviewer, a note, a tag, a correction to the classification, a
+// One action on one creative from its report: a status, a note, a tag, a correction to the classification, a
 // campaign, archive or restore. Checked exactly as the bulk route is.
 export async function PATCH(request: Request, ctx: RouteContext<"/api/signal/assets/[id]">) {
   const auth = await requireOrg("member");

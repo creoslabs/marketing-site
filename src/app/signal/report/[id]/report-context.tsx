@@ -60,7 +60,7 @@ function ContextEditor({ assetId, context, correction, onClose }: { assetId: str
         <textarea value={v.note} onChange={(e) => setV((p) => ({ ...p, note: e.target.value }))} maxLength={500} rows={2} style={{ ...selectStyle, resize: "vertical" }} aria-label="Additional context" />
       </label>
       <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: "var(--ws-ink-60)", maxWidth: 680 }}>
-        This changes what Signal expects of the creative, not whether it is assessed: the opening, the message and the next step are always scored, and technical requirements never change. Your saved score and findings stay as they are. To score it under the corrected reading, upload the same file as a revision. Its saved analysis is reused when still current, which normally does not use an analysis credit; if it has expired it counts as one analysis. Messaging angle is edited under Classifications on the Review tab.
+        This changes what Signal expects of the creative, not whether it is assessed: the opening, the message and the next step are always scored, and technical requirements never change. Your saved score and findings stay as they are. To score it under the corrected reading, upload the same file as a revision. Its saved analysis is reused when still current, which normally does not use an analysis credit; if it has expired it counts as one analysis. Messaging angle is edited under Classifications in the analysis status panel.
       </p>
       {saved && <p style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>Saved and recorded. Use “Upload revision” in the header with the same file to reassess.</p>}
       <div style={{ display: "flex", gap: 8 }}>

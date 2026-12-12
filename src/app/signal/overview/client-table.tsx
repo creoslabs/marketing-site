@@ -13,7 +13,7 @@ const DAY = 86400000;
 const STATUS = [
   { key: "all", label: "All workspaces" },
   { key: "attention", label: "Needs attention" },
-  { key: "review", label: "Awaiting review" },
+  { key: "complete", label: "Analysis complete" },
   { key: "active", label: "Active" },
   { key: "inactive", label: "Inactive" },
   { key: "not_started", label: "Not started" },
@@ -28,18 +28,18 @@ const ACTIVITY = [
 ] as const;
 type ActivityKey = (typeof ACTIVITY)[number]["key"];
 
-type SortKey = "name" | "analysed" | "attention" | "tasks" | "review" | "revisions" | "activity";
+type SortKey = "name" | "analysed" | "attention" | "tasks" | "complete" | "revisions" | "activity";
 const SORTABLE: { key: SortKey; label: string; sub: string; numeric: boolean }[] = [
   { key: "analysed", label: "Creatives analysed", sub: "", numeric: true },
   { key: "attention", label: "Needs attention", sub: "Now", numeric: true },
   { key: "tasks", label: "Tasks in progress", sub: "Now", numeric: true },
-  { key: "review", label: "Awaiting review", sub: "Now", numeric: true },
+  { key: "complete", label: "Analysis complete", sub: "Now", numeric: true },
   { key: "revisions", label: "Revisions", sub: "", numeric: true },
   { key: "activity", label: "Last activity", sub: "", numeric: false },
 ];
 
 const valueOf = (c: ClientRow, k: SortKey): number | string =>
-  k === "name" ? c.name.toLowerCase() : k === "analysed" ? c.analysed : k === "attention" ? c.needsAttention : k === "tasks" ? c.tasksInProgress : k === "review" ? c.awaitingReview : k === "revisions" ? c.revisions : c.lastActivityAt ? new Date(c.lastActivityAt).getTime() : -1;
+  k === "name" ? c.name.toLowerCase() : k === "analysed" ? c.analysed : k === "attention" ? c.needsAttention : k === "tasks" ? c.tasksInProgress : k === "complete" ? c.analysisComplete : k === "revisions" ? c.revisions : c.lastActivityAt ? new Date(c.lastActivityAt).getTime() : -1;
 
 const asStatus = (v: string | null): StatusKey => (STATUS.some((x) => x.key === v) ? (v as StatusKey) : "all");
 const asActivity = (v: string | null): ActivityKey => (ACTIVITY.some((x) => x.key === v) ? (v as ActivityKey) : "any");
@@ -83,10 +83,10 @@ export function ClientTable({ rows, nowIso, rangeLabel, canAnalyse }: { rows: Cl
   }
 
   const counts = useMemo(() => {
-    const c: Record<StatusKey, number> = { all: rows.length, attention: 0, review: 0, active: 0, inactive: 0, not_started: 0 };
+    const c: Record<StatusKey, number> = { all: rows.length, attention: 0, complete: 0, active: 0, inactive: 0, not_started: 0 };
     for (const r of rows) {
       if (r.needsAttention > 0) c.attention++;
-      if (r.awaitingReview > 0) c.review++;
+      if (r.analysisComplete > 0) c.complete++;
       c[r.state]++;
     }
     return c;
@@ -97,7 +97,7 @@ export function ClientTable({ rows, nowIso, rangeLabel, canAnalyse }: { rows: Cl
     const list = rows.filter((r) => {
       if (needle && !r.name.toLowerCase().includes(needle)) return false;
       if (status === "attention" && r.needsAttention === 0) return false;
-      if (status === "review" && r.awaitingReview === 0) return false;
+      if (status === "complete" && r.analysisComplete === 0) return false;
       if ((status === "active" || status === "inactive" || status === "not_started") && r.state !== status) return false;
       if (activity !== "any") {
         const age = r.lastActivityAt ? (now - new Date(r.lastActivityAt).getTime()) / DAY : Infinity;
@@ -213,7 +213,7 @@ export function ClientTable({ rows, nowIso, rangeLabel, canAnalyse }: { rows: Cl
                     <td className={s.num}>{c.analysed}</td>
                     <td className={s.num}>{c.needsAttention > 0 ? <Link className={`${s.warnNum} ${s.rowLink}`} href={`/signal?client=${encodeURIComponent(c.id)}&readiness=revise`} aria-label={`${c.needsAttention} need attention in ${c.name}. View them`}>{c.needsAttention}</Link> : <span className={s.muted}>0</span>}</td>
                     <td className={s.num}>{c.tasksInProgress > 0 ? c.tasksInProgress : <span className={s.muted}>0</span>}</td>
-                    <td className={s.num}>{c.awaitingReview > 0 ? <Link className={s.rowLink} href={`/signal?client=${encodeURIComponent(c.id)}&review=ready_for_review`} aria-label={`${c.awaitingReview} awaiting review in ${c.name}. View them`}>{c.awaitingReview}</Link> : <span className={s.muted}>0</span>}</td>
+                    <td className={s.num}>{c.analysisComplete > 0 ? <Link className={s.rowLink} href={`/signal?client=${encodeURIComponent(c.id)}&review=analysis_complete`} aria-label={`${c.analysisComplete} awaiting review in ${c.name}. View them`}>{c.analysisComplete}</Link> : <span className={s.muted}>0</span>}</td>
                     <td className={s.num}>{c.revisions}</td>
                     <td style={{ whiteSpace: "nowrap" }} title={c.lastActivityAt ? new Date(c.lastActivityAt).toLocaleString("en-AU", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + " UTC" : undefined}>
                       <span className={c.lastActivityAt ? undefined : s.muted}>{lastActivity(c.lastActivityAt, now)}</span>

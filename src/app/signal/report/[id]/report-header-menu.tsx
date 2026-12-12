@@ -31,7 +31,7 @@ export function ReportHeaderMenu({
   onOpenRevisions?: () => void;
   // Sharing: offered when this person may create share links. `initial` is the active link, if any.
   share?: { initial: ShareState | null } | null;
-  // Human review: its current status, and how to open it. Absent before migration 0032.
+  // Analysis status: its current label, and how to open it. Absent before migration 0032.
   review?: { label: string; onOpen: () => void } | null;
   // Opens the analysis details (objective, campaign, scoring method, file).
   onOpenDetails?: () => void;
@@ -110,7 +110,7 @@ export function ReportHeaderMenu({
                   review.onOpen();
                 }}
               >
-                <span>Human review</span>
+                <span>Analysis status</span>
                 <span style={{ fontSize: 12, color: "var(--ws-ink-60)" }}>{review.label}</span>
               </button>
             )}
