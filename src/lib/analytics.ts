@@ -21,6 +21,8 @@ import { isPlatformAdminEmail } from "@/lib/platform-admin";
 export type AnalyticsEvent =
   | "account_created"
   | "workspace_created"
+  | "onboarding_completed"
+  | "onboarding_dismissed"
   | "analysis_started"
   | "analysis_completed"
   | "analysis_failed"

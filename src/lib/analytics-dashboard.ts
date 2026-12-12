@@ -57,6 +57,8 @@ export const ADOPTION: { event: string; label: string; area: string }[] = [
   { event: "integration_send_completed", label: "Sends to connected tools", area: "Reports and sharing" },
   { event: "account_created", label: "Accounts created", area: "Accounts and teams" },
   { event: "workspace_created", label: "Workspaces created", area: "Accounts and teams" },
+  { event: "onboarding_completed", label: "Setup completed", area: "Accounts and teams" },
+  { event: "onboarding_dismissed", label: "Setup skipped", area: "Accounts and teams" },
   { event: "team_member_invited", label: "Teammates invited", area: "Accounts and teams" },
   { event: "subscription_started", label: "Subscriptions started", area: "Accounts and teams" },
   { event: "creator_added", label: "Creators added", area: "Outlier" },

@@ -46,7 +46,9 @@ const noopPostHog = new Proxy({}, { get: () => () => Promise.resolve() }) as unk
 
 // Drop-in for `new Anthropic({ apiKey })`: same constructor arguments, same calls, plus PostHog capture.
 export function createAnthropicClient(apiKey: string): PostHogAnthropic {
-  return new PostHogAnthropic({ apiKey, posthog: getPostHogClient() ?? noopPostHog });
+  // Both set out loud so a hung call cannot outlive the 300-second function it runs in. The SDK retries rate limits, overload
+  // and network errors by itself (twice, with backoff); the timeout keeps the total of a call and its retries bounded.
+  return new PostHogAnthropic({ apiKey, posthog: getPostHogClient() ?? noopPostHog, maxRetries: 2, timeout: 100_000 });
 }
 
 // What ties a Claude call into a PostHog trace: the person, the session (one per piece of work, e.g. one

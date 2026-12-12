@@ -9,6 +9,7 @@ import { sanitiseStored } from "@/lib/signal/context-correction";
 import { runVideoPipeline, runStaticPipeline, type JudgementCache } from "@/lib/signal/pipeline";
 import { AI_VERSION } from "@/lib/signal/claude";
 import { checkAllowance } from "@/lib/signal/usage";
+import { duplicateMessage, duplicateOf } from "@/lib/signal/request-guards";
 import { isObjective, type Objective } from "@/app/signal/methodology";
 import { cleanName, isPlatform, MAX_CAMPAIGN_NAME, type Platform, type StaticFinding, type VideoFinding } from "@/app/signal/data";
 import { shouldNotify } from "@/lib/notification-prefs";
@@ -86,6 +87,14 @@ export async function POST(request: Request) {
   if (org && clientId) {
     const { data: client } = await admin.from("signal_clients").select("id").eq("id", clientId).eq("org_id", org.id).maybeSingle();
     if (!client) return NextResponse.json({ error: "That client isn't in this workspace." }, { status: 400 });
+  }
+
+  // The same upload asked for twice (a double click, a retried request) is one analysis: it must not run, or be counted,
+  // a second time. Checked before the allowance so a repeat is told what happened, not that a limit was hit.
+  {
+    const { data: existing } = await admin.from("signal_assets").select("id, status, created_at").eq("storage_path", storagePath).returns<{ id: string; status: string; created_at: string }[]>();
+    const same = duplicateOf((existing ?? []).map((r) => ({ id: r.id, status: r.status, createdAt: r.created_at })), new Date());
+    if (same) return NextResponse.json({ error: duplicateMessage(same), assetId: same.id, duplicate: true }, { status: 409 });
   }
 
   // The workspace's monthly allowance, checked before any work (or cost) starts.

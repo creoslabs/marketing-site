@@ -3,6 +3,8 @@ import { assetShapeLabel, assetTitle } from "../presentation";
 import { objectiveLabel } from "../methodology";
 import { getAssetDetail, getClients, getLibrary, signPreviews } from "../live-data";
 import { getActiveOrg } from "@/lib/signal/org";
+import { getUser } from "@/lib/supabase/data";
+import { track } from "@/lib/analytics";
 import { atLeast } from "@/lib/signal/roles";
 import { compare, type Side } from "@/lib/signal/compare";
 import { pickCompare } from "@/lib/signal/compare-select";
@@ -46,6 +48,9 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
     assessment: d.assessments[0],
   });
   const cmp = compare(toSide(details[0]), toSide(details[1]));
+  // A comparison someone actually looked at (counted once per person, pair and day).
+  const viewer = await getUser();
+  if (viewer) track({ event: "creative_comparison_completed", userId: viewer.id, orgId: org?.org.id ?? null, email: viewer.email ?? null, properties: { format }, dedupe: [viewer.id, details[0].asset.id, details[1].asset.id, new Date().toISOString().slice(0, 10)] });
   const sides = [cmp.a, cmp.b];
   const detailOf = (id: string) => details.find((d) => d.asset.id === id)!;
   const options = sameFormat.map((a) => ({ id: a.id, filename: assetTitle(a), score: a.score }));

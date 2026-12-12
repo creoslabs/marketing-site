@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OrgPlan } from "@/app/signal/report-branding";
 import { PLAN_ANALYSIS_LIMIT } from "./plans";
 import { loadOrgEntitlements, type OrgEntitlements } from "./entitlements-server";
+import { staleBefore, startedTooFast, STALE_RUN_ERROR, TOO_FAST_MESSAGE } from "./request-guards";
 
 // How much an agency account may use, across all of its client workspaces. Every analysis spends real money (a model call
 // per file), so the limit is enforced on the server before any work starts, and
@@ -16,8 +17,7 @@ export { PLAN_ANALYSIS_LIMIT };
 // At most this many analyses may be in progress at once for one account, so
 // a burst of uploads can't run up cost before the monthly count catches up.
 export const MAX_CONCURRENT = 5;
-// A "processing" row older than this is a crashed run, not a running one.
-const STALE_MINUTES = 10;
+// A "processing" row older than STALE_MINUTES is a crashed run, not a running one (see request-guards.ts).
 
 // The number standing in for "unlimited" so arithmetic and serialisation still work.
 export const UNLIMITED = 1_000_000;
@@ -82,17 +82,38 @@ export async function getAllowance(admin: Db, orgId: string, now = new Date(), l
 }
 
 // Whether one more analysis may start right now, and if not, a plain-words reason.
+// A run that crashed (the function was stopped, the host restarted) stays "processing" for ever. It would count against
+// the month and against the concurrent limit with nothing to show for it, so it is closed as failed: failed runs are
+// free (getAllowance), which gives the credit back. Never fatal: a read or write error just leaves the row as it was.
+export async function closeStaleRuns(admin: Db, orgId: string, now = new Date()): Promise<void> {
+  try {
+    await admin
+      .from("signal_assets")
+      .update({ status: "failed", error: STALE_RUN_ERROR })
+      .eq("org_id", orgId)
+      .eq("status", "processing")
+      .lt("created_at", staleBefore(now).toISOString());
+  } catch {
+    // Housekeeping only.
+  }
+}
+
 export async function checkAllowance(admin: Db, orgId: string, now = new Date()): Promise<{ ok: true; allowance: Allowance } | { ok: false; reason: string; allowance: Allowance }> {
+  await closeStaleRuns(admin, orgId, now);
   const allowance = await getAllowance(admin, orgId, now);
   if (allowance.state === "exhausted") {
     const resets = new Date(allowance.resetsOn).toLocaleDateString("en-US", { month: "long", day: "numeric" });
     return { ok: false, allowance, reason: `This organisation has used all ${allowance.limit.toLocaleString("en-AU")} analyses for the month. The allowance resets on ${resets}. Contact us to raise it.` };
   }
-  const since = new Date(now.getTime() - STALE_MINUTES * 60_000).toISOString();
+  const since = staleBefore(now).toISOString();
   const { count } = await admin.from("signal_assets").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("status", "processing").gte("created_at", since);
   if ((count ?? 0) >= MAX_CONCURRENT) {
     return { ok: false, allowance, reason: "Several analyses are already running for this organisation. Wait for a few to finish, then try again." };
   }
+  // How fast new ones may be started, whatever their outcome.
+  const lastMinute = new Date(now.getTime() - 60_000).toISOString();
+  const { count: recent } = await admin.from("signal_assets").select("id", { count: "exact", head: true }).eq("org_id", orgId).gte("created_at", lastMinute);
+  if (startedTooFast(recent ?? 0)) return { ok: false, allowance, reason: TOO_FAST_MESSAGE };
   return { ok: true, allowance };
 }
 

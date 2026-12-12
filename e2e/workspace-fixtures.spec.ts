@@ -89,10 +89,10 @@ test("Billing shows Outlier as coming soon to customers, and every workspace pag
   await page.goto("/qa/billing?state=customer", { waitUntil: "networkidle" });
   await expect(page.getByRole("button", { name: "Coming soon" })).toBeDisabled();
   await expect(page.getByRole("link", { name: "Ask about Outlier" })).toHaveCount(0);
-  // The workspace pages use the same palette as Signal: the shell skin and graphite ground.
+  // The workspace pages use the same palette as Signal: the shell skin and the v2 dark ground (#0b0b0a, was graphite #101112 before the rebuild).
   for (const path of ["/qa/workspace", "/qa/billing", "/qa/team", "/qa/account", "/qa/admin"]) {
     await page.goto(path, { waitUntil: "networkidle" });
-    expect(await page.locator(".ws-signal").first().evaluate((el) => getComputedStyle(el).getPropertyValue("--ws-ground").trim())).toBe("#101112");
+    expect(await page.locator(".ws-signal").first().evaluate((el) => getComputedStyle(el).getPropertyValue("--ws-ground").trim())).toBe("#0b0b0a");
     await expect(page.locator('[data-skin="signal"]').first()).toBeVisible();
   }
 });
