@@ -15,6 +15,9 @@ live check at the end before the work is called verified.
 | 6 | `outlier_handles` update could repoint `creator_id` at another user's creator. | `0037` re-creates the policy with the same check the insert policy has. |
 | 7 | Direct storage uploads were open to any signed-in user, viewers included, with no size cap. | `0037`: needs a role above viewer, and a 500 MB object limit. |
 
+| 8 | Two owners removing or demoting each other at the same instant could leave an organisation with no owner (the route checked, then wrote). | `0038` adds a database trigger that serialises owner changes per organisation and refuses to leave none. Removing the only member of an organisation, or deleting an organisation, still works. The route turns the refusal into the usual "needs an owner" message. |
+| 9 | Mutating API calls did not check where they came from, and the auth cookie is shared across `.creos-labs.com`. | `proxy.ts` refuses a POST, PUT, PATCH or DELETE to `/api/*` whose `Origin` is not the page's own host (`src/lib/same-origin.ts`, tested). Requests with no `Origin` (webhooks, cron) are unaffected and still use their own credential. |
+
 ## Open, for your decision
 
 - **Client workspaces are not a security boundary.** Row-level security and the route checks are per organisation, so every member sees every
@@ -22,10 +25,8 @@ live check at the end before the work is called verified.
 - **Roles are flat for most actions.** Any member can archive, rename, re-status or bulk-edit a teammate's creative, and create or revoke
   share links for anyone's report. Only hard delete needs admin for other people's work. Probably intended; confirm.
 - **Viewers can read** internal notes, brand documents and every client of the organisation (row-level security is membership only).
-- **Last-owner race.** Two owners removing or demoting each other at the same instant can leave an organisation with no owner (the
-  check and the write are separate). Needs a transaction or a trigger.
-- **Cross-site requests.** Mutating routes do not check the `Origin` header and the auth cookie is shared across `.creos-labs.com`.
-  Worth an Origin check on POST, PATCH and DELETE.
+- **Deleting an account that is the last owner** of an organisation with other members is now refused by `0038`; they must make someone
+  else an owner first. Check the account-deletion flow shows a clear message for it.
 - **Raw database errors** are returned to the caller on a few routes (constraint and column names, no other tenant's data).
 - **Search** is not filtered by organisation (it is limited to the caller's own organisations by row-level security).
 - **Invite accept** compares the email but not whether it is confirmed. Safe if Supabase "Confirm email" is on. Check that setting.

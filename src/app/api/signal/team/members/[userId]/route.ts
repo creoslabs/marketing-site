@@ -3,6 +3,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOrg } from "@/lib/signal/org";
 import { canChangeRole, canRemoveMember, isRole, type Role } from "@/lib/signal/roles";
 
+// The database refuses to leave a workspace without an owner (migration 0038), including when two changes arrive at the same moment.
+const lastOwner = (e: { message?: string }) => /at least one owner/i.test(e.message ?? "");
+const LAST_OWNER_MESSAGE = "A workspace needs an owner. Make someone else an owner first.";
+
 async function targetMembership(orgId: string, userId: string) {
   const admin = createAdminClient();
   const { data } = await admin.from("organisation_members").select("role").eq("org_id", orgId).eq("user_id", userId).maybeSingle();
@@ -28,7 +32,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/signal/tea
   }
 
   const { error } = await target.admin.from("organisation_members").update({ role: body.role }).eq("org_id", auth.org.id).eq("user_id", userId);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return lastOwner(error) ? NextResponse.json({ error: LAST_OWNER_MESSAGE }, { status: 400 }) : NextResponse.json({ error: "Couldn't change that role." }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
 
@@ -48,11 +52,11 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/signal/t
   if (target.role === "owner") {
     const { count } = await target.admin.from("organisation_members").select("user_id", { count: "exact", head: true }).eq("org_id", auth.org.id).eq("role", "owner");
     if ((count ?? 0) <= 1) {
-      return NextResponse.json({ error: "A workspace needs an owner. Make someone else an owner first." }, { status: 400 });
+      return NextResponse.json({ error: LAST_OWNER_MESSAGE }, { status: 400 });
     }
   }
 
   const { error } = await target.admin.from("organisation_members").delete().eq("org_id", auth.org.id).eq("user_id", userId);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return lastOwner(error) ? NextResponse.json({ error: LAST_OWNER_MESSAGE }, { status: 400 }) : NextResponse.json({ error: "Couldn't remove that person." }, { status: 500 });
   return NextResponse.json({ ok: true });
 }

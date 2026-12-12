@@ -2,6 +2,7 @@ import { createServerClient, type CookieOptionsWithName } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getCookieDomain } from "./lib/supabase/cookie-domain";
 import { safeNext } from "./lib/safe-next";
+import { isCrossSiteWrite } from "./lib/same-origin";
 import { SCOPE_COOKIE, SCOPE_COOKIE_MAX_AGE, isWorkspaceId } from "./lib/signal/scope-cookie";
 
 // Set by this proxy (and only here) to the user id it just verified with
@@ -49,6 +50,12 @@ export async function proxy(request: NextRequest) {
   const host = request.headers.get("host") ?? "";
   const originalPath = request.nextUrl.pathname;
   const subdomainProduct = detectProductSubdomain(host);
+
+  // A request to the API that changes something and names another origin is refused before it reaches a route: the session cookie
+  // is shared across the app's subdomains, so another site (or a sibling subdomain) must not be able to act as the signed-in person.
+  if (originalPath.startsWith("/api/") && isCrossSiteWrite({ method: request.method, origin: request.headers.get("origin"), host })) {
+    return NextResponse.json({ error: "That request came from another site, so it was refused." }, { status: 403 });
+  }
 
   if (subdomainProduct && originalPath === "/login") {
     return NextResponse.redirect(new URL("/login", `${request.nextUrl.protocol}//${toRootHost(host, subdomainProduct)}`));
