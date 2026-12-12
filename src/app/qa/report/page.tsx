@@ -17,13 +17,18 @@ export function fixtureVersions(raw: string | string[] | undefined) {
   return n === 2 || n === 3 ? n : 1;
 }
 
-export function ReportFixtureBody({ versions = 1 }: { versions?: number }) {
+// `?ratio=1x1|4x5|9x16` re-shapes the fixture asset so the hero preview can be seen at each ratio (the file draws one frame per format).
+const RATIOS: Record<string, [number, number]> = { "1x1": [1080, 1080], "4x5": [1080, 1350], "9x16": [1080, 1920] };
+
+export function ReportFixtureBody({ versions = 1, ratio }: { versions?: number; ratio?: string }) {
   void versions;
   const live = videoFixture();
+  const size = ratio ? RATIOS[ratio] : undefined;
+  const asset = size ? { ...live.asset, width: size[0], height: size[1] } : live.asset;
   return (
     <Suspense>
       <FigmaReport
-        asset={live.asset}
+        asset={asset}
         assessments={live.assessments}
         exec={live.exec}
         recommendations={live.recommendations}
@@ -46,12 +51,12 @@ export function ReportFixtureBody({ versions = 1 }: { versions?: number }) {
 
 export default async function ReportFixture({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const { versions } = await searchParams;
+  const { versions, ratio } = await searchParams;
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
     <div className="ws ws-signal" data-theme={theme} style={{ minHeight: "100vh" }}>
       <WsUIProvider>
-        <ReportFixtureBody versions={fixtureVersions(versions)} />
+        <ReportFixtureBody versions={fixtureVersions(versions)} ratio={typeof ratio === "string" ? ratio : undefined} />
       </WsUIProvider>
     </div>
   );

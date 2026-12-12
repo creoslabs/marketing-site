@@ -709,7 +709,7 @@ button:hover .cta-arrow {
   --sg-logo-wordmark: #38372f; /* the file's "Wordmark ink" */
 
   --sg-status-good: #269258;
-  --sg-status-average: #f5d448;
+  --sg-status-average: #b98600; /* derived: the file's #f5d448 is 1.5:1 on white; this mustard reaches 3.2:1 as a mark (bars, dots) and still reads as yellow */
   --sg-status-poor: #d9897d;
   --sg-success-soft: #304336;
   --sg-success-line: #c6d2c7;
@@ -718,6 +718,56 @@ button:hover .cta-arrow {
   --sg-glow-page: transparent;
   --sg-dot-grid: none; /* the light page has no dot grid */
   --sg-header-bg: rgba(255, 255, 255, 0.88); /* #ffffffe0 */
+}
+
+/* Signal's menus and command palette: panel surface, 12px radius, 8px rows, an accent hairline on the active row, overline tags. The shared
+   components keep their own look in Outlier and /workspace; these rules apply only where a page carries .ws-signal. */
+.ws.ws-signal {
+  --ws-cmdk-scrim: var(--sg-scrim);
+  --ws-cmdk-shadow: var(--ws-shadow-pop);
+}
+
+.ws.ws-signal .ws-cmdk {
+  width: 560px !important;
+  border-radius: var(--sg-radius-panel);
+  background: var(--sg-surface-panel);
+  border: 1px solid var(--ws-hairline-strong);
+}
+
+.ws.ws-signal .ws-cmdk-input {
+  padding: 16px 18px !important;
+  font: var(--sg-type-lede);
+  color: var(--ws-ink);
+}
+
+.ws.ws-signal .ws-cmdk-input::placeholder {
+  color: var(--sg-ink-muted);
+}
+
+.ws.ws-signal .ws-cmdk-item {
+  padding: 9px 12px !important;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent !important;
+}
+
+.ws.ws-signal .ws-cmdk-item[data-active="true"] {
+  background: var(--sg-surface-raised) !important;
+  border-color: var(--ws-accent-tint-border);
+}
+
+.ws.ws-signal .ws-cmdk-label {
+  font: var(--sg-type-body-strong);
+}
+
+.ws.ws-signal .ws-cmdk-item[data-active="true"] .ws-cmdk-label {
+  color: var(--ws-accent-text) !important;
+}
+
+.ws.ws-signal .ws-cmdk-tag {
+  font: var(--sg-type-eyebrow);
+  letter-spacing: 0.81px;
+  color: var(--sg-ink-label) !important;
 }
 
 :where(.ws) :where(a) {

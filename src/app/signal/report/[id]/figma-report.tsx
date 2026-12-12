@@ -12,6 +12,7 @@ import { PLATFORM_LABEL, type Asset, type MomentumPoint, type Platform, type Vid
 import { formatClock } from "../../format";
 import { objectiveLabel, type Assessment, type ExecSummary } from "../../methodology";
 import { assetTitle, timestampLabel, type Recommendation } from "../../presentation";
+import { FollowSystemTheme } from "@/components/app/follow-system-theme";
 import { AccentTitle } from "@/components/signal/accent-title";
 import { BAND_COLOUR } from "../../band-colour";
 import { aspectOf, bandOf, ratioLabel } from "../../dashboard/overview-helpers";
@@ -61,7 +62,7 @@ export type SharedBranding = {
   // #rrggbb replacing the accent, or null for Signal's own.
   accent: string | null;
   initialTab: ReportTab;
-  // The viewer's theme cookie, read on the server; absent means dark.
+  // The viewer's saved theme (cookie), read on the server; absent means they never chose, so the page follows their system.
   theme?: "dark" | "light";
 };
 
@@ -722,7 +723,8 @@ export function FigmaReport(p: FigmaReportProps) {
   // The client-facing frame: the workspace's mark (or name) and who prepared it at the top, its own footer and contact line at the bottom.
   const accentStyle = shared.accent ? ({ "--ws-accent": shared.accent, "--ws-accent-text": shared.accent, "--ws-accent-hover": shared.accent, "--ws-accent-ink": inkOn(shared.accent), "--ws-accent-tint": `color-mix(in srgb, ${shared.accent} 16%, var(--ws-ground))` } as React.CSSProperties) : undefined;
   return (
-    <div className={`ws ws-signal ${r.sharedPage}`} data-theme={shared.theme ?? "dark"} style={accentStyle}>
+    <div className={`ws ws-signal ${r.sharedPage}`} data-theme={shared.theme} style={accentStyle} suppressHydrationWarning>
+      {!shared.theme && <FollowSystemTheme />}
       <header className={r.masthead}>
         {shared.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- a signed Storage URL, not a static asset next/image can optimize

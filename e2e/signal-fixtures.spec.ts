@@ -275,3 +275,21 @@ test("findings show their headings and open to the detail, by mouse and by keybo
   await summary.press("Space");
   await expect(detail).toBeVisible();
 });
+
+test("pages a visitor reaches without choosing a theme follow their system, and a saved choice wins", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.context().clearCookies();
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/qa/auth?view=login", { waitUntil: "networkidle" });
+  await expect(page.locator(".ws-signal").first()).toHaveAttribute("data-theme", "light");
+  await page.goto("/qa/share", { waitUntil: "networkidle" });
+  await expect(page.locator(".ws-signal").first()).toHaveAttribute("data-theme", "light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/qa/share", { waitUntil: "networkidle" });
+  await expect(page.locator(".ws-signal").first()).toHaveAttribute("data-theme", "dark");
+  // A saved choice beats the system.
+  await page.context().addCookies([{ name: "signal-theme", value: "light", url: "http://localhost:3000" }]);
+  await page.goto("/qa/share", { waitUntil: "networkidle" });
+  await expect(page.locator(".ws-signal").first()).toHaveAttribute("data-theme", "light");
+  await page.context().clearCookies();
+});

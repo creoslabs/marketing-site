@@ -334,7 +334,7 @@
   border: 0;
   border-radius: var(--sg-radius-pill);
   background: var(--ws-accent);
-  color: var(--ws-ink-45);
+  color: var(--ws-accent-ink); /* was a muted grey from an early token pass: text on the yellow is the accent ink */
   font: inherit;
   font-size: 13px;
   line-height: 20px;
@@ -343,7 +343,10 @@
 }
 
 .next:disabled {
-  opacity: 0.6;
+  /* the quiet raised pill every disabled primary uses (see signal-ui.module.css) */
+  background: var(--sg-surface-raised);
+  border-color: var(--sg-line-control);
+  color: var(--sg-ink-muted);
   cursor: default;
 }
 
@@ -638,7 +641,7 @@
   flex-direction: column;
   gap: 4px;
   padding: 11px 12px;
-  background: var(--sg-surface-raised);
+  background: var(--sg-surface-feature-row);
   border-radius: 8px;
 }
 
@@ -647,14 +650,14 @@
   line-height: 15px;
   font-weight: 700;
   letter-spacing: 1px;
-  color: var(--ws-accent-text);
+  color: var(--ws-ink-60);
 }
 
 .scoreNum {
   font-size: 25px;
   line-height: 33px;
   font-weight: 500;
-  color: var(--sg-ink-strong);
+  color: var(--sg-status-good);
 }
 
 .scoreName {
@@ -675,7 +678,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 7px 9px;
-  background: var(--sg-surface-raised);
+  background: var(--sg-surface-feature-row);
   border-radius: 5px;
   white-space: nowrap;
 }

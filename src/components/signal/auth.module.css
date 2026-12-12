@@ -149,3 +149,15 @@
     line-height: 36px;
   }
 }
+
+.lockLight {
+  display: none;
+}
+
+.page[data-theme="light"] .lockDark {
+  display: none;
+}
+
+.page[data-theme="light"] .lockLight {
+  display: block;
+}

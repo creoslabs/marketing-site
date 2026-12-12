@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { THEME_COOKIE, parseTheme } from "@/components/app/theme-pref";
+import { THEME_COOKIE, savedTheme } from "@/components/app/theme-pref";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -17,7 +17,7 @@ const TABS: ReportTab[] = ["overview", "creative", "technical", "platform"];
 export default async function SharedFixture({ searchParams }: { searchParams: Promise<{ mode?: string; tab?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
   const { mode = "signal", tab = "overview" } = await searchParams;
-  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  const theme = savedTheme((await cookies()).get(THEME_COOKIE)?.value);
   const live = videoFixture();
   const brand =
     mode === "white_label"

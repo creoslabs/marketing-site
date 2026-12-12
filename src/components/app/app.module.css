@@ -3002,3 +3002,43 @@ textarea.input {
   font-size: 34px;
   line-height: 38px;
 }
+
+/* Signal's menus (workspace, profile, account): panel surface, 12px radius, 36px rows at 12px, overline labels. Scoped to the Signal shell so
+   Outlier and /workspace keep their own menus. */
+.shell[data-skin="signal"] .menu,
+.shell[data-skin="signal"] .sbMenu {
+  padding: 6px;
+  background: var(--sg-surface-panel);
+  border-color: var(--ws-hairline-strong);
+  border-radius: var(--sg-radius-panel);
+  box-shadow: var(--ws-shadow-pop);
+}
+
+.shell[data-skin="signal"] .menuItem {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font: var(--sg-type-body-strong);
+}
+
+.shell[data-skin="signal"] .menuItem:hover {
+  background: var(--sg-surface-raised);
+}
+
+.shell[data-skin="signal"] .menuLabel {
+  padding: 8px 12px 4px;
+  font: var(--sg-type-overline);
+  letter-spacing: 0.81px;
+  text-transform: uppercase;
+  color: var(--sg-ink-label);
+}
+
+.shell[data-skin="signal"] .menuEmail {
+  padding: 8px 12px;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-label);
+}
+
+.shell[data-skin="signal"] .menuRule {
+  background: var(--ws-rule);
+}

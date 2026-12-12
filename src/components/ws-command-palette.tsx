@@ -185,13 +185,13 @@ export function CommandPaletteProvider({ children, showOutlier = false }: { chil
       {children}
       {open && (
         <div
-          className="ws-overlay-in fixed inset-0 flex items-start justify-center px-6"
-          style={{ zIndex: 250, background: "rgba(0,0,0,.5)", paddingTop: "12vh" }}
+          className="ws-overlay-in ws-cmdk-overlay fixed inset-0 flex items-start justify-center px-6"
+          style={{ zIndex: 250, background: "var(--ws-cmdk-scrim, rgba(0,0,0,.5))", paddingTop: "12vh" }}
           onClick={closePalette}
         >
           <div
-            className="ws-card ws-modal-in"
-            style={{ width: 520, maxWidth: "100%", maxHeight: "60vh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 30px 80px rgba(0,0,0,.6)" }}
+            className="ws-card ws-modal-in ws-cmdk"
+            style={{ width: 520, maxWidth: "100%", maxHeight: "60vh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "var(--ws-cmdk-shadow, 0 30px 80px rgba(0,0,0,.6))" }}
             onClick={(e) => e.stopPropagation()}
           >
             <input
@@ -200,7 +200,7 @@ export function CommandPaletteProvider({ children, showOutlier = false }: { chil
               onChange={(e) => handleQueryChange(e.target.value)}
               onKeyDown={handleInputKeyDown}
               placeholder="Jump to a page, creator, post, or asset…"
-              className="w-full text-[15px]"
+              className="ws-cmdk-input w-full text-[15px]"
               style={{
                 padding: "18px 22px",
                 background: "transparent",
@@ -221,16 +221,17 @@ export function CommandPaletteProvider({ children, showOutlier = false }: { chil
                     type="button"
                     onMouseEnter={() => setActiveIndex(i)}
                     onClick={() => runItem(item)}
-                    className="flex w-full items-center justify-between rounded-[12px] text-left"
+                    className="ws-cmdk-item flex w-full items-center justify-between rounded-[12px] text-left"
+                    data-active={i === activeIndex ? "true" : undefined}
                     style={{
                       padding: "11px 14px",
                       background: i === activeIndex ? "var(--ws-surface-header)" : "transparent",
                     }}
                   >
-                    <span className="text-[14px] font-semibold" style={{ color: "var(--ws-ink)" }}>
+                    <span className="ws-cmdk-label text-[14px] font-semibold" style={{ color: "var(--ws-ink)" }}>
                       {item.label}
                     </span>
-                    <span className="text-[10px] font-medium uppercase tracking-[0.1em]" style={{ color: "var(--ws-ink-45)" }}>
+                    <span className="ws-cmdk-tag text-[10px] font-medium uppercase tracking-[0.1em]" style={{ color: "var(--ws-ink-45)" }}>
                       {item.sublabel}
                     </span>
                   </button>

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { BrandLockup } from "@/components/brand";
+import { FollowSystemTheme } from "@/components/app/follow-system-theme";
 import a from "./auth.module.css";
 
 // Signal's frame for sign-in, password reset and invitations: Creos Labs lockup in a 72px bar, one centred form column, no panel.
@@ -8,10 +9,13 @@ import a from "./auth.module.css";
 
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
-    <div className={`ws ws-signal ${a.page}`}>
+    <div className={`ws ws-signal ${a.page}`} suppressHydrationWarning>
+      <FollowSystemTheme />
       <header className={a.header}>
         <Link href="/" aria-label="Creos Labs home" className={a.home}>
-          <BrandLockup height={22} />
+          {/* The lockup is drawn for a dark ground and for a light one; the theme shows the right one. */}
+          <BrandLockup height={22} className={a.lockDark} />
+          <BrandLockup height={22} light className={a.lockLight} />
         </Link>
       </header>
       <main className={a.main}>
