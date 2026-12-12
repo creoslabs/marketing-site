@@ -17,7 +17,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 52px;
-  background: var(--ws-ground);
+  background: var(--sg-surface-sidebar); /* the bar is white in light (the file), the ground in dark */
   border-bottom: 1px solid var(--ws-hairline);
 }
 
@@ -84,7 +84,7 @@
 }
 
 .progress .done::before {
-  background: var(--sg-line-selected);
+  background: var(--sg-step-done);
 }
 
 .progress .now {
@@ -208,7 +208,7 @@
 }
 
 .optionOn {
-  background: var(--ws-accent-tint);
+  background: var(--ws-amber-tint);
   border-color: var(--sg-line-selected);
 }
 
@@ -249,9 +249,10 @@
 .connect {
   flex: none;
   padding: 10px 15px;
-  background: var(--sg-surface-raised);
+  /* the file draws this as a quiet 8px button on the card's own surface, not a pill */
+  background: var(--sg-surface-field);
   border: 1px solid var(--sg-line-strong);
-  border-radius: var(--sg-radius-pill);
+  border-radius: var(--sg-radius-item);
   color: var(--sg-ink-strong);
   font: inherit;
   font-size: 13px;
@@ -266,7 +267,7 @@
   flex-direction: column;
   gap: 9px;
   padding: 14px 15px;
-  background: var(--sg-surface-raised);
+  background: var(--sg-surface-field);
   border: 1px solid var(--sg-line-strong);
   border-radius: 8px;
 }
@@ -709,4 +710,25 @@
   .header {
     padding: 0 20px;
   }
+}
+
+/* The platform radio: a ring, or a filled disc with a check (the file: yellow in dark, dark gold in light; the check takes the ground). */
+.radioOff,
+.radioOn {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 50%;
+}
+
+.radioOff {
+  border: 1.5px solid var(--sg-ink-muted);
+}
+
+.radioOn {
+  display: grid;
+  place-items: center;
+  background: var(--ws-accent-text);
+  color: var(--ws-ground);
 }

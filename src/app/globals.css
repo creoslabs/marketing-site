@@ -591,6 +591,7 @@ button:hover .cta-arrow {
   --sg-line-control: #3a3934; /* border of inputs and dropdowns */
   --sg-line-tab: #2a2925; /* rule under a tab strip */
   --sg-line-selected: #77703d; /* border of a selected option card */
+  --sg-step-done: #8f833c; /* a completed step's bar in first-time setup (the file: the same olive in both themes) */
   --sg-line-feature: #cbc7bb; /* divider on the feature card */
   --sg-line-feature-border: #f2f0ea; /* border of the feature card */
 
@@ -694,6 +695,7 @@ button:hover .cta-arrow {
   --sg-line-control: #d5d0c5;
   --sg-line-tab: #dedbd2;
   --sg-line-selected: #c7a424;
+  --sg-step-done: #8f833c;
   --sg-line-feature: #cbc7bb;
   --sg-line-feature-border: #dedbd1;
 

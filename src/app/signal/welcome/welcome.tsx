@@ -316,7 +316,13 @@ export function Welcome({ agencyName, email, workspaceId, initialStep = 0 }: { a
                           <span className={w.optionNote}>{p.note}</span>
                         </span>
                       </span>
-                      <Icon src={on ? `${B}/radio-on.svg` : `${B}/radio-off.svg`} w={16} h={16} />
+                      <span className={on ? w.radioOn : w.radioOff} aria-hidden="true">
+                        {on && (
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                            <path d="M4.5 8L6.7 10.3L11.5 5.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        )}
+                      </span>
                     </button>
                   );
                 })}
