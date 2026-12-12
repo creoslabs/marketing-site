@@ -27,7 +27,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: err instanceof Error ? err.message : "Not configured." }, { status: 503 });
   }
 
-  const path = `${user.id}/${randomUUID()}/${filename}`;
+  // Only the file's own name goes into the storage key: a path, "../" or control characters from the browser are dropped, so the
+  // key always stays inside this user's folder.
+  const safeName = filename.split(/[\\/]/).pop()!.replace(/[\u0000-\u001f\u007f]/g, "").replace(/^\.+/, "").trim().slice(0, 150) || "upload";
+  const path = `${user.id}/${randomUUID()}/${safeName}`;
   const { data, error } = await admin.storage.from("signal-assets").createSignedUploadUrl(path);
 
   if (error || !data) {

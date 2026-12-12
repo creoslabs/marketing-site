@@ -7,6 +7,7 @@ import { signedLogoUrl } from "@/lib/signal/org";
 import { SIGNAL_ACCENT, unbrand } from "@/app/signal/report-branding";
 import { brandForOrg } from "@/lib/signal/branding";
 import type { VideoFinding } from "@/app/signal/data";
+import { assetTitle } from "@/app/signal/presentation";
 import { shareContext, chosenLogoPath, previewFor } from "@/lib/signal/share-context";
 import { documentTitle, preparedBy } from "@/lib/signal/report-meta";
 import { FigmaReport, type ReportTab } from "@/app/signal/report/[id]/figma-report";
@@ -99,10 +100,13 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
   const logoUrl = branded.mode === "signal" || branded.logoDataUrl ? await signedLogoUrl(chosenLogoPath(ctx) ?? org?.logo_path ?? null) : null;
   const clean = <T,>(v: T): T => (branded.showSignal ? v : deepUnbrand(v));
   const isVideo = detail.asset.format === "video";
+  // The page only ever shows the name the owner chose (or a readable form of the file name). The raw file name, the workspace and
+  // the campaign are not sent to the browser at all, so they are not in the page source either.
+  const shownName = assetTitle({ filename: detail.asset.filename, displayName: detail.asset.displayName ?? ctx.names.creativeName });
 
   return (
     <FigmaReport
-      asset={{ ...detail.asset, displayName: detail.asset.displayName ?? ctx.names.creativeName }}
+      asset={{ ...detail.asset, filename: shownName, displayName: shownName, clientId: null, campaign: null }}
       assessments={clean(detail.assessments)}
       exec={clean(detail.exec)}
       recommendations={clean(detail.recommendations)}

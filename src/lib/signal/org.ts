@@ -109,6 +109,8 @@ export type ApiOrgResult =
 // service role too — this check is the only thing between one workspace's data
 // and another's. `org` is null only before migration 0024, when every person is
 // effectively the owner of their own library.
+const isMissingTable = (e: { code?: string; message?: string }) => ["42P01", "PGRST205"].includes(String(e.code)) || /relation .* does not exist|could not find the table/i.test(e.message ?? "");
+
 export async function requireOrg(minimum: Role): Promise<ApiOrgResult> {
   const user = await getVerifiedUser();
   if (!user) return { ok: false, response: NextResponse.json({ error: "Not signed in." }, { status: 401 }) };
@@ -122,8 +124,10 @@ export async function requireOrg(minimum: Role): Promise<ApiOrgResult> {
 
   const { data, error } = await admin.from("organisation_members").select(MEMBERSHIP_SELECT).eq("user_id", user.id).returns<MembershipRow[]>();
   if (error) {
-    // Workspaces aren't set up yet: behave as before.
-    return { ok: true, user, org: null, role: "owner" };
+    // Only a database that has never had workspaces set up behaves as before. Any other error (a timeout, a dropped connection)
+    // must not fall back to "owner with no organisation", which would skip the role, allowance and plan checks: say it failed.
+    if (isMissingTable(error)) return { ok: true, user, org: null, role: "owner" };
+    return { ok: false, response: NextResponse.json({ error: "Couldn't check your access just now. Try again in a moment." }, { status: 503 }) };
   }
 
   const memberships = toMemberships(data ?? []);

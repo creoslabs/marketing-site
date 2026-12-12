@@ -1,29 +1,29 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getRepurposeDetail } from "@/app/outlier/live-data";
+import { getPublicRepurpose } from "@/app/outlier/live-data";
 import { BrandLockup } from "@/components/brand";
 import { Card, CardHead, Mono, appStyles as s } from "@/components/app/ui";
 
 // Public — not under /outlier, so the auth proxy never touches it, and no
-// signed-in session is required. getRepurposeDetail() works unauthenticated
-// here because RLS itself grants read access once is_public is true (see
-// migration 0013) — there's no separate "public" query to keep in sync.
+// signed-in session is required. getPublicRepurpose() reads the one script on
+// the server, only when the owner has shared it (migration 0037 removed the
+// policy that let anyone list every shared script).
 // The creator/source post are deliberately left out: that data stays
 // private to the owner even when the generated script is shared.
 export async function generateMetadata(props: PageProps<"/share/repurpose/[id]">): Promise<Metadata> {
   const { id } = await props.params;
-  const detail = await getRepurposeDetail(id);
+  const detail = await getPublicRepurpose(id);
   return {
-    title: detail?.isPublic ? `${detail.title} — Outlier` : "Repurpose — Outlier",
+    title: detail ? `${detail.title} — Outlier` : "Repurpose — Outlier",
     robots: { index: false, follow: false },
   };
 }
 
 export default async function PublicRepurposePage(props: PageProps<"/share/repurpose/[id]">) {
   const { id } = await props.params;
-  const detail = await getRepurposeDetail(id);
-  if (!detail || !detail.isPublic) notFound();
+  const detail = await getPublicRepurpose(id);
+  if (!detail) notFound();
 
   return (
     <div className="ws">

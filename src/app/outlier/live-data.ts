@@ -712,6 +712,19 @@ export const getRepurposeDetail = cache(async (id: string): Promise<RepurposeDet
   return { ...toRepurposeSummary(data), topic: data.topic, hook: data.hook, beats: data.beats };
 });
 
+// The public share page's read. Done on the server for the one id asked for, and only when the owner has shared it: the public
+// (anon) key cannot read this table, so a link is the only way to see a script, and only the fields the page shows are returned
+// (never the owner, the creator or the source post).
+export const getPublicRepurpose = cache(async (id: string): Promise<{ title: string; topic: string; hook: string; beats: { name: string; script: string }[] } | null> => {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
+  try {
+    const { data } = await createAdminClient().from("outlier_repurposes").select("title, topic, hook, beats").eq("id", id).eq("is_public", true).maybeSingle<{ title: string; topic: string; hook: string; beats: { name: string; script: string }[] }>();
+    return data ?? null;
+  } catch {
+    return null;
+  }
+});
+
 // Named groupings of favourited posts ("Q1 ideas", "Client X") — a post can
 // sit in more than one. Two queries (collections, then their memberships)
 // rather than a join, since most users will have a handful of collections

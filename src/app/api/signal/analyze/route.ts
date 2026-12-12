@@ -38,7 +38,9 @@ export async function POST(request: Request) {
   if (!storagePath || !filename || !format) {
     return NextResponse.json({ error: "Missing path, filename, or format." }, { status: 400 });
   }
-  if (!storagePath.startsWith(`${user.id}/`)) {
+  // The upload route makes the key `<user id>/<uuid>/<file name>`: nothing else is accepted, so a path that climbs out of the
+  // person's own folder ("..") or names another folder can never be downloaded or deleted with the service role.
+  if (!storagePath.startsWith(`${user.id}/`) || storagePath.split("/").some((part: string) => part === "." || part === "..") || !/^[^/]+\/[0-9a-f-]{36}\/[^/]+$/i.test(storagePath)) {
     return NextResponse.json({ error: "That asset doesn't belong to this organisation." }, { status: 403 });
   }
 
