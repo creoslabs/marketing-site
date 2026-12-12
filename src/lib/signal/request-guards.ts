@@ -64,12 +64,14 @@ export function errorClassOf(message: string): ErrorClass {
 // stopped, which points at the file being too heavy for the limit, and trying again would spend the same minutes again.
 const TRANSIENT: ErrorClass[] = ["provider", "timeout", "download", "persist"];
 
-// The first run plus two automatic re-runs.
-export const MAX_ATTEMPTS = 3;
+// A failed analysis is re-run automatically at most three times. After the third re-run fails it is left for the person.
+export const MAX_RETRIES = 3;
+// The first run plus the re-runs.
+export const MAX_ATTEMPTS = 1 + MAX_RETRIES;
 
 // Minutes to wait after the failure before the next try: long enough for a busy provider to recover, short enough that the
 // person is still waiting for the result.
-const BACKOFF_MINUTES = [5, 15];
+const BACKOFF_MINUTES = [5, 15, 60];
 
 export type RetryDecision = { retry: false; reason: "permanent" | "exhausted" } | { retry: true; at: Date };
 

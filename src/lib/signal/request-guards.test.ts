@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duplicateOf, duplicateMessage, errorClassOf, MAX_ATTEMPTS, MAX_STARTS_PER_MINUTE, retryDecision, staleBefore, startedTooFast, STALE_MINUTES, STALE_RUN_ERROR, supersededBy } from "./request-guards";
+import { duplicateOf, duplicateMessage, errorClassOf, MAX_ATTEMPTS, MAX_RETRIES, MAX_STARTS_PER_MINUTE, retryDecision, staleBefore, startedTooFast, STALE_MINUTES, STALE_RUN_ERROR, supersededBy } from "./request-guards";
 
 const now = new Date("2026-12-12T10:00:00Z");
 const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000).toISOString();
@@ -67,6 +67,14 @@ describe("retryDecision", () => {
     expect(first).toEqual({ retry: true, at: new Date(now.getTime() + 5 * 60_000) });
     const second = retryDecision({ attempts: 2, errorClass: "timeout", now });
     expect(second).toEqual({ retry: true, at: new Date(now.getTime() + 15 * 60_000) });
+    const third = retryDecision({ attempts: 3, errorClass: "download", now });
+    expect(third).toEqual({ retry: true, at: new Date(now.getTime() + 60 * 60_000) });
+  });
+  it("re-runs automatically three times and no more", () => {
+    expect(MAX_RETRIES).toBe(3);
+    // Attempt 1 is the original run, so attempts 1, 2 and 3 each schedule one more; the fourth failure is the last.
+    for (const attempts of [1, 2, 3]) expect(retryDecision({ attempts, errorClass: "provider", now }).retry).toBe(true);
+    expect(retryDecision({ attempts: 4, errorClass: "provider", now })).toEqual({ retry: false, reason: "exhausted" });
   });
   it("stops after the last attempt", () => {
     expect(retryDecision({ attempts: MAX_ATTEMPTS, errorClass: "provider", now })).toEqual({ retry: false, reason: "exhausted" });

@@ -25,7 +25,7 @@ failure to retry by hand. The pieces:
   `timeout`, `download`, `persist`, `stale` (the function was stopped) or `analysis` (inside the pipeline). Only
   `provider`, `timeout`, `download` and `persist` are re-run. `analysis` (an unreadable or unsupported file) would fail the
   same way again, and `stale` means it ran for minutes before being stopped, so another try would spend the same minutes.
-- **How many, and when:** the first run plus two re-runs (`MAX_ATTEMPTS` 3), after 5 and then 15 minutes. The run records
+- **How many, and when:** the first run plus at most three automatic re-runs (`MAX_RETRIES` 3, so `MAX_ATTEMPTS` 4), after 5, 15 and then 60 minutes. If the third re-run fails too, it is left for the person to retry by hand. On the Hobby plan the job runs once a day, so each pass starts at most one re-run of a given analysis: three re-runs take three days there. The run records
   `attempts`, `retry_after` and `error_class` (migration `0035_analysis_retries.sql`).
 - **Who runs them:** `/api/cron/analysis-retry` (`CRON_SECRET`), through `retryDueAnalyses` in `retry-run.ts`. It runs `runAnalysis`
   (`run-analysis.ts`, the same code as the analyse route) on the failed row, so one upload stays one report and costs one credit.

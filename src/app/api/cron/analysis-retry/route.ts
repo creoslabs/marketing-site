@@ -7,7 +7,7 @@ import { checkAnalysisHealth } from "@/lib/signal/health";
 // then checks whether failures are piling up. See lib/signal/retry-run.ts and lib/signal/health.ts.
 //
 // vercel.json runs it once a day, because Hobby plans allow daily crons only. On Pro, change the schedule to every 5 minutes
-// (`*/5 * * * *`) and a failed analysis is picked up shortly after its backoff (5 then 15 minutes) instead of the next day.
+// (`*/5 * * * *`) and a failed analysis is picked up shortly after its backoff (5, 15, then 60 minutes) instead of the next day.
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
