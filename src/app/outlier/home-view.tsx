@@ -1,4 +1,3 @@
-import { transcriptState } from "@/lib/outlier/auto-analysis";
 import type { ReactNode } from "react";
 import type { Creator, Job, Post, RepurposeSummary } from "./data";
 import type { HookStylePattern, PostSummary } from "./live-data";
@@ -176,8 +175,7 @@ export function HomeView({ data, notices, patternAction }: { data: HomeData; not
                   key={post.id}
                   href={`/outlier/video/${post.id}`}
                   platform={getPlatformLabel(post.platform)}
- transcript={transcriptState(post)}
-                  flag={post.thin ? { text: "Thin history", warn: true } : { text: post.duration }}
+                  flag={post.thin ? { text: "Thin history", warn: true } : null}
                   thumbnail={post.thumbnailUrl}
                   caption={post.caption.split("\n")[0]}
                   handle={handleFor(c, post)}

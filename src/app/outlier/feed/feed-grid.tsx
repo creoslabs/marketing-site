@@ -1,6 +1,5 @@
 "use client";
 
-import { transcriptState } from "@/lib/outlier/auto-analysis";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Creator, Platform, Post } from "../data";
@@ -19,7 +18,6 @@ import f from "./feed.module.css";
 // posts worth studying. The focal point is the grid, ranked by score; the filter row narrows it; selection is hidden until asked.
 
 const OUTLIER_THRESHOLD = 2;
-const NEW_WINDOW_MS = 24 * 60 * 60 * 1000;
 const PAGE_SIZE = 20;
 const DAY_MS = 86_400_000;
 // Module-level so render stays pure (the lint rule flags Date.now() inside a component).
@@ -41,15 +39,9 @@ const RANGE_OPTIONS: Array<{ value: RangeValue; label: string }> = [
   { value: "90", label: "Last 90 days" },
 ];
 
-function isFreshlyPulled(post: Post) {
-  return Date.now() - new Date(post.createdAtIso).getTime() < NEW_WINDOW_MS;
-}
-
-// The card's one flag: a thin-history warning first, then "New" for a post pulled in the last day, else its duration.
+// The card's one flag: a thin-history warning, and nothing otherwise (no "New" or duration chip on the thumbnail).
 function flagFor(post: Post) {
-  if (post.thin) return { text: "Thin history", warn: true };
-  if (isFreshlyPulled(post)) return { text: "New" };
-  return { text: post.duration };
+  return post.thin ? { text: "Thin history", warn: true } : null;
 }
 
 // Every tracked creator's posts, ranked. It opens with just the outliers (the default view); the rest of the posts are fetched the first
@@ -272,7 +264,6 @@ export function FeedGrid({
                   key={post.id}
                   href={`/outlier/video/${post.id}`}
                   platform={getPlatformLabel(post.platform)}
- transcript={transcriptState(post)}
                   flag={flagFor(post)}
                   thumbnail={post.thumbnailUrl}
                   caption={post.caption.split("\n")[0]}

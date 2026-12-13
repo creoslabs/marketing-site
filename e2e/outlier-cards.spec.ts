@@ -38,12 +38,15 @@ test("Feed cards: handle top left, platform mark top right, a 9:16 rounded thumb
   expect(sizes.score).toBeGreaterThan(sizes.title);
 });
 
-test("a card says where the transcript stands", async ({ page }) => {
+test("a card's thumbnail is clean: no New, duration or transcript badge on it", async ({ page }) => {
   await page.goto("/qa/outlier/feed", { waitUntil: "networkidle" });
-  const chips = await page.locator("a[aria-label*='Open post'] span[class*=chip]").allInnerTexts();
-  expect(chips.length).toBeGreaterThan(0);
-  const states = ["Transcribed", "Transcribing…", "Transcript due", "Transcript failed"];
-  expect(chips.some((c) => states.some((s) => c.includes(s)))).toBe(true);
+  const cards = page.locator("a[aria-label*='Open post']");
+  const n = await cards.count();
+  expect(n).toBeGreaterThan(0);
+  for (let i = 0; i < n; i++) {
+    const text = (await cards.nth(i).locator("div[class*=stage]").first().innerText()).trim();
+    expect(text, `card ${i}`).not.toMatch(/New|Transcri|\d+:\d\d/);
+  }
 });
 
 test("Home: the top outlier and every card thumbnail are 9:16 and rounded", async ({ page }) => {
@@ -84,5 +87,27 @@ test("nothing overflows horizontally on the Feed, Home and Post", async ({ page 
     await page.goto(path, { waitUntil: "networkidle" });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, path).toBeLessThanOrEqual(0);
+  }
+});
+
+test("a card's thumbnail sits inside the card with the same margin on both sides, and its chips are not cut off", async ({ page }) => {
+  await page.goto("/qa/outlier/feed", { waitUntil: "networkidle" });
+  const cards = page.locator("a[aria-label*='Open post']");
+  const n = Math.min(await cards.count(), 6);
+  for (let i = 0; i < n; i++) {
+    const card = cards.nth(i);
+    await card.scrollIntoViewIfNeeded();
+    const c = (await card.boundingBox())!;
+    const stage = card.locator("div[class*=stage]").first();
+    const s = (await stage.boundingBox())!;
+    const left = s.x - c.x;
+    const right = c.x + c.width - (s.x + s.width);
+    expect(Math.abs(left - right), `card ${i}: left margin ${left}, right margin ${right}`).toBeLessThan(2);
+    expect(left).toBeGreaterThan(4);
+    for (const chip of await stage.locator("span[class*=chip]").all()) {
+      const b = (await chip.boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(s.x);
+      expect(b.x + b.width).toBeLessThanOrEqual(s.x + s.width + 0.5);
+    }
   }
 });

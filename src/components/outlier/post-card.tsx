@@ -5,7 +5,6 @@ import { useState, type ReactNode } from "react";
 import { Icon } from "@/components/app/icons";
 import { Pill } from "@/components/signal/signal-ui";
 import { RemoteImage } from "@/components/app/remote-image";
-import { TRANSCRIPT_LABEL, type TranscriptState } from "@/lib/outlier/auto-analysis";
 import p from "./post-card.module.css";
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(" ");
@@ -15,7 +14,9 @@ const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean)
 // glyph, never the caption.
 export function PostStage({ src, height, width, imageSizes = "(max-width: 760px) 50vw, 240px", children, label }: { src?: string | null; height?: number | string; width?: number | string; imageSizes?: string; children?: ReactNode; label?: string }) {
   const [failed, setFailed] = useState(false);
-  const box = height === undefined ? { width: width ?? "100%", aspectRatio: "9 / 16" } : { height, width };
+  // With no size given the stage is 9:16 and takes its width from where it sits (a card gives it its margins; elsewhere it is the full width), so it
+  // can never be wider than its container.
+  const box = height === undefined ? { ...(width !== undefined ? { width } : {}), aspectRatio: "9 / 16" } : { height, width };
   return (
     <div className={p.stage} style={box} role={label ? "img" : undefined} aria-label={label}>
       {src && !failed ? <RemoteImage src={src} className={p.stageImg} sizes={imageSizes} onFailed={() => setFailed(true)} /> : <Icon name="video" size={26} />}
@@ -35,7 +36,7 @@ export function PlatformLogo({ platform, size = 20 }: { platform: string; size?:
 export type PostCardProps = {
   href: string;
   platform: string;
-  // A word for the head row's right side: "New", the duration, or a warning such as "Thin history" (`warn`).
+  // A caution shown on the thumbnail, such as "Thin history" (`warn`). The card shows nothing else on the thumbnail: no "New", duration or transcript chips.
   flag?: { text: string; warn?: boolean } | null;
   thumbnail: string | null;
   caption: string;
@@ -47,8 +48,6 @@ export type PostCardProps = {
   engagement: string;
   // Kept for callers that still pass it; the card's thumbnail is always 9:16.
   stageHeight?: number;
-  // Whether the post is transcribed, being transcribed, due to be, or failed (lib/outlier/auto-analysis.ts). Shown as a chip on the thumbnail.
-  transcript?: TranscriptState;
   overlay?: ReactNode;
   // Multi-select: the card toggles instead of opening.
   selectMode?: boolean;
@@ -56,12 +55,11 @@ export type PostCardProps = {
   onToggle?: () => void;
 };
 
-// Head (the creator's handle at the left, the platform's mark at the right), the 9:16 thumbnail with its chips (transcript state at the left, a flag such
-// as "New" or the duration at the right), the caption, then the score and the views set large, and the date, engagement and an "Outlier" status pill.
-export function PostCard({ href, platform, flag, thumbnail, caption, handle, date, score, isOutlier, views, engagement, transcript, overlay, selectMode, selected, onToggle }: PostCardProps) {
+// Head (the creator's handle at the left, the platform's mark at the right), the clean 9:16 thumbnail (only a caution such as "Thin history" sits on it),
+// the caption, then the score and the views set large, and the date, engagement and an "Outlier" status pill.
+export function PostCard({ href, platform, flag, thumbnail, caption, handle, date, score, isOutlier, views, engagement, overlay, selectMode, selected, onToggle }: PostCardProps) {
   const name = caption.trim() || "Untitled post";
-  const words = transcript ? TRANSCRIPT_LABEL[transcript] : null;
-  const label = `${name}, ${platform}, ${score} from @${handle}${isOutlier ? ", an outlier" : ""}${words ? `, ${words.short.toLowerCase()}` : ""}. ${selectMode ? (selected ? "Selected" : "Not selected") : "Open post"}`;
+  const label = `${name}, ${platform}, ${score} from @${handle}${isOutlier ? ", an outlier" : ""}. ${selectMode ? (selected ? "Selected" : "Not selected") : "Open post"}`;
   return (
     <div className={cx(p.wrap, selected && p.selected)}>
       <Link
@@ -89,14 +87,7 @@ export function PostCard({ href, platform, flag, thumbnail, caption, handle, dat
               {selected && <Icon name="check" size={13} />}
             </span>
           )}
-          {words && (
-            <span className={cx(p.chip, p.chipLeft, transcript === "due" && p.chipDue, transcript === "failed" && p.chipFailed)} title={words.long}>
-              {transcript === "analyzing" && <span className={p.pulse} aria-hidden="true" />}
-              {transcript === "done" && <Icon name="check" size={11} />}
-              {words.short}
-            </span>
-          )}
-          {flag && <span className={cx(p.chip, p.chipRight, flag.warn && p.chipFailed)}>{flag.text}</span>}
+          {flag?.warn && <span className={cx(p.chip, p.chipRight, p.chipFailed)}>{flag.text}</span>}
         </PostStage>
         <span className={p.body}>
           <span className={p.name} title={name}>
