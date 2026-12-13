@@ -140,7 +140,7 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
       contextCorrection = sanitiseStored(parent?.analysis_meta?.contextCorrection)?.current ?? null;
     }
     const pipelineOptions = { objective: objective ?? "general", cache, contextCorrection, ai: { distinctId: user.id, orgId: org?.id ?? null, sessionId: assetId } };
-    // Every format is scored for exactly the placements chosen for it (a carousel: Meta's feeds, which the route has checked). A
+    // Every format is scored for exactly the placements chosen for it (a carousel: Meta's Feed, which the route has checked). A
     // carousel saved before 2.3.0 with no placement of its own is re-run for the combined Meta Feed it was made for.
     const result =
       format === "carousel"

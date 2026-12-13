@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Missing path, filename, or format." }, { status: 400 });
   }
   // At least one confirmed placement, all from one platform, each able to run this media type (a still image is never assessed for a
-  // video-only placement; a carousel only for Meta's feeds).
+  // video-only placement; a carousel only for Meta's Feed, the one placement Signal assesses carousels for).
   const placementError = placementsProblem(platforms, format);
   if (placementError) return NextResponse.json({ error: requested.length > 0 && platforms.length === 0 ? "These placements are no longer offered. Run a new analysis and choose its placements." : placementError }, { status: 400 });
   // The upload route makes the key `<user id>/<uuid>/<file name>`: nothing else is accepted, so a path that climbs out of the

@@ -21,7 +21,7 @@ Meta's Ads Guide publishes for those placements alongside roughly 14% top and 35
 
 ## What did not change
 Scoring weights, every other check, and how placements combine into the overall score (still the plain average, kept by the
-owner on 2026-12-14). Carousels run only in Meta's feeds, which publish no side margin, so the carousel prompt is unchanged.
+owner on 2026-12-14). Signal assesses carousels only for Meta's feeds, which publish no side margin, so the carousel prompt is unchanged.
 
 ## Earlier analyses
 An analysis made under 2.3.0 or earlier keeps its score and its top-and-bottom safe-zone result; nothing stored is recalculated.

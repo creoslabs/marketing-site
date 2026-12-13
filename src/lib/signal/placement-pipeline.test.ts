@@ -182,7 +182,7 @@ describe("static images", () => {
   });
 });
 
-describe("carousels (Meta's feeds)", () => {
+describe("carousels (Meta's Feed)", () => {
   it("are scored for Meta's Feed, the one placement that runs them", async () => {
     const slide = (n: number) => ({ slide: n, message: { verdict: "pass" as const, evidence: "e" }, legibility: { verdict: "pass" as const, evidence: "e" }, product: { verdict: "pass" as const, evidence: "e" }, topClearancePct: 14, bottomClearancePct: 16 });
     judgeCarousel.mockReset().mockResolvedValue({
