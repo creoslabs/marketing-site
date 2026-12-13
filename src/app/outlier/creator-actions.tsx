@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import posthog from "posthog-js";
 import { useToast } from "@/components/ws-toast";
 import { useConfirm } from "@/components/ws-confirm";
@@ -584,55 +585,82 @@ export function RemoveCreatorButton({ creatorId, handle }: { creatorId: string; 
 
 // "More" menu on a creator row. Destructive actions live one step removed,
 // here, instead of as a button in every row.
+// The row menu's width: its right edge lines up with its button, kept inside the window.
+const MENU_WIDTH = 230;
+
 export function CreatorRowMenu({ creatorId, handle }: { creatorId: string; handle: string }) {
   const { remove, removing } = useRemoveCreator(creatorId, handle);
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  // The menu is drawn at the theme root, fixed beside its button, so the table it sits in (which clips what overflows it, to keep its rounded
+  // corners) can never cut it off, whichever row it opens from: the last row used to show only a sliver.
+  const [place, setPlace] = useState<{ root: Element; style: React.CSSProperties } | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     function onDown(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (menu.current?.contains(t) || button.current?.contains(t)) return;
+      setOpen(false);
     }
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
     }
+    const close = () => setOpen(false);
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
     };
   }, [open]);
 
+  function toggle() {
+    if (open) return setOpen(false);
+    const el = button.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    // Opens below the button; above it when there is not room below.
+    const room = window.innerHeight - r.bottom;
+    const up = room < 90 && r.top > room;
+    setPlace({
+      root: el.closest(".ws") ?? document.body,
+      style: { position: "fixed", right: "auto", left: Math.max(8, Math.min(r.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8)), width: MENU_WIDTH, ...(up ? { top: "auto", bottom: window.innerHeight - r.top + 8 } : { top: r.bottom + 8 }) },
+    });
+    setOpen(true);
+  }
+
   return (
-    <div ref={ref} className={css.anchor}>
-      <button
-        type="button"
-        className={css.iconButton}
-        aria-label={`More actions for @${handle}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        disabled={removing}
-      >
+    <div className={css.anchor}>
+      <button ref={button} type="button" className={css.iconButton} aria-label={`More actions for @${handle}`} aria-haspopup="menu" aria-expanded={open} onClick={toggle} disabled={removing}>
         <Icon name="more" size={16} />
       </button>
-      {open && (
-        <div className={s.menu} role="menu">
-          <button
-            type="button"
-            role="menuitem"
-            className={cx(s.menuItem, css.menuDanger)}
-            onClick={() => {
-              setOpen(false);
-              remove();
-            }}
-          >
-            Remove creator
-          </button>
-        </div>
-      )}
+      {open &&
+        place &&
+        createPortal(
+          <div ref={menu} className={s.menu} role="menu" aria-label={`Actions for @${handle}`} style={place.style}>
+            <button
+              type="button"
+              role="menuitem"
+              className={cx(s.menuItem, css.menuDanger)}
+              onClick={() => {
+                setOpen(false);
+                remove();
+              }}
+            >
+              Remove creator
+            </button>
+          </div>,
+          place.root,
+        )}
     </div>
   );
 }
