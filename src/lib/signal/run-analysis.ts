@@ -1,5 +1,6 @@
 import { writeFile, unlink } from "node:fs/promises";
-import { CAROUSEL_PENDING_MESSAGE } from "@/lib/signal/carousel";
+import { runCarouselPipeline } from "@/lib/signal/carousel-pipeline";
+import type { CarouselFinding } from "@/lib/signal/claude";
 import { UNSUPPORTED_FILE_MESSAGE, sniffFormat } from "@/lib/signal/upload-types";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -75,23 +76,40 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
   track({ ...analytics, event: "analysis_started", properties: { format, placements: platforms.length, is_revision: Boolean(revisionOf) }, dedupe: [assetId] });
   logEvent("info", "signal analysis started", { posthogDistinctId: user.id, asset_id: assetId, format, placements: platforms.length, is_revision: Boolean(revisionOf) });
   const tempPath = path.join(tmpdir(), `signal-${randomUUID()}${path.extname(filename)}`);
+  // A carousel is read from its slide files, each written to its own temporary file.
+  const slideTemps: string[] = [];
 
   try {
-    // A carousel is analysed from its slides, not one file. That analysis is not built yet: say so, uncharged.
-    if (format === "carousel") throw new Error(CAROUSEL_PENDING_MESSAGE);
-
-    const { data: fileBlob, error: downloadError } = await admin.storage.from("signal-assets").download(storagePath);
-    if (downloadError || !fileBlob) {
-      throw new Error(downloadError?.message ?? "Could not download uploaded file.");
+    if (format === "carousel") {
+      const { data: slideRows, error: slidesError } = await admin.from("signal_asset_slides").select("position, storage_path").eq("asset_id", assetId).order("position");
+      if (slidesError || !slideRows || slideRows.length === 0) throw new Error("Could not read this carousel's slides.");
+      for (const row of slideRows as { position: number; storage_path: string }[]) {
+        const { data: blob, error: slideDownloadError } = await admin.storage.from("signal-assets").download(row.storage_path);
+        if (slideDownloadError || !blob) throw new Error(slideDownloadError?.message ?? `Could not download slide ${row.position}.`);
+        const bytes = Buffer.from(await blob.arrayBuffer());
+        // Every slide has to be a real still image before anything is spent on the carousel.
+        if (sniffFormat(bytes.subarray(0, 32)) !== "static") {
+          await removeOriginals(admin, assetId, format, storagePath);
+          throw new Error(`Slide ${row.position} isn't a supported image, or it is damaged, so the carousel wasn't analysed and doesn't count towards your analyses. Use JPG, PNG or WebP slides.`);
+        }
+        const slidePath = path.join(tmpdir(), `signal-${randomUUID()}-slide${row.position}`);
+        await writeFile(slidePath, bytes);
+        slideTemps.push(slidePath);
+      }
+    } else {
+      const { data: fileBlob, error: downloadError } = await admin.storage.from("signal-assets").download(storagePath);
+      if (downloadError || !fileBlob) {
+        throw new Error(downloadError?.message ?? "Could not download uploaded file.");
+      }
+      const fileBytes = Buffer.from(await fileBlob.arrayBuffer());
+      // The file's own header has to match what was asked for, before anything is spent on it. A renamed document, a script or a
+      // damaged file stops here with a plain message, is not retried, and does not count towards the person's analyses.
+      if (sniffFormat(fileBytes.subarray(0, 32)) !== format) {
+        await removeOriginals(admin, assetId, format, storagePath);
+        throw new Error(UNSUPPORTED_FILE_MESSAGE);
+      }
+      await writeFile(tempPath, fileBytes);
     }
-    const fileBytes = Buffer.from(await fileBlob.arrayBuffer());
-    // The file's own header has to match what was asked for, before anything is spent on it. A renamed document, a script or a
-    // damaged file stops here with a plain message, is not retried, and does not count towards the person's analyses.
-    if (sniffFormat(fileBytes.subarray(0, 32)) !== format) {
-      await removeOriginals(admin, assetId, format, storagePath);
-      throw new Error(UNSUPPORTED_FILE_MESSAGE);
-    }
-    await writeFile(tempPath, fileBytes);
 
     // The model's answer for this exact file is kept per workspace, so
     // analysing it again costs nothing and returns the same result. Never
@@ -122,10 +140,13 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
       contextCorrection = sanitiseStored(parent?.analysis_meta?.contextCorrection)?.current ?? null;
     }
     const pipelineOptions = { objective: objective ?? "general", cache, contextCorrection, ai: { distinctId: user.id, orgId: org?.id ?? null, sessionId: assetId } };
+    // A carousel is scored for Meta's carousel feed, the placement the design draws; the other placements come later.
     const result =
-      format === "video"
-        ? await runVideoPipeline(tempPath, platforms, pipelineOptions)
-        : await runStaticPipeline(tempPath, platforms, pipelineOptions);
+      format === "carousel"
+        ? await runCarouselPipeline(slideTemps, ["Meta Feed"], pipelineOptions)
+        : format === "video"
+          ? await runVideoPipeline(tempPath, platforms, pipelineOptions)
+          : await runStaticPipeline(tempPath, platforms, pipelineOptions);
 
     await admin
       .from("signal_assets")
@@ -170,6 +191,20 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
     );
     // Migration 0032: the two parts of the score, kept so the library can show and sort them. Skipped until the migration is run.
     await softWrite("score parts", () => admin.from("signal_assets").update({ strategic_score: result.strategicScore, technical_score: result.technicalScore }).eq("id", assetId));
+    // Carousel: what was judged and measured about each slide, kept with the slide so the report can show one at a time.
+    if (format === "carousel" && result.carousel) {
+      await Promise.all(
+        result.carousel.slides.map((s, i) =>
+          softWrite("slide analysis", () =>
+            admin
+              .from("signal_asset_slides")
+              .update({ width: s.width, height: s.height, analysis: { message: s.message, legibility: s.legibility, product: s.product, topClearancePct: s.topClearancePct, bottomClearancePct: s.bottomClearancePct } })
+              .eq("asset_id", assetId)
+              .eq("position", i + 1)
+          )
+        )
+      );
+    }
     if (format === "video" && result.beats && result.beats.length > 0) {
       await softWrite("beats", () =>
         admin.from("signal_beats").insert(
@@ -279,6 +314,7 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
           body: f.body,
           failure: f.marker === "B",
           marker: f.marker,
+          ...(format === "carousel" ? { slide: (f as CarouselFinding).slide } : {}),
           region_top: f.region.top,
           region_left: f.region.left,
           region_width: f.region.width,
@@ -357,5 +393,6 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
     return { ok: false, message, assetId, willRetry: scheduled };
   } finally {
     await unlink(tempPath).catch(() => {});
+    for (const p of slideTemps) await unlink(p).catch(() => {});
   }
 }

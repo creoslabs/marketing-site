@@ -603,7 +603,7 @@ export function AnalyzeDropzone({
                     <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
                       {carouselBlock ??
                         (carousel
-                          ? `One ad in one placement. The slides are analysed together, in this order, and count as one analysis. Up to ${MAX_SLIDES} slides.`
+                          ? `One ad in one placement (Meta’s carousel feed). The slides are analysed together, in this order, and count as one analysis. Up to ${MAX_SLIDES} slides.`
                           : "Off: each image is analysed on its own. Turn on if these slides are one carousel ad.")}
                     </span>
                     {countProblem && <span style={{ fontSize: 13, color: "var(--ws-error)", lineHeight: 1.4 }}>{countProblem}</span>}

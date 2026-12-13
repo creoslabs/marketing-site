@@ -24,6 +24,8 @@ create table if not exists signal_asset_slides (
   storage_path text not null,
   width integer,
   height integer,
+  -- What was judged and measured about this slide (message, text legibility, product framing, edge clearance), written by the analysis.
+  analysis jsonb,
   created_at timestamptz not null default now(),
   unique (asset_id, position)
 );
@@ -36,6 +38,9 @@ drop policy if exists "select own slides" on signal_asset_slides;
 create policy "select own slides" on signal_asset_slides for select using (
   exists (select 1 from signal_assets a where a.id = asset_id)
 );
+
+-- A finding about one slide of a carousel names it.
+alter table signal_findings add column if not exists slide integer;
 
 -- 3. The daily cleanup must not delete a slide's file: a slide is the report's picture. It may delete the slides of a run that failed
 --    for good (nothing will show them), like any other original.

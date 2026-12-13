@@ -43,6 +43,8 @@ export async function POST(request: Request) {
     ? [...new Set<Platform>(body.platforms.filter(isPlatform))]
     : [];
   if (platforms.length === 0) platforms.push("Meta");
+  // A carousel is scored for Meta's carousel feed, whatever else was ticked.
+  if (wantsCarousel) platforms.splice(0, platforms.length, "Meta Feed");
   const revisionOf = typeof body?.revisionOf === "string" ? body.revisionOf : null;
   let objective: Objective | null = isObjective(body?.objective) ? body.objective : null;
   let clientId: string | null = typeof body?.clientId === "string" && body.clientId ? body.clientId : null;

@@ -198,7 +198,7 @@ const STANDARD_CHECKS: Record<Format, string[]> = {
   static: ["On-screen text legibility", "Product framing & legibility", "Scroll-stopping composition", "Message clarity at a glance", "Safe-zone overlap", "Aspect ratio fit", "Resolution quality"],
 };
 
-export function evidenceOf(strategic: StrategicResult[], format: Format = "video", modern = false): EvidenceCompleteness {
+export function evidenceOf(strategic: StrategicResult[], format: Format = "video", modern = false, standardChecks?: string[]): EvidenceCompleteness {
   const assessed = strategic.filter((r) => STRATEGIC_POINTS[r.status] !== null).length;
   const unverified = strategic.filter((r) => r.status === "unverified").length;
   const notApplicable = strategic.filter((r) => r.status === "na").length;
@@ -206,7 +206,7 @@ export function evidenceOf(strategic: StrategicResult[], format: Format = "video
   const insufficient = assessed < MIN_ASSESSED_STRATEGIC;
   const reasons: string[] = [];
   if (modern) {
-    const standard = STANDARD_CHECKS[format].length;
+    const standard = (standardChecks ?? STANDARD_CHECKS[format]).length;
     if (insufficient) reasons.push(`only ${assessed} of ${standard} standard checks could be assessed`);
     else if (assessed / (standard - notApplicable) < MIN_COVERAGE) reasons.push(`only ${assessed} of the ${standard - notApplicable} checks that apply could be assessed (${unverified} could not be verified)`);
     if ((standard - notApplicable) / standard < MIN_APPLICABLE_SHARE) reasons.push(`${notApplicable} of ${standard} standard checks do not apply to this creative, so the score rests on few`);
@@ -367,6 +367,15 @@ const CATALOG: Record<string, CatalogEntry> = {
   "Safe-zone overlap": { category: "Platform fit", source: "guideline", tier: 1 },
   "Aspect ratio fit": { category: "Platform fit", source: "guideline", tier: 1, capAtOpportunity: true },
   "Resolution quality": { category: "Craft", source: "guideline", tier: 1, capAtOpportunity: true },
+  // Carousel (docs/signal-carousel-checks.md): judged across the slides in order, or measured from the slide files. The two measured
+  // checks can only reach Opportunity, like the other guideline checks of a measured fact.
+  "Opening slide": { category: "Hook", source: "ai", tier: 2 },
+  "Sequence flow": { category: "Message", source: "ai", tier: 2 },
+  "Closing action": { category: "Message", source: "ai", tier: 2 },
+  "Message per slide": { category: "Message", source: "ai", tier: 2 },
+  "Visual consistency": { category: "Craft", source: "ai", tier: 2 },
+  "Slides share one shape": { category: "Platform fit", source: "guideline", tier: 1, capAtOpportunity: true },
+  "Slide count": { category: "Platform fit", source: "guideline", tier: 1, capAtOpportunity: true },
   // Static
   "On-screen text legibility": { category: "Craft", source: "sampled", tier: 1 },
   "Product framing & legibility": { category: "Product", source: "ai", tier: 2 },

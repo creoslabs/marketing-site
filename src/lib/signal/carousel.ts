@@ -6,9 +6,6 @@ import { extensionOf } from "./upload-types";
 // Off until the carousel analysis exists end to end (see docs/signal-carousels.md); set NEXT_PUBLIC_CAROUSELS=on to offer it.
 export const carouselsEnabled = () => process.env.NEXT_PUBLIC_CAROUSELS === "on";
 
-// Shown when a carousel reaches the analysis before it is built (the feature flag is on without the analysis).
-export const CAROUSEL_PENDING_MESSAGE = "Carousel analysis isn't switched on yet, so this carousel wasn't analysed and doesn't count towards your analyses.";
-
 export const MIN_SLIDES = 2;
 export const MAX_SLIDES = 10;
 export const MAX_SLIDE_BYTES = 20 * 1024 * 1024;

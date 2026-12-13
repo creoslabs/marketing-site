@@ -755,3 +755,216 @@ export async function judgeStaticCriteria({
     tokens: tokensOf(message),
   };
 }
+
+// ---------------------------------------------------------------------
+// Carousel: several images that are one ad in one placement (docs/signal-carousel-checks.md)
+// ---------------------------------------------------------------------
+
+// Bump when the carousel prompt or schema changes in a way that alters results; it is part of the carousel's cache key.
+export const CAROUSEL_PROMPT_VERSION = "1";
+
+// Judged across the slides in order.
+export const CAROUSEL_SEQUENCE_CRITERIA = ["Opening slide", "Sequence flow", "Closing action", "Visual consistency"] as const;
+// Judged on each slide, then combined by a fixed rule (carousel-assess.ts), never by the model's overall impression.
+export const CAROUSEL_SLIDE_CRITERIA = ["Message per slide", "On-screen text legibility", "Product framing & legibility"] as const;
+const CAROUSEL_ALL_CRITERIA = [...CAROUSEL_SEQUENCE_CRITERIA, ...CAROUSEL_SLIDE_CRITERIA, "Safe-zone overlap", "Slides share one shape", "Slide count", "Aspect ratio fit", "Resolution quality"] as const;
+
+const CAROUSEL_TIER: Record<string, 1 | 2> = {
+  "Opening slide": 2, "Sequence flow": 2, "Closing action": 2, "Visual consistency": 2, "Message per slide": 2, "On-screen text legibility": 1, "Product framing & legibility": 2,
+};
+
+export type SlideVerdict = { verdict: Criterion["verdict"] | null; evidence: string };
+// What the model said about one slide. A verdict of null means "could not be assessed for this slide".
+export type JudgedSlide = { slide: number; message: SlideVerdict; legibility: SlideVerdict; product: SlideVerdict; topClearancePct: number; bottomClearancePct: number };
+export type CarouselFinding = StaticFinding & { slide: number };
+
+export type JudgedCarousel = {
+  // The sequence checks (Opening slide, Sequence flow, Closing action, Visual consistency), one verdict each.
+  sequence: Criterion[];
+  slides: JudgedSlide[];
+  findings: CarouselFinding[];
+  topFix: TopFixResult;
+  assessment: string;
+  creativeContext: CreativeContext | null;
+  classification: Classification | null;
+  fixPlan: FixPlan;
+  tokens?: ModelTokens;
+};
+
+const slideVerdictSchema = (what: string) => ({
+  type: "object" as const,
+  properties: {
+    verdict: { type: "string", enum: ["pass", "partial", "fail", "not_assessed"], description: `${what} 'not_assessed' only when this cannot be judged for this slide (say why in the evidence), never as a way to avoid a verdict.` },
+    evidence: { type: "string", description: "Short, specific, falsifiable evidence about this slide. Never a bare verdict." },
+  },
+  required: ["verdict", "evidence"],
+});
+
+export async function judgeCarouselCriteria({
+  slides,
+  ai,
+}: {
+  // The slides in order, each downsized, with its real pixel size.
+  slides: { imageDataUrl: string; width: number; height: number }[];
+  ai?: AiContext;
+}): Promise<JudgedCarousel> {
+  const client = getClient();
+  const n = slides.length;
+
+  const message = await client.messages.create({
+    ...aiParams(ai, "signal_judge_carousel"),
+    model: MODEL,
+    max_tokens: 8192,
+    system:
+      "You are Signal, an ad-creative analyst. You are shown the slides of ONE carousel ad, in order (slide 1 first). They are one ad in one " +
+      "placement: a viewer sees the first slide and swipes through the rest. Judge them against a fixed set of best-practice criteria using only " +
+      "what is visible in the slides. Be direct and specific — every evidence string must be something you could point to (which slide, what is " +
+      "on it), never a vague impression. " +
+      "Sequence criteria are about the slides together: 'Opening slide' (does slide 1 work on its own: a clear benefit, offer or question that gives a " +
+      "reason to swipe), 'Sequence flow' (does each slide give a reason to see the next, and do they follow a sensible order, for example problem, " +
+      "product, proof, action), 'Closing action' (does the LAST slide make the next step clear and readable), 'Visual consistency' (do type, colour, " +
+      "logo and product treatment carry across the slides so they read as one sequence). " +
+      "Slide criteria are judged for every slide separately: 'Message per slide' (one idea that reads at a glance), 'On-screen text legibility' (text " +
+      "large and contrasting enough to read), 'Product framing & legibility' (the product or offer framed clearly and large enough where it appears; use " +
+      "not_assessed for a slide that does not show it and does not need to). Judge each slide on its own merits; do not copy one slide's verdict to another. " +
+      "Do not judge slide count, image sizes, aspect ratios or resolution: the app measures those. " +
+      UNTRUSTED_DATA_RULES +
+      CONTEXT_RULES +
+      GROUNDING_RULES +
+      "Do not describe safe-zone problems in the findings: that check is computed from your measurement. For each slide measure how much clear space " +
+      "there is between its top and bottom edges and the nearest key content (text, logo or product); the app converts that into a verdict. Also write a " +
+      "concrete fix plan — specific layout and copy edits (name the slide), plus alternative headlines and call-to-action lines to test. " +
+      "Never invent a criterion outside the fixed lists.",
+    tools: [
+      {
+        name: "submit_carousel_analysis",
+        description: "Submit the completed carousel ad analysis.",
+        input_schema: {
+          type: "object",
+          properties: {
+            sequence: { type: "array", items: criterionSchema(CAROUSEL_SEQUENCE_CRITERIA), minItems: CAROUSEL_SEQUENCE_CRITERIA.length, maxItems: CAROUSEL_SEQUENCE_CRITERIA.length },
+            slides: {
+              type: "array",
+              minItems: n,
+              maxItems: n,
+              description: `Exactly one entry for each of the ${n} slides, in order, numbered from 1.`,
+              items: {
+                type: "object",
+                properties: {
+                  slide: { type: "integer", description: "The slide's number, from 1, as given before its image." },
+                  message: slideVerdictSchema("Message per slide for this slide."),
+                  legibility: slideVerdictSchema("On-screen text legibility for this slide."),
+                  product: slideVerdictSchema("Product framing & legibility for this slide."),
+                  topClearancePct: { type: "number", description: "Distance from this slide's top edge to the nearest key content (text, logo or product), as a percentage (0-100) of its height." },
+                  bottomClearancePct: { type: "number", description: "Same, for the bottom edge." },
+                },
+                required: ["slide", "message", "legibility", "product", "topClearancePct", "bottomClearancePct"],
+              },
+            },
+            assessment: assessmentSchema,
+            findings: {
+              type: "array",
+              description: "2-6 observations, each about one slide and anchored to a region of that slide as percentages (0-100).",
+              items: {
+                type: "object",
+                properties: {
+                  slide: { type: "integer", description: "Which slide, from 1." },
+                  marker: { type: "string", enum: ["A", "B", "check"], description: "'check' for a positive finding worth keeping." },
+                  criterion: { type: "string", enum: [...CAROUSEL_SEQUENCE_CRITERIA, ...CAROUSEL_SLIDE_CRITERIA] },
+                  body: { type: "string" },
+                  region: {
+                    type: "object",
+                    properties: { top: { type: "number" }, left: { type: "number" }, width: { type: "number" }, height: { type: "number" } },
+                    required: ["top", "left", "width", "height"],
+                  },
+                },
+                required: ["slide", "marker", "criterion", "body", "region"],
+              },
+            },
+            creativeContext: CONTEXT_SCHEMA,
+            classification: CLASSIFICATION_SCHEMA,
+            topFix: topFixSchema(CAROUSEL_ALL_CRITERIA),
+            fixPlan: fixPlanSchema("static"),
+          },
+          required: ["sequence", "slides", "creativeContext", "classification", "assessment", "findings", "topFix", "fixPlan"],
+        },
+      },
+    ],
+    tool_choice: { type: "tool", name: "submit_carousel_analysis" },
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: `This carousel has ${n} slides. Analyze it as one ad:` },
+          ...slides.flatMap((s, i) => [
+            { type: "text" as const, text: `Slide ${i + 1} of ${n} (${s.width}×${s.height}):` },
+            { type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: s.imageDataUrl.split(",")[1] } },
+          ]),
+        ],
+      },
+    ],
+  });
+
+  const toolUse = message.content.find((block): block is Anthropic.Messages.ToolUseBlock => block.type === "tool_use");
+  if (!toolUse) throw new Error("Claude did not return a structured analysis.");
+
+  const result = toolUse.input as {
+    sequence: { name: string; verdict: Criterion["verdict"]; evidence: string }[];
+    slides: { slide: number; message: SlideVerdict & { verdict: string }; legibility: SlideVerdict & { verdict: string }; product: SlideVerdict & { verdict: string }; topClearancePct: number; bottomClearancePct: number }[];
+    findings: { slide: number; marker: "A" | "B" | "check"; criterion: string; body: string; region: StaticFinding["region"] }[];
+    creativeContext?: unknown;
+    classification?: unknown;
+    assessment?: string;
+    topFix: TopFixResult;
+    fixPlan?: FixPlan;
+  };
+  return tidyCarousel(result, n, tokensOf(message));
+}
+
+const asVerdict = (v: string): Criterion["verdict"] | null => (v === "pass" || v === "partial" || v === "fail" ? v : null);
+
+// What the model returned, made safe to use: one entry per slide in order whatever numbers it wrote, a finding only for a slide that
+// exists, and a verdict only from the allowed three (anything else means "not assessed"). Exported so it can be tested without a model.
+export function tidyCarousel(
+  result: {
+    sequence: { name: string; verdict: Criterion["verdict"]; evidence: string }[];
+    slides: { slide: number; message: { verdict: string; evidence: string }; legibility: { verdict: string; evidence: string }; product: { verdict: string; evidence: string }; topClearancePct: number; bottomClearancePct: number }[];
+    findings: { slide: number; marker: "A" | "B" | "check"; criterion: string; body: string; region: StaticFinding["region"] }[];
+    creativeContext?: unknown;
+    classification?: unknown;
+    assessment?: string;
+    topFix: TopFixResult;
+    fixPlan?: FixPlan;
+  },
+  slideCount: number,
+  tokens?: ModelTokens
+): JudgedCarousel {
+  const bySlide = new Map(result.slides.map((s) => [Math.round(s.slide), s]));
+  // Entries are taken by their number when the model numbered them properly, and by position when it did not.
+  const ordered = Array.from({ length: slideCount }, (_, i) => bySlide.get(i + 1) ?? result.slides[i]);
+  const slides: JudgedSlide[] = ordered.map((s, i) => ({
+    slide: i + 1,
+    message: { verdict: asVerdict(s?.message?.verdict ?? ""), evidence: s?.message?.evidence ?? "" },
+    legibility: { verdict: asVerdict(s?.legibility?.verdict ?? ""), evidence: s?.legibility?.evidence ?? "" },
+    product: { verdict: asVerdict(s?.product?.verdict ?? ""), evidence: s?.product?.evidence ?? "" },
+    topClearancePct: Number.isFinite(s?.topClearancePct) ? Math.max(0, Math.min(100, Math.round(s.topClearancePct))) : 100,
+    bottomClearancePct: Number.isFinite(s?.bottomClearancePct) ? Math.max(0, Math.min(100, Math.round(s.bottomClearancePct))) : 100,
+  }));
+  const sequence: Criterion[] = result.sequence
+    .filter((c) => (CAROUSEL_SEQUENCE_CRITERIA as readonly string[]).includes(c.name))
+    .map((c) => ({ name: c.name, tier: CAROUSEL_TIER[c.name] ?? 2, evidence: c.evidence, verdict: c.verdict }));
+  const findings: CarouselFinding[] = result.findings
+    .filter((f) => Number.isInteger(f.slide) && f.slide >= 1 && f.slide <= slideCount)
+    .map((f, i) => ({ id: `f-${i}`, slide: f.slide, marker: f.marker, criterion: f.criterion, tier: CAROUSEL_TIER[f.criterion] ?? 2, body: f.body, region: f.region }));
+  return {
+    sequence,
+    slides,
+    findings,
+    topFix: cleanTopFix({ ...result.topFix, timestamps: [] }),
+    assessment: typeof result.assessment === "string" ? result.assessment.trim() : "",
+    creativeContext: sanitiseContext(result.creativeContext),
+    classification: sanitiseClassification(result.classification),
+    fixPlan: cleanFixPlan(result.fixPlan),
+    tokens,
+  };
+}

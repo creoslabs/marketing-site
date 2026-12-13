@@ -68,7 +68,7 @@ export async function retryDueAnalyses(admin: Db, opts: { schedule: (fn: () => P
     const dropRetry = () => admin.from("signal_assets").update({ retry_after: null }).eq("id", row.id).eq("status", "failed");
 
     // The person may have retried by hand, or the upload may be gone: leave it alone, and stop asking.
-    if (!row.storage_path || !row.filename || (row.format !== "video" && row.format !== "static") || attempts >= MAX_ATTEMPTS) {
+    if (!row.storage_path || !row.filename || (row.format !== "video" && row.format !== "static" && row.format !== "carousel") || attempts >= MAX_ATTEMPTS) {
       await dropRetry();
       report.skipped++;
       continue;

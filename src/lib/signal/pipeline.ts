@@ -19,7 +19,7 @@ import {
   safeZoneCriterion,
 } from "./criteria";
 import type { AiContext } from "@/lib/posthog-server";
-import { judgeVideoCriteria, judgeStaticCriteria, aggregateSafeZone, AI_VERSION, PROMPT_VERSION, type JudgedStatic, type JudgedVideo, type TopFixResult } from "./claude";
+import { judgeVideoCriteria, judgeStaticCriteria, aggregateSafeZone, AI_VERSION, PROMPT_VERSION, type JudgedCarousel, type JudgedStatic, type JudgedVideo, type TopFixResult } from "./claude";
 import { assess, fitCriteria, METHODOLOGY_VERSION, type Assessment, type Objective, type UnverifiedCheck } from "@/app/signal/methodology";
 import { HOOK_WINDOW_SECONDS } from "@/app/signal/data";
 import type { Beat, Criterion, FixPlan, MomentumPoint, Platform, StaticFinding, VideoFinding } from "@/app/signal/data";
@@ -100,14 +100,16 @@ export type PipelineResult = {
   frames?: { t: number; buffer: Buffer }[];
   contentHash: string;
   meta: AnalysisMeta;
+  // Carousel only: each slide's size and what was judged about it, in order, kept so the report can show a slide at a time.
+  carousel?: { slides: { width: number; height: number; message: { verdict: Criterion["verdict"] | null; evidence: string }; legibility: { verdict: Criterion["verdict"] | null; evidence: string }; product: { verdict: Criterion["verdict"] | null; evidence: string }; topClearancePct: number; bottomClearancePct: number }[] };
 };
 
 // The model's contribution can be reused for the same file: a repeat analysis
 // then costs nothing and returns identical results. The route supplies this
 // (scoped to the workspace, so one client's work never serves another's).
 export type JudgementCache = {
-  get: (contentHash: string) => Promise<JudgedVideo | JudgedStatic | null>;
-  set: (contentHash: string, judged: JudgedVideo | JudgedStatic) => Promise<void>;
+  get: (contentHash: string) => Promise<JudgedVideo | JudgedStatic | JudgedCarousel | null>;
+  set: (contentHash: string, judged: JudgedVideo | JudgedStatic | JudgedCarousel) => Promise<void>;
 };
 
 // A saved judgement is reused only if it carries everything a current analysis records. One saved before the creative
@@ -146,7 +148,7 @@ function toPlatformResult(
   return { platform, score: a.readiness, failedChecks: critical, criteria, strategicScore: a.strategicScore, technicalScore: a.technicalPassRate };
 }
 
-function shapeTopFix(t: TopFixResult): PipelineResult["topFix"] {
+export function shapeTopFix(t: TopFixResult): PipelineResult["topFix"] {
   return {
     title: t.title,
     clears: t.addressesCriteria.length,

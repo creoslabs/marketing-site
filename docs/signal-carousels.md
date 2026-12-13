@@ -18,7 +18,7 @@ it off the screen, the upload route and the analyze route all behave as before.
 | Phase | What | State |
 |---|---|---|
 | 1 | Data model (`0041`: `carousel` format, `signal_asset_slides`), the switch and ordering on the upload screen, upload URL per slide, analyze route takes `slides`, slide files kept by the cleanup | Built, tested, not released |
-| 2 | The analysis: one multi-image AI call; sequence-level checks; findings that name slides; placement rules. Checks approved in `docs/signal-carousel-checks.md`. | Definitions approved; not built. Until then a carousel fails with "Carousel analysis isn't switched on yet", uncharged. |
+| 2 | The analysis: one multi-image AI call; sequence-level checks; findings that name slides; placement rules. Checks approved in `docs/signal-carousel-checks.md`. | Built and tested with a mocked model. **Not yet run against a real model**: try a few real carousels before release. | Until then a carousel fails with "Carousel analysis isn't switched on yet", uncharged. |
 | 3 | Report as drawn (slide viewer, per-slide findings, safe zone), library card and filter, PDF, share link, compare, integrations, light and dark | Not started |
 | 4 | Fixtures and tests for each | Phase 1 only |
 
@@ -30,7 +30,18 @@ it off the screen, the upload route and the analyze route all behave as before.
 3. The route checks every path is the person's own upload, 2 to 10 slides, no repeats, all slide types; applies the usual duplicate,
    allowance and organisation checks (the first slide's path stands for the carousel); inserts one `signal_assets` row (format
    `carousel`) and the `signal_asset_slides` rows; if the slides cannot be saved the asset row is removed too.
-4. The analysis (phase 2) will read the slides; for now it stops with a plain message. A failed carousel's slide files are deleted.
+4. The analysis (`runAnalysis`, carousel branch): downloads each slide, checks each is a real image (else the carousel fails, uncharged, and the
+   slides are deleted), then `runCarouselPipeline` (`src/lib/signal/carousel-pipeline.ts`): one model call sees all slides in order
+   (`judgeCarouselCriteria`); the slide checks are combined by the fixed rule; the files are measured; `assessCarousel`
+   (`carousel-assess.ts`) scores it with the existing methodology and weights. Always scored for Meta's carousel feed (stored under the
+   Meta Feed placement). Saved: the asset row, criteria, platform score, findings (with their slide), and each slide's own judgement
+   (`signal_asset_slides.analysis`). A failed carousel's slide files are deleted; a temporary failure is re-run like any other.
+5. Cached by the slides' content and order (and the carousel prompt version), so the same carousel costs nothing twice.
+
+## Do not turn the flag on in production yet
+
+With `NEXT_PUBLIC_CAROUSELS=on` a carousel can be uploaded and scored, but **phase 3 is not built**: the report, library card, PDF and share link do
+not know the carousel format yet, so a finished carousel would not display properly. The flag is for testing the analysis only.
 
 ## Decisions needed for phase 2 (the owner's)
 

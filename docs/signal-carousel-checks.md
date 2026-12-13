@@ -1,6 +1,10 @@
 # Carousel checks: APPROVED definitions (2026-12-13)
 
-Approved by the owner with the three choices at the end. Not built yet: these are the definitions phase 2 implements. They follow how Signal already scores a still image
+Approved by the owner with the three choices at the end. Implemented in `carousel-assess.ts`, `carousel-pipeline.ts` and `claude.ts` (`judgeCarouselCriteria`).
+
+**A wording to confirm.** "Text legibility is stricter: one Weak slide caps it at Opportunity" adds nothing to the combining rule as written, because one Weak slide in the
+middle already gives Opportunity (it cannot be Strong). It is implemented as the same rule as the other slide checks. If a stricter reading was
+intended (for example, any Weak slide makes legibility Weak), say so; it is a one-line change in `combineSlideVerdicts`. They follow how Signal already scores a still image
 (`src/lib/signal/criterion-registry.ts`, `src/app/signal/methodology.ts`): each check has a name, a category, what it is judged from,
 a verdict of Strong, Opportunity or Weak, and "Not assessed" when the evidence is missing. Readiness stays 75% strategic (weighted by
 campaign objective and by category) and 25% technical pass rate. **No new categories and no new weights**: carousel checks use the
