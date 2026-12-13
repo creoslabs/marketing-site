@@ -22,7 +22,10 @@ export type PlacementDef = {
   label: string;
   // The media types the placement runs, as far as an official page says. A type outside this list cannot be assessed for it.
   formats: Format[];
-  // Whether a carousel can run there (Meta's feeds only).
+  // Whether Signal assesses a carousel there. Meta's Ads Guide (read 2026-12-14) lists carousel specs for Feed, Stories and Reels on both
+  // apps, but outside Feed they are shown differently (one to three cards at a time in Instagram Stories, images only in Facebook
+  // Stories and in Reels, product tiles below the ad in Facebook Reels) and several pages contradict themselves. Signal's carousel
+  // assessment is built for swiping through cards in a feed, so it is offered for Feed only (docs/signal-placements.md, Carousels).
   carousel: boolean;
   // The shape of the screen the placement draws the creative on, for the preview. Null: the placement takes the creative's own shape
   // within the ratios it accepts (Meta's feeds).
@@ -140,7 +143,7 @@ export function suitabilityOf(p: Platform, s: CreativeSpecs): Suitability {
   const def = placementDef(p);
   const label = def?.label ?? PLATFORM_LABEL[p];
   const format: Format = s.format === "carousel" ? "static" : s.format;
-  if (s.format === "carousel" && !def?.carousel) return { level: "unsupported", reasons: [`${label} doesn't run carousels.`] };
+  if (s.format === "carousel" && !def?.carousel) return { level: "unsupported", reasons: ["Signal assesses carousels for Meta's Feed only."] };
   if (def && !def.formats.includes(format)) return { level: "unsupported", reasons: [format === "static" ? `${label} runs video only.` : `${label} runs images only.`] };
   const reasons: string[] = [];
   let adapt = false;

@@ -47,8 +47,9 @@ From the file's own facts (media type, width, height, length), per placement:
 - **Recommended**: the media type runs there, nothing breaks a stated requirement, and the shape is one the platform recommends.
 - **May need adapting**: assessable, but it breaks a stated requirement, is not a recommended shape, or plays cut short (Shorts past
   60 seconds). A person may still choose it; the analysis says how much it costs.
-- **Not supported**: the placement does not run this media type (a still image on TikTok In-Feed or YouTube; a carousel outside
-  Meta's feeds). It cannot be chosen, and the analyse route refuses it.
+- **Not supported**: the placement does not run this media type (a still image on TikTok In-Feed or YouTube), or Signal does not
+  assess it there (a carousel outside Meta's feeds; see "Carousels" in `docs/signal-placements.md`). It cannot be chosen, and the
+  analyse route refuses it.
 Signal pre-selects the placements every waiting file suits; at least one confirmed placement is required before a run.
 
 ## Eligibility for comparison and benchmarks

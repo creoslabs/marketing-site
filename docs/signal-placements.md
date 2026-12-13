@@ -27,6 +27,27 @@ table (`facebook.com/business/help/682655495435254`). No page shows a "last upda
 
 From methodology 2.4.0 the 6% side margins are measured and checked for Stories and Reels, with the top and bottom (`docs/signal-methodology-2.4.md`). Earlier analyses were checked on top and bottom only.
 
+## Carousels (read 2026-12-14)
+Meta's Ads Guide has a carousel spec page for each of its six placements (`facebook.com/business/ads-guide/update/carousel/{placement}`;
+no page shows a date), so **Meta runs carousels in Feed, Stories and Reels on both apps**. What the pages say:
+
+| Placement | Carousel | How it is shown, per the page |
+|---|---|---|
+| Facebook Feed | 2 to 10 cards, 1:1, at least 1080×1080; video allowed | Swiped in the feed |
+| Instagram Feed | 2 to 10 cards; images 4:5, "only 1:1" once a card is video | Swiped in the feed |
+| Facebook Stories | Images only ("video is not supported"); the page says both "up to ten" and "3 to 10" cards, and recommends 1:1 with a 1080×1920 resolution | A tailored number of cards shows automatically, the rest on request |
+| Instagram Stories | 2 to 10 cards, 9:16, video 1 to 15 s | "Between one to three cards automatically"; the viewer expands the story for the rest |
+| Facebook Reels | 2 to 10 images, 9:16 | Mainly as horizontally scrollable "product tiles" below the ad; card links need a catalogue |
+| Instagram Reels | 2 to 10 images, 9:16 (1% tolerance), while also recommending "at least 1080×1080" | Not described, beyond catalogue thumbnails below the ad |
+
+Signal's carousel assessment judges a sequence a person swipes through card by card (opening card, flow, closing action, one shape
+across cards), which is how Feed shows a carousel. Stories and Reels show it differently, run images only on Facebook Stories and on
+Reels, and several pages contradict themselves, so **Signal assesses carousels for Meta's Feed only**. Stories and Reels show
+"Not supported" for a carousel with the reason "Signal assesses carousels for Meta's Feed only." (never a claim that the placement
+cannot run one). Extending carousels to Stories and Reels would be new scoring work and is logged as an open decision. Meta's help
+centre articles on carousels in Stories (`/business/help/201503794673956`, `/563160870814943`) and across its apps
+(`/773889936018967`) could not be read (their text needs JavaScript); nothing from them is used.
+
 ## TikTok: For You feed (Auction In-Feed)
 Source: `ads.tiktok.com/resources/help/article/tiktok-auction-in-feed-ads` (last updated June 2026); best practice from
 `ads.tiktok.com/help/article/creative-best-practices` (June 2025).

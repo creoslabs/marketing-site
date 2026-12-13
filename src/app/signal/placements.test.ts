@@ -41,7 +41,7 @@ describe("suitability from the creative's own facts", () => {
     expect(suitabilityOf("TikTok", still(1080, 1920)).level).toBe("unsupported");
     expect(suitabilityOf("YouTube In-Stream", still(1920, 1080))).toEqual({ level: "unsupported", reasons: ["In-Stream runs video only."] });
   });
-  it("a carousel runs only in Meta's feeds", () => {
+  it("a carousel is assessed only for Meta's Feed, and the reason does not claim the placement cannot run one", () => {
     expect(suitabilityOf("Facebook & Instagram Feed", { format: "carousel", width: 1080, height: 1080 }).level).toBe("recommended");
     expect(suitabilityOf("Facebook & Instagram Stories", { format: "carousel", width: 1080, height: 1080 }).level).toBe("unsupported");
   });
@@ -60,7 +60,7 @@ describe("the analyse route's checks", () => {
     expect(placementsProblem([], "video")).toBe("Choose at least one placement.");
     expect(placementsProblem(["Facebook & Instagram Reels", "TikTok"], "video")).toBe("Choose placements from one platform.");
     expect(placementsProblem(["YouTube Shorts"], "static")).toBe("Shorts runs video only.");
-    expect(placementsProblem(["Facebook & Instagram Reels"], "carousel")).toBe("Reels doesn't run carousels.");
+    expect(placementsProblem(["Facebook & Instagram Reels"], "carousel")).toBe("Signal assesses carousels for Meta's Feed only.");
     expect(placementsProblem(["YouTube In-Stream"], "video")).toBeNull();
   });
   it("give a revision of an earlier analysis today's equivalents of its placements", () => {
