@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-// Deletes uploads nobody used: files sent to storage whose analysis never started (a closed tab, a failed start). Runs daily from
-// vercel.json with `Authorization: Bearer $CRON_SECRET`, like the other cron routes. Only files older than a day that no analysis
-// names are removed, at most MAX_PER_RUN at a time, and the list comes from public.abandoned_uploads (migration 0039).
+// Deletes files nothing needs any more: uploads whose analysis never started (a closed tab), originals of videos already turned into
+// frames, and originals of runs that failed for good. Runs daily from vercel.json with `Authorization: Bearer $CRON_SECRET`, like the
+// other cron routes. Only files older than a day are removed, at most MAX_PER_RUN at a time, and the list comes from
+// public.abandoned_uploads (migrations 0039 and 0040).
 export const runtime = "nodejs";
 export const maxDuration = 60;
 

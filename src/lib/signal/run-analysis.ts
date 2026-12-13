@@ -324,6 +324,9 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
     if (!decision.retry && decision.reason === "exhausted") {
       track({ ...analytics, event: "analysis_retry_exhausted", properties: { format, error_class: errorClass, attempt: job.attempts }, dedupe: [assetId] });
     }
+    // A run that has failed for good has no use for the file it was sent: the person retries by uploading again, which stores a new
+    // copy. Keep it only while another automatic try is queued (that try downloads it again).
+    if (!scheduled) await admin.storage.from("signal-assets").remove([storagePath]).catch(() => undefined);
     // While another try is queued the person is not told it failed: they are told only if the last try fails too.
     if (!scheduled && (await shouldNotify(admin, user.id, "analysis_failed"))) {
       await admin.from("notifications").insert({
