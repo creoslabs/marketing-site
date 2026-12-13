@@ -412,38 +412,14 @@ export function PullHandlesButton({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const confirm = useConfirm();
   const [pulling, setPulling] = useState(false);
 
+  // A pull starts straight away, however many handles: there is no confirmation first. (Handles pulled in the last 30 minutes are skipped on the
+  // server, and the daily scheduled pull pauses near the monthly Apify limit.)
   async function handlePull() {
     if (handles.length === 0) {
       toast("Add a creator to your watchlist first.");
       return;
-    }
-
-    // Pulling several handles is the expensive case: Apify bills per result,
-    // so say what it will cost (and what has already been used this month)
-    // before anything runs.
-    if (handles.length > 1) {
-      setPulling(true);
-      const usageRes = await fetch("/api/outlier/usage")
-        .then((r) => r.json())
-        .catch(() => null);
-      setPulling(false);
-      const perHandle = postLimit ?? 30;
-      const usage = usageRes?.usage as { usedUsd: number; limitUsd: number; pct: number } | null | undefined;
-      const guardPct = (usageRes?.guardPct as number | undefined) ?? 90;
-      const usageLine = usage
-        ? ` Apify usage this month: $${usage.usedUsd.toFixed(2)} of $${usage.limitUsd.toFixed(2)} (${usage.pct}%).${
-            usage.pct >= guardPct ? ` That is past the ${guardPct}% level where scheduled pulls pause.` : ""
-          }`
-        : "";
-      const ok = await confirm({
-        title: `Pull ${handles.length} handles?`,
-        description: `${handles.length} handles × ${perHandle} posts ≈ ${handles.length * perHandle} results. Apify bills per result, and handles pulled in the last 30 minutes are skipped.${usageLine}`,
-        confirmLabel: "Pull",
-      });
-      if (!ok) return;
     }
 
     setPulling(true);
