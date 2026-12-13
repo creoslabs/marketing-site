@@ -48,12 +48,8 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  /* On a narrow screen a 9:16 post would fill the phone: keep it to a thumbnail's width. Landscape posts take the full width. */
+  /* On a narrow screen a 9:16 post would fill the phone: keep it to a thumbnail's width. */
   width: min(100%, 220px);
-}
-
-.media:has(.stageLandscape) {
-  width: 100%;
 }
 
 .main {
@@ -90,13 +86,9 @@
 }
 
 /* The dark stage at the post's own ratio: vertical posts tall, long-form YouTube 16:9. */
+/* The post's thumbnail: 9:16 with rounded corners (the stage inside draws the shape). */
 .stage {
   width: 100%;
-  aspect-ratio: 9 / 16;
-}
-
-.stageLandscape {
-  aspect-ratio: 16 / 9;
 }
 
 .mediaActions {
@@ -306,4 +298,93 @@
 
 .lineHook .lineText {
   color: var(--ws-ink);
+}
+
+/* ---------- the score card: the score and where it ranks, three large figures, then the rest in one quiet row ---------- */
+
+.scoreRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.rank {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px;
+  border-radius: var(--sg-radius-pill);
+  background: var(--sg-surface-feature-chip);
+  font: var(--sg-type-body-strong);
+  color: var(--ws-ink);
+}
+
+.rule {
+  height: 1px;
+  margin: 18px 0;
+  border: 0;
+  background: var(--ws-hairline);
+}
+
+.keyStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin: 0;
+}
+
+.keyStat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.statLabel {
+  font: var(--sg-type-overline);
+  letter-spacing: var(--sg-tracking-overline);
+  text-transform: uppercase;
+  color: var(--ws-ink-60);
+}
+
+.keyValue {
+  margin: 0;
+  font: var(--sg-type-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--ws-ink);
+}
+
+.statNote {
+  margin: 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.moreStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 16px 20px;
+  margin: 0;
+}
+
+.moreStat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.moreValue {
+  margin: 0;
+  font: var(--sg-type-heading);
+  font-variant-numeric: tabular-nums;
+  color: var(--ws-ink);
+}
+
+@container (max-width: 560px) {
+  .keyStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

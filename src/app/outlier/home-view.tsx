@@ -1,3 +1,4 @@
+import { transcriptState } from "@/lib/outlier/auto-analysis";
 import type { ReactNode } from "react";
 import type { Creator, Job, Post, RepurposeSummary } from "./data";
 import type { HookStylePattern, PostSummary } from "./live-data";
@@ -11,8 +12,8 @@ import { Greeting, TodayLine } from "@/app/signal/dashboard/greeting";
 import { AppMain, Button, PageHeader } from "@/components/app/ui";
 import { Skeleton } from "@/components/app/skeletons";
 import { Callout, Panel, PanelHead } from "@/components/signal/signal-ui";
-import { PostCard, PostGrid, PostStage } from "@/components/outlier/post-card";
-import { EmptyPanel, FeatureActions, FeatureCard, FeatureText, Figures, Indeterminate, InversePill, Item, ItemTitle, Person, Quiet, Rail, RowItem, Rows, ScoreNumber, SectionHead, Tag, TextLink, TopRow } from "@/components/outlier/outlier-ui";
+import { PlatformLogo, PostCard, PostGrid, PostStage } from "@/components/outlier/post-card";
+import { EmptyPanel, FeatureActions, FeatureCard, FeatureText, Figures, Indeterminate, InversePill, Item, ItemTitle, Person, Quiet, Rail, RowItem, Rows, ScoreNumber, SectionHead, TextLink, TopRow } from "@/components/outlier/outlier-ui";
 import Link from "next/link";
 import h from "./home.module.css";
 
@@ -97,11 +98,11 @@ export function HomeView({ data, notices, patternAction }: { data: HomeData; not
           <FeatureCard kicker="Top outlier" aria-label="Top outlier">
             <div className={h.bestBody}>
               <Link href={`/outlier/video/${best.id}`} className={h.bestStage} aria-label={`Open the post: ${best.caption.split("\n")[0]}`}>
-                <PostStage src={best.thumbnailUrl} height={300} imageSizes="200px" />
+                <PostStage src={best.thumbnailUrl} imageSizes="200px" />
               </Link>
               <div className={h.bestText}>
                 <div className={h.bestMeta}>
-                  <Tag>{getPlatformLabel(best.platform)}</Tag>
+                  <PlatformLogo platform={getPlatformLabel(best.platform)} size={22} />
                   <Person initials={bestCreator?.initials ?? "?"} avatarUrl={bestCreator?.avatarUrl} name={`@${handleFor(bestCreator, best)}`} meta={best.postedAt} size={24} />
                 </div>
                 <ItemTitle>{best.caption.split("\n")[0] || "Untitled post"}</ItemTitle>
@@ -175,6 +176,7 @@ export function HomeView({ data, notices, patternAction }: { data: HomeData; not
                   key={post.id}
                   href={`/outlier/video/${post.id}`}
                   platform={getPlatformLabel(post.platform)}
+ transcript={transcriptState(post)}
                   flag={post.thin ? { text: "Thin history", warn: true } : { text: post.duration }}
                   thumbnail={post.thumbnailUrl}
                   caption={post.caption.split("\n")[0]}

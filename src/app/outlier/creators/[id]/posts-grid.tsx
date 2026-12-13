@@ -1,5 +1,6 @@
 "use client";
 
+import { transcriptState } from "@/lib/outlier/auto-analysis";
 import { useMemo, useState } from "react";
 import type { Post } from "../../data";
 import { getPlatformLabel } from "../../data";
@@ -65,6 +66,7 @@ export function CreatorPosts({ posts, creator }: { posts: Post[]; creator: { ini
                 key={post.id}
                 href={`/outlier/video/${post.id}`}
                 platform={getPlatformLabel(post.platform)}
+ transcript={transcriptState(post)}
                 flag={post.thin ? { text: "Thin history", warn: true } : { text: post.duration }}
                 thumbnail={post.thumbnailUrl}
                 caption={post.caption.split("\n")[0]}

@@ -1,3 +1,4 @@
+import { transcriptState } from "@/lib/outlier/auto-analysis";
 import type { Creator, Post } from "../../data";
 import { getPlatformLabel } from "../../data";
 import { formatCompact, formatScore } from "../../format";
@@ -40,6 +41,7 @@ export function HookTagView({ label, posts, creators }: { label: string; posts: 
                   key={post.id}
                   href={`/outlier/video/${post.id}`}
                   platform={getPlatformLabel(post.platform)}
+ transcript={transcriptState(post)}
                   flag={post.thin ? { text: "Thin history", warn: true } : { text: post.duration }}
                   thumbnail={post.thumbnailUrl}
                   caption={post.caption.split("\n")[0]}

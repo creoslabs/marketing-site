@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getApifyToken, pullTikTok, pullInstagram, pullYouTube } from "./apify";
 import { analyzeOutlierPost } from "./analyze-post";
+import { AUTO_ANALYZE_MIN_MULTIPLE, canTranscribe } from "./auto-analysis";
 import { afterFailure } from "./handle-health";
 import { classifyPullFailure } from "@/app/outlier/pull-errors";
 import { shouldNotify } from "@/lib/notification-prefs";
@@ -156,7 +157,7 @@ export async function pullHandle(
 
     await checkMedianTrend(admin, handle.creator_id, handle.user_id);
 
-    // Auto-analyze the single best never-analyzed outlier — analyzing every
+    // Auto-analyze the single best never-analyzed outlier (the rule is in ./auto-analysis) — analyzing every
     // pulled post (or even every new one) would multiply download+
     // transcribe+Claude cost across a whole pull for posts nobody will ever
     // look at, and could easily blow well past this request's time budget.
@@ -182,9 +183,9 @@ export async function pullHandle(
           r.analyzed_at === null &&
           r.analysis_status !== "failed" &&
           r.analysis_status !== "analyzing" &&
-          handle.platform !== "YT" &&
+          canTranscribe(handle.platform) &&
           median > 0 &&
-          r.views / median >= 3
+          r.views / median >= AUTO_ANALYZE_MIN_MULTIPLE
       )
       .sort((a, b) => b.views - a.views)[0];
 

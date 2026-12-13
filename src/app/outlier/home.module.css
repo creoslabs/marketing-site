@@ -17,9 +17,10 @@
   align-items: start;
 }
 
+/* The top outlier's thumbnail: 9:16 with rounded corners, like every post thumbnail. */
 .bestStage {
   display: block;
-  border-radius: var(--sg-radius-inset);
+  border-radius: var(--sg-radius-panel);
 }
 
 .bestStage:focus-visible {

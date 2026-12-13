@@ -1,5 +1,6 @@
 "use client";
 
+import { transcriptState } from "@/lib/outlier/auto-analysis";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Creator, Platform, Post } from "../data";
@@ -271,6 +272,7 @@ export function FeedGrid({
                   key={post.id}
                   href={`/outlier/video/${post.id}`}
                   platform={getPlatformLabel(post.platform)}
+ transcript={transcriptState(post)}
                   flag={flagFor(post)}
                   thumbnail={post.thumbnailUrl}
                   caption={post.caption.split("\n")[0]}

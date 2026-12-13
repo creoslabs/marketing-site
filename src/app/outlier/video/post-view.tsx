@@ -7,8 +7,9 @@ import { CollectionMenu } from "../collection-menu";
 import { AnalyzePostButton, FavouriteButton, OpenOnPlatformButton, RepurposeButton } from "./video-actions";
 import { AppMain } from "@/components/app/ui";
 import { BackLink, Callout, Panel, PanelHead } from "@/components/signal/signal-ui";
-import { PostStage } from "@/components/outlier/post-card";
-import { FeatureCard, FeatureText, Figures, Indeterminate, Person, Quiet, ScoreNumber, Tag, cx } from "@/components/outlier/outlier-ui";
+import { PlatformLogo, PostStage } from "@/components/outlier/post-card";
+import { AUTO_ANALYZE_MIN_MULTIPLE, TRANSCRIPT_LABEL, transcriptState } from "@/lib/outlier/auto-analysis";
+import { FeatureCard, FeatureText, Indeterminate, Person, Quiet, ScoreNumber, Tag, cx } from "@/components/outlier/outlier-ui";
 import v from "./post.module.css";
 
 // Outlier Post: one post, scored against its creator's own running median. Signal styling only (the Signal frames do not apply to
@@ -32,14 +33,6 @@ function parseSeconds(tc: string): number | null {
   return Number(m[3]) * 60 + Number(m[4]) - (Number(m[1]) * 60 + Number(m[2]));
 }
 
-// "11:42" or "1:02:10" to seconds; null when unknown.
-function durationSeconds(d: string): number | null {
-  if (!d) return null;
-  const parts = d.split(":").map(Number);
-  if (parts.some((n) => Number.isNaN(n))) return null;
-  return parts.reduce((sum, n) => sum * 60 + n, 0);
-}
-
 // The beat bar's fills: the hook (the first beat) is the accent; the others alternate two neutrals. Each beat is also named in text.
 const BEAT_FILL = ["accent", "ink", "track"] as const;
 const beatFill = (i: number) => (i === 0 ? BEAT_FILL[0] : BEAT_FILL[1 + ((i - 1) % 2)]);
@@ -49,9 +42,8 @@ export function PostView({ post, creator, rank, outOf, row, collections }: PostV
   const platform = getPlatformLabel(post.platform);
   const firstLine = post.caption.split("\n")[0]?.replace(/#\S+/g, "").trim();
 
-  // Long-form YouTube is landscape; shorts, reels and TikToks are vertical. The image is contained either way, never cropped.
-  const seconds = durationSeconds(post.duration);
-  const landscape = post.platform === "YT" && (seconds === null || seconds > 60);
+  // Every thumbnail is 9:16 with rounded corners (Outlier tracks short-form: reels, TikToks and Shorts).
+  const state = transcriptState({ platform: post.platform, analysisStatus: row.analysis_status, score: post.score });
 
   const transcript = row.transcript ?? [];
   const beats = row.beats ?? [];
@@ -63,15 +55,18 @@ export function PostView({ post, creator, rank, outOf, row, collections }: PostV
   const hashtags = post.caption.match(/#\S+/g) ?? [];
   const captionText = post.caption.replace(/#\S+/g, "").trim();
 
-  const figures = [
+  // The three figures that explain the score are set large; the rest sit in one quiet row beneath.
+  const keyFigures = [
     { label: "Views", value: formatCompact(post.views), note: "At the last pull" },
     { label: "Median", value: formatCompact(post.median), note: "This creator’s baseline" },
+    { label: "Engagement", value: `${post.engagement.toFixed(1)}%`, note: "Interactions ÷ views" },
+  ];
+  const moreFigures = [
     { label: "Likes", value: formatCompact(post.likes) },
     { label: "Comments", value: post.comments.toLocaleString() },
     { label: "Shares", value: formatCompact(post.shares) },
-    { label: "Engagement", value: `${post.engagement.toFixed(1)}%`, note: "Interactions ÷ views" },
     ...(row.saves != null ? [{ label: "Saves", value: formatCompact(row.saves) }] : []),
-    ...(row.followers != null ? [{ label: "Followers", value: formatCompact(row.followers), note: "The creator’s account" }] : []),
+    ...(row.followers != null ? [{ label: "Followers", value: formatCompact(row.followers) }] : []),
   ];
 
   const meta = [platform, post.postedAt, post.duration].filter(Boolean).join(" · ");
@@ -98,8 +93,8 @@ export function PostView({ post, creator, rank, outOf, row, collections }: PostV
       <div className={v.frame}>
       <div className={v.body}>
         <div className={v.media}>
-          <div className={cx(v.stage, landscape && v.stageLandscape)}>
-            <PostStage src={row.thumbnail_url} height="100%" width="100%" imageSizes="300px" label={`Thumbnail of the post${firstLine ? `: ${firstLine}` : ""}`} />
+          <div className={v.stage}>
+            <PostStage src={row.thumbnail_url} imageSizes="300px" label={`Thumbnail of the post${firstLine ? `: ${firstLine}` : ""}`} />
           </div>
           <div className={v.mediaActions}>
             <FavouriteButton postId={post.id} initialFavourited={post.favourite} />
@@ -109,19 +104,38 @@ export function PostView({ post, creator, rank, outOf, row, collections }: PostV
 
         <div className={v.main}>
           <FeatureCard aria-label="Outlier score">
-            <ScoreNumber value={formatScore(post.score)} unit="Outlier score" />
+            <div className={v.scoreRow}>
+              <ScoreNumber value={formatScore(post.score)} unit="Outlier score" />
+              <span className={v.rank}>
+                <PlatformLogo platform={platform} size={16} />#{rank} of {outOf} from @{handle}
+              </span>
+            </div>
             <FeatureText>
-              <b>{formatCompact(post.views)}</b> views ÷ <b>{formatCompact(post.median)}</b> running median ·{" "}
-              <b>
-                #{rank} of {outOf}
-              </b>{" "}
-              from @{handle}
+              <b>{formatCompact(post.views)}</b> views ÷ <b>{formatCompact(post.median)}</b> running median
             </FeatureText>
-            <Figures label="Post figures" items={figures} />
+            <hr className={v.rule} />
+            <dl className={v.keyStats} aria-label="Key figures">
+              {keyFigures.map((f) => (
+                <div key={f.label} className={v.keyStat}>
+                  <dt className={v.statLabel}>{f.label}</dt>
+                  <dd className={v.keyValue}>{f.value}</dd>
+                  <dd className={v.statNote}>{f.note}</dd>
+                </div>
+              ))}
+            </dl>
+            <hr className={v.rule} />
+            <dl className={v.moreStats} aria-label="More figures">
+              {moreFigures.map((f) => (
+                <div key={f.label} className={v.moreStat}>
+                  <dt className={v.statLabel}>{f.label}</dt>
+                  <dd className={v.moreValue}>{f.value}</dd>
+                </div>
+              ))}
+            </dl>
           </FeatureCard>
 
           <Panel aria-label="Structure">
-            <PanelHead title="Structure" sub={beats.length > 0 ? `${beats.length} beats${post.duration ? ` · ${post.duration}` : ""}` : status === "analyzing" ? "Analysing" : undefined} />
+            <PanelHead title="Structure" sub={beats.length > 0 ? `${beats.length} beats${post.duration ? ` · ${post.duration}` : ""}` : status === "analyzing" ? "Analysing" : (TRANSCRIPT_LABEL[state]?.short ?? undefined)} />
 
             {status === "failed" && (
               <div className={v.block}>
@@ -169,13 +183,19 @@ export function PostView({ post, creator, rank, outOf, row, collections }: PostV
               </div>
             ) : canAnalyse ? (
               <div className={v.block}>
-                {status !== "failed" && <Quiet>Not analysed yet. Transcribe the audio to find the hook, structure and beats.</Quiet>}
+                {status !== "failed" && (
+                  <Quiet>
+                    {state === "due"
+                      ? `Due to be transcribed on the next pull of @${handle}: it is at ${AUTO_ANALYZE_MIN_MULTIPLE}× the creator’s median or more and not analysed yet (one post is picked each pull). You can transcribe it now.`
+                      : `Not analysed yet. Outlier transcribes by itself only the best post at ${AUTO_ANALYZE_MIN_MULTIPLE}× the creator’s median or more on each pull; this one waits until you ask. Transcribe the audio to find the hook, structure and beats.`}
+                  </Quiet>
+                )}
                 <div>
                   <AnalyzePostButton postId={post.id} status={status} />
                 </div>
               </div>
             ) : (
-              <Quiet>No downloadable video for this post, so its structure can’t be analysed.</Quiet>
+              <Quiet>{post.platform === "YT" ? "YouTube Shorts can’t be transcribed: there is no video file to read, so there is no transcript or structure." : "No downloadable video for this post, so its structure can’t be analysed."}</Quiet>
             )}
 
             {hookTags.length > 0 && (

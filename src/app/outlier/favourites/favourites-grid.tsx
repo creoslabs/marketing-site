@@ -1,5 +1,6 @@
 "use client";
 
+import { transcriptState } from "@/lib/outlier/auto-analysis";
 import { useState } from "react";
 import type { Collection, Creator, Post } from "../data";
 import { getPlatformLabel } from "../data";
@@ -68,6 +69,7 @@ export function FavouritesGrid({ posts, creators, collections }: { posts: Post[]
                     key={post.id}
                     href={`/outlier/video/${post.id}`}
                     platform={getPlatformLabel(post.platform)}
+ transcript={transcriptState(post)}
                     flag={post.thin ? { text: "Thin history", warn: true } : { text: post.duration }}
                     thumbnail={post.thumbnailUrl}
                     caption={post.caption.split("\n")[0]}

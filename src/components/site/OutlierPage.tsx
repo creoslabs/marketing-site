@@ -162,7 +162,7 @@ export async function OutlierPage() {
     },
     {
       q: "What does the analysis show?",
-      a: "For a TikTok or Instagram post you analyse: the transcript, the beat-by-beat structure and the style of the hook. Outlier also analyses the best new outlier from each pull for you, so you can see why it worked, not just that it did. YouTube Shorts are tracked and scored but can’t be analysed this way.",
+      a: "For a TikTok or Instagram post you analyse: the transcript, the beat-by-beat structure and the style of the hook. On each pull Outlier also transcribes and analyses one post by itself: the most-viewed post at 3× the creator’s median or more that hasn’t been analysed yet. Every other post waits until you ask, and a card says when one is due. YouTube Shorts are tracked and scored but can’t be analysed this way.",
     },
     {
       q: "Does it write scripts for me?",
