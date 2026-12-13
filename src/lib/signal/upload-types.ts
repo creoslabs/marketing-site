@@ -18,6 +18,11 @@ const TYPES: Record<string, { mime: string; format: UploadFormat }> = {
 // For a file picker's `accept`: the types above, by media type and by extension (a few browsers report no type for .mov).
 export const UPLOAD_ACCEPT = "video/mp4,video/quicktime,video/webm,image/jpeg,image/png,image/gif,image/webp,.mp4,.mov,.webm,.jpg,.jpeg,.png,.gif,.webp";
 
+// The storage key the upload route makes: `<user id>/<uuid>/<file name>`. Anything else (another folder, a `..` or `.` segment, deeper
+// folders) is not one of this person's uploads, and must never be read, analysed or deleted with the service role.
+export const isOwnUploadPath = (path: string, userId: string): boolean =>
+  path.startsWith(`${userId}/`) && !path.split("/").some((part) => part === "." || part === "..") && /^[^/]+\/[0-9a-f-]{36}\/[^/]+$/i.test(path);
+
 export const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
 export const SUPPORTED_TYPES_TEXT = "MP4, MOV, WebM, JPG, PNG, GIF or WebP";
 export const UNSUPPORTED_FILE_MESSAGE = `This file isn't a supported video or image, or it is damaged, so it wasn't analysed and doesn't count towards your analyses. Upload an ${SUPPORTED_TYPES_TEXT} file.`;

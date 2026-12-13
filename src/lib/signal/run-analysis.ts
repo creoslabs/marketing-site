@@ -1,4 +1,5 @@
 import { writeFile, unlink } from "node:fs/promises";
+import { CAROUSEL_PENDING_MESSAGE } from "@/lib/signal/carousel";
 import { UNSUPPORTED_FILE_MESSAGE, sniffFormat } from "@/lib/signal/upload-types";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -27,7 +28,7 @@ export type AnalysisJob = {
   assetId: string;
   storagePath: string;
   filename: string;
-  format: "video" | "static";
+  format: "video" | "static" | "carousel";
   platforms: Platform[];
   objective: Objective | null;
   revisionOf: string | null;
@@ -42,6 +43,20 @@ export type AnalysisJob = {
 export type AnalysisOutcome =
   | { ok: true; body: { assetId: string; score: number; failedChecks: number; counts: { pass: number; partial: number; fail: number } } }
   | { ok: false; message: string; assetId: string; willRetry: boolean };
+
+// Deletes the file(s) an analysis was sent: the one upload, or every slide of a carousel. Never throws.
+async function removeOriginals(admin: Db, assetId: string, format: AnalysisJob["format"], storagePath: string): Promise<void> {
+  try {
+    let paths = [storagePath];
+    if (format === "carousel") {
+      const { data } = await admin.from("signal_asset_slides").select("storage_path").eq("asset_id", assetId);
+      paths = [...new Set([storagePath, ...((data ?? []) as { storage_path: string }[]).map((r) => r.storage_path)])];
+    }
+    await admin.storage.from("signal-assets").remove(paths);
+  } catch {
+    // Best effort: the daily cleanup sweeps anything left behind.
+  }
+}
 
 // Marks the run failed and, when another try is due, when. Returns whether a re-run is now queued. The retry columns come
 // from migration 0035: until it is applied the plain failure is saved and nothing is queued, as before.
@@ -62,6 +77,9 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
   const tempPath = path.join(tmpdir(), `signal-${randomUUID()}${path.extname(filename)}`);
 
   try {
+    // A carousel is analysed from its slides, not one file. That analysis is not built yet: say so, uncharged.
+    if (format === "carousel") throw new Error(CAROUSEL_PENDING_MESSAGE);
+
     const { data: fileBlob, error: downloadError } = await admin.storage.from("signal-assets").download(storagePath);
     if (downloadError || !fileBlob) {
       throw new Error(downloadError?.message ?? "Could not download uploaded file.");
@@ -70,7 +88,7 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
     // The file's own header has to match what was asked for, before anything is spent on it. A renamed document, a script or a
     // damaged file stops here with a plain message, is not retried, and does not count towards the person's analyses.
     if (sniffFormat(fileBytes.subarray(0, 32)) !== format) {
-      await admin.storage.from("signal-assets").remove([storagePath]).catch(() => undefined);
+      await removeOriginals(admin, assetId, format, storagePath);
       throw new Error(UNSUPPORTED_FILE_MESSAGE);
     }
     await writeFile(tempPath, fileBytes);
@@ -326,7 +344,7 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
     }
     // A run that has failed for good has no use for the file it was sent: the person retries by uploading again, which stores a new
     // copy. Keep it only while another automatic try is queued (that try downloads it again).
-    if (!scheduled) await admin.storage.from("signal-assets").remove([storagePath]).catch(() => undefined);
+    if (!scheduled) await removeOriginals(admin, assetId, format, storagePath);
     // While another try is queued the person is not told it failed: they are told only if the last try fails too.
     if (!scheduled && (await shouldNotify(admin, user.id, "analysis_failed"))) {
       await admin.from("notifications").insert({

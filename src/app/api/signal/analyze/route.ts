@@ -1,5 +1,6 @@
 import { NextResponse, after } from "next/server";
-import { SUPPORTED_TYPES_TEXT, uploadKind } from "@/lib/signal/upload-types";
+import { SUPPORTED_TYPES_TEXT, isOwnUploadPath, uploadKind } from "@/lib/signal/upload-types";
+import { carouselsEnabled, isSlideFile, slidesProblem, type SlideInput } from "@/lib/signal/carousel";
 import { requireOrg } from "@/lib/signal/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkAllowance } from "@/lib/signal/usage";
@@ -24,9 +25,20 @@ export async function POST(request: Request) {
   after(() => flushLogs());
 
   const body = await request.json().catch(() => null);
-  const storagePath = typeof body?.path === "string" ? body.path : null;
-  const filename = typeof body?.filename === "string" ? body.filename : null;
-  const format: "video" | "static" | null = body?.format === "video" || body?.format === "static" ? body.format : null;
+  // A carousel is several uploaded images analysed as one creative: `slides` lists them in order, and the first slide stands for it
+  // wherever the asset needs a single file (its name, duplicate detection).
+  const wantsCarousel = body?.format === "carousel";
+  const slides: SlideInput[] = wantsCarousel && Array.isArray(body?.slides)
+    ? body.slides.slice(0, 50).map((s: Record<string, unknown>) => ({
+        path: typeof s?.path === "string" ? s.path : "",
+        filename: typeof s?.filename === "string" ? s.filename : "",
+        width: Number.isFinite(s?.width) ? Number(s.width) : null,
+        height: Number.isFinite(s?.height) ? Number(s.height) : null,
+      }))
+    : [];
+  const storagePath = wantsCarousel ? (slides[0]?.path ?? null) : typeof body?.path === "string" ? body.path : null;
+  const filename = wantsCarousel ? (slides[0]?.filename || null) : typeof body?.filename === "string" ? body.filename : null;
+  const format: "video" | "static" | "carousel" | null = body?.format === "video" || body?.format === "static" || body?.format === "carousel" ? body.format : null;
   const platforms: Platform[] = Array.isArray(body?.platforms)
     ? [...new Set<Platform>(body.platforms.filter(isPlatform))]
     : [];
@@ -41,15 +53,24 @@ export async function POST(request: Request) {
   }
   // The upload route makes the key `<user id>/<uuid>/<file name>`: nothing else is accepted, so a path that climbs out of the
   // person's own folder ("..") or names another folder can never be downloaded or deleted with the service role.
-  if (!storagePath.startsWith(`${user.id}/`) || storagePath.split("/").some((part: string) => part === "." || part === "..") || !/^[^/]+\/[0-9a-f-]{36}\/[^/]+$/i.test(storagePath)) {
+  const paths = format === "carousel" ? slides.map((s) => s.path) : [storagePath];
+  if (!paths.every((p) => isOwnUploadPath(p, user.id))) {
     return NextResponse.json({ error: "That asset doesn't belong to this organisation." }, { status: 403 });
   }
 
-  // The upload route only issues keys for supported types, and the file kind has to match what is being asked for: a video file
-  // cannot be analysed as a still, or the other way round. The file's own header is checked again once it is downloaded.
-  const kind = uploadKind(storagePath);
-  if (!kind || kind.format !== format) {
-    return NextResponse.json({ error: `That file type isn't supported. Use ${SUPPORTED_TYPES_TEXT}.` }, { status: 400 });
+  if (format === "carousel") {
+    // Carousels are offered only once the whole feature is on; every slide is a still image of a supported type; the count is within
+    // what the placement allows and no slide repeats.
+    if (!carouselsEnabled()) return NextResponse.json({ error: "Carousels aren't available yet." }, { status: 400 });
+    const problem = slidesProblem(slides) ?? (slides.every((s) => isSlideFile(s.path)) ? null : "Carousel slides must be JPG, PNG or WebP images.");
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+  } else {
+    // The upload route only issues keys for supported types, and the file kind has to match what is being asked for: a video file
+    // cannot be analysed as a still, or the other way round. The file's own header is checked again once it is downloaded.
+    const kind = uploadKind(storagePath);
+    if (!kind || kind.format !== format) {
+      return NextResponse.json({ error: `That file type isn't supported. Use ${SUPPORTED_TYPES_TEXT}.` }, { status: 400 });
+    }
   }
 
   let admin;
@@ -126,6 +147,14 @@ export async function POST(request: Request) {
   }
 
   const assetId = assetRow.id as string;
+  if (format === "carousel") {
+    // The slides, in order. If they cannot be saved there is no carousel: the asset row goes too, so nothing half-made is counted.
+    const { error: slidesError } = await admin.from("signal_asset_slides").insert(slides.map((s, i) => ({ asset_id: assetId, position: i + 1, filename: s.filename.slice(0, 200), storage_path: s.path, width: s.width, height: s.height })));
+    if (slidesError) {
+      await admin.from("signal_assets").delete().eq("id", assetId);
+      return NextResponse.json({ error: /signal_asset_slides/i.test(slidesError.message) ? "Carousels need the latest database update." : "Couldn't save the carousel. Try again." }, { status: 500 });
+    }
+  }
   const outcome = await runAnalysis(admin, {
     assetId,
     storagePath,

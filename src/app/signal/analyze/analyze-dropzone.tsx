@@ -13,7 +13,8 @@ import { formatClock, ratioLabel } from "../format";
 import { Button, Card, Mono, StatusBadge, appStyles as s, cx } from "@/components/app/ui";
 import a from "./analyze.module.css";
 import { Icon } from "@/components/app/icons";
-import { Segmented } from "@/components/app/controls";
+import { Segmented, Switch } from "@/components/app/controls";
+import { MAX_SLIDES, MIN_SLIDES, carouselBlocker, isSlideFile, slideCountProblem, swapSlides } from "@/lib/signal/carousel";
 
 const MAX_BYTES = 500 * 1024 * 1024;
 
@@ -110,11 +111,15 @@ function Thumb({ item }: { item: Staged }) {
   );
 }
 
-function QueueRow({ item, run, locked, onRemove, onRetry }: { item: Staged; run?: Run; locked: boolean; onRemove: () => void; onRetry: () => void }) {
+// In carousel mode a row is a slide: its place in the order, and how to move it. Moving is by button (not only drag), so the order can be
+// set from the keyboard and on a phone.
+type SlideControls = { n: number; total: number; onUp: () => void; onDown: () => void };
+
+function QueueRow({ item, run, locked, slide, onRemove, onRetry }: { item: Staged; run?: Run; locked: boolean; slide?: SlideControls; onRemove: () => void; onRetry: () => void }) {
   const phases = item.format === "video" ? VIDEO_PHASES : STATIC_PHASES;
   const phase = usePhase(run?.stage === "analysing", phases);
   const details = [
-    item.format === "video" ? "Video" : "Static",
+    slide ? `Slide ${slide.n} of ${slide.total}` : item.format === "video" ? "Video" : "Static",
     item.meta ? ratioLabel(item.meta.width, item.meta.height) : null,
     item.meta ? `${item.meta.width}×${item.meta.height}` : null,
     item.meta?.duration ? formatClock(item.meta.duration) : null,
@@ -123,7 +128,7 @@ function QueueRow({ item, run, locked, onRemove, onRetry }: { item: Staged; run?
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 0", borderTop: "1px solid var(--ws-hairline)", flexWrap: "wrap" }}>
       <Thumb item={item} />
-      <div style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
+      <div style={{ flex: slide ? "1 1 130px" : "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
         <span title={item.file.name} style={{ fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {item.file.name}
         </span>
@@ -131,6 +136,16 @@ function QueueRow({ item, run, locked, onRemove, onRetry }: { item: Staged; run?
         {run?.stage === "error" && run.error && <span style={{ fontSize: 13, color: "var(--ws-error)", lineHeight: 1.4 }}>{run.error}</span>}
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flex: "none" }}>
+        {slide && !locked && !item.problem && (
+          <span style={{ display: "inline-flex", gap: 2 }}>
+            <button type="button" className={s.iconBtn} aria-label={`Move slide ${slide.n} up`} disabled={slide.n === 1} onClick={slide.onUp}>
+              <Icon name="chevronDown" style={{ transform: "rotate(180deg)" }} />
+            </button>
+            <button type="button" className={s.iconBtn} aria-label={`Move slide ${slide.n} down`} disabled={slide.n === slide.total} onClick={slide.onDown}>
+              <Icon name="chevronDown" />
+            </button>
+          </span>
+        )}
         {item.problem ? (
           <StatusBadge tone="bad">{item.problem}</StatusBadge>
         ) : !run || run.stage === "queued" ? (
@@ -234,17 +249,11 @@ export async function analyzeOne(
   }
 }
 
-async function analyzeSteps(
-  file: File,
-  format: "video" | "static",
-  revisionOf: string | undefined,
-  platforms: Platform[],
-  grouping: { clientId?: string | null; campaign?: string | null; objective?: Objective | null },
-  onStage?: (stage: "uploading" | "analysing") => void
-): Promise<{ assetId: string; score: number; counts: { pass: number; partial: number; fail: number } }> {
+// Asks for an upload URL and sends the file straight to storage. Returns where it was stored.
+async function uploadFile(file: File, kind?: "slide"): Promise<{ path: string; token: string }> {
   const urlRes = await fetchWithTimeout(
     "/api/signal/upload-url",
-    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filename: file.name, size: file.size }) },
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filename: file.name, size: file.size, ...(kind ? { kind } : {}) }) },
     30_000
   );
   const urlData = await readJson<{ error?: string; path: string; token: string }>(urlRes);
@@ -253,6 +262,50 @@ async function analyzeSteps(
   const supabase = createClient();
   const { error: uploadError } = await supabase.storage.from("signal-assets").uploadToSignedUrl(urlData.path, urlData.token, file, { contentType: uploadKind(file.name)?.mime ?? file.type });
   if (uploadError) throw uploadError;
+  return urlData;
+}
+
+// Several images analysed together as one creative, in the order given. Each slide is uploaded, then one request analyses them all.
+export async function analyzeCarousel(
+  slides: { file: File; width: number | null; height: number | null }[],
+  platforms: Platform[],
+  grouping: { clientId?: string | null; campaign?: string | null; objective?: Objective | null } = {},
+  onStage?: (stage: "uploading" | "analysing") => void
+): Promise<{ assetId: string; score: number; counts: { pass: number; partial: number; fail: number } }> {
+  onStage?.("uploading");
+  try {
+    const uploaded: { path: string; filename: string; width: number | null; height: number | null }[] = [];
+    for (const slide of slides) {
+      const { path } = await uploadFile(slide.file, "slide");
+      uploaded.push({ path, filename: slide.file.name, width: slide.width, height: slide.height });
+    }
+    onStage?.("analysing");
+    const analyzeRes = await fetchWithTimeout(
+      "/api/signal/analyze",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ format: "carousel", slides: uploaded, platforms, clientId: grouping.clientId ?? null, campaign: grouping.campaign ?? null, objective: grouping.objective ?? null }),
+      },
+      330_000
+    );
+    const data = await readJson<{ error?: string; assetId: string; score: number; counts: { pass: number; partial: number; fail: number } }>(analyzeRes);
+    if (!analyzeRes.ok || !data) throw new Error(serverMessage(data, analyzeRes, "The analysis didn't complete. Your slides were uploaded safely; try again."));
+    return { assetId: data.assetId, score: data.score, counts: data.counts };
+  } catch (err) {
+    throw new Error(explainRequestError(err, "analyse this carousel"));
+  }
+}
+
+async function analyzeSteps(
+  file: File,
+  format: "video" | "static",
+  revisionOf: string | undefined,
+  platforms: Platform[],
+  grouping: { clientId?: string | null; campaign?: string | null; objective?: Objective | null },
+  onStage?: (stage: "uploading" | "analysing") => void
+): Promise<{ assetId: string; score: number; counts: { pass: number; partial: number; fail: number } }> {
+  const urlData = await uploadFile(file);
 
   onStage?.("analysing");
   // An analysis can legitimately take a couple of minutes. It still gets a ceiling,
@@ -277,6 +330,7 @@ export function AnalyzeDropzone({
   workspaceId,
   defaultClientId,
   remaining,
+  carousels = false,
 }: {
   // Keys the remembered settings, so each workspace keeps its own.
   workspaceId: string | null;
@@ -284,6 +338,8 @@ export function AnalyzeDropzone({
   defaultClientId: string | null;
   // Analyses left this month, or null when there's no limit to show.
   remaining: number | null;
+  // Whether several images can be analysed together as one carousel (decided on the server, from the feature flag).
+  carousels?: boolean;
 }) {
   const router = useRouter();
   const clientId = defaultClientId;
@@ -296,6 +352,8 @@ export function AnalyzeDropzone({
   const [running, setRunning] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [scorecardSort, setScorecardSort] = useState<ScorecardSort>("score");
+  // Several images can be analysed one by one (the default) or together as one carousel.
+  const [asCarousel, setAsCarousel] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const stagedRef = useRef<Staged[]>([]);
   stagedRef.current = staged;
@@ -364,9 +422,31 @@ export function AnalyzeDropzone({
     });
   }
 
+  // Moves a slide one place within the files that can be slides (a file that cannot be analysed keeps its own place).
+  function reorder(id: string, by: -1 | 1) {
+    setStaged((prev) => {
+      const okIds = prev.filter((i) => !i.problem).map((i) => i.id);
+      const from = okIds.indexOf(id);
+      const target = okIds[from + by];
+      if (from < 0 || target === undefined) return prev;
+      const a = prev.findIndex((i) => i.id === id);
+      const b = prev.findIndex((i) => i.id === target);
+      return swapSlides(prev, a, b);
+    });
+  }
+
   const ready = staged.filter((i) => !i.problem);
   const toRun = ready.filter((i) => runs[i.id]?.stage !== "done");
-  const overAllowance = remaining !== null && toRun.length > remaining;
+  // The switch is offered when two or more still images are waiting. It is off until chosen, and unavailable (with the reason) when
+  // something in the batch cannot be a slide.
+  const slideCount = ready.filter((i) => isSlideFile(i.file.name)).length;
+  const offerCarousel = carousels && slideCount >= MIN_SLIDES;
+  const carouselBlock = offerCarousel ? carouselBlocker(ready.map((i) => ({ name: i.file.name, size: i.file.size }))) : null;
+  const carousel = offerCarousel && !carouselBlock && asCarousel;
+  const countProblem = carousel ? slideCountProblem(ready.length) : null;
+  // A carousel is one analysis however many slides it has.
+  const credits = carousel ? (toRun.length > 0 ? 1 : 0) : toRun.length;
+  const overAllowance = remaining !== null && credits > remaining;
 
   // Shape checks before anything is analysed: a heads-up, never a block.
   const shapeNotes = useMemo(() => {
@@ -384,10 +464,32 @@ export function AnalyzeDropzone({
         }
       }
     }
-    return [...notes].map(([label, ps]) => `${label} isn’t the recommended shape for ${[...ps].join(", ")}.`);
-  }, [ready, platforms]);
+    const shapes = [...notes].map(([label, ps]) => `${label} isn’t the recommended shape for ${[...ps].join(", ")}.`);
+    // A carousel's cards sit side by side in one placement, so they should share one shape.
+    if (carousel) {
+      const distinct = [...new Set(ready.filter((i) => i.meta).map((i) => ratioLabel(i.meta!.width, i.meta!.height)))];
+      if (distinct.length > 1) shapes.push(`The slides are different shapes (${distinct.join(", ")}). A carousel’s cards should share one.`);
+    }
+    return shapes;
+  }, [ready, platforms, carousel]);
+
+  // The whole carousel is one request: every slide shows the same stage, and it ends on one report.
+  async function runCarousel(items: Staged[]) {
+    setRunning(true);
+    const mark = (r: Run) => setRuns((prev) => ({ ...prev, ...Object.fromEntries(items.map((i) => [i.id, r])) }));
+    mark({ stage: "uploading" });
+    try {
+      const { assetId, score, counts } = await analyzeCarousel(items.map((i) => ({ file: i.file, width: i.meta?.width ?? null, height: i.meta?.height ?? null })), platforms, { clientId, campaign, objective }, (stage) => mark({ stage }));
+      mark({ stage: "done", assetId, score, counts });
+      router.push(`/signal/report/${assetId}`);
+    } catch (err) {
+      mark({ stage: "error", error: err instanceof Error ? err.message : "Something went wrong." });
+    }
+    setRunning(false);
+  }
 
   async function runItems(items: Staged[]) {
+    if (carousel) return runCarousel(items);
     setRunning(true);
     let lastDone: string | null = null;
     for (const item of items) {
@@ -417,7 +519,7 @@ export function AnalyzeDropzone({
     void addFiles(e.dataTransfer.files);
   }
 
-  const canRun = !(toRun.length === 0 || running || overAllowance || staged.some((i) => !i.problem && !i.meta));
+  const canRun = !(toRun.length === 0 || running || overAllowance || Boolean(countProblem) || staged.some((i) => !i.problem && !i.meta));
   const empty = staged.length === 0;
   // Upload until something is chosen, Configure while it waits to run, Analyze once it is running or done.
   const step = running || finished ? 3 : empty ? 1 : 2;
@@ -484,7 +586,7 @@ export function AnalyzeDropzone({
             <div className={a.queue}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0" }}>
                 <span style={{ fontSize: 12, fontWeight: 600 }}>
-                  {staged.length} file{staged.length === 1 ? "" : "s"}
+                  {carousel ? `${ready.length} slide${ready.length === 1 ? "" : "s"}` : `${staged.length} file${staged.length === 1 ? "" : "s"}`}
                   {staged.some((i) => i.problem) ? <span style={{ fontWeight: 400, color: "var(--ws-ink-60)" }}> · {staged.filter((i) => i.problem).length} can’t be analysed</span> : null}
                 </span>
                 {running && (
@@ -493,9 +595,26 @@ export function AnalyzeDropzone({
                   </span>
                 )}
               </div>
-              {rows.map(({ item, run }) => (
-                <QueueRow key={item.id} item={item} run={run} locked={running || run.stage === "done"} onRemove={() => remove(item.id)} onRetry={() => void runItems([item])} />
-              ))}
+              {offerCarousel && (
+                <div style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "12px 0", borderTop: "1px solid var(--ws-hairline)" }}>
+                  <Switch checked={carousel} onChange={setAsCarousel} label="Analyse as one carousel" disabled={running || Boolean(carouselBlock)} />
+                  <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+                    <span style={{ fontSize: 14, fontWeight: 600 }}>Analyse as one carousel</span>
+                    <span style={{ fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.45 }}>
+                      {carouselBlock ??
+                        (carousel
+                          ? `One ad in one placement. The slides are analysed together, in this order, and count as one analysis. Up to ${MAX_SLIDES} slides.`
+                          : "Off: each image is analysed on its own. Turn on if these slides are one carousel ad.")}
+                    </span>
+                    {countProblem && <span style={{ fontSize: 13, color: "var(--ws-error)", lineHeight: 1.4 }}>{countProblem}</span>}
+                  </div>
+                </div>
+              )}
+              {rows.map(({ item, run }) => {
+                const at = carousel ? ready.findIndex((r) => r.id === item.id) : -1;
+                const slide: SlideControls | undefined = at >= 0 ? { n: at + 1, total: ready.length, onUp: () => reorder(item.id, -1), onDown: () => reorder(item.id, 1) } : undefined;
+                return <QueueRow key={item.id} item={item} run={run} locked={running || run.stage === "done"} slide={slide} onRemove={() => remove(item.id)} onRetry={() => void runItems(carousel ? ready : [item])} />;
+              })}
             </div>
           )}
         </div>
@@ -553,7 +672,7 @@ export function AnalyzeDropzone({
           </button>
           {overAllowance && remaining !== null && (
             <p className={a.error}>
-              This would use {toRun.length} credits but only {remaining} {remaining === 1 ? "is" : "are"} left this month. Remove some files, or contact us to raise the limit.
+              This would use {credits} {credits === 1 ? "credit" : "credits"} but only {remaining} {remaining === 1 ? "is" : "are"} left this month. Remove some files, or contact us to raise the limit.
             </p>
           )}
         </div>
@@ -570,7 +689,7 @@ export function AnalyzeDropzone({
             </div>
           )}
 
-          <Scorecard rows={rows} sort={scorecardSort} onSortChange={setScorecardSort} />
+          {!carousel && <Scorecard rows={rows} sort={scorecardSort} onSortChange={setScorecardSort} />}
 
           {finished && (
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>

@@ -5,6 +5,7 @@ import { AnalyzeHeader } from "./analyze-header";
 import a from "./analyze.module.css";
 import { getActiveOrg } from "@/lib/signal/org";
 import { can } from "@/lib/signal/roles";
+import { carouselsEnabled } from "@/lib/signal/carousel";
 import { getClients } from "../live-data";
 import { getAllowance } from "@/lib/signal/usage";
 import { getClientScope } from "@/lib/signal/scope";
@@ -38,6 +39,7 @@ export default async function AnalyzePage(props: PageProps<"/signal/analyze">) {
           <AnalyzeDropzone
             workspaceId={org?.org.id ?? null}
             remaining={allowance ? allowance.remaining : null}
+            carousels={carouselsEnabled()}
             defaultClientId={requestedClient && clients.some((c) => c.id === requestedClient) ? requestedClient : null}
           />
         ) : canUpload ? (

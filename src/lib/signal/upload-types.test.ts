@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { UNSUPPORTED_FILE_MESSAGE, extensionOf, sniffFormat, uploadKind } from "./upload-types";
+import { UNSUPPORTED_FILE_MESSAGE, extensionOf, isOwnUploadPath, sniffFormat, uploadKind } from "./upload-types";
 import { errorClassOf, retryDecision } from "./request-guards";
 
 const bytes = (...b: number[]) => Uint8Array.from([...b, ...new Array(16).fill(0)]);
@@ -50,5 +50,19 @@ describe("a rejected file", () => {
   it("is a failure inside the analysis, never retried automatically", () => {
     expect(errorClassOf(UNSUPPORTED_FILE_MESSAGE)).toBe("analysis");
     expect(retryDecision({ attempts: 1, errorClass: errorClassOf(UNSUPPORTED_FILE_MESSAGE), now: new Date() })).toEqual({ retry: false, reason: "permanent" });
+  });
+});
+
+describe("which storage keys are this person's own uploads", () => {
+  const uid = "11111111-1111-1111-1111-111111111111";
+  const other = "22222222-2222-2222-2222-222222222222";
+  const id = "33333333-3333-3333-3333-333333333333";
+  it("takes only <user id>/<uuid>/<file>", () => {
+    expect(isOwnUploadPath(`${uid}/${id}/clip.mp4`, uid)).toBe(true);
+  });
+  it("refuses another user's folder, climbing out, deeper folders and a missing upload id", () => {
+    for (const p of [`${other}/${id}/clip.mp4`, `${uid}/../${other}/${id}/x.png`, `${uid}/${id}/../x.png`, `${uid}/${id}/a/b.png`, `${uid}/x/clip.mp4`, `${uid}/clip.mp4`, `${uid}/${id}/`]) {
+      expect(isOwnUploadPath(p, uid), p).toBe(false);
+    }
   });
 });

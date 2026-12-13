@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { requireOrg } from "@/lib/signal/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MAX_UPLOAD_BYTES, SUPPORTED_TYPES_TEXT, uploadKind } from "@/lib/signal/upload-types";
+import { MAX_SLIDE_BYTES, SLIDE_TYPES_TEXT, carouselsEnabled, isSlideFile } from "@/lib/signal/carousel";
 
 // Returns a signed Storage upload URL scoped to this user's own folder.
 // The browser uploads the file bytes directly to Supabase from here —
@@ -25,6 +26,12 @@ export async function POST(request: Request) {
   // of it is sent. (The bucket enforces the same type and size limits itself.)
   if (!uploadKind(filename)) {
     return NextResponse.json({ error: `That file type isn't supported. Use ${SUPPORTED_TYPES_TEXT}.` }, { status: 400 });
+  }
+  // A carousel slide is a still image with a tighter size limit.
+  if (body?.kind === "slide") {
+    if (!carouselsEnabled()) return NextResponse.json({ error: "Carousels aren't available yet." }, { status: 400 });
+    if (!isSlideFile(filename)) return NextResponse.json({ error: `Carousel slides are ${SLIDE_TYPES_TEXT} images.` }, { status: 400 });
+    if (typeof body?.size === "number" && body.size > MAX_SLIDE_BYTES) return NextResponse.json({ error: `A slide can be up to ${MAX_SLIDE_BYTES / 1024 / 1024} MB.` }, { status: 413 });
   }
   if (typeof body?.size === "number" && body.size > MAX_UPLOAD_BYTES) {
     return NextResponse.json({ error: "That file is over 500 MB." }, { status: 413 });
