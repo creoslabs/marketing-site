@@ -84,7 +84,7 @@ export function OpenOnPlatformButton({ label, url }: { label: string; url: strin
     );
   }
   return (
-    <Button variant="ghost" icon="external" href={url} external>
+    <Button variant="ghost" icon="external" href={url} external newTab>
       {text}
     </Button>
   );
