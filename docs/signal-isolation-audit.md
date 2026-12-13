@@ -33,6 +33,18 @@ live check at the end before the work is called verified.
 - **Integrations are per user, not per organisation.** Library export and "send to" cover the person's own uploads only.
 - **Storage reads and deletes** stay tied to the user's own folder: a removed member can still read their old uploads.
 
+## Regression tests
+
+- `src/lib/signal/roles.test.ts` (93 tests): the full permission matrix, written from the stated rules: who can upload, share, manage
+  clients and the team; every actor x target x next combination for changing a role; removing and leaving; who can invite whom.
+- `src/lib/signal/asset-actions.test.ts` (10 tests): two synthetic organisations against the single and bulk asset actions. A viewer
+  can do nothing; a member cannot read or change another organisation's creative and gets the same answer as for a missing id; mixed
+  batches change only the caller's rows; the active client workspace narrows a batch; tags and review events are written for the
+  caller's organisation, never one from the request; the bulk limit holds. Breaking the organisation check makes four of them fail.
+- `src/lib/same-origin.test.ts`: the cross-site write rule.
+
+Not covered by tests: the team and invite routes end to end, and reads through row-level security (checked from the policy list instead).
+
 ## Live checks (run in the Supabase SQL editor, then compare)
 
 ```sql
