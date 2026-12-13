@@ -34,14 +34,15 @@ export function SignalLogoMark({ size = 32.8 }: { size?: number }) {
   );
 }
 
-export function SignalLogo() {
+// The product lockup: the mark, the product name in capitals and "Creos Labs" beneath. Signal and Outlier share it, so the two apps read as one family.
+export function SignalLogo({ name = "Signal" }: { name?: string }) {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 11, minWidth: 0 }}>
       <SignalLogoMark />
       {/* Both words share one left edge. The block runs from the top of the capitals to the foot of the wordmark, and the mark's drawn height equals it. */}
       <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", textAlign: "left", gap: 6, minWidth: 0 }}>
         {/* The product name as the public Signal site sets it: Helvetica Neue Bold, capitals, 18px. */}
-        <span style={{ fontSize: 18, lineHeight: "13px", fontWeight: 700, textTransform: "uppercase", color: "var(--ws-ink)" }}>Signal</span>
+        <span style={{ fontSize: 18, lineHeight: "13px", fontWeight: 700, textTransform: "uppercase", color: "var(--ws-ink)" }}>{name}</span>
         {/* The brand pack's wordmark as a mask, so it takes the theme's colour (white on dark, the file's "Wordmark ink" on light). */}
         <span role="img" aria-label="Creos Labs" style={{ display: "block", width: 68, height: 8.3, background: "var(--sg-logo-wordmark, #F2F0EA)", opacity: 0.85, maskImage: "url(/brand/creos/creos-labs-wordmark-on-dark.svg)", WebkitMaskImage: "url(/brand/creos/creos-labs-wordmark-on-dark.svg)", maskSize: "100% 100%", WebkitMaskSize: "100% 100%", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" }} />
       </span>

@@ -111,3 +111,12 @@ test("a card's thumbnail sits inside the card with the same margin on both sides
     }
   }
 });
+
+test("the Outlier sidebar brand is the Signal lockup: mark, name in capitals, Creos Labs beneath", async ({ page }) => {
+  await page.goto("/qa/outlier/home", { waitUntil: "networkidle" });
+  const button = page.getByRole("button", { name: /Outlier by Creos Labs/ });
+  await expect(button).toBeVisible();
+  await expect(button.getByRole("img", { name: "Creos Labs" })).toBeVisible();
+  const name = button.getByText("Outlier", { exact: true });
+  expect(await name.evaluate((el) => getComputedStyle(el).textTransform)).toBe("uppercase");
+});

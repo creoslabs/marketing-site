@@ -82,9 +82,9 @@ function ProductMenu({ showOutlier, current, name }: { showOutlier: boolean; cur
   return (
     <div ref={ref} className={styles.sbProduct}>
       <button type="button" className={cx(styles.sbProductBtn, styles.sbTip)} data-tip={`${name} · switch app`} aria-haspopup="menu" aria-expanded={open} aria-label={`${name}${current === "workspace" ? "" : " by Creos Labs"}. Switch app`} onClick={() => { setPos(menuPosition(ref.current)); setOpen((v) => !v); }}>
-        {current === "signal" ? (
+        {current === "signal" || current === "outlier" ? (
           <span className={styles.sbLogo}>
-            <SignalLogo />
+            <SignalLogo name={name} />
           </span>
         ) : (
           <>
