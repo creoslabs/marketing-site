@@ -113,6 +113,8 @@ test("a card's thumbnail sits inside the card with the same margin on both sides
 });
 
 test("the Outlier sidebar brand is the Signal lockup: mark, name in capitals, Creos Labs beneath", async ({ page }) => {
+  // On tablet and phone the sidebar is a drawer or a narrow rail, so the full lockup is not on screen.
+  test.skip((page.viewportSize()?.width ?? 0) < 1024, "the full lockup shows on desktop widths");
   await page.goto("/qa/outlier/home", { waitUntil: "networkidle" });
   const button = page.getByRole("button", { name: /Outlier by Creos Labs/ });
   await expect(button).toBeVisible();
