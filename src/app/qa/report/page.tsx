@@ -4,9 +4,9 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FigmaReport } from "@/app/signal/report/[id]/figma-report";
-import type { VideoFinding } from "@/app/signal/data";
+import type { StaticFinding, VideoFinding } from "@/app/signal/data";
 import { WsUIProvider } from "@/components/ws-ui-provider";
-import { videoFixture } from "./fixture";
+import { carouselFixture, videoFixture } from "./fixture";
 
 export const metadata: Metadata = { title: "Report fixture", robots: { index: false, follow: false } };
 
@@ -20,9 +20,9 @@ export function fixtureVersions(raw: string | string[] | undefined) {
 // `?ratio=1x1|4x5|9x16` re-shapes the fixture asset so the hero preview can be seen at each ratio (the file draws one frame per format).
 const RATIOS: Record<string, [number, number]> = { "1x1": [1080, 1080], "4x5": [1080, 1350], "9x16": [1080, 1920] };
 
-export function ReportFixtureBody({ versions = 1, ratio, complete = false }: { versions?: number; ratio?: string; complete?: boolean }) {
+export function ReportFixtureBody({ versions = 1, ratio, complete = false, carousel = false }: { versions?: number; ratio?: string; complete?: boolean; carousel?: boolean }) {
   void versions;
-  const live = videoFixture();
+  const live = carousel ? carouselFixture() : videoFixture();
   const size = ratio ? RATIOS[ratio] : undefined;
   const asset = size ? { ...live.asset, width: size[0], height: size[1] } : live.asset;
   return (
@@ -33,10 +33,12 @@ export function ReportFixtureBody({ versions = 1, ratio, complete = false }: { v
         exec={live.exec}
         recommendations={live.recommendations}
         recStatus={live.recStatus}
-        frames={live.frames}
-        durationSeconds={live.durationSeconds}
-        momentum={live.momentum}
-        findings={live.findings as VideoFinding[]}
+        frames={carousel ? undefined : live.frames}
+        durationSeconds={carousel ? null : live.durationSeconds}
+        momentum={carousel ? undefined : live.momentum}
+        findings={carousel ? undefined : (live.findings as VideoFinding[])}
+        slides={carousel ? live.slides : undefined}
+        slideFindings={carousel ? (live.findings as StaticFinding[]) : undefined}
         percentile={82}
         testIdeas={live.testIdeas}
         pdf={{ allowed: ["signal"], defaultMode: "signal", plan: "Fixture", technical: true, upgradeTo: null }}
@@ -52,12 +54,12 @@ export function ReportFixtureBody({ versions = 1, ratio, complete = false }: { v
 
 export default async function ReportFixture({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const { versions, ratio, status } = await searchParams;
+  const { versions, ratio, status, format } = await searchParams;
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
     <div className="ws ws-signal" data-theme={theme} style={{ minHeight: "100vh" }}>
       <WsUIProvider>
-        <ReportFixtureBody versions={fixtureVersions(versions)} ratio={typeof ratio === "string" ? ratio : undefined} complete={status === "complete"} />
+        <ReportFixtureBody versions={fixtureVersions(versions)} ratio={typeof ratio === "string" ? ratio : undefined} complete={status === "complete"} carousel={format === "carousel"} />
       </WsUIProvider>
     </div>
   );

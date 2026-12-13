@@ -2,6 +2,9 @@ import { assess, buildExecSummary, METHODOLOGY_VERSION } from "@/app/signal/meth
 import type { Asset, Beat, Criterion, MomentumPoint, VideoFinding, FixPlan } from "@/app/signal/data";
 import { withRecommendations, type AssetDetail } from "@/app/signal/live-data";
 import { FULL_ACCESS, gateAssetDetail } from "@/lib/signal/entitlements";
+import { assessCarousel, carouselMeasuredCriteria } from "@/lib/signal/carousel-assess";
+import { carouselSafeZone, slideCriteria } from "@/lib/signal/carousel-pipeline";
+import type { CarouselSlideView, StaticFinding } from "@/app/signal/data";
 
 // Synthetic data for looking at the report screens without a session or a database. Nothing here is a real analysis, a real customer or a real score:
 // it is a made-up 60-second video run through the REAL assessment, summary and recommendation code, so the screens show how that code lays out.
@@ -108,6 +111,96 @@ export function videoFixture(): AssetDetail {
     creativeContext: null,
     contextCorrection: null,
     silentFile: false,
+  };
+  return gateAssetDetail(withRecommendations(raw as unknown as Parameters<typeof withRecommendations>[0]), FULL_ACCESS);
+}
+
+// ----- A made-up three-slide carousel, run through the real carousel assessment (dev only, like the video above). -----
+const slideSvg = (n: number, line: string) => {
+  const hue = 28 + n * 22;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},34%,42%)"/><stop offset="1" stop-color="hsl(${hue + 24},30%,18%)"/></linearGradient></defs><rect width="1080" height="1080" fill="url(#g)"/><rect x="420" y="520" width="240" height="380" rx="40" fill="rgba(255,255,255,0.22)"/><text x="80" y="220" font-family="Helvetica" font-size="96" font-weight="700" fill="#fff">${line}</text><text x="80" y="1020" font-family="Helvetica" font-size="32" fill="rgba(255,255,255,0.7)">Fixture slide ${n}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+};
+
+export function carouselFixture(): AssetDetail {
+  const platform = "Meta Feed" as const;
+  const sizes = [1, 2, 3].map(() => ({ width: 1080, height: 1080 }));
+  const judged = [
+    { slide: 1, message: { verdict: "pass" as const, evidence: "The opening line states one clear benefit." }, legibility: { verdict: "pass" as const, evidence: "Large, high-contrast headline." }, product: { verdict: "partial" as const, evidence: "The product is small and low in the frame." }, topClearancePct: 14, bottomClearancePct: 40 },
+    { slide: 2, message: { verdict: "partial" as const, evidence: "Two benefits compete; the second is not the reason to continue." }, legibility: { verdict: "fail" as const, evidence: "The label on the bottle is too small to read at feed size." }, product: { verdict: "pass" as const, evidence: "The bottle is centred and fills the frame." }, topClearancePct: 9, bottomClearancePct: 4 },
+    { slide: 3, message: { verdict: "pass" as const, evidence: "The final slide names a single action." }, legibility: { verdict: "partial" as const, evidence: "The call to action has weak contrast against the image." }, product: { verdict: "pass" as const, evidence: "The product is clear and uncluttered." }, topClearancePct: 18, bottomClearancePct: 22 },
+  ];
+  const sequence: Criterion[] = [
+    { name: "Opening slide", tier: 2, verdict: "pass", evidence: "The first slide works on its own: one benefit, one product." },
+    { name: "Sequence flow", tier: 2, verdict: "partial", evidence: "Slide 2 repeats the opening before the sequence moves on." },
+    { name: "Closing action", tier: 2, verdict: "partial", evidence: "The last slide asks for one action, but it is hard to see." },
+    { name: "Visual consistency", tier: 2, verdict: "pass", evidence: "Type, colour and framing carry across all three slides." },
+  ];
+  const criteria: Criterion[] = [...sequence, ...slideCriteria(judged), carouselSafeZone(judged, platform), ...carouselMeasuredCriteria(platform, sizes)];
+  const a = assessCarousel({ platform, objective: "general", criteria, slides: sizes, methodologyVersion: METHODOLOGY_VERSION });
+  const slides: CarouselSlideView[] = judged.map((j, i) => ({
+    position: i + 1,
+    filename: `fixture-slide-${i + 1}.png`,
+    url: slideSvg(i + 1, ["One drop.", "Daily glow.", "Start today."][i]),
+    width: 1080,
+    height: 1080,
+    checks: [
+      { name: "Message", verdict: j.message.verdict, evidence: j.message.evidence },
+      { name: "Text legibility", verdict: j.legibility.verdict, evidence: j.legibility.evidence },
+      { name: "Product framing", verdict: j.product.verdict, evidence: j.product.evidence },
+    ],
+    topClearancePct: j.topClearancePct,
+    bottomClearancePct: j.bottomClearancePct,
+  }));
+  const findings: StaticFinding[] = [
+    { id: "c1", marker: "B", criterion: "On-screen text legibility", tier: 1, body: "The label on the bottle is too small to read at feed size.", region: { top: 52, left: 38, width: 24, height: 30 }, slide: 2 },
+    { id: "c2", marker: "A", criterion: "Closing action", tier: 2, body: "The call to action has weak contrast against the image.", region: { top: 70, left: 10, width: 60, height: 14 }, slide: 3 },
+    { id: "c3", marker: "A", criterion: "Sequence flow", tier: 2, body: "Slide 2 repeats the opening before the sequence moves on.", region: { top: 8, left: 8, width: 70, height: 20 }, slide: 2 },
+  ];
+  const asset: Asset = {
+    id: "fixture-carousel",
+    filename: "Fixture carousel 3 slides",
+    format: "carousel",
+    slideCount: 3,
+    platforms: [platform],
+    score: a.readiness,
+    failedChecks: criteria.filter((c) => c.verdict === "fail").length,
+    postedAt: "Dec 13",
+    createdAtIso: "2026-12-13T00:00:00.000Z",
+    clientId: null,
+    campaign: null,
+    width: 1080,
+    height: 1080,
+    objective: "general",
+    methodologyVersion: METHODOLOGY_VERSION,
+    criteria,
+    strategicScore: a.strategicScore,
+    technicalScore: a.technicalPassRate,
+  };
+  const exec = buildExecSummary({ assessment: a, topFixTitle: "Make the bottle label readable" });
+  const raw = {
+    asset,
+    criteria,
+    platformScores: [],
+    findings,
+    topFix: { title: "Make the bottle label readable", clears: 1, criteria: ["On-screen text legibility"], body: "Give the label room and enlarge it on slide 2.", priority: "high" as const },
+    assessments: [a],
+    exec,
+    methodologyVersion: METHODOLOGY_VERSION,
+    recStatus: {},
+    safeZoneFrames: [],
+    assetUrl: slides[0].url,
+    slides,
+    previousVersion: null,
+    nextVersion: null,
+    versionTrail: [],
+    beats: [],
+    momentum: [],
+    fixPlan: { changes: [], hookLines: [], ctaLines: [] },
+    creativeContext: null,
+    contextCorrection: null,
+    silentFile: false,
+    durationSeconds: undefined,
   };
   return gateAssetDetail(withRecommendations(raw as unknown as Parameters<typeof withRecommendations>[0]), FULL_ACCESS);
 }

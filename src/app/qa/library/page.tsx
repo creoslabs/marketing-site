@@ -9,9 +9,12 @@ import { FIXTURE_CLIENTS, fixtureAssets } from "../signal-fixture";
 export const metadata: Metadata = { title: "Library fixture", robots: { index: false, follow: false } };
 
 // The Creative library on synthetic data, inside the real shell, with no session or database. Development only: 404 in production.
-export default function LibraryFixture() {
+// `?carousel=1` adds a carousel to the list, so its card and the format filter can be seen.
+export default async function LibraryFixture({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const assets = fixtureAssets().filter((a) => a.clientId === "c1");
+  const { carousel } = await searchParams;
+  const base = fixtureAssets().filter((a) => a.clientId === "c1");
+  const assets = carousel === "1" ? [{ ...base.find((a) => a.id === "fx-5")!, id: "fx-carousel", filename: "Fixture carousel 4 slides", format: "carousel" as const, slideCount: 4, score: 81, platforms: ["Meta Feed" as const] }, ...base] : base;
   return (
     <SignalFrame>
       <AppMain>

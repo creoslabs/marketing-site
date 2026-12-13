@@ -97,9 +97,9 @@ export function monthlyAverages(all: Asset[]): { month: string; average: number;
 
 // Average readiness by format, each over the newest scoring method with enough analyses. Videos and statics are scored on different
 // checks, so they are never averaged together.
-export function averagesByFormat(all: Asset[]): { format: "video" | "static"; average: number; n: number; method: string }[] {
+export function averagesByFormat(all: Asset[]): { format: import("@/app/signal/data").AssetFormat; average: number; n: number; method: string }[] {
   const live = uniqueCreatives(all.filter((a) => !a.archivedAt));
-  return (["video", "static"] as const).flatMap((format) => {
+  return (["video", "static", "carousel"] as const).flatMap((format) => {
     const c = currentCohort(live.filter((a) => a.format === format));
     const avg = mean(c.assets.map((a) => a.score));
     return avg === null ? [] : [{ format, average: Math.round(avg), n: c.assets.length, method: c.method }];

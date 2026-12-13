@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Card, Mono, PageHeader, appStyles as s } from "@/components/app/ui";
 import { Icon, type IconName } from "@/components/app/icons";
-import type { Asset } from "../data";
+import { FORMAT_LABEL, type Asset } from "../data";
 import { assetTitle } from "../presentation";
 import { Thumb } from "../library-grid";
 import { DASH_RECENT, averagesByFormat, health, insights, monthlyAverages, readinessChange, revisionImprovement, scoreDistribution, uniqueCreatives } from "@/lib/signal/dashboard";
@@ -196,7 +196,7 @@ export function DashboardView({
                 <div className={o.meta}>
                   {latest.platforms[0] && <PlatformTile platform={latest.platforms[0]} size={17} />}
                   <span>{placementLabel(latest)}</span>
-                  <span className={o.tag}>{latest.format === "video" ? "Video" : "Static"} · {ratioLabel(latest)}</span>
+                  <span className={o.tag}>{FORMAT_LABEL[latest.format]} · {ratioLabel(latest)}</span>
                 </div>
                 <h3 className={o.latestTitle}>{assetTitle(latest)}</h3>
                 <p className={o.latestSub}>Assessed {latest.postedAt}</p>
@@ -311,7 +311,7 @@ export function DashboardView({
             label="Average readiness"
             icon="chart"
             value={primaryAvg ? String(primaryAvg.average) : "—"}
-            note={primaryAvg ? byFormat.map((f) => `${f.format === "video" ? "Video" : "Static"} ${f.average} (${f.n})`).join(" · ") + `. Placements and objectives vary. Method v${primaryAvg.method}` : "Not enough yet"}
+            note={primaryAvg ? byFormat.map((f) => `${FORMAT_LABEL[f.format]} ${f.average} (${f.n})`).join(" · ") + `. Placements and objectives vary. Method v${primaryAvg.method}` : "Not enough yet"}
           />
           <Tile label="Creatives assessed" icon="layers" value={String(h.unique)} note={h.analyses !== h.unique ? `${h.analyses} analyses of ${h.unique} unique files` : "Unique files"} href="/signal" />
           <Tile label="Ready to test" icon="check" value={String(h.readyToTest)} note="Readiness 85 or more. An assessment, not an approval" href="/signal?readiness=ready" />

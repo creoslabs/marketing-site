@@ -4,6 +4,12 @@ import { displayName } from "./labels";
 // has its own empty state for the case where nothing has been analyzed yet.
 
 export type Format = "video" | "static";
+// What a creative is stored as. A carousel is several still images analysed as one creative; everywhere a check or rule is
+// per-format it is read as a still image (`scoringFormat`), and the carousel-only parts (slides, sequence checks) are separate.
+export type AssetFormat = Format | "carousel";
+// What a creative is called in a list, a chip or a filter.
+export const FORMAT_LABEL: Record<AssetFormat, string> = { video: "Video", static: "Static", carousel: "Carousel" };
+export const scoringFormat = (format: AssetFormat): Format => (format === "carousel" ? "static" : format);
 export type Verdict = "pass" | "partial" | "fail";
 export type Tier = 1 | 2;
 // A "platform" here is really a *placement*: the surface an ad runs on, which
@@ -106,6 +112,21 @@ export type StaticFinding = {
   tier: Tier;
   body: string;
   region: { top: number; left: number; width: number; height: number };
+  // For a carousel: the slide (1-based) the finding and its region are on.
+  slide?: number;
+};
+
+// One slide of a carousel as the report reads it: the picture and what was judged and measured about it.
+export type CarouselSlideView = {
+  position: number;
+  filename: string;
+  url: string | null;
+  width: number | null;
+  height: number | null;
+  // The three per-slide judgements, each Strong / Opportunity / Weak with evidence; null when it could not be assessed.
+  checks: { name: string; verdict: Verdict | null; evidence: string }[];
+  topClearancePct: number | null;
+  bottomClearancePct: number | null;
 };
 
 // Rolled up across every signal_criteria row with verdict 'fail' in the
@@ -128,7 +149,9 @@ export type { Objective } from "./methodology";
 export type Asset = {
   id: string;
   filename: string;
-  format: Format;
+  format: AssetFormat;
+  // How many slides, for a carousel.
+  slideCount?: number;
   // platforms[0] is the "primary" platform — its score/criteria are what
   // score/failedChecks below represent. Additional platforms' scores live
   // in PlatformScore rows (see AssetDetail in live-data.ts).

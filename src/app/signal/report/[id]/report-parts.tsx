@@ -41,6 +41,7 @@ export function formatTime(totalSeconds: number) {
 export function formatChip(asset: Asset): string {
   const ratio = asset.width && asset.height ? ratioLabel(asset.width, asset.height) : null;
   if (asset.format === "video") return ["Video", asset.duration, ratio].filter(Boolean).join(" · ");
+  if (asset.format === "carousel") return ["Carousel", asset.slideCount ? `${asset.slideCount} slides` : null, ratio].filter(Boolean).join(" · ");
   return ["Static", ratio].filter(Boolean).join(" · ");
 }
 

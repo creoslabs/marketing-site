@@ -20,6 +20,7 @@ export function GET() {
     ],
     frames,
     hero: frames[0] ? { dataUrl: frames[0].dataUrl } : null,
+    slides: [],
     cover: null,
     file: { kind: "video", platforms: "YouTube In-Stream", summaryLine: "Video · 1:00 · 1920×1080 · 16:9", objective: "General best practices" },
     specsVerifiedOn: "2026-12-07",

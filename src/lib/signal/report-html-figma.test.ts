@@ -12,6 +12,7 @@ const model = {
   bars: [{ label: "Best practice", score: 92, note: "12 / 13 checks" }],
   frames: [],
   hero: null,
+  slides: [],
   cover: null,
   file: { kind: "static", platforms: "Meta Feed", summaryLine: "Static · 1080×1080 · 1:1", objective: "General best practices" },
   specsVerifiedOn: "2026-12-07",

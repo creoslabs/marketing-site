@@ -36,6 +36,11 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/signal/a
     if (paths.length > 0) {
       await admin.storage.from("signal-assets").remove(paths);
     }
+  } else if (asset.format === "carousel") {
+    // Every slide is its own file; the asset row only names the first.
+    const { data: slides } = await admin.from("signal_asset_slides").select("storage_path").eq("asset_id", id);
+    const paths = [...new Set([asset.storage_path as string, ...(slides ?? []).map((s) => s.storage_path as string)])].filter(Boolean);
+    if (paths.length > 0) await admin.storage.from("signal-assets").remove(paths);
   } else {
     await admin.storage.from("signal-assets").remove([asset.storage_path]);
   }

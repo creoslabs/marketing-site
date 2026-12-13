@@ -1,0 +1,149 @@
+/* The carousel's slide viewer (Figma: Analysis overview, carousel). Layout and tokens only. */
+.viewer {
+  box-sizing: border-box;
+  width: 316px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 15px;
+  background: var(--sg-surface-panel);
+  border: 1px solid var(--ws-hairline);
+  border-radius: var(--sg-radius-panel);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kicker {
+  margin: 0;
+  font: var(--sg-type-overline);
+  letter-spacing: var(--sg-tracking-overline);
+  text-transform: uppercase;
+  color: var(--sg-ink-label);
+}
+
+.ratio {
+  padding: 3px 9px;
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--sg-radius-pill);
+  font: var(--sg-type-caption-strong);
+  color: var(--ws-ink-60);
+}
+
+/* A dark stage: each slide is shown at its own shape, never cropped to fill. */
+.stage {
+  display: grid;
+  place-items: center;
+  height: 286px;
+  background: var(--sg-surface-inverse);
+  border-radius: var(--sg-radius-item);
+  overflow: hidden;
+}
+
+.slide {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.arrow {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--sg-surface-raised);
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--sg-radius-pill);
+  color: var(--ws-ink);
+  cursor: pointer;
+  transition: background 150ms, border-color 150ms;
+}
+
+.arrow:hover:not(:disabled) {
+  background: var(--sg-surface-hover);
+}
+
+.arrow:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.arrow:focus-visible,
+.thumb:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+.count {
+  min-width: 84px;
+  text-align: center;
+  font: var(--sg-type-body-strong);
+  color: var(--ws-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+}
+
+.thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 5px 6px;
+  background: var(--sg-surface-inset);
+  border: 1px solid var(--ws-hairline);
+  border-radius: var(--sg-radius-item);
+  color: var(--ws-ink-60);
+  font: var(--sg-type-caption);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 150ms, color 150ms;
+}
+
+.thumb[aria-current="true"] {
+  border-color: var(--ws-accent-text);
+  color: var(--ws-ink);
+}
+
+.thumbImg {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 52px;
+  background: var(--sg-surface-inverse);
+  border-radius: var(--sg-radius-xs);
+  overflow: hidden;
+}
+
+.thumbImg img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+@media (max-width: 760px) {
+  .viewer {
+    width: 100%;
+  }
+}

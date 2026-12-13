@@ -21,7 +21,7 @@ const VERTICAL: Platform[] = ["TikTok", "Meta", "Meta Stories", "YouTube Shorts"
 // The shape of the creative's frame: measured when the pipeline kept it, otherwise what its placement implies.
 export function aspectOf(a: Asset): number {
   if (a.width && a.height) return a.width / a.height;
-  if (a.format === "static") return 1;
+  if (a.format !== "video") return 1;
   return VERTICAL.includes(a.platforms[0]) ? 9 / 16 : 16 / 9;
 }
 

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { PLATFORMS, PLATFORM_LABEL, type Asset, type Format, type Platform } from "./data";
+import { FORMAT_LABEL, PLATFORMS, PLATFORM_LABEL, type Asset, type AssetFormat, type Platform } from "./data";
 import { readinessTier } from "./methodology";
 import { assetShapeLabel, assetTitle, readinessTone } from "./presentation";
 import { groupByCreative } from "./grouping";
@@ -361,7 +361,7 @@ export function LibraryGrid({
   initial?: { readiness?: ReadinessFilter; review?: ReviewStatus; unclassified?: boolean };
 }) {
   const [query, setQuery] = useState("");
-  const [format, setFormat] = useState<Format | "all">("all");
+  const [format, setFormat] = useState<AssetFormat | "all">("all");
   const [platform, setPlatform] = useState<Platform | "all">("all");
   const [campaign, setCampaign] = useState("all");
   const [readiness, setReadiness] = useState<ReadinessFilter>(initial?.readiness ?? "all");
@@ -418,8 +418,7 @@ export function LibraryGrid({
   const live = useMemo(() => rows.filter((r) => !r.asset.archivedAt), [rows]);
   const archivedCount = rows.length - live.length;
   const pool = archived ? rows.filter((r) => r.asset.archivedAt) : live;
-  const videoCount = pool.filter((r) => r.asset.format === "video").length;
-  const staticCount = pool.length - videoCount;
+  const formatCounts = (["video", "static", "carousel"] as const).map((f) => ({ format: f, count: pool.filter((r) => r.asset.format === f).length })).filter((f) => f.count > 0);
   const platformsPresent = PLATFORMS.filter((p) => pool.some((r) => r.asset.platforms.includes(p)));
   const present = (dimension: string) => [...new Set(pool.map((r) => r.asset.classification?.[dimension]?.value).filter((x): x is string => Boolean(x)))].sort();
   const tagsPresent = [...new Set(pool.flatMap((r) => r.asset.tags ?? []))].sort();
@@ -503,15 +502,14 @@ export function LibraryGrid({
       {/* One row: find, narrow down, order, view, export. */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <input className={s.input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search creative" aria-label="Search creative" style={{ flex: "1 1 220px", minWidth: 0, maxWidth: 360 }} />
-        {videoCount > 0 && staticCount > 0 && (
+        {formatCounts.length > 1 && (
           <Segmented
             label="Format"
             value={format}
             onChange={setFormat}
             options={[
               { value: "all", label: "All" },
-              { value: "video", label: `Video · ${videoCount}` },
-              { value: "static", label: `Static · ${staticCount}` },
+              ...formatCounts.map((f) => ({ value: f.format, label: `${FORMAT_LABEL[f.format]} · ${f.count}` })),
             ]}
           />
         )}

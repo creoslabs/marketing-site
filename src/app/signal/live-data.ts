@@ -13,8 +13,10 @@ import { FULL_ACCESS, gateAssetDetail, type AccessFlags } from "@/lib/signal/ent
 import { getOrgEntitlements, type OrgEntitlements } from "@/lib/signal/entitlements-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatClock } from "./format";
+import { scoringFormat } from "./data";
+import { assessCarousel } from "@/lib/signal/carousel-assess";
 import { applyStoredScores, assess, buildExecSummary, hasEnoughPeers, isObjective, LEGACY_METHODOLOGY_VERSION, MIN_PEERS_FOR_COMPARISON, versionAtLeast, type Assessment, type ExecSummary, type Objective, type UnverifiedCheck } from "./methodology";
-import type { SignalClient, Asset, Beat, Criterion, FailureStreak, FailureTheme, FixPlan, Format, MomentumPoint, Platform, PlatformScore, StaticFinding, VideoFinding } from "./data";
+import type { SignalClient, Asset, Beat, Criterion, FailureStreak, FailureTheme, FixPlan, AssetFormat, CarouselSlideView, MomentumPoint, Platform, PlatformScore, StaticFinding, VideoFinding } from "./data";
 
 // Links to stored previews are signed with the service role rather than the
 // signed-in person's own session: Storage only lets people read files in their
@@ -54,8 +56,8 @@ export function medianOf(nums: number[]) {
 // would misleadingly read as the worst possible score rather than "no data".
 export function percentileWithin(
   score: number,
-  format: Format,
-  assets: { score: number; format: Format }[]
+  format: AssetFormat,
+  assets: { score: number; format: AssetFormat }[]
 ): number | null {
   const scores = assets.filter((a) => a.format === format).map((a) => a.score);
   // `assets` includes the one being measured, so its peers are the rest. A
@@ -81,7 +83,7 @@ export function computeScoreTrend(scoresMostRecentFirst: number[]): number | nul
 type LibraryRow = {
   id: string;
   filename: string;
-  format: Format;
+  format: AssetFormat;
   platforms: Platform[] | null;
   score: number | null;
   failed_checks: number | null;
@@ -154,7 +156,7 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
 
   const doneRows = data.filter((row) => row.status === "done");
   const toSign = doneRows.filter((row) => signFor === "all" || (signFor !== "none" && row.client_id === signFor));
-  const staticRows = toSign.filter((row) => row.format === "static");
+  const staticRows = toSign.filter((row) => row.format !== "video");
   const videoRows = toSign.filter((row) => row.format === "video");
 
   // Statics keep their original file as the preview. Videos no longer have
@@ -176,6 +178,14 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
           .order("t")
       : Promise.resolve({ data: [] as { asset_id: string; t: number; storage_path: string }[] }),
   ]);
+
+  // A carousel's slides are kept (they are the report's pictures); the library only needs how many there are.
+  const carouselIds = doneRows.filter((row) => row.format === "carousel").map((row) => row.id);
+  const slideCounts = new Map<string, number>();
+  if (carouselIds.length > 0) {
+    const { data: slideRows } = await supabase.from("signal_asset_slides").select("asset_id").in("asset_id", carouselIds).returns<{ asset_id: string }[]>();
+    for (const row of slideRows ?? []) slideCounts.set(row.asset_id, (slideCounts.get(row.asset_id) ?? 0) + 1);
+  }
 
   const urlByStaticPath = new Map(
     staticRows.map((row, i) => [row.storage_path, signedStaticUrls[i]?.data?.signedUrl ?? null])
@@ -223,6 +233,7 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
     id: row.id,
     filename: row.filename,
     format: row.format,
+    ...(row.format === "carousel" ? { slideCount: slideCounts.get(row.id) ?? 0 } : {}),
     platforms: row.platforms && row.platforms.length > 0 ? row.platforms : ["Meta"],
     score: row.score ?? 0,
     failedChecks: row.failed_checks ?? 0,
@@ -260,7 +271,7 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
 // getLibrary() for this (as the report page originally did) meant every
 // report view paid for a signed-URL request for the *entire* library just
 // to compute one number.
-export const getFormatScores = cache(async (): Promise<{ score: number; format: Format; clientId: string | null; methodologyVersion: string }[]> => {
+export const getFormatScores = cache(async (): Promise<{ score: number; format: AssetFormat; clientId: string | null; methodologyVersion: string }[]> => {
   if (!isSupabaseConfigured()) return [];
 
   const supabase = await createClient();
@@ -270,7 +281,7 @@ export const getFormatScores = cache(async (): Promise<{ score: number; format: 
   const build = (columns: string) => {
     let q = supabase.from("signal_assets").select(columns).eq("status", "done");
     if (orgId) q = q.eq("org_id", orgId);
-    return q.returns<{ score: number | null; format: Format; client_id?: string | null; methodology_version?: string | null }[]>();
+    return q.returns<{ score: number | null; format: AssetFormat; client_id?: string | null; methodology_version?: string | null }[]>();
   };
   const first = await build("score, format, client_id, methodology_version");
   const second = first.error ? await build("score, format, client_id") : null;
@@ -348,6 +359,8 @@ export type AssetDetail = {
   // Per-frame safe-zone clearance (video, new analyses). Empty for older assets.
   safeZoneFrames: { t: number; topClearancePct: number; bottomClearancePct: number }[];
   assetUrl: string | null;
+  // A carousel's slides in order (absent for anything else).
+  slides?: CarouselSlideView[];
   frames?: { t: number; url: string }[];
   durationSeconds: number | undefined;
   // A simple predecessor/successor link, not a full version tree — "what
@@ -419,7 +432,7 @@ export function withRecommendations(detail: Omit<AssetDetail, "access" | "recomm
     assessments: detail.assessments,
     topFix: detail.topFix,
     fixPlan: detail.fixPlan,
-    format: detail.asset.format,
+    format: scoringFormat(detail.asset.format),
     frameTimes: (detail.frames ?? []).map((f) => f.t),
     durationSeconds: detail.durationSeconds,
     objective,
@@ -453,6 +466,7 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
   onOwner?.((assetRow.org_id as string | null | undefined) ?? null);
 
   const isVideo = assetRow.format === "video";
+  const isCarousel = assetRow.format === "carousel";
 
   // Independent of each other once assetRow is known — run together instead
   // of waterfalling sequential round-trips. Videos no longer have a source
@@ -473,6 +487,31 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
       // with no data, which reads as "no beats yet".
       isVideo ? supabase.from("signal_beats").select("*").eq("asset_id", id).order("sort_order") : Promise.resolve({ data: null }),
     ]);
+
+  // A carousel's slides, in order, each with its own picture and what was judged and measured about it.
+  let slides: CarouselSlideView[] | undefined;
+  if (isCarousel) {
+    const { data: slideRows } = await supabase.from("signal_asset_slides").select("position, filename, storage_path, width, height, analysis").eq("asset_id", id).order("position");
+    const signedSlides = await Promise.all((slideRows ?? []).map((row) => signer(supabase).from("signal-assets").createSignedUrl(row.storage_path as string, 60 * 60)));
+    const verdictOf = (v: unknown): "pass" | "partial" | "fail" | null => (v === "pass" || v === "partial" || v === "fail" ? v : null);
+    const check = (name: string, raw: unknown) => {
+      const c = (raw ?? {}) as { verdict?: unknown; evidence?: unknown };
+      return { name, verdict: verdictOf(c.verdict), evidence: typeof c.evidence === "string" ? c.evidence : "" };
+    };
+    slides = (slideRows ?? []).map((row, i) => {
+      const a = (row.analysis ?? {}) as Record<string, unknown>;
+      return {
+        position: row.position as number,
+        filename: row.filename as string,
+        url: signedSlides[i]?.data?.signedUrl ?? null,
+        width: (row.width as number | null) ?? null,
+        height: (row.height as number | null) ?? null,
+        checks: row.analysis ? [check("Message", a.message), check("Text legibility", a.legibility), check("Product framing", a.product)] : [],
+        topClearancePct: typeof a.topClearancePct === "number" ? a.topClearancePct : null,
+        bottomClearancePct: typeof a.bottomClearancePct === "number" ? a.bottomClearancePct : null,
+      };
+    });
+  }
 
   let frames: { t: number; url: string }[] | undefined;
   if (isVideo && frameRows && frameRows.length > 0) {
@@ -524,6 +563,7 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
     objective: isObjective(assetRow.objective) ? assetRow.objective : null,
     methodologyVersion: assetRow.methodology_version ?? LEGACY_METHODOLOGY_VERSION,
     displayName: assetRow.display_name ?? null,
+    ...(slides ? { slideCount: slides.length } : {}),
     criteria: [],
   };
 
@@ -583,11 +623,15 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
   // The scoring method the analysis was made under decides how it is read: earlier analyses keep their rules, and only an
   // analysis that recorded what the creative was has applicability applied.
   const rules = { methodologyVersion: asset.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION, context: applyCorrection(sanitiseContext(assetRow.analysis_meta?.creativeContext), sanitiseStored(assetRow.analysis_meta?.contextCorrection)?.current) };
+  // A carousel is read with its own rules (every slide measured, the sequence checked); everything else by its format.
+  const slideSizes = (slides ?? []).filter((sl) => sl.width && sl.height).map((sl) => ({ width: sl.width as number, height: sl.height as number }));
+  const assessFor = (platform: Platform, list: Criterion[]): Assessment =>
+    isCarousel
+      ? assessCarousel({ platform, objective, criteria: list, slides: slideSizes, context: rules.context, methodologyVersion: rules.methodologyVersion })
+      : assess({ platform, format: scoringFormat(asset.format), objective, criteria: list, ...measured, ...rules, unverified: hookUnverifiedFor(platform) });
   const assessments: Assessment[] = [
-    assess({ platform: asset.platforms[0], format: asset.format, objective, criteria, ...measured, ...rules, unverified: hookUnverifiedFor(asset.platforms[0]) }),
-    ...platformScores
-      .filter((p) => p.criteria.length > 0)
-      .map((p) => assess({ platform: p.platform, format: asset.format, objective, criteria: p.criteria, ...measured, ...rules, unverified: hookUnverifiedFor(p.platform) })),
+    assessFor(asset.platforms[0], criteria),
+    ...platformScores.filter((p) => p.criteria.length > 0).map((p) => assessFor(p.platform, p.criteria)),
   ];
   // The version saved with the analysis is authoritative everywhere. The
   // assessments are grouped and labelled with today's wording, but they never
@@ -621,6 +665,7 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
           tier: r.tier,
           body: r.body,
           region: { top: r.region_top, left: r.region_left, width: r.region_width, height: r.region_height },
+          ...(isCarousel && typeof r.slide === "number" ? { slide: r.slide } : {}),
         })) as StaticFinding[]);
 
   const [{ data: previousRow }, { data: nextRow }] = await Promise.all([
@@ -676,6 +721,7 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
     recStatus: assetRow.recommendation_status && typeof assetRow.recommendation_status === "object" ? assetRow.recommendation_status : {},
     safeZoneFrames: Array.isArray(assetRow.analysis_meta?.safeZoneFrames) ? assetRow.analysis_meta.safeZoneFrames : [],
     assetUrl: signedUrlData?.signedUrl ?? null,
+    ...(slides ? { slides } : {}),
     frames,
     durationSeconds: assetRow.duration_seconds ?? undefined,
     previousVersion,

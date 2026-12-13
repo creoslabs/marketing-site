@@ -19,8 +19,8 @@ it off the screen, the upload route and the analyze route all behave as before.
 |---|---|---|
 | 1 | Data model (`0041`: `carousel` format, `signal_asset_slides`), the switch and ordering on the upload screen, upload URL per slide, analyze route takes `slides`, slide files kept by the cleanup | Built, tested, not released |
 | 2 | The analysis: one multi-image AI call; sequence-level checks; findings that name slides; placement rules. Checks approved in `docs/signal-carousel-checks.md`. | Built and tested with a mocked model. **Not yet run against a real model**: try a few real carousels before release. | Until then a carousel fails with "Carousel analysis isn't switched on yet", uncharged. |
-| 3 | Report as drawn (slide viewer, per-slide findings, safe zone), library card and filter, PDF, share link, compare, integrations, light and dark | Not started |
-| 4 | Fixtures and tests for each | Phase 1 only |
+| 3 | Report as drawn (slide viewer, per-slide findings, safe zone), library card, PDF, share link, compare, export, delete | Built and tested on fixtures; light and dark checked at 1280 and 390. Not yet seen with a real analysis. See below. |
+| 4 | Fixtures and tests | `/qa/report?format=carousel`, `/qa/library?carousel=1`, `e2e/carousel-report.spec.ts`, `src/lib/signal/carousel-report.test.ts` |
 
 ## What phase 1 does, in order
 
@@ -38,10 +38,25 @@ it off the screen, the upload route and the analyze route all behave as before.
    (`signal_asset_slides.analysis`). A failed carousel's slide files are deleted; a temporary failure is re-run like any other.
 5. Cached by the slides' content and order (and the carousel prompt version), so the same carousel costs nothing twice.
 
+## What phase 3 does
+
+- **Report** (`/signal/report/[id]`): the slide viewer replaces the single preview (Overview and Creative); the header chips say Carousel, N slides and the slide size
+  ("1080 × 1080 per slide", or "Mixed slide sizes"); findings say which slides they are about and the ones about the slide on screen are outlined;
+  the side column shows that slide's safe zone (the placement's margins over it and how close the nearest content is) and its three checks.
+  The score, the tabs, status ("Mark analysis complete") and Upload revision are the same as for any creative.
+- **Library and dashboard**: the card says "Carousel · N slides" with the first slide as the picture; the format label is one helper (`FORMAT_LABEL`).
+- **PDF**: the cover is the first slide uncropped; page 2 has every slide in order with the number of problems on each.
+- **Share link**: the shared client page shows the same viewer, read-only, with white-label text cleaned.
+- **Compare**: a carousel can only be compared with another carousel. **Round export (CSV/PDF)**: carousels are ranked among themselves.
+- **Delete**: removes every slide file. (Before phase 3 only the first slide's file was removed.)
+- **Data**: `getAssetDetail` reads `signal_asset_slides` (signed URLs, each slide's checks and edge clearance) and the findings' `slide`; a carousel is
+  scored again on read by `assessCarousel` from the saved criteria and the slides' sizes, so the report and the stored score agree.
+
 ## Do not turn the flag on in production yet
 
-With `NEXT_PUBLIC_CAROUSELS=on` a carousel can be uploaded and scored, but **phase 3 is not built**: the report, library card, PDF and share link do
-not know the carousel format yet, so a finished carousel would not display properly. The flag is for testing the analysis only.
+With `NEXT_PUBLIC_CAROUSELS=on` a carousel can be uploaded, scored and read in full. What is left before release: migrations `0039` to `0041` applied; a few real
+carousels run through the model and read by a person; the shared page and the PDF looked at with real data; and the owner's answers in the
+discrepancies file ("Carousel report, library and PDF").
 
 ## Decisions needed for phase 2 (the owner's)
 

@@ -262,7 +262,7 @@ function platformSection(m: ReportModel, p: ReportModel["platforms"][number], in
           .join("")}</div>`
     )
     .join("");
-  const { official, signal } = practicesFor(a.platform, m.file.kind);
+  const { official, signal } = practicesFor(a.platform, m.file.kind === "video" ? "video" : "static");
   const pr = (items: typeof official) => items.map((x) => `<div class="row avoid"><div class="row-main"><b>${esc(x.topic)}</b><span>${esc(x.advice)}</span>${x.source ? `<span class="muted tiny">${esc(x.source.label)}</span>` : ""}</div></div>`).join("");
   return `<section class="${index > 0 ? "newpage" : ""}">
   <h2>${esc(p.label)} <span class="score">${esc(p.readiness)}</span></h2>

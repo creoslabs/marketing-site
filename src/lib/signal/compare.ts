@@ -8,7 +8,7 @@ import { displayName } from "@/app/signal/presentation";
 export type Side = {
   id: string;
   title: string;
-  format: "video" | "static";
+  format: import("@/app/signal/data").AssetFormat;
   // The score stored with the analysis: the authoritative headline.
   score: number;
   methodologyVersion: string;
@@ -51,7 +51,7 @@ const placementKey = (s: Side) => [...s.platforms].sort().join("|");
 export function incompatibilities(a: Side, b: Side): Incompatibility[] {
   const out: Incompatibility[] = [];
   if (a.format !== b.format)
-    out.push({ code: "format", text: "One is a video and the other a static image. Their checks barely overlap, so a comparison would not be fair.", next: "Choose two videos or two static images." });
+    out.push({ code: "format", text: "These are different kinds of creative (video, static image or carousel). Their checks barely overlap, so a comparison would not be fair.", next: "Choose two creatives of the same kind." });
   if (a.methodologyVersion !== b.methodologyVersion)
     out.push({ code: "method", text: `They were scored under different methods (v${a.methodologyVersion} and v${b.methodologyVersion}), which weigh and count checks differently.`, next: "Upload the older creative’s file again as a revision so it is scored under the current method, then compare." });
   if (a.objective !== b.objective)

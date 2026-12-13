@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button, appStyles } from "@/components/app/ui";
 import { Icon } from "@/components/app/icons";
-import { PLATFORM_LABEL, type Asset, type Platform } from "../data";
+import { FORMAT_LABEL, PLATFORM_LABEL, type Asset, type Platform } from "../data";
 import { assetTitle } from "../presentation";
 import { Thumb } from "../library-grid";
 import { bandOf, placementLabel, ratioLabel } from "./overview-helpers";
@@ -68,7 +68,7 @@ export function RecentAnalyses({ assets }: { assets: Asset[] }) {
                   <span className={s.creativeText}>
                     <span className={s.creativeName}>{title}</span>
                     <span className={s.creativeMeta}>
-                      {a.format === "video" ? "Video" : "Static"} · {ratioLabel(a)}
+                      {FORMAT_LABEL[a.format]} · {ratioLabel(a)}
                     </span>
                   </span>
                 </span>

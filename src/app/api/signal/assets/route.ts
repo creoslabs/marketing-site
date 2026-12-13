@@ -13,8 +13,8 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const format = searchParams.get("format");
-  if (format !== "video" && format !== "static") {
-    return NextResponse.json({ error: "format must be 'video' or 'static'." }, { status: 400 });
+  if (format !== "video" && format !== "static" && format !== "carousel") {
+    return NextResponse.json({ error: "format must be 'video', 'static' or 'carousel'." }, { status: 400 });
   }
 
   const supabase = await createClient();

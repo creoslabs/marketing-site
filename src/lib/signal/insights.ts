@@ -10,7 +10,7 @@ import { PLATFORM_LABEL, type Platform } from "@/app/signal/data";
 export type InsightAsset = {
   id: string;
   score: number;
-  format: "video" | "static";
+  format: import("@/app/signal/data").AssetFormat;
   // The primary placement: the one the headline score belongs to.
   platform: Platform;
   objective: Objective | null | undefined;
@@ -57,7 +57,7 @@ export function buildCohorts(assets: InsightAsset[]): Cohort[] {
       const trend = ordered.length >= MIN_FOR_TREND ? medianOf(ordered.slice(-half).map((x) => x.score)) - medianOf(ordered.slice(0, half).map((x) => x.score)) : null;
       return {
         key,
-        label: `${first.format === "video" ? "Video" : "Static"} · ${PLATFORM_LABEL[first.platform]} · ${objectiveLabel(first.objective)} · method v${method}`,
+        label: `${first.format === "video" ? "Video" : first.format === "carousel" ? "Carousel" : "Static"} · ${PLATFORM_LABEL[first.platform]} · ${objectiveLabel(first.objective)} · method v${method}`,
         n: list.length,
         median: enough ? medianOf(scores) : null,
         range: enough ? ([Math.min(...scores), Math.max(...scores)] as [number, number]) : null,

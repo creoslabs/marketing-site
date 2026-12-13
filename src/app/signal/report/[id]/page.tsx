@@ -64,6 +64,8 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
       durationSeconds={live.asset.format === "video" ? live.durationSeconds : null}
       momentum={live.asset.format === "video" ? live.momentum : undefined}
       findings={live.asset.format === "video" ? (live.findings as import("../../data").VideoFinding[]) : undefined}
+      slides={live.asset.format === "carousel" ? live.slides : undefined}
+      slideFindings={live.asset.format === "carousel" ? (live.findings as import("../../data").StaticFinding[]) : undefined}
       percentile={percentile}
       testIdeas={live.testIdeas}
       assetUrl={live.assetUrl}

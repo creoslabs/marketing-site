@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { type Asset } from "./data";
+import { FORMAT_LABEL, type Asset } from "./data";
 import { platformFacts, platformGroup } from "./platform-info";
 import { PlatformTile } from "./dashboard/platform-tile";
 import { assetTitle } from "./presentation";
@@ -46,7 +46,7 @@ function Card({ asset }: { asset: Asset }) {
     <Link href={`/signal/report/${asset.id}`} className={l.card} aria-label={`${title}, readiness ${score}, ${band.label}. Open report`}>
       <div className={l.cardHead}>
         <span className={l.ratio}>{ratioLabel(asset)}</span>
-        <span>{asset.format === "video" ? "Video" : "Static image"}</span>
+        <span>{asset.format === "carousel" ? `Carousel${asset.slideCount ? ` · ${asset.slideCount} slides` : ""}` : asset.format === "video" ? "Video" : "Static image"}</span>
       </div>
       <div className={l.preview}>
         <Thumb asset={asset} fit="contain" frame={{ width: "100%", height: 190, background: "transparent" }} />
@@ -104,7 +104,7 @@ function ListRows({ assets }: { assets: Asset[] }) {
                   <span className={l.rowName} title={a.filename}>
                     {assetTitle(a)}
                   </span>
-                  <span className={l.rowMeta}>{a.format === "video" ? "Video" : "Static"} · {ratioLabel(a)}</span>
+                  <span className={l.rowMeta}>{FORMAT_LABEL[a.format]}{a.slideCount ? ` · ${a.slideCount} slides` : ""} · {ratioLabel(a)}</span>
                 </span>
               </Cell>
               <Cell>

@@ -9,7 +9,9 @@ import { useToast } from "@/components/ws-toast";
 import { AppMain } from "@/components/app/ui";
 import { placementState } from "@/lib/signal/placement-state";
 import { analyzeOne } from "../../analyze/analyze-dropzone";
-import { PLATFORM_LABEL, type Asset, type MomentumPoint, type Platform, type VideoFinding } from "../../data";
+import { PLATFORM_LABEL, SAFE_ZONE_THRESHOLDS, type Asset, type CarouselSlideView, type MomentumPoint, type Platform, type StaticFinding, type VideoFinding } from "../../data";
+import { SlideViewer } from "@/components/signal/slide-viewer";
+import { SlideSafeZone } from "@/components/signal/slide-safe-zone";
 import { formatClock } from "../../format";
 import { objectiveLabel, type Assessment, type ExecSummary } from "../../methodology";
 import { assetTitle, timestampLabel, type Recommendation } from "../../presentation";
@@ -42,6 +44,9 @@ export type FigmaReportProps = {
   durationSeconds?: number | null;
   momentum?: MomentumPoint[];
   findings?: VideoFinding[];
+  // A carousel: its slides in order, and the findings that name a slide.
+  slides?: CarouselSlideView[];
+  slideFindings?: StaticFinding[];
   percentile: number | null;
   testIdeas: string[];
   assetUrl?: string | null;
@@ -92,10 +97,20 @@ function whereOf(rec: Recommendation): string {
   return rec.criteria[0] ?? "Full creative";
 }
 
-function Finding({ index, rec, passed }: { index: number; rec?: Recommendation; passed?: { where: string; title: string; body: string } }) {
+// Strong / Opportunity / Weak: the words a slide check uses, with the pill colour each takes.
+const VERDICT_WORD = { pass: { label: "Strong", cls: "verdictGood" }, partial: { label: "Opportunity", cls: "verdictReview" }, fail: { label: "Weak", cls: "verdictRisk" } } as const;
+
+// The slides a recommendation is about: the slides whose findings are about one of its criteria. Empty means the whole sequence.
+function slidesOf(rec: Recommendation, findings: StaticFinding[]): number[] {
+  const names = new Set([...rec.criteria, ...rec.criteriaRaw].map((n) => n.toLowerCase()));
+  return [...new Set(findings.filter((f) => typeof f.slide === "number" && names.has(f.criterion.toLowerCase())).map((f) => f.slide as number))].sort((a, b) => a - b);
+}
+const slideWhere = (slides: number[]) => (slides.length === 0 ? "Full sequence" : slides.length === 1 ? `Slide ${String(slides[0]).padStart(2, "0")}` : `Slides ${slides.map((n) => String(n).padStart(2, "0")).join(", ")}`);
+
+function Finding({ index, rec, passed, where, selected }: { index: number; rec?: Recommendation; passed?: { where: string; title: string; body: string }; where?: string; selected?: boolean }) {
   const detail = passed ? passed.body : rec!.summary;
   return (
-    <details className={r.finding}>
+    <details className={r.finding} data-selected={selected ? "true" : undefined}>
       <summary className={r.findSummary}>
         {passed ? (
           <span className={`${r.num} ${r.passedNum}`}>
@@ -107,7 +122,7 @@ function Finding({ index, rec, passed }: { index: number; rec?: Recommendation; 
         <span className={r.findText}>
           <span className={r.meta}>
             <span className={passed ? `${r.impact} ${r.impactPassed}` : r.impact}>{passed ? "Passed" : IMPACT[rec!.priority]}</span>
-            <span className={r.where2}>{passed ? passed.where : whereOf(rec!)}</span>
+            <span className={r.where2}>{passed ? passed.where : where ?? whereOf(rec!)}</span>
           </span>
           <h3 className={r.findTitle}>{passed ? passed.title : rec!.title}</h3>
         </span>
@@ -146,6 +161,10 @@ export function FigmaReport(p: FigmaReportProps) {
   const status: Record<string, string> = shared ? {} : p.recStatus;
 
   const { asset, assessments, exec } = p;
+  const slides = p.slides ?? [];
+  const isCarousel = asset.format === "carousel" && slides.length > 0;
+  const [slideIdx, setSlideIdx] = useState(0);
+  const slide = slides[slideIdx];
   const primary = assessments[0];
   const state = placementState(primary);
   const isVideo = asset.format === "video";
@@ -186,7 +205,7 @@ export function FigmaReport(p: FigmaReportProps) {
   const peak = (p.momentum ?? []).reduce<MomentumPoint | null>((best, m) => (!best || m.momentum > best.momentum ? m : best), null);
   const weak = (p.findings ?? []).find((f) => f.failure);
   const editRec = creativeRecs.find((x) => x.timestamps.length > 0);
-  const frameUrl = (p.frames ?? [])[0]?.url ?? p.assetUrl ?? asset.assetUrl ?? null;
+  const frameUrl = (p.frames ?? [])[0]?.url ?? slides[0]?.url ?? p.assetUrl ?? asset.assetUrl ?? null;
   const pct = (t: number) => (duration ? `${Math.max(0, Math.min(100, (t / duration) * 100))}%` : "0%");
   const strip = (() => {
     const f = p.frames ?? [];
@@ -221,8 +240,10 @@ export function FigmaReport(p: FigmaReportProps) {
     </div>
   );
 
+  // A carousel's picture is its slide viewer; the findings and the safe-zone card beside it follow the slide chosen there.
+  const viewer = isCarousel ? <SlideViewer slides={slides} index={slideIdx} onIndex={setSlideIdx} caption={title} /> : null;
   // On the shared page the sections sit under the overview, so the preview is not drawn a second time.
-  const sectionHero = shared ? null : hero;
+  const sectionHero = shared ? null : viewer ?? hero;
   const present = shared ? null : (
     <button type="button" className={r.present} onClick={() => setShareOpen(true)} disabled={!p.canShare}>
       <span className={r.presentText}>
@@ -234,6 +255,7 @@ export function FigmaReport(p: FigmaReportProps) {
     </button>
   );
 
+  const slideFindings = p.slideFindings ?? [];
   const count = (n: number) => `${n} ${n === 1 ? "opportunity" : "opportunities"} found`;
   const list = (items: Recommendation[], passed: { where: string; title: string; body: string } | null, kicker: string, heading: string, countText: string) => {
     // On the shared page every finding is in the overview list; the sections add only what the overview does not say.
@@ -249,9 +271,11 @@ export function FigmaReport(p: FigmaReportProps) {
       </div>
       <div className={r.list}>
         {items.length === 0 && !passed && <p className={r.empty}>Nothing to improve here.</p>}
-        {items.map((rec, i) => (
-          <Finding key={rec.id} index={i + 1} rec={rec} />
-        ))}
+        {items.map((rec, i) => {
+          // A carousel's finding says which slides it is about; the one about the slide on screen is outlined.
+          const on = isCarousel ? slidesOf(rec, slideFindings) : null;
+          return <Finding key={rec.id} index={i + 1} rec={rec} where={on ? slideWhere(on) : undefined} selected={!!on && !!slide && on.includes(slide.position)} />;
+        })}
         {passed && <Finding index={0} passed={passed} />}
       </div>
     </div>
@@ -323,10 +347,46 @@ export function FigmaReport(p: FigmaReportProps) {
     </aside>
   );
 
+  // The slide on screen: the placement's margins over it, and what was judged about it. A carousel's version of the attention timeline.
+  const margins = SAFE_ZONE_THRESHOLDS[primary.platform];
+  const edge = (v: number | null) => (v === null ? "not measured" : `${Math.round(v)}%`);
+  const slideCard = isCarousel && slide && (
+    <>
+      <aside className={`${r.sideCard} ${r.slideSafe}`} aria-label={`Slide ${slide.position} safe zone`}>
+        <p className={r.sideKicker}>PLACEMENT PREVIEW</p>
+        <h3 className={r.slideTitle}>Slide {String(slide.position).padStart(2, "0")} safe zone</h3>
+        <p className={r.slideLede}>Dashed: keep key content inside. Shaded: the interface may cover it.</p>
+        <div className={r.slideFrame}>
+          <SlideSafeZone url={slide.url} topPct={margins.topPct} bottomPct={margins.bottomPct} alt={`Slide ${slide.position} with the ${PLATFORM_LABEL[primary.platform]} margins drawn over it`} />
+        </div>
+        <p className={r.slideNote}>
+          Margins: {margins.topPct}% top, {margins.bottomPct}% bottom. Closest content to the top edge: {edge(slide.topClearancePct)}; to the bottom: {edge(slide.bottomClearancePct)}.
+        </p>
+      </aside>
+      {slide.checks.length > 0 && (
+        <aside className={`${r.sideCard} ${r.slideChecks}`} aria-label={`Slide ${slide.position} checks`}>
+          <p className={r.sideKicker}>SLIDE {String(slide.position).padStart(2, "0")} CHECKS</p>
+          {slide.checks.map((c) => {
+            const w = c.verdict ? VERDICT_WORD[c.verdict] : null;
+            return (
+              <div key={c.name} className={r.slideCheck}>
+                <span className={r.slideCheckHead}>
+                  <b>{c.name}</b>
+                  <span className={`${r.verdict} ${w ? r[w.cls] : r.verdictInfo}`}>{w ? w.label : "Not assessed"}</span>
+                </span>
+                {c.evidence && <span className={r.slideCheckBody}>{c.evidence}</span>}
+              </div>
+            );
+          })}
+        </aside>
+      )}
+    </>
+  );
+
   const overview = (
     <>
       <div className={r.hero}>
-        {hero}
+        {viewer ?? hero}
         <div className={r.card}>
           <div className={r.scoreTop}>
             <div className={r.scoreText}>
@@ -417,7 +477,7 @@ export function FigmaReport(p: FigmaReportProps) {
         )}
         <div className={r.side}>
           {placementCard}
-          {timelineCard}
+          {isCarousel ? slideCard : timelineCard}
           {present}
         </div>
       </div>
@@ -656,6 +716,11 @@ export function FigmaReport(p: FigmaReportProps) {
   // The link's view decides how much is open when the page loads: nothing, the creative review, or everything.
   const SHARE_ORDER: Tab[] = ["overview", "creative", "technical", "platform"];
   const first = asset.platforms[0];
+  // "1080 × 1080 per slide" when every slide is the same size; otherwise it says so.
+  const sizeNote = (() => {
+    const sizes = [...new Set(slides.filter((x) => x.width && x.height).map((x) => `${x.width} × ${x.height}`))];
+    return sizes.length === 1 ? `${sizes[0]} per slide` : sizes.length > 1 ? "Mixed slide sizes" : "Size not recorded";
+  })();
 
   const content = (
     <div className={r.page} data-appbar="report">
@@ -675,8 +740,18 @@ export function FigmaReport(p: FigmaReportProps) {
               {first && <PlatformTile platform={first} size={17} />}
               {first ? PLATFORM_LABEL[first] : ""}
             </span>
-            <span className={r.chip}>{ratioLabel(asset)}</span>
-            <span className={r.chip}>{isVideo ? "Video" : "Static"}</span>
+            {isCarousel ? (
+              <>
+                <span className={r.chip}>Carousel</span>
+                <span className={r.chip}>{slides.length} slides</span>
+                <span className={r.chip}>{sizeNote}</span>
+              </>
+            ) : (
+              <>
+                <span className={r.chip}>{ratioLabel(asset)}</span>
+                <span className={r.chip}>{isVideo ? "Video" : "Static"}</span>
+              </>
+            )}
             {isVideo && duration ? <span className={r.chip}>Duration · {Math.round(duration)}s</span> : null}
           </div>
           <h1 className={r.h1} title={shared ? undefined : asset.filename}>

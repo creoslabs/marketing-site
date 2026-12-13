@@ -1806,3 +1806,94 @@
 .shareBody .body {
   margin-top: 0;
 }
+
+/* Carousel: the selected slide's finding is outlined, and the slide cards sit in the side column. */
+.finding[data-selected="true"] {
+  border-color: var(--ws-accent-text);
+}
+
+.slideSafe,
+.slideChecks {
+  background: var(--sg-surface-panel);
+}
+
+.slideTitle {
+  margin: 6px 0 0;
+  font: var(--sg-type-heading);
+  color: var(--ws-ink);
+}
+
+.slideLede,
+.slideNote {
+  margin: 6px 0 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.slideFrame {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.slideCheck {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ws-hairline);
+}
+
+.slideCheck:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.slideCheckHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font: var(--sg-type-body-strong);
+  color: var(--ws-ink);
+}
+
+.slideCheckBody {
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+/* A slide check's result: one quiet pill, the word says it and the dot carries the colour (never colour alone). New work, so caption size. */
+.verdict {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: var(--sg-radius-pill);
+  background: var(--sg-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--sg-line-control);
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.verdict::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--sg-status-good);
+}
+
+.verdictReview::before {
+  background: var(--sg-status-average);
+}
+
+.verdictRisk::before {
+  background: var(--sg-status-poor);
+}
+
+.verdictInfo::before {
+  background: var(--sg-ink-muted);
+}

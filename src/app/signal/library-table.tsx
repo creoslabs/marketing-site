@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { PLATFORM_LABEL, type Asset } from "./data";
+import { FORMAT_LABEL, PLATFORM_LABEL, type Asset } from "./data";
 import { objectiveLabel, readinessTier } from "./methodology";
 import { assetShapeLabel, assetTitle, readinessTone } from "./presentation";
 import { REVIEW_LABEL, normaliseStatus } from "@/lib/signal/review";
@@ -71,7 +71,7 @@ export const COLUMNS: Column[] = [
   { key: "strategic", label: "Strategic", defaultOn: false, sort: (a) => a.strategicScore ?? -1, render: ({ row }) => (row.asset.strategicScore != null ? <span className={s.tabular}>{row.asset.strategicScore}</span> : <span title="Analyses made before Signal kept this are not recomputed">{dash}</span>) },
   { key: "technical", label: "Technical", defaultOn: false, sort: (a) => a.technicalScore ?? -1, render: ({ row }) => (row.asset.technicalScore != null ? <span className={s.tabular}>{row.asset.technicalScore}</span> : <span title="Not available for this analysis">{dash}</span>) },
   { key: "review", label: "Status", defaultOn: true, sort: (a) => a.reviewStatus ?? "", render: ({ row }) => <ReviewTag status={row.asset.reviewStatus} /> },
-  { key: "format", label: "Format", defaultOn: false, sort: (a) => a.format, render: ({ row }) => <span>{row.asset.format === "video" ? "Video" : "Static"}</span> },
+  { key: "format", label: "Format", defaultOn: false, sort: (a) => a.format, render: ({ row }) => <span>{FORMAT_LABEL[row.asset.format]}</span> },
   classColumn("visualFormat", "Creative format", true),
   classColumn("messagingAngle", "Messaging angle", true),
   classColumn("hookTactic", "Hook tactic", false),

@@ -100,7 +100,7 @@ export function renderFigmaReportHtml(m: ReportModel): string {
     <p class="line1">${esc([m.file.platforms, m.file.summaryLine].filter(Boolean).join("  ·  "))}</p>
     <p class="line2">Platform guidance verified ${esc(m.specsVerifiedOn)}</p>
     <div class="summary">
-      <div class="still">${cover ? `<img src="${esc(cover)}" alt="">` : ""}<span class="stillShade"></span></div>
+      <div class="still${m.file.kind === "carousel" ? " carouselStill" : ""}">${cover ? `<img src="${esc(cover)}" alt="">` : ""}<span class="stillShade"></span></div>
       <div class="score">
         <p class="scoreKick">OVERALL READINESS</p>
         <div class="scoreRow"><div class="arc">${arc(readiness)}<b>${readiness}</b><i>/ 100</i></div><div class="assess"><p class="tier">${esc(m.exec.tier)}</p><p class="assessText">${esc(m.exec.assessment)}</p></div></div>
@@ -126,12 +126,22 @@ export function renderFigmaReportHtml(m: ReportModel): string {
     m.file.kind === "video" && duration
       ? `<div class="timeline"><div class="tlHead"><b>Attention timeline</b><span>${Math.round(duration)} SEC</span></div><div class="chart"><i class="track"></i>${edit ? `<i class="range" style="left:${x(Math.min(...edit.timestamps))}px;width:${Math.max(6, x(Math.max(...edit.timestamps)) - x(Math.min(...edit.timestamps)))}px"></i>` : ""}${[0, duration / 3, (2 * duration) / 3, duration].map((t, i) => `<i class="tick" style="left:${x(t)}px"></i><span class="tickLabel" style="left:${x(t) - (i === 3 ? 18 : 0)}px">${fmt(t)}</span>`).join("")}</div>${edit ? `<div class="callouts"><div class="callout amber"><b>${esc(timestampLabel(edit.timestamps))}</b><span>Suggested edit range</span></div></div>` : ""}</div>`
       : "";
+  // A carousel has no timeline: its slides, in order, take that place, each labelled with its number and the findings that name it.
+  const slideStrip =
+    m.file.kind === "carousel" && m.slides.length > 0
+      ? `<div class="slideStrip"><div class="tlHead"><b>Slides in order</b><span>${m.slides.length} SLIDES</span></div><div class="slideRow">${m.slides
+          .map((s) => {
+            const n = m.findings.filter((f) => f.failure && f.timestamp === `Slide ${s.position}`).length;
+            return `<figure class="slideFig"><img src="${esc(s.dataUrl)}" alt=""><figcaption>${String(s.position).padStart(2, "0")}${n ? ` · ${n} to fix` : ""}</figcaption></figure>`;
+          })
+          .join("")}</div></div>`
+      : "";
   const strength = m.exec.strengths[0];
   const p2 = page(
     m,
     2,
     `${intro("02 / CREATIVE REVIEW", "Creative findings", 34, "Review the opening, strongest moment, and the midpoint edit.", state ? `<span class="pill"><i>CREATIVE</i><b>${Math.round(state.strategicScore)} / 100</b></span>` : "")}
-    ${timeline}
+    ${timeline}${slideStrip}
     <div class="recs"><h2 class="h2b">Recommended changes</h2>${
       creative.length || strength
         ? creative
@@ -216,6 +226,12 @@ h1 { font-weight: 700; color: #171a1e; overflow-wrap: anywhere; }
 .summary { display: flex; gap: 15px; height: 220px; }
 .still { position: relative; width: 124px; height: 100%; flex: none; border-radius: 8px; overflow: hidden; background: #9f9688; }
 .still img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.still.carouselStill img { object-fit: contain; background: #171a1e; }
+.slideStrip { display: flex; flex-direction: column; gap: 8px; }
+.slideRow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.slideFig { margin: 0; display: flex; flex-direction: column; gap: 3px; }
+.slideFig img { width: 100%; height: 64px; object-fit: contain; background: #171a1e; border-radius: 5px; display: block; }
+.slideFig figcaption { font-size: 9px; line-height: 12px; font-weight: 700; color: #53616c; text-align: center; }
 .stillShade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12,8,4,.42), rgba(12,8,4,0) 50%, rgba(12,8,4,.5)); }
 .score { flex: 1; min-width: 0; height: 100%; background: #faf7e9; border: 1px solid #e6dfc9; border-radius: 8px; padding: 17px 18px; display: flex; flex-direction: column; justify-content: space-between; }
 .scoreKick { font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: .85px; color: #675509; }

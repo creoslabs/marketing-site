@@ -19,7 +19,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type AssetRow = {
   id: string;
   filename: string;
-  format: "video" | "static";
+  format: "video" | "static" | "carousel";
   platforms: Platform[] | null;
   score: number | null;
   created_at: string;

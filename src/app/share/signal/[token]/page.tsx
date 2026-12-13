@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { signedLogoUrl } from "@/lib/signal/org";
 import { SIGNAL_ACCENT, unbrand } from "@/app/signal/report-branding";
 import { brandForOrg } from "@/lib/signal/branding";
-import type { VideoFinding } from "@/app/signal/data";
+import type { StaticFinding, VideoFinding } from "@/app/signal/data";
 import { assetTitle } from "@/app/signal/presentation";
 import { shareContext, chosenLogoPath, previewFor } from "@/lib/signal/share-context";
 import { documentTitle, preparedBy } from "@/lib/signal/report-meta";
@@ -115,6 +115,8 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
       durationSeconds={isVideo ? detail.durationSeconds : null}
       momentum={isVideo ? detail.momentum : undefined}
       findings={isVideo ? clean(detail.findings as VideoFinding[]) : undefined}
+      slides={detail.asset.format === "carousel" ? clean(detail.slides) : undefined}
+      slideFindings={detail.asset.format === "carousel" ? clean(detail.findings as StaticFinding[]) : undefined}
       // Never compared with the workspace's other work on a page a client sees.
       percentile={null}
       testIdeas={clean(detail.testIdeas)}

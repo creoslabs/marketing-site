@@ -2,7 +2,7 @@
 // choice), and Compare only ever starts from, offers and shows that client's creative. A creative from another client in the address is
 // ignored, so a link, a bookmark or an old tab can never put one client's work beside another's.
 
-export type PickAsset = { id: string; format: "video" | "static"; clientId: string | null; archivedAt?: string | null };
+export type PickAsset = { id: string; format: import("@/app/signal/data").AssetFormat; clientId: string | null; archivedAt?: string | null };
 
 export type CompareChoice<T extends PickAsset> = {
   // The two creatives to compare (fewer than two means there is nothing to compare yet).

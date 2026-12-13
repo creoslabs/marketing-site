@@ -1,6 +1,6 @@
 import { outputSummary, type OutputSummary } from "./output-summary";
 import sharp from "sharp";
-import { PLATFORM_LABEL, type Asset, type StaticFinding, type VideoFinding } from "@/app/signal/data";
+import { PLATFORM_LABEL, scoringFormat, type Asset, type StaticFinding, type VideoFinding } from "@/app/signal/data";
 import type { AssetDetail } from "@/app/signal/live-data";
 import { formatClock, ratioLabel } from "@/app/signal/format";
 import {
@@ -75,7 +75,7 @@ export type ReportModel = {
   brand: ResolvedBrand;
   file: {
     name: string;
-    kind: "video" | "static";
+    kind: "video" | "static" | "carousel";
     // "Video · 1:01 · 1080×1920 · 9:16", assembled from the file's measurements.
     summaryLine: string;
     platforms: string;
@@ -91,6 +91,8 @@ export type ReportModel = {
   ctaLines: string[];
   frames: ReportFrame[];
   hero: { dataUrl: string } | null;
+  // A carousel: every slide, in order, for the report to show in sequence.
+  slides: { position: number; dataUrl: string }[];
   findings: ReportFindingItem[];
   staticRegions: { marker: string; top: number; left: number; width: number; height: number; failure: boolean }[];
   notes: string | null;
@@ -114,7 +116,8 @@ async function thumbDataUrl(url: string, width: number): Promise<string | null> 
 }
 
 export function summaryLineOf(asset: Asset): string {
-  const parts: string[] = [asset.format === "video" ? "Video" : "Static"];
+  const parts: string[] = [asset.format === "video" ? "Video" : asset.format === "carousel" ? "Carousel" : "Static"];
+  if (asset.format === "carousel" && asset.slideCount) parts.push(`${asset.slideCount} slides`);
   if (asset.format === "video" && asset.durationSeconds) parts.push(formatClock(asset.durationSeconds));
   if (asset.width && asset.height) {
     parts.push(`${asset.width}×${asset.height}`);
@@ -142,8 +145,20 @@ export async function buildReportModel(args: {
   let findings: ReportFindingItem[] = [];
   let hero: ReportModel["hero"] = null;
   let staticRegions: ReportModel["staticRegions"] = [];
+  let slides: ReportModel["slides"] = [];
 
-  if (isVideo) {
+  if (asset.format === "carousel") {
+    // Each slide is its own picture; a finding names its slide, so no region is drawn over a picture it is not about.
+    const cf = detail.findings as StaticFinding[];
+    const loaded = await Promise.all((detail.slides ?? []).map(async (s) => ({ position: s.position, dataUrl: s.url ? await thumbDataUrl(s.url, 420) : null })));
+    slides = loaded.filter((s): s is { position: number; dataUrl: string } => s.dataUrl !== null);
+    findings = cf.map((f) => ({
+      timestamp: f.slide ? `Slide ${f.slide}` : "Sequence",
+      criterion: f.criterion,
+      detail: f.body,
+      failure: f.marker === "B",
+    }));
+  } else if (isVideo) {
     const vf = detail.findings as VideoFinding[];
     const flaggedAt = (t: number) => vf.some((f) => failureOf(f.criterion, f.failure) && Math.abs(f.t - t) <= 1);
     const loaded = await Promise.all(
@@ -215,7 +230,9 @@ export async function buildReportModel(args: {
   for (const a of assessments) for (const t of a.technical) for (const r of t.references) seen.set(r.url, r.label);
 
   const coverFrame = frames[0];
-  const cover = isVideo
+  const cover = slides[0]
+    ? { dataUrl: slides[0].dataUrl, ratio: asset.width && asset.height ? asset.width / asset.height : 1 }
+    : isVideo
     ? coverFrame
       ? { dataUrl: coverFrame.dataUrl, ratio: asset.width && asset.height ? asset.width / asset.height : 9 / 16 }
       : null
@@ -240,7 +257,7 @@ export async function buildReportModel(args: {
     brand,
     file: {
       name: asset.filename,
-      kind: asset.format,
+      kind: scoringFormat(asset.format),
       summaryLine: summaryLineOf(asset),
       platforms: asset.platforms.map((p) => PLATFORM_LABEL[p]).join(" + "),
       date: asset.postedAt,
@@ -262,6 +279,7 @@ export async function buildReportModel(args: {
     ctaLines: detail.fixPlan?.ctaLines ?? [],
     frames,
     hero,
+    slides,
     findings,
     staticRegions,
     notes,

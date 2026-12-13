@@ -10,7 +10,7 @@ export type RoundRow = {
   filename: string;
   clientName: string | null;
   campaign: string | null;
-  format: "video" | "static";
+  format: "video" | "static" | "carousel";
   platforms: string;
   score: number;
   pass: number;
@@ -22,13 +22,13 @@ export type RoundRow = {
 
 export type UnrankedRow = Omit<RoundRow, "rank">;
 
-// Ranked within each format (videos first), best first. A video's score and a
-// static's score come from different checklists, so they are never put in one
+// Ranked within each format (videos first), best first. A video's score, a
+// static's score and a carousel's score come from different checklists, so they are never put in one
 // ranking. Equal scores share a rank, and the next rank skips accordingly
 // (1, 2, 2, 4), the way a leaderboard does.
 export function rankRound(rows: UnrankedRow[]): RoundRow[] {
   const ranked: RoundRow[] = [];
-  for (const format of ["video", "static"] as const) {
+  for (const format of ["video", "static", "carousel"] as const) {
     const group = rows.filter((r) => r.format === format).sort((a, b) => b.score - a.score || a.filename.localeCompare(b.filename));
     group.forEach((row, i) => {
       const rank = i > 0 && group[i - 1].score === row.score ? ranked[ranked.length - 1].rank : i + 1;
@@ -74,6 +74,7 @@ export function roundHtml(args: { rows: RoundRow[]; brand: ResolvedBrand | undef
   const { rows, brand, title, generatedOn } = args;
   const videos = rows.filter((r) => r.format === "video");
   const statics = rows.filter((r) => r.format === "static");
+  const carousels = rows.filter((r) => r.format === "carousel");
   const agency = brand?.mode === "white_label" ? brand.displayName : brand?.displayName || "Signal";
   const left = brand?.logoDataUrl
     ? `<img src="${brand.logoDataUrl}" alt="${esc(agency)}" style="display:block;max-height:36px;max-width:220px;object-fit:contain;">`
@@ -86,7 +87,7 @@ export function roundHtml(args: { rows: RoundRow[]; brand: ResolvedBrand | undef
 <div style="display:flex;justify-content:space-between;align-items:flex-start;"><div style="display:flex;flex-direction:column;gap:8px;">${left}<span style="font-size:11px;color:#77746d;">${preparedFor}</span></div><span style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#77746d;">Round summary</span></div>
 <h1 style="margin:36px 0 6px;font-size:30px;letter-spacing:-0.02em;">${esc(title)}</h1>
 <div style="font-size:13px;color:#77746d;">${rows.length} asset${rows.length === 1 ? "" : "s"} · ${esc(generatedOn)} · ranked within each format, best first</div>
-${section("Videos", videos)}${section("Statics", statics)}
-<div style="margin-top:40px;padding-top:16px;border-top:1px solid #e4e1d9;font-size:11px;color:#77746d;">${esc([agency, brand ? brand.footer : "Scored with Signal by Creos Labs", brand?.contact].filter(Boolean).join(" · "))}. Videos and statics use different checklists, so they are ranked separately.</div>
+${section("Videos", videos)}${section("Statics", statics)}${section("Carousels", carousels)}
+<div style="margin-top:40px;padding-top:16px;border-top:1px solid #e4e1d9;font-size:11px;color:#77746d;">${esc([agency, brand ? brand.footer : "Scored with Signal by Creos Labs", brand?.contact].filter(Boolean).join(" · "))}. Videos, statics and carousels use different checklists, so they are ranked separately.</div>
 </div></body></html>`;
 }

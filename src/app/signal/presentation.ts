@@ -3,7 +3,7 @@
 // storage. Internal criterion names stay as they are in the database; this maps
 // them to the words a strategist would use.
 
-import type { FixPlan, Format, Platform } from "./data";
+import type { AssetFormat, FixPlan, Format, Platform } from "./data";
 import {
   CATEGORIES,
   estimateReadiness,
@@ -66,8 +66,10 @@ export function readinessTone(score: number): "good" | "amber" | "bad" {
 
 // "Video · 16:9" from the file's own dimensions. Never assumes a ratio: an asset
 // whose size wasn't recorded just says "Video".
-export function assetShapeLabel(a: { format: Format; width?: number | null; height?: number | null }): string {
+export function assetShapeLabel(a: { format: AssetFormat; slideCount?: number; width?: number | null; height?: number | null }): string {
   const ratio = a.width && a.height ? ratioLabel(a.width, a.height) : null;
+  // A carousel says how many slides it has instead of a duration.
+  if (a.format === "carousel") return ["Carousel", a.slideCount ? `${a.slideCount} slides` : null, ratio].filter(Boolean).join(" · ");
   return [a.format === "video" ? "Video" : "Static", ratio].filter(Boolean).join(" · ");
 }
 

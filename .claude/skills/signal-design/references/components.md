@@ -31,6 +31,8 @@ Live example of all of them together: `src/app/qa/signal-settings/` (Settings, T
 | `TextArea` | `TextInput` styles, multi-line, vertical resize. | as `TextInput` | |
 | `PanelHead flat` | A panel head with no divider and no space under it, for a panel that is only a head. | | |
 | `AccentTitle` (`src/components/signal/accent-title.tsx`) | Puts a page title's last word in `--ws-accent-text`. The capitals and tracking come from the heading's own class. One-word titles stay plain. Use in a screen's `h1`; in `PageHeader` use `line2`. | static | "SCORE YOUR NEXT <CREATIVE>" |
+| `SlideViewer` (`src/components/signal/slide-viewer.tsx`, client) | A carousel's slides, one at a time: a 316px panel (`--sg-surface-panel`, hairline, radius 12, padding 15) with an overline "Slide 02 of 03" and a ratio pill, a 286px dark stage (`--sg-surface-inverse`, radius 9) that shows the slide at its own shape, uncropped, previous / next round buttons with "Slide 02 / 03", and a thumbnail per slide (number below; the current one has an accent border). Controlled by the report so the findings and slide cards follow it. Arrow keys move; the ends are disabled, never wrapped. Full width under 760px. | default, hover, current thumb (`aria-current`), disabled arrows, focus-visible (2px ring) | Analysis overview, carousel `2018:941` / `2024:6684` |
+| `SlideSafeZone` (`src/components/signal/slide-safe-zone.tsx`) | One slide with the placement's guideline margins over it: shaded bands top and bottom (`--sg-scrim` at 55%), a dashed `--sg-success-soft` box where key content should stay. The margins are `SAFE_ZONE_THRESHOLDS`, not a measurement of this slide. | static | "Slide 02 safe zone", same frame |
 | `Pill` | Height 20, padding 0 8, round, `caption`. `good`, `amber`, `bad` are **one quiet status pill**: `--ws-success-tint` fill, 1px `--sg-success-line`, `--sg-success-soft` text, and a 5px dot that carries the state (`--sg-status-good` / `-average` / `-poor`). `neutral` and `accent` are plain. Always a word. | static | "Ready", "Review", "Strong", "Improve" pills |
 
 Shared helpers: `BAND_COLOUR` (`src/app/signal/band-colour.ts`) maps a score band to `--sg-status-*`; `ThemeToggle` (`src/components/app/theme-toggle.tsx`) is the header sun/moon control; `Glyph` style masks (a one-colour SVG drawn in `currentColor`) are how an icon takes the theme or a tile colour (see the drop zone and setup preview).
@@ -123,6 +125,8 @@ Where the file uses it (build with this recipe, do not restyle): Overview "Lates
 | Status card (Brand) | cream, overline "STATUS", title in capitals, one sentence | `2010:714` |
 | Setup preview panel | cream feature card, 14 radius, a capitals title (22), a darker inset card of rows, a "Start with one creative" chip at the foot | Onboarding `5:585` |
 | Progress bar | 3 to 4px, radius 9, `--sg-track`, fill accent (usage) or band colour (score) | plan block, scores |
+
+Report, carousel (in `figma-report`, not shared): the **slide verdict pill** (`.verdict` in `figma-report.module.css`: caption 10/15, raised fill, 1px `--sg-line-control`, a 5px dot for the state, the word Strong / Opportunity / Weak / Not assessed). It is the one quiet pill at caption size (the approved `.state` pill is the file's 7px). A finding about the slide on screen takes an accent border (`data-selected`). Promote to `Pill` on second use.
 
 ## 5. Interaction states
 
