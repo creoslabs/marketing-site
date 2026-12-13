@@ -122,3 +122,11 @@ test("the Outlier sidebar brand is the Signal lockup: mark, name in capitals, Cr
   const name = button.getByText("Outlier", { exact: true });
   expect(await name.evaluate((el) => getComputedStyle(el).textTransform)).toBe("uppercase");
 });
+
+test("Open on the platform opens the post in a new tab, safely", async ({ page }) => {
+  await page.goto("/qa/outlier/post", { waitUntil: "networkidle" });
+  const link = page.getByRole("link", { name: /Open on\s*(TikTok|Instagram|YouTube)/ });
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("rel", /noopener/);
+  await expect(link).toHaveAttribute("href", /^https?:\/\//);
+});

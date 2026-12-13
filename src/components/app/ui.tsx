@@ -29,6 +29,8 @@ type ButtonOwnProps = {
   icon?: IconName;
   href?: string;
   external?: boolean;
+  // Open the link in a new tab (an off-site page the person should not lose their place to). Adds rel="noopener noreferrer".
+  newTab?: boolean;
   children: ReactNode;
 };
 
@@ -39,6 +41,7 @@ export function Button({
   icon,
   href,
   external,
+  newTab,
   className,
   style,
   children,
@@ -54,7 +57,7 @@ export function Button({
   if (href) {
     if (external || href.startsWith("http") || href.startsWith("mailto:")) {
       return (
-        <a href={href} className={cls} style={style}>
+        <a href={href} className={cls} style={style} {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
           {content}
         </a>
       );
