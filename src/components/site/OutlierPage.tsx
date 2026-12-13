@@ -103,7 +103,7 @@ const STEPS = [
   {
     emoji: "👥",
     title: "Add creators",
-    body: "Track a creator across TikTok, Instagram, and YouTube — one card per person, however many platforms they’re on.",
+    body: "Track a creator across TikTok, Instagram, and YouTube Shorts — one card per person, however many platforms they’re on.",
   },
   {
     emoji: "📈",
@@ -142,7 +142,7 @@ export async function OutlierPage() {
   const faqs: FaqItem[] = [
     {
       q: "Which platforms does Outlier support?",
-      a: "TikTok, Instagram and YouTube. A single creator can be tracked across any combination of them under one card.",
+      a: "TikTok, Instagram and YouTube Shorts. A single creator can be tracked across any combination of them under one card. Posts on all three are pulled and scored; transcripts and beat-by-beat analysis are available for TikTok and Instagram posts, not for YouTube Shorts.",
     },
     {
       q: "Do I need to connect my own accounts?",
@@ -162,11 +162,11 @@ export async function OutlierPage() {
     },
     {
       q: "What does the analysis show?",
-      a: "For a post you analyse: the transcript, the beat-by-beat structure and the style of the hook. Outlier also analyses the best new outlier from each pull for you, so you can see why it worked, not just that it did.",
+      a: "For a TikTok or Instagram post you analyse: the transcript, the beat-by-beat structure and the style of the hook. Outlier also analyses the best new outlier from each pull for you, so you can see why it worked, not just that it did. YouTube Shorts are tracked and scored but can’t be analysed this way.",
     },
     {
       q: "Does it write scripts for me?",
-      a: "It writes a starting point. Pick an analysed post, say what your own content is about, and Outlier drafts an original script that borrows the post’s hook style and beat structure, not its words. You still make it your own.",
+      a: "It writes a starting point. Pick an analysed TikTok or Instagram post, say what your own content is about, and Outlier drafts an original script that borrows the post’s hook style and beat structure, not its words. You still make it your own.",
     },
     {
       q: "How do I get access, and what does it cost?",
@@ -202,7 +202,7 @@ export async function OutlierPage() {
                 Find what’s <Accent>breaking out.</Accent>
               </h1>
               <p className={styles.pLede}>
-                Track creators across TikTok, Instagram and YouTube. Every post scored against its own running median. See why it worked,
+                Track creators across TikTok, Instagram and YouTube Shorts. Every post scored against its own running median. See why it worked,
                 not just that it did.
               </p>
               <HeroCtas secondary={{ href: "#how", label: "How it works" }} />
