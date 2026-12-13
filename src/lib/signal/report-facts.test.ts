@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { assess, METHODOLOGY_VERSION } from "@/app/signal/methodology";
 import type { Criterion } from "@/app/signal/data";
 import { carouselFixture, videoFixture } from "@/app/qa/report/fixture";
-import { headlineCounts, placementStatus, READY_AT, readySummary, readyCount, subScores } from "./report-facts";
+import { headlineCounts, ordinal, overviewSummary, placementStatus, READY_AT, readySummary, readyCount, subScores } from "./report-facts";
 import { placementState } from "./placement-state";
 
 const pass = (name: string): Criterion => ({ name, tier: 1, verdict: "pass", evidence: "ok" });
@@ -84,5 +84,26 @@ describe("subScores", () => {
   });
   it("reads an older analysis from its assessment", () => {
     expect(subScores({}, state)).toEqual({ strategic: state.strategicScore, technical: state.technicalScore });
+  });
+});
+
+describe("the overview card's words", () => {
+  it("says the findings and the technical state from the same counts as everywhere else", () => {
+    const d = videoFixture({ example: true });
+    const c = headlineCounts(d.assessments[0], d.recommendations, d.recStatus);
+    expect(overviewSummary({ ...c, unverified: 0 })).toBe(`${c.findings} findings to address. No confirmed technical issues.`);
+    expect(overviewSummary({ ...c, findings: 1, unverified: 0 })).toBe("1 finding to address. No confirmed technical issues.");
+    expect(overviewSummary({ ...c, unverified: 0, technicalFailed: 2, technicalText: "2 confirmed technical issues" })).toContain("2 confirmed technical issues.");
+    expect(overviewSummary({ ...c, findings: 3, unverified: 2 })).toMatch(/2 could not be verified\.$/);
+  });
+
+  it("does not say there is something to address when there is nothing", () => {
+    const c = headlineCounts(videoFixture().assessments[0], [], {});
+    expect(overviewSummary({ ...c, findings: 0, technicalFailed: 0, unverified: 0 })).toBe("Every check this creative was assessed against is met.");
+    expect(overviewSummary({ ...c, findings: 0, technicalFailed: 0, unverified: 2 })).toBe("Every check that could be made is met. 2 could not be verified.");
+  });
+
+  it("writes the percentile as an ordinal", () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 20, 21, 22, 23, 80, 101, 111, 112].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "20th", "21st", "22nd", "23rd", "80th", "101st", "111th", "112th"]);
   });
 });

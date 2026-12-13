@@ -285,190 +285,241 @@
   flex-direction: column;
 }
 
-.scoreTop {
-  display: flex;
+/* ---------- the overview card: the score and its words, the two scores, what to fix and what works, what was assessed ---------- */
+
+.ovTop {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 25px;
-  padding-bottom: 20px;
-  min-height: 148px;
-  box-sizing: border-box;
+  gap: 28px;
 }
 
-.scoreText {
+.ovRing {
+  position: relative;
+  width: 112px;
+  flex: none;
+}
+
+.ovRing svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ovNum {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 22px;
+  text-align: center;
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 700;
+  color: var(--ws-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ovOf {
+  display: block;
+  margin-top: 4px;
+  text-align: center;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.ovText {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
 }
 
-.eyebrow {
+.ovEyebrow {
   margin: 0;
-  font-size: 8px;
-  line-height: 12px;
-  font-weight: 700;
-  letter-spacing: 1.3px;
-  color: var(--ws-ink-45);
+  font: var(--sg-type-overline);
+  letter-spacing: var(--sg-tracking-overline);
+  color: var(--ws-ink-60);
 }
 
-.band {
+.ovBand {
   margin: 0;
-  font-size: 21px;
-  line-height: 27px;
+  font-size: 26px;
+  line-height: 30px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: -0.035em;
   color: var(--ws-ink);
 }
 
-.assess {
+.ovLine {
   margin: 0;
-  font-size: 10px;
-  line-height: 15px;
-  color: var(--ws-ink-45);
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--ws-ink);
 }
 
-.ring {
-  position: relative;
-  width: 128px;
-  height: 128px;
-  flex: none;
+.ovMuted {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ws-ink-60);
 }
 
-.ring svg {
-  position: absolute;
-  left: 0;
-  top: 3.43px;
+.ovRule {
+  height: 1px;
+  margin: 20px 0;
+  background: var(--ws-hairline);
 }
 
-.ringNum {
-  position: absolute;
-  inset: 30px 0 auto 0;
-  text-align: center;
-  font-size: 30px;
-  line-height: 44px;
+.ovSubs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+
+.ovSub {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px 12px;
+}
+
+.ovSubName {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ws-ink-60);
+}
+
+.ovSubValue {
+  font-size: 16px;
+  line-height: 20px;
   font-weight: 700;
   color: var(--ws-ink);
   font-variant-numeric: tabular-nums;
 }
 
-.ringOf {
-  position: absolute;
-  inset: 93.5px 0 auto 0;
-  text-align: center;
-  font-size: 8px;
-  line-height: 12px;
-  color: var(--ws-ink-45);
-}
-
-.bench {
-  padding: 18px 0;
-  border-bottom: 1px solid var(--ws-hairline);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 7px;
-}
-
-.benchLabel {
-  font-size: 10px;
-  line-height: 15px;
-  color: var(--sg-ink-label);
-}
-
-.benchValue {
-  font-size: 11px;
-  line-height: 16.5px;
-  font-weight: 700;
-  color: var(--ws-ink);
-}
-
-.benchBar {
+.ovBar {
   grid-column: 1 / -1;
-  position: relative;
-  margin: 3px 0;
-  height: 7px;
+  height: 6px;
   border-radius: 6px;
-  background: var(--sg-track);
-}
-
-.benchFill {
-  display: block;
-  height: 7px;
-  border-radius: 6px;
-  background: var(--sg-status-good);
-}
-
-.you {
-  position: absolute;
-  top: -22px;
-  transform: translateX(-100%);
-  padding: 2px 4px;
-  border-radius: 3px;
-  background: var(--sg-status-good);
-  color: var(--sg-ink-on-inverse);
-  font-size: 6px;
-  line-height: 9px;
-  font-weight: 700;
-}
-
-.benchNote {
-  grid-column: 1 / -1;
-  margin: 0;
-  font-size: 8px;
-  line-height: 12px;
-  color: var(--ws-ink-45);
-}
-
-.subs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px;
-  padding-top: 20px;
-  padding-bottom: 24px;
-}
-
-.sub {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 5px;
-  align-items: center;
-}
-
-.subName {
-  font-size: 9px;
-  line-height: 13.5px;
-  color: var(--sg-ink-label);
-}
-
-.subValue {
-  font-size: 11px;
-  line-height: 16.5px;
-  font-weight: 700;
-  color: var(--ws-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.subBar {
-  grid-column: 1 / -1;
-  height: 4px;
-  border-radius: 4px;
   background: var(--sg-track);
   overflow: hidden;
 }
 
-.subBar i {
+.ovBar i {
   display: block;
-  height: 4px;
-  border-radius: 4px;
+  height: 6px;
+  border-radius: 6px;
   background: var(--sg-status-good);
 }
 
-.subNote {
+.ovSubNote {
   grid-column: 1 / -1;
-  font-size: 7px;
-  line-height: 10.5px;
-  color: var(--ws-ink-45);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ws-ink-60);
 }
+
+.ovFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+
+.ovFact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ovLabel {
+  margin: 0 0 2px;
+  font: var(--sg-type-overline);
+  letter-spacing: var(--sg-tracking-overline);
+  color: var(--ws-ink-60);
+}
+
+.ovFactTitle {
+  margin: 0;
+  font-size: 15px;
+  line-height: 23px;
+  font-weight: 700;
+  color: var(--ws-ink);
+}
+
+.ovList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ws-ink);
+}
+
+.ovList li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ovList svg {
+  flex: none;
+  color: var(--ws-success);
+}
+
+.ovMeta {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ws-ink-60);
+}
+
+.ovWarn {
+  margin: 8px 0 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-amber);
+}
+
+@media (max-width: 560px) {
+  .ovTop {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 16px;
+  }
+
+  .ovSubs,
+  .ovFacts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* ---------- findings ---------- */
 
@@ -1638,69 +1689,13 @@
 
 /* ---------- the facts under the score: what to fix first, what works, what was assessed ---------- */
 
-.facts {
-  margin-top: auto;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-  padding-top: 20px;
-  border-top: 1px solid var(--ws-rule, var(--ws-hairline));
-}
 
-.fact {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
 
-.factLabel {
-  margin: 0;
-  font: var(--sg-type-eyebrow);
-  letter-spacing: var(--sg-tracking-overline);
-  color: var(--sg-ink-label);
-}
 
-.factTitle {
-  margin: 0;
-  font: var(--sg-type-body-strong);
-  font-weight: 700;
-  color: var(--ws-ink);
-}
 
-.factNote {
-  margin: 0;
-  font: var(--sg-type-caption);
-  color: var(--ws-ink-60);
-}
 
-.factWarn {
-  margin: 4px 0 0;
-  font: var(--sg-type-caption);
-  color: var(--ws-amber);
-}
 
-.factList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font: var(--sg-type-body-strong);
-  color: var(--ws-ink);
-}
 
-.factList li::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 8px;
-  border-radius: var(--sg-radius-round);
-  background: var(--ws-success);
-  vertical-align: 1px;
-}
 
 /* ---------- the shared page: one scroll, with the detail in collapsible sections ---------- */
 
