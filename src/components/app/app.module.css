@@ -1383,37 +1383,46 @@ textarea.input {
 
 /* ---------- announcement bar ---------- */
 
+/* The one-line notice (Outlier Home: a "New" changelog line, a tip, the Slack prompt). Only Outlier uses it, inside .ws-signal: a flat
+   panel line in the Signal Design File v2 language, a quiet accent pill, an accent-text link and a dismiss control. */
 .announce {
   display: flex;
   align-items: center;
   gap: 12px;
-  background: var(--ws-surface);
+  min-height: 44px;
+  box-sizing: border-box;
+  background: var(--sg-surface-panel);
   border: 1px solid var(--ws-hairline);
-  border-radius: 999px;
-  padding: 8px 10px 8px 8px;
+  border-radius: var(--sg-radius-card);
+  padding: 6px 6px 6px 12px;
 }
 
 .announceText {
   flex: 1;
   min-width: 0;
-  font-size: 14px;
+  font: var(--sg-type-body);
   color: var(--ws-ink-60);
 }
 
 .announceLink {
-  font-size: 13px;
-  font-weight: 600;
+  font: var(--sg-type-label);
+  font-weight: 700;
+  color: var(--ws-accent-text);
   white-space: nowrap;
+}
+
+.announceLink:hover {
+  color: var(--ws-accent-text-hover);
 }
 
 .announceClose {
   width: 32px;
   height: 32px;
   flex: none;
-  border-radius: 50%;
+  border-radius: var(--sg-radius-round);
   border: none;
   background: transparent;
-  color: var(--ws-ink-45);
+  color: var(--sg-ink-muted);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1421,13 +1430,13 @@ textarea.input {
 }
 
 .announceClose:hover {
-  color: var(--ws-ink);
+  color: var(--sg-ink-strong);
+  background: var(--sg-surface-hover);
 }
 
 @media (max-width: 760px) {
   .announce {
     flex-wrap: wrap;
-    border-radius: var(--ws-radius);
   }
   .announceText {
     flex-basis: 60%;

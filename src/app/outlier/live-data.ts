@@ -113,7 +113,7 @@ type HandleRow = {
   avatar_url: string | null;
 };
 
-type PostRow = {
+export type PostRow = {
   id: string;
   handle_id: string;
   platform: Platform;

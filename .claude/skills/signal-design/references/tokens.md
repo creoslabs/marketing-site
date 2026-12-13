@@ -137,6 +137,10 @@ Scale: 4, 6, 8, 12, 16, 18, 24, 36, 48.
 
 | Thing | Value | Token |
 |---|---|---|
+| Section title, feature card title | 700 18/24, capitals, -0.035em (added 2026-12-13 for the Outlier rebuild) | `--sg-type-section` |
+| Score numeral on a score card | 700 40/44, tabular figures (added 2026-12-13) | `--sg-type-score` |
+| Filter tabs radius | 6px (added 2026-12-13) | `--sg-radius-filter` |
+| Repeated card radius (library, integration, post cards) | 11px (added 2026-12-13) | `--sg-radius-tile` |
 | Sidebar | 248px, `--sg-surface-sidebar`, 1px right rule | `--sg-sidebar-w` |
 | Header | 68px (56 under 760px) | `--sg-header-h` |
 | Page padding | left 36, top 33, bottom 47, right 15 | `--sg-page-pad-*` |

@@ -4,7 +4,8 @@ import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import styles from "./app.module.css";
 import { Icon } from "./icons";
-import { Chip, cx } from "./ui";
+import { cx } from "./ui";
+import { Pill } from "@/components/signal/signal-ui";
 
 export type Announcement = { id: string; label: string; text: string; href: string; cta: string };
 
@@ -50,10 +51,10 @@ export function AnnouncementBar({ items }: { items: Announcement[] }) {
 
   return (
     <div className={styles.announce} role="status">
-      <Chip variant="accent">{current.label}</Chip>
+      <Pill tone="accent">{current.label}</Pill>
       <span className={styles.announceText}>{current.text}</span>
       <Link href={current.href} className={styles.announceLink}>
-        {current.cta} →
+        {current.cta}
       </Link>
       <button type="button" className={cx(styles.announceClose)} aria-label="Dismiss" onClick={dismiss}>
         <Icon name="close" size={14} />

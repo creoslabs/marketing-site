@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { RepurposeBeat } from "../data";
 import { Button } from "@/components/app/ui";
 
+// The page's one primary: copies the hook and every reworked beat as plain text.
 export function CopyScriptButton({ hook, beats }: { hook: string; beats: RepurposeBeat[] }) {
   const [copied, setCopied] = useState(false);
 
@@ -15,8 +16,8 @@ export function CopyScriptButton({ hook, beats }: { hook: string; beats: Repurpo
   }
 
   return (
-    <Button variant="ghost" onClick={handleCopy}>
-      {copied ? "Copied ✓" : "Copy script"}
+    <Button variant="primary" icon={copied ? "check" : "copy"} onClick={handleCopy}>
+      {copied ? "Copied" : "Copy script"}
     </Button>
   );
 }

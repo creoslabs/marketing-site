@@ -1,0 +1,107 @@
+/* Outlier repurposed script: layout first (grid, gap, widths). The beat rows and the inline link are built from tokens only and work in both
+   themes. */
+
+.inlineLink {
+  font-weight: 700;
+  color: var(--ws-accent-text);
+  text-decoration: none;
+}
+
+.inlineLink:hover {
+  color: var(--ws-accent-text-hover);
+  text-decoration: underline;
+}
+
+.inlineLink:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+/* The share switch with its visible word, sitting in the header's row of pills. */
+.switchLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font: var(--sg-type-control);
+  color: var(--sg-ink-secondary);
+  cursor: pointer;
+}
+
+/* Two equal panels whose rows line up: each panel is a subgrid over the same rows (a head plus one row per beat). */
+.compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  row-gap: 0;
+  align-items: stretch;
+}
+
+.compare > .side {
+  display: grid;
+  grid-row: span var(--rows);
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  align-content: start;
+}
+
+@media (max-width: 1000px) {
+  .compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .compare > .side + .side {
+    margin-top: 16px;
+  }
+}
+
+.beat {
+  min-width: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--ws-rule-soft);
+}
+
+/* The first row sits under the panel head's own divider. */
+.side > .beat:nth-child(2) {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.beatHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+}
+
+.beatName {
+  font: var(--sg-type-body-strong);
+  font-weight: 700;
+  color: var(--ws-ink);
+}
+
+.beatTime {
+  font: var(--sg-type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--sg-ink-muted);
+}
+
+.beatText {
+  margin: 4px 0 0;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+  overflow-wrap: anywhere;
+}
+
+/* The reworked script is the person's own text to read and record: full ink. */
+.beatScript {
+  color: var(--ws-ink);
+}
+
+.meta {
+  margin: 0;
+  font: var(--sg-type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--sg-ink-muted);
+}

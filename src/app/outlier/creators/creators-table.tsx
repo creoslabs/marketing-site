@@ -3,11 +3,16 @@
 import { useMemo, useState } from "react";
 import type { Creator, Platform } from "../data";
 import { AddCreatorButton, CreatorRowMenu } from "../creator-actions";
-import { formatCompact } from "../format";
-import { AppMain, Avatar, Button, Chip, PageHeader, appStyles as s, cx } from "@/components/app/ui";
-import { Icon } from "@/components/app/icons";
+import { formatCompact, formatScore } from "../format";
+import { AppMain, Button, PageHeader } from "@/components/app/ui";
 import { FilterMenu } from "@/components/app/filter-menu";
-import { EmptyState } from "@/components/ws-empty-state";
+import { Cell, Panel, Pill, Table, TableHead, TableRow } from "@/components/signal/signal-ui";
+import { EmptyPanel, FilterPill, Person, SearchField, Toolbar, ToolbarDivider, ToolbarGroup, ToolbarRight } from "@/components/outlier/outlier-ui";
+import c from "./creators.module.css";
+
+// Outlier Creators: the watchlist as one table. Signal language (capitals title with the accent last word, one filter row, the grid table
+// in a flush panel); laid out for Outlier's own content. One purpose: see who you watch and who is beating their own median. Cadence lives on
+// the creator page. Client component: it holds the search, filter and sort state.
 
 const ALL_PLATFORMS: Platform[] = ["TT", "IG", "YT"];
 const PLATFORM_LABEL: Record<Platform, string> = { TT: "TikTok", IG: "Instagram", YT: "YouTube" };
@@ -22,27 +27,28 @@ const SORT_OPTIONS: { value: SortValue; label: string }[] = [
   { value: "median", label: "Highest median" },
 ];
 
+const COLUMNS = "minmax(0, 2.6fr) minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 0.9fr) minmax(0, 1.4fr) 36px";
+
 function Spark({ values, trend }: { values: number[]; trend: number | null }) {
   const max = Math.max(...values, 1);
   const last = values.length - 1;
   return (
-    <div style={{ display: "flex", alignItems: "flex-end", gap: 2, height: 28, width: 84 }} aria-hidden="true">
+    <span className={c.spark} aria-hidden="true">
       {values.map((v, i) => (
-        <div
+        <span
           key={i}
-          style={{
-            flex: 1,
-            height: `${Math.max(16, (v / max) * 100)}%`,
-            borderRadius: 1,
-            background: i === last && trend !== null ? (trend >= 0 ? "var(--ws-accent)" : "var(--ws-grey)") : "var(--ws-hairline-strong)",
-          }}
+          className={[c.sparkBar, i === last && trend !== null ? (trend >= 0 ? c.sparkUp : c.sparkDown) : ""].filter(Boolean).join(" ")}
+          // Data-driven bar height (layout only).
+          style={{ height: `${Math.max(16, (v / max) * 100)}%` }}
         />
       ))}
-    </div>
+    </span>
   );
 }
 
-const th: React.CSSProperties = { padding: "14px 16px", fontWeight: 500 };
+function trendText(trend: number | null) {
+  return trend === null ? "—" : `${trend >= 0 ? "+" : "−"}${Math.abs(trend)}%`;
+}
 
 export function CreatorsTable({ creators: allCreators }: { creators: Creator[] }) {
   const [sort, setSort] = useState<SortValue>("recent");
@@ -83,177 +89,146 @@ export function CreatorsTable({ creators: allCreators }: { creators: Creator[] }
 
   const isRanked = sort !== "recent";
   const noFilters = !platformFilter && !thinOnly;
+  const empty = allCreators.length === 0;
+
+  function clearFilters() {
+    setSearch("");
+    setPlatformFilter(null);
+    setThinOnly(false);
+  }
 
   return (
     <AppMain>
       <PageHeader
-        eyebrow="04 / Creators"
         line1="Who you’re"
-        line2="watching."
-        sub={`${allCreators.length} creator${allCreators.length === 1 ? "" : "s"} · ${handleCount} handle${handleCount === 1 ? "" : "s"} · ${thinCount} with thin history.`}
-        actions={<AddCreatorButton variant="primary" />}
+        line2="watching"
+        sub={
+          empty
+            ? "Nobody on your watchlist yet."
+            : `${allCreators.length} creator${allCreators.length === 1 ? "" : "s"} · ${handleCount} handle${handleCount === 1 ? "" : "s"} · ${thinCount} with thin history.`
+        }
+        // While the list is empty the action sits in the empty panel instead, so the view keeps one primary.
+        actions={empty ? undefined : <AddCreatorButton variant="primary" />}
       />
 
-      {allCreators.length > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-          <label
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 10,
-              height: 40,
-              width: 280,
-              maxWidth: "100%",
-              padding: "0 14px",
-              borderRadius: 999,
-              border: "1px solid var(--ws-hairline-strong)",
-              background: "var(--ws-surface)",
-              color: "var(--ws-ink-45)",
-            }}
-          >
-            <Icon name="searchGlass" />
-            <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden" }}>Search creators</span>
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search creators"
-              style={{ flex: 1, minWidth: 0, border: "none", background: "transparent", color: "var(--ws-ink)", font: "inherit", fontSize: 14, outline: "none" }}
-            />
-          </label>
-          <FilterMenu label="Sort" value={sort} options={SORT_OPTIONS} onChange={setSort} />
-          <button
-            type="button"
-            aria-pressed={noFilters}
-            className={cx(s.mono, s.chip, s.chipButton, noFilters ? s.chipPaper : s.chipOutline)}
-            onClick={() => {
-              setPlatformFilter(null);
-              setThinOnly(false);
-            }}
-          >
-            All · {allCreators.length}
-          </button>
-          {platformsPresent.length > 1 &&
-            platformsPresent.map((p) => (
-              <button
-                key={p}
-                type="button"
-                aria-pressed={platformFilter === p}
-                className={cx(s.mono, s.chip, s.chipButton, platformFilter === p ? s.chipPaper : s.chipOutline)}
-                onClick={() => setPlatformFilter((prev) => (prev === p ? null : p))}
-              >
-                {PLATFORM_LABEL[p]}
-              </button>
-            ))}
-          {thinCount > 0 && (
-            <button
-              type="button"
-              aria-pressed={thinOnly}
-              className={cx(s.mono, s.chip, s.chipButton, thinOnly ? s.chipPaper : s.chipOutline)}
-              onClick={() => setThinOnly((v) => !v)}
-            >
-              Thin history · {thinCount}
-            </button>
-          )}
-        </div>
-      )}
-
-      {allCreators.length === 0 ? (
-        <EmptyState
-          size="large"
-          emoji="🔭"
-          title="You’re not tracking anyone yet"
-          description="Add a creator by handle and Outlier starts scoring their posts against their own median."
-          action={<AddCreatorButton variant="primary" />}
-        />
-      ) : creators.length === 0 ? (
-        <EmptyState size="large" emoji="🔍" title="No creators match these filters" />
+      {empty ? (
+        <EmptyPanel title="You’re not tracking anyone yet" action={<AddCreatorButton variant="primary" />}>
+          Add a creator by handle and Outlier starts scoring their posts against their own median.
+        </EmptyPanel>
       ) : (
-        <div style={{ background: "var(--ws-surface)", border: "1px solid var(--ws-hairline)", borderRadius: "var(--ws-radius)", overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", color: "var(--ws-ink)", minWidth: 860 }}>
-            <thead>
-              <tr>
-                {[
-                  ["Creator", "left"],
-                  ["Platforms", "left"],
-                  ["Median views", "right"],
-                  ["Best 30D", "right"],
-                  ["Above 2×", "right"],
-                  ["Cadence", "right"],
-                  ["Trend", "left"],
-                  ["", "right"],
-                ].map(([label, align], i) => (
-                  <th key={i} scope="col" style={{ ...th, textAlign: align as "left" | "right" }}>
-                    <span className={s.mono} style={{ fontSize: 10, color: "var(--ws-ink-45)" }}>
-                      {label}
-                    </span>
-                  </th>
+        <>
+          <Toolbar>
+            <SearchField label="Search creators" placeholder="Search creators" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <ToolbarDivider />
+            <ToolbarGroup label="Filter creators">
+              <FilterPill
+                on={noFilters}
+                count={allCreators.length}
+                onClick={() => {
+                  setPlatformFilter(null);
+                  setThinOnly(false);
+                }}
+              >
+                All
+              </FilterPill>
+              {platformsPresent.length > 1 &&
+                platformsPresent.map((p) => (
+                  <FilterPill key={p} on={platformFilter === p} count={allCreators.filter((c) => c.handles.some((h) => h.platform === p)).length} onClick={() => setPlatformFilter((prev) => (prev === p ? null : p))}>
+                    {PLATFORM_LABEL[p]}
+                  </FilterPill>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {creators.map((creator, i) => {
-                const isThin = creator.handles.some((h) => h.thin);
-                const trend = creator.medianTrend;
-                return (
-                  <tr key={creator.id} style={{ borderTop: "1px solid var(--ws-hairline)" }}>
-                    <td style={{ padding: "14px 16px" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                        {isRanked && (
-                          <span className={s.tabular} style={{ width: 16, fontSize: 12, fontWeight: 700, color: i < 3 ? "var(--ws-accent)" : "var(--ws-ink-45)" }}>
-                            {i + 1}
-                          </span>
-                        )}
-                        <Avatar initials={creator.initials} src={creator.avatarUrl} size={36} />
-                        <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-                          <span style={{ fontSize: 15, fontWeight: 700 }}>{creator.displayName}</span>
-                          {isThin ? <Chip variant="fail" className="">Thin history</Chip> : <span style={{ fontSize: 12, color: "var(--ws-ink-45)" }}>{creator.handles.map((h) => `@${h.handle}`).join(" · ")}</span>}
-                        </div>
-                      </div>
-                    </td>
-                    <td style={{ padding: "14px 16px" }}>
-                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                        {creator.handles.map((h) => (
-                          <Chip key={h.id} variant="soft">
-                            {h.platform}
-                          </Chip>
-                        ))}
-                      </div>
-                    </td>
-                    <td style={{ padding: "14px 16px", textAlign: "right", fontSize: 15 }} className={s.tabular}>
-                      {formatCompact(creator.median)}
-                    </td>
-                    <td style={{ padding: "14px 16px", textAlign: "right" }}>
-                      <span className={s.disp} style={{ fontSize: 18, color: "var(--ws-accent)" }}>
-                        {creator.bestScore.toFixed(1)}×
-                      </span>
-                    </td>
-                    <td style={{ padding: "14px 16px", textAlign: "right", fontSize: 15 }} className={s.tabular}>
-                      {creator.hitsAbove2x}
-                    </td>
-                    <td style={{ padding: "14px 16px", textAlign: "right", fontSize: 14, color: "var(--ws-ink-60)" }}>{creator.cadence}</td>
-                    <td style={{ padding: "14px 16px" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                        <Spark values={creator.spark} trend={trend} />
-                        <span style={{ fontSize: 13, fontWeight: 600, color: trend === null || trend < 0 ? "var(--ws-ink-45)" : "var(--ws-ink)" }}>
-                          {trend === null ? "—" : `${trend >= 0 ? "+" : "−"}${Math.abs(trend)}%`}
+              {thinCount > 0 && (
+                <FilterPill on={thinOnly} count={thinCount} onClick={() => setThinOnly((v) => !v)}>
+                  Thin history
+                </FilterPill>
+              )}
+            </ToolbarGroup>
+            <ToolbarRight>
+              <FilterMenu label="Sort" value={sort} options={SORT_OPTIONS} onChange={setSort} align="right" />
+            </ToolbarRight>
+          </Toolbar>
+
+          {creators.length === 0 ? (
+            <EmptyPanel
+              title="No creators match"
+              action={
+                <Button variant="ghost" size="sm" onClick={clearFilters}>
+                  Clear search and filters
+                </Button>
+              }
+            >
+              Nobody on your watchlist matches this search and these filters.
+            </EmptyPanel>
+          ) : (
+            <Panel flush aria-label="Creators">
+              <Table label="Creators you watch" columns={COLUMNS} rowHeight={60}>
+                <TableHead>
+                  <Cell header>Creator</Cell>
+                  <Cell header>Median views</Cell>
+                  <Cell header>Best 30D</Cell>
+                  <Cell header>Above 2×</Cell>
+                  <Cell header>Trend</Cell>
+                  <Cell header>
+                    <span className={c.srOnly}>Actions</span>
+                  </Cell>
+                </TableHead>
+                {creators.map((creator, i) => {
+                  const isThin = creator.handles.some((h) => h.thin);
+                  const trend = creator.medianTrend;
+                  return (
+                    <TableRow key={creator.id}>
+                      <Cell>
+                        <span className={c.creator}>
+                          {isRanked && (
+                            <span className={c.rank}>
+                              <span className={c.srOnly}>Rank </span>
+                              {i + 1}
+                            </span>
+                          )}
+                          <Person
+                            initials={creator.initials}
+                            avatarUrl={creator.avatarUrl}
+                            size={32}
+                            name={creator.displayName}
+                            href={`/outlier/creators/${creator.id}`}
+                            meta={isThin ? <Pill tone="amber">Thin history</Pill> : creator.handles.map((h) => `@${h.handle}`).join(" · ")}
+                          />
                         </span>
-                      </div>
-                    </td>
-                    <td style={{ padding: "14px 16px", textAlign: "right" }}>
-                      <div style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-                        <Button variant="ghost" size="sm" href={`/outlier/creators/${creator.id}`}>
-                          Open
-                        </Button>
-                        <CreatorRowMenu creatorId={creator.id} handle={creator.handles[0].handle} />
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                      </Cell>
+                      <Cell>
+                        <span className={c.cellLabel}>Median views</span>
+                        <span className={c.figure}>{formatCompact(creator.median)}</span>
+                      </Cell>
+                      <Cell>
+                        <span className={c.cellLabel}>Best 30D</span>
+                        <span className={c.figure}>{formatScore(creator.bestScore)}</span>
+                      </Cell>
+                      <Cell>
+                        <span className={c.cellLabel}>Above 2×</span>
+                        <span className={c.figure}>{creator.hitsAbove2x}</span>
+                      </Cell>
+                      <Cell>
+                        <span className={c.cellLabel}>Trend</span>
+                        <span className={c.trend}>
+                          <Spark values={creator.spark} trend={trend} />
+                          <span className={trend !== null && trend >= 0 ? c.trendUp : c.trendQuiet}>
+                            {trendText(trend)}
+                            <span className={c.srOnly}>{trend === null ? " Not enough history for a trend" : " median against earlier posts"}</span>
+                          </span>
+                        </span>
+                      </Cell>
+                      <Cell>
+                        <span className={c.menuCell}>
+                          <CreatorRowMenu creatorId={creator.id} handle={creator.handles[0]?.handle ?? creator.displayName} />
+                        </span>
+                      </Cell>
+                    </TableRow>
+                  );
+                })}
+              </Table>
+            </Panel>
+          )}
+        </>
       )}
     </AppMain>
   );

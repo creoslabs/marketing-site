@@ -1,0 +1,85 @@
+/* Outlier Trends: layout, plus the ranked bar rows built from tokens (a 4px bar on the track, the Signal progress-bar pattern). */
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(80px, 1fr) 56px;
+  align-items: center;
+  gap: 18px;
+  min-height: 52px;
+  padding: 8px 0;
+  border-top: 1px solid var(--ws-rule-soft);
+}
+
+.row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* One series colour: every bar is the accent on the track; the value beside it carries the figure, so the bar is decoration. */
+.track {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--sg-radius-inset);
+  background: var(--sg-track);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--sg-radius-inset);
+  background: var(--ws-accent);
+}
+
+.value {
+  justify-self: end;
+  font: var(--sg-type-heading);
+  font-variant-numeric: tabular-nums;
+  color: var(--ws-ink);
+  white-space: nowrap;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Two thumbnails on small dark stages, side by side, each at its own ratio. */
+.thumbs {
+  display: flex;
+  gap: 8px;
+}
+
+.thumb {
+  display: block;
+  border-radius: var(--sg-radius-inset);
+}
+
+.thumb:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 8px;
+  }
+
+  .track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

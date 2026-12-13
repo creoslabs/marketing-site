@@ -1,10 +1,6 @@
-import { LoadingPage, RowListSkeleton, Skeleton } from "@/components/app/skeletons";
+import { SignalLoading } from "@/components/signal/states";
 
-export default function ProgressLoading() {
-  return (
-    <LoadingPage>
-      <Skeleton style={{ height: 110, borderRadius: "var(--ws-radius)" }} />
-      <RowListSkeleton rows={6} height={64} />
-    </LoadingPage>
-  );
+// Skeletons at the final layout's block sizes (Signal Design File v2 loading pattern), shown while the page's data loads.
+export default function Loading() {
+  return <SignalLoading shape="table" />;
 }

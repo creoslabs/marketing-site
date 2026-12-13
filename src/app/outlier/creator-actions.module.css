@@ -1,0 +1,163 @@
+/* Outlier creator actions in the Signal language: dialog layout, the row menu trigger, compact controls. Layout and tokens only. */
+
+/* A group of controls under one visible label (the handle rows), styled as the Signal Field label. */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font: var(--sg-type-label);
+  color: var(--sg-ink-label);
+}
+
+.groupLabel {
+  font: var(--sg-type-label);
+  color: var(--sg-ink-label);
+}
+
+.groupHint {
+  margin: 2px 0 0;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+/* One handle row: platform, handle, then the remove or add control. */
+.handleRow {
+  display: grid;
+  grid-template-columns: minmax(0, 132px) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.handleRowSingle {
+  grid-template-columns: minmax(0, 132px) minmax(0, 1fr);
+}
+
+.number.number {
+  width: 96px;
+}
+
+/* The dialog's one-sentence intro, in the dialog body's text. */
+.lead {
+  margin: 0;
+}
+
+/* Posts-per-pull number beside the Pull button on the creator page. */
+.pullLimit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pullLabel {
+  font: var(--sg-type-label);
+  color: var(--sg-ink-label);
+}
+
+.pullNumber.pullNumber {
+  width: 72px;
+  height: 36px;
+}
+
+/* Square icon trigger, as the Signal dialog's close button. */
+.anchor {
+  position: relative;
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--ws-radius-control);
+  background: var(--sg-surface-control);
+  color: var(--ws-ink-60);
+  cursor: pointer;
+}
+
+.iconButton:hover:not(:disabled) {
+  border-color: var(--sg-line-hover);
+  color: var(--ws-ink);
+}
+
+.iconButton:focus-visible,
+.removeHandle:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+.iconButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.menuDanger.menuDanger {
+  color: var(--ws-warn-text);
+}
+
+/* Cadence select inside a handle row: the Signal field, one step denser. */
+.cadence.cadence {
+  width: auto;
+  height: 32px;
+  padding-left: 10px;
+}
+
+/* The small "stop tracking" cross inside a handle tag. */
+.removeHandle {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sg-radius-xs);
+  background: none;
+  color: var(--sg-ink-muted);
+  cursor: pointer;
+}
+
+.removeHandle:hover:not(:disabled) {
+  background: var(--sg-surface-hover);
+  color: var(--ws-ink);
+}
+
+.removeHandle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .handleRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .handleRow > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .handleRowSingle {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}

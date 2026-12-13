@@ -1,10 +1,6 @@
-import { LoadingPage, ToolbarSkeleton, CardGridSkeleton } from "@/components/app/skeletons";
+import { SignalLoading } from "@/components/signal/states";
 
-export default function FeedLoading() {
-  return (
-    <LoadingPage>
-      <ToolbarSkeleton />
-      <CardGridSkeleton count={8} height={340} />
-    </LoadingPage>
-  );
+// Skeletons at the final layout's block sizes (Signal Design File v2 loading pattern), shown while the page's data loads.
+export default function Loading() {
+  return <SignalLoading shape="cards" />;
 }

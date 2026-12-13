@@ -1,0 +1,216 @@
+/* Outlier Progress: layout, plus the pipeline stepper and the raw-error well, built from tokens (the stepper copies New analysis's
+   20px circles, 1px connectors and caption labels). */
+
+/* ---------- pipeline stepper ---------- */
+
+.steps {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stepItem {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.stepItem:first-child {
+  flex: 0 0 auto;
+}
+
+.stepLine {
+  flex: 1 1 0;
+  min-width: 12px;
+  height: 1px;
+  margin: 0 10px;
+  background: var(--sg-track);
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.stepNum {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: var(--sg-radius-round);
+  border: 1px solid var(--sg-line-control);
+  font: var(--sg-type-caption-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--sg-ink-muted);
+}
+
+.stepLabel {
+  font: var(--sg-type-caption);
+  font-weight: 500;
+  color: var(--sg-ink-label);
+  white-space: nowrap;
+}
+
+/* A stage a running pull is in: the stepper's active circle. */
+.stepOn .stepNum {
+  background: var(--ws-accent);
+  border-color: var(--ws-accent);
+  color: var(--ws-accent-ink);
+}
+
+.stepOn .stepLabel {
+  font-weight: 700;
+  color: var(--sg-ink-strong);
+}
+
+/* The stage where paused pulls fail: a red ring and cross plus the word, never colour alone. */
+.stepFailed .stepNum {
+  border-color: var(--ws-error);
+  color: var(--ws-error);
+}
+
+.stepFailed .stepLabel {
+  color: var(--sg-ink-strong);
+}
+
+.stepState {
+  font: var(--sg-type-caption-strong);
+  color: var(--ws-error);
+}
+
+/* ---------- a failure group ---------- */
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.calloutHead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--sg-type-overline);
+  letter-spacing: 0.81px;
+  text-transform: uppercase;
+  color: var(--ws-error);
+}
+
+.calloutTitle {
+  font: var(--sg-type-heading);
+  color: var(--ws-ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.raw {
+  padding-top: 12px;
+  border-top: 1px solid var(--ws-rule-soft);
+}
+
+.rawLabel {
+  font: var(--sg-type-label);
+  color: var(--sg-ink-muted);
+}
+
+.pre {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: var(--ws-radius-control);
+  background: var(--sg-surface-inset);
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+/* ---------- rows ---------- */
+
+.queued {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.position {
+  width: 18px;
+  flex: none;
+  font: var(--sg-type-caption-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--sg-ink-muted);
+}
+
+.job {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.caption {
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+.done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.doneMark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--sg-status-good);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Under 760px the five steps stack: circles in a column, joined by short vertical connectors. */
+@media (max-width: 760px) {
+  .steps {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .stepItem {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .stepLine {
+    flex: none;
+    width: 1px;
+    height: 10px;
+    min-width: 0;
+    margin: 4px 0 4px 9.5px;
+  }
+}

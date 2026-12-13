@@ -6,10 +6,10 @@ import type { Post } from "../../data";
 import { useConfirm } from "@/components/ws-confirm";
 import { useToast } from "@/components/ws-toast";
 import { Icon } from "@/components/app/icons";
-import { appStyles as s } from "@/components/app/ui";
 import { downloadPostsCsv } from "./export-csv-button";
+import m from "./creator.module.css";
 
-// "⋯" on the creator header: export, and the one destructive action.
+// "More actions" on the creator header: export, and the one destructive action. Drawn as a Signal menu (panel surface, 36px rows).
 export function CreatorMoreMenu({ creatorId, handle, posts, filename }: { creatorId: string; handle: string; posts: Post[]; filename: string }) {
   const router = useRouter();
   const toast = useToast();
@@ -52,16 +52,16 @@ export function CreatorMoreMenu({ creatorId, handle, posts, filename }: { creato
   }
 
   return (
-    <div ref={ref} style={{ position: "relative" }}>
-      <button type="button" className={s.iconBtn} style={{ width: 40, height: 40 }} aria-label="More actions" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+    <div ref={ref} className={m.menuWrap}>
+      <button type="button" className={m.iconButton} aria-label="More actions" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <Icon name="more" size={16} />
       </button>
       {open && (
-        <div className={s.menu} role="menu" style={{ minWidth: 200 }}>
+        <div className={m.menu} role="menu">
           <button
             type="button"
             role="menuitem"
-            className={s.menuItem}
+            className={m.menuItem}
             disabled={posts.length === 0}
             onClick={() => {
               setOpen(false);
@@ -70,12 +70,11 @@ export function CreatorMoreMenu({ creatorId, handle, posts, filename }: { creato
           >
             Export CSV
           </button>
-          <div className={s.menuRule} />
+          <div className={m.menuRule} role="separator" />
           <button
             type="button"
             role="menuitem"
-            className={s.menuItem}
-            style={{ color: "var(--ws-warn)" }}
+            className={`${m.menuItem} ${m.menuDanger}`}
             onClick={() => {
               setOpen(false);
               remove();

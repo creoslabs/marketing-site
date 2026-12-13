@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { useToast } from "@/components/ws-toast";
 import { Button } from "@/components/app/ui";
+import { Switch } from "@/components/app/controls";
+import r from "./repurpose.module.css";
 
+// Public sharing for a repurposed script: a labelled switch, and (while public) a secondary pill that copies the link.
 export function ShareToggle({ repurposeId, initialPublic }: { repurposeId: string; initialPublic: boolean }) {
   const toast = useToast();
   const [isPublic, setIsPublic] = useState(initialPublic);
@@ -36,14 +39,15 @@ export function ShareToggle({ repurposeId, initialPublic }: { repurposeId: strin
 
   return (
     <>
+      <label className={r.switchLabel}>
+        <Switch checked={isPublic} onChange={toggle} label="Public link" disabled={pending} />
+        <span aria-hidden="true">Public link</span>
+      </label>
       {isPublic && (
-        <Button variant="ghost" onClick={copyLink}>
-          {copied ? "Copied ✓" : "Copy public link"}
+        <Button variant="ghost" icon={copied ? "check" : "copy"} onClick={copyLink}>
+          {copied ? "Link copied" : "Copy link"}
         </Button>
       )}
-      <Button variant={isPublic ? "paper" : "ghost"} onClick={toggle} disabled={pending}>
-        {isPublic ? "Public ✓" : "Make public"}
-      </Button>
     </>
   );
 }

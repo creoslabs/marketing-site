@@ -29,9 +29,9 @@ export function SectionHead({ title, sub, action, id }: { title: string; sub?: R
 }
 
 // The cream feature card: the one main object of a screen. Inside it every token is re-pointed at the feature values.
-export function FeatureCard({ kicker, title, children, className, as: Tag = "article", ...rest }: { kicker?: string; title?: ReactNode; children: ReactNode; className?: string; as?: "article" | "section" | "div" } & Omit<ComponentProps<"article">, "children" | "title">) {
+export function FeatureCard({ kicker, title, children, className, as: Tag = "article", ...rest }: { kicker?: string; title?: ReactNode; children: ReactNode; className?: string; as?: "article" | "section" | "div" } & Omit<ComponentProps<"article">, "children" | "title" | "ref">) {
   return (
-    <Tag className={cx(o.feature, className)} {...rest}>
+    <Tag className={cx(o.feature, className)} {...(rest as object)}>
       {kicker && (
         <p className={o.featureKicker}>
           <span className={o.featureDot} aria-hidden="true" />
@@ -224,5 +224,83 @@ export function SearchField({ label, ...rest }: { label: string } & Omit<Compone
       <Icon name="searchGlass" size={14} />
       <input type="search" aria-label={label} {...rest} />
     </label>
+  );
+}
+
+// One step of a first-run checklist on a feature card: a stepper circle, a title, one line and (on the current step) an action.
+export function ChecklistRow({ index, title, note, done, current, action }: { index: number; title: string; note: string; done: boolean; current: boolean; action?: ReactNode }) {
+  return (
+    <li className={cx(o.step, done && o.stepDone, current && o.stepCurrent)} aria-current={current ? "step" : undefined}>
+      <span className={o.stepNum} aria-hidden="true">
+        {done ? <Icon name="check" size={11} /> : index + 1}
+      </span>
+      <span className={o.stepText}>
+        <span className={o.stepTitle}>
+          {title}
+          {done && <span className={o.srOnly}> (done)</span>}
+        </span>
+        <span className={o.stepNote}>{note}</span>
+      </span>
+      {current && action}
+    </li>
+  );
+}
+
+export function Checklist({ children, label }: { children: ReactNode; label: string }) {
+  return (
+    <ol className={o.steps} aria-label={label}>
+      {children}
+    </ol>
+  );
+}
+
+// A running job's bar: the accent slides along the track (stilled under reduced motion by the .ws rule).
+export function Indeterminate({ label }: { label: string }) {
+  return <div className={cx(o.progress, "ws-progress-indeterminate")} role="progressbar" aria-label={label} />;
+}
+
+// Rows of people or items inside a panel, each with a quiet detail or one action on the right.
+export function Rows({ children, label }: { children: ReactNode; label?: string }) {
+  return (
+    <ul className={o.rows} aria-label={label}>
+      {children}
+    </ul>
+  );
+}
+
+export function RowItem({ children, side }: { children: ReactNode; side?: ReactNode }) {
+  return (
+    <li>
+      <span className={o.rowMain}>{children}</span>
+      {side && <span className={o.rowSide}>{side}</span>}
+    </li>
+  );
+}
+
+export function TextLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className={o.textLink}>
+      {children}
+    </Link>
+  );
+}
+
+export function ItemTitle({ children, as: Tag = "h3" }: { children: ReactNode; as?: "h2" | "h3" | "p" }) {
+  return <Tag className={o.itemTitle}>{children}</Tag>;
+}
+
+// A named item with one quiet line: a link title over a caption (a repurpose, a post in a list).
+export function Item({ href, name, meta }: { href?: string; name: ReactNode; meta?: ReactNode }) {
+  return (
+    <span className={o.personText}>
+      {href ? (
+        <Link href={href} className={o.personName}>
+          {name}
+        </Link>
+      ) : (
+        <span className={o.personName}>{name}</span>
+      )}
+      {meta && <span className={o.personMeta}>{meta}</span>}
+    </span>
   );
 }

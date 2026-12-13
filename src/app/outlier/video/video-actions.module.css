@@ -1,0 +1,22 @@
+/* The post actions: layout only, plus a visually hidden prefix for the platform button's accessible name. */
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lede {
+  margin: 0;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}

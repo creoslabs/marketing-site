@@ -1,0 +1,23 @@
+/* Outlier hook style: layout only (grid, gap, flex, widths). */
+
+/* The post grid beside a fixed rail; the rail drops below once three cards would get too narrow. */
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 16px;
+  align-items: start;
+}
+
+.note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+@media (max-width: 1180px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

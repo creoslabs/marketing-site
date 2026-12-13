@@ -1,0 +1,40 @@
+/* Outlier Feed: layout, plus the floating selection bar (built from tokens; a candidate for the Outlier kit). */
+
+.more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The selection bar: a floating overlay at the foot of the viewport, so it takes the overlay shadow. */
+.selectBar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: 8px 8px 8px 18px;
+  background: var(--sg-surface-panel);
+  border: 1px solid var(--ws-hairline);
+  border-radius: var(--sg-radius-pill);
+  box-shadow: var(--ws-shadow-pop);
+}
+
+.selectCount {
+  font: var(--sg-type-body-strong);
+  color: var(--ws-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .selectBar {
+    bottom: 16px;
+  }
+}
