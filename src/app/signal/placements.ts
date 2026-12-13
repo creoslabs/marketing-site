@@ -16,7 +16,7 @@ export type PlacementFamily = "meta" | "tiktok" | "youtube";
 export type PlacementDef = {
   id: Platform;
   family: PlacementFamily;
-  // The group the selector shows it under (Meta: Feeds, Stories, Reels). Null where a platform has one group.
+  // The group the selector shows it under. Null where a platform has one group (every platform from 2.5.0).
   group: string | null;
   // What the selector calls it.
   label: string;
@@ -39,12 +39,10 @@ const V916 = { ratio: 9 / 16, label: "9:16" };
 const H169 = { ratio: 16 / 9, label: "16:9" };
 
 export const PLACEMENT_DEFS: PlacementDef[] = [
-  { id: "Facebook Feed", family: "meta", group: "Feeds", label: "Facebook Feed", formats: ["video", "static"], carousel: true, canvas: null, taller: "Facebook Feed does not list 9:16 or 2:3 among the ratios it accepts." },
-  { id: "Instagram Feed", family: "meta", group: "Feeds", label: "Instagram Feed", formats: ["video", "static"], carousel: true, canvas: null },
-  { id: "Facebook Stories", family: "meta", group: "Stories", label: "Facebook Stories", formats: ["video", "static"], carousel: false, canvas: V916 },
-  { id: "Instagram Stories", family: "meta", group: "Stories", label: "Instagram Stories", formats: ["video", "static"], carousel: false, canvas: V916 },
-  { id: "Facebook Reels", family: "meta", group: "Reels", label: "Facebook Reels", formats: ["video", "static"], carousel: false, canvas: V916 },
-  { id: "Instagram Reels", family: "meta", group: "Reels", label: "Instagram Reels", formats: ["video", "static"], carousel: false, canvas: V916 },
+  // 2.5.0: Meta is three placements, each covering Facebook and Instagram (the stricter of the two apps' stated limits applies).
+  { id: "Facebook & Instagram Feed", family: "meta", group: null, label: "Feed", formats: ["video", "static"], carousel: true, canvas: null, taller: "Facebook Feed does not list 9:16 or 2:3 among the ratios it accepts." },
+  { id: "Facebook & Instagram Stories", family: "meta", group: null, label: "Stories", formats: ["video", "static"], carousel: false, canvas: V916 },
+  { id: "Facebook & Instagram Reels", family: "meta", group: null, label: "Reels", formats: ["video", "static"], carousel: false, canvas: V916 },
   // TikTok's Auction In-Feed spec covers video only; no official In-Feed image spec could be read.
   { id: "TikTok", family: "tiktok", group: null, label: "For You feed (In-Feed)", formats: ["video"], carousel: false, canvas: V916 },
   {
@@ -88,7 +86,11 @@ export const FAMILIES: { id: PlacementFamily; name: string }[] = [
 
 export const SELECTABLE_PLACEMENTS: Platform[] = PLACEMENT_DEFS.map((d) => d.id);
 // Kept so earlier analyses read exactly as they were assessed, never offered for a new one.
-export const LEGACY_PLACEMENTS: Platform[] = ["Meta", "Meta Stories", "Meta Feed", "YouTube Demand Gen", "Snapchat", "Pinterest"];
+export const LEGACY_PLACEMENTS: Platform[] = [
+  "Meta", "Meta Stories", "Meta Feed", "YouTube Demand Gen", "Snapchat", "Pinterest",
+  // Offered under 2.3.0 and 2.4.0, when Meta was assessed per app.
+  "Facebook Feed", "Instagram Feed", "Facebook Stories", "Instagram Stories", "Facebook Reels", "Instagram Reels",
+];
 
 export const isSelectablePlacement = (p: unknown): p is Platform => typeof p === "string" && (SELECTABLE_PLACEMENTS as string[]).includes(p);
 export const placementDef = (p: Platform): PlacementDef | null => PLACEMENT_DEFS.find((d) => d.id === p) ?? null;
@@ -174,10 +176,10 @@ export function suitabilityOf(p: Platform, s: CreativeSpecs): Suitability {
     const spec = specFor(p);
     if (spec.duration?.maxSeconds != null && d > spec.duration.maxSeconds) {
       adapt = true;
-      reasons.push(`${formatClock(d)} is longer than ${label}'s ${formatClock(spec.duration.maxSeconds)} limit.`);
+      reasons.push(`${formatClock(d)} is longer than the ${formatClock(spec.duration.maxSeconds)} limit for ${label}.`);
     } else if (spec.duration?.minSeconds != null && d < spec.duration.minSeconds) {
       adapt = true;
-      reasons.push(`${formatClock(d)} is shorter than ${label}'s ${formatClock(spec.duration.minSeconds)} minimum.`);
+      reasons.push(`${formatClock(d)} is shorter than the ${formatClock(spec.duration.minSeconds)} minimum for ${label}.`);
     } else if (def?.playsUpTo && d > def.playsUpTo) {
       adapt = true;
       reasons.push(`Only the first ${def.playsUpTo} seconds play in ${label}.`);
@@ -246,7 +248,8 @@ export function fitInPlacement(p: Platform, width: number, height: number): Plac
   }
   const base = { creativeRatio, frameRatio };
   if (near(creativeRatio, frameRatio, 0.01)) return { ...base, mode: "native", basis: "native", note: null, contentTopPct: 0, contentHeightPct: 100, contentLeftPct: 0, contentWidthPct: 100 };
-  const label = def?.label ?? PLATFORM_LABEL[p];
+  // The full name ("Meta Reels", "YouTube In-Stream"): this note is read on a report, away from the platform card.
+  const label = PLATFORM_LABEL[p];
   if (creativeRatio > frameRatio) {
     // Wider than the frame: full width, bars above and below.
     const h = (frameRatio / creativeRatio) * 100;
@@ -311,13 +314,20 @@ export function placementContextOf(record: PlacementRecord | null, platforms: Pl
   return { chosen: false, text: `Assessed for the placements that came with the platform chosen at the time (${platforms.map((p) => PLATFORM_LABEL[p]).join(", ")}), before placements were chosen one by one.` };
 }
 
-// A revision of an analysis made before 2.3.0 is assessed for today's equivalents of the placements its original was assessed for:
-// the combined Meta placements become their Facebook and Instagram placements. Demand Gen (a campaign type), Snapchat and Pinterest
-// have no equivalent and are dropped. Selectable placements pass through unchanged.
+// A revision of an earlier analysis is assessed for today's equivalents of the placements its original was assessed for: Meta's
+// earlier values (the combined ones before 2.3.0, the per-app ones of 2.3.0 and 2.4.0) become Meta's Feed, Stories or Reels; a
+// Facebook and an Instagram placement of the same kind become one. Demand Gen (a campaign type), Snapchat and Pinterest have no
+// equivalent and are dropped. Selectable placements pass through unchanged.
 const LEGACY_EQUIVALENT: Partial<Record<Platform, Platform[]>> = {
-  Meta: ["Facebook Reels", "Instagram Reels"],
-  "Meta Stories": ["Facebook Stories", "Instagram Stories"],
-  "Meta Feed": ["Facebook Feed", "Instagram Feed"],
+  Meta: ["Facebook & Instagram Reels"],
+  "Meta Stories": ["Facebook & Instagram Stories"],
+  "Meta Feed": ["Facebook & Instagram Feed"],
+  "Facebook Feed": ["Facebook & Instagram Feed"],
+  "Instagram Feed": ["Facebook & Instagram Feed"],
+  "Facebook Stories": ["Facebook & Instagram Stories"],
+  "Instagram Stories": ["Facebook & Instagram Stories"],
+  "Facebook Reels": ["Facebook & Instagram Reels"],
+  "Instagram Reels": ["Facebook & Instagram Reels"],
 };
 export function currentPlacements(requested: Platform[]): Platform[] {
   const out: Platform[] = [];

@@ -9,6 +9,10 @@ TikTok's spec pages). **Recommended** = stated as a recommendation; never a fail
 nothing is enforced, and the check reads "Unable to verify".
 
 ## Meta
+From methodology 2.5.0 Signal offers Meta as three placements, Feed, Stories and Reels, each covering Facebook and Instagram; where
+the two apps' pages below state different limits the stricter is enforced (comparison table in `docs/signal-methodology-2.5.md`).
+The per-app rows below are what each page states, and what analyses made under 2.3.0 and 2.4.0 were assessed against.
+
 Sources: Ads Guide pages (`facebook.com/business/ads-guide/update/{video|image}/{placement}`) and the help centre's aspect-ratio
 table (`facebook.com/business/help/682655495435254`). No page shows a "last updated" date.
 

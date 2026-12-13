@@ -240,6 +240,49 @@ export const PLATFORM_SPECS: Record<Platform, PlatformSpec> = {
     duration: { maxSeconds: 15 * 60 },
     sources: [META_IG_REELS_VIDEO, META_IG_REELS_IMAGE, META_RATIOS],
   },
+
+  // ---- 2.5.0: Meta's Feed, Stories and Reels, each covering Facebook and Instagram. Read from the same pages as the per-app entries
+  // above (2026-12-13). Where the two apps state different limits, the stricter one is enforced; where Meta's pages conflict, nothing
+  // is enforced and the note says so. Nothing here is a value Meta does not state for at least one of the two apps.
+  "Facebook & Instagram Feed": {
+    verified: true,
+    formats: ["video", "static"],
+    // Facebook Feed accepts 1.91:1, 16:9, 1:1 and 4:5; Instagram Feed 9:16 to 1.91:1 for video and 4:5 to 1.91:1 for images. The
+    // ratios both accept are Facebook's four, for video and images alike.
+    acceptedAspect: { ratios: [R(191, 100), R(16, 9), R(1, 1), R(4, 5)] },
+    // Facebook Feed: 120×120 at least. Instagram states a minimum width only (250 video, 500 image); Facebook's image width is 600.
+    minResolution: { any: [120, 120] },
+    minWidth: { video: 250, static: 600 },
+    // Facebook allows up to 241 minutes, Instagram up to 60: the shorter applies.
+    duration: { minSeconds: 1, maxSeconds: 60 * 60 },
+    sources: [META_FB_FEED_VIDEO, META_FB_FEED_IMAGE, META_IG_FEED_VIDEO, META_IG_FEED_IMAGE, META_RATIOS],
+    note: "Meta's Feed covers Facebook and Instagram; where their stated limits differ, the stricter applies. Facebook Feed does not list 9:16, so a 9:16 creative is not an accepted Feed ratio.",
+  },
+  "Facebook & Instagram Stories": {
+    verified: true,
+    formats: ["video", "static"],
+    // As for each app: the Ads Guide requires 9:16 but the help centre also lists 1.91:1, 16:9, 1:1 and 4:5, so ratios are not enforced.
+    acceptedAspect: null,
+    minResolution: null,
+    minWidth: { video: 250, static: 500 },
+    // Facebook Stories up to 3 minutes, Instagram up to 60: the shorter applies.
+    duration: { minSeconds: 1, maxSeconds: 3 * 60 },
+    sources: [META_FB_STORY_VIDEO, META_FB_STORY_IMAGE, META_IG_STORY_VIDEO, META_IG_STORY_IMAGE, META_RATIOS],
+    note: "Meta's Ads Guide requires 9:16 for Stories but its help centre also lists 1.91:1, 16:9, 1:1 and 4:5, so the accepted ratios are not checked.",
+  },
+  "Facebook & Instagram Reels": {
+    verified: true,
+    formats: ["video", "static"],
+    acceptedAspect: { between: [9 / 16, 1.91], label: "between 9:16 and 1.91:1" },
+    minResolution: null,
+    // Images: Facebook 600×600, Instagram 500 wide; 600×600 covers both. Video: Instagram's width by length (Facebook states none).
+    minResolutionStatic: [600, 600],
+    minWidthByLength: { underSeconds: 30, shortMin: 250, longMin: 500 },
+    // Instagram up to 15 minutes; Facebook states no limit.
+    duration: { maxSeconds: 15 * 60 },
+    sources: [META_FB_REELS_VIDEO, META_FB_REELS_IMAGE, META_IG_REELS_VIDEO, META_IG_REELS_IMAGE, META_RATIOS],
+    note: "The length limit and the video's minimum width come from Instagram Reels; Facebook Reels states neither.",
+  },
   // Google: in-stream, in-feed and Shorts video. Google lists 16:9, 9:16 and 1:1 as recommended and 4:3 and 2:3 (SD) as also accepted,
   // with a 720p size per orientation and smaller SD minimums ("we don't recommend SD"). The SD minimums are the floor enforced here.
   "YouTube In-Feed": {
@@ -290,7 +333,7 @@ export function specsVerifiedOn(platform: Platform, version?: string | null): st
   return REREAD_FOR_2_3.has(platform) ? SPECS_VERIFIED_ON : SPECS_2_2_VERIFIED_ON;
 }
 // Placements whose requirements were read (or re-read) on SPECS_VERIFIED_ON.
-const REREAD_FOR_2_3 = new Set<Platform>(["Facebook Feed", "Instagram Feed", "Facebook Stories", "Instagram Stories", "Facebook Reels", "Instagram Reels", "YouTube In-Feed", "YouTube In-Stream", "YouTube Shorts"]);
+const REREAD_FOR_2_3 = new Set<Platform>(["Facebook & Instagram Feed", "Facebook & Instagram Stories", "Facebook & Instagram Reels", "Facebook Feed", "Instagram Feed", "Facebook Stories", "Instagram Stories", "Facebook Reels", "Instagram Reels", "YouTube In-Feed", "YouTube In-Stream", "YouTube Shorts"]);
 // Kept local (methodology.ts imports this file) so there is no import cycle.
 function atLeast(version: string, min: string): boolean {
   const parse = (v: string) => v.split(".").map((n) => parseInt(n, 10) || 0);

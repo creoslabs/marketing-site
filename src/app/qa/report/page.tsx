@@ -21,10 +21,10 @@ export function fixtureVersions(raw: string | string[] | undefined) {
 const RATIOS: Record<string, [number, number]> = { "1x1": [1080, 1080], "4x5": [1080, 1350], "9x16": [1080, 1920] };
 
 // `?placements=shorts` assesses the 16:9 testimonial for Shorts as well (a placement it may need adapting for); `?placements=reels`
-// assesses it for Instagram Reels and Facebook Stories, whose side margins (2.4.0) the placement preview shades.
+// assesses it for Meta Reels and Meta Stories, whose side margins (2.4.0) the placement preview shades.
 export function ReportFixtureBody({ versions = 1, ratio, complete = false, carousel = false, placements }: { versions?: number; ratio?: string; complete?: boolean; carousel?: boolean; placements?: string }) {
   void versions;
-  const live = carousel ? carouselFixture() : videoFixture(placements === "shorts" ? { placements: ["YouTube In-Stream", "YouTube In-Feed", "YouTube Shorts"] } : placements === "reels" ? { placements: ["Instagram Reels", "Facebook Stories"] } : {});
+  const live = carousel ? carouselFixture() : videoFixture(placements === "shorts" ? { placements: ["YouTube In-Stream", "YouTube In-Feed", "YouTube Shorts"] } : placements === "reels" ? { placements: ["Facebook & Instagram Reels", "Facebook & Instagram Stories"] } : {});
   const size = ratio ? RATIOS[ratio] : undefined;
   const asset = size ? { ...live.asset, width: size[0], height: size[1] } : live.asset;
   return (
