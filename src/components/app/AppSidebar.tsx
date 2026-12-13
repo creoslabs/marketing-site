@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import styles from "./app.module.css";
 import { Icon, type IconName } from "./icons";
 import { Avatar, cx } from "./ui";
-import { useOutside, useProductEntries } from "./AppHeader";
+import { ProductMenuItems, useOutside, useProductEntries } from "./AppHeader";
 import { BrandMark } from "@/components/brand";
 import { SignalLogo } from "./signal-logo";
 import { NotificationBell } from "@/components/notification-bell";
@@ -96,22 +96,7 @@ function ProductMenu({ showOutlier, current, name }: { showOutlier: boolean; cur
       </button>
       {open && (
         <div className={styles.sbMenu} style={pos} role="menu" aria-label="Switch app">
-          <p className={styles.menuLabel} style={{ textTransform: "none", letterSpacing: 0, fontSize: 12 }}>
-            Creos Labs apps
-          </p>
-          {entries.map((e) => (
-            e.href === null ? (
-              <span key={e.key} role="menuitem" aria-disabled="true" className={cx(styles.menuItem, styles.menuItemMuted)} style={{ cursor: "not-allowed", opacity: 0.6 }}>
-                {e.label}
-                <span style={{ fontSize: 11 }}>Coming soon</span>
-              </span>
-            ) : (
-              <Link key={e.key} href={e.href} role="menuitem" onClick={() => setOpen(false)} className={cx(styles.menuItem, e.key !== current && styles.menuItemMuted)} aria-current={e.key === current ? "true" : undefined}>
-                {e.label}
-                {e.key === current && <span style={{ color: "var(--ws-accent-text)" }}>•</span>}
-              </Link>
-            )
-          ))}
+          <ProductMenuItems entries={entries} current={current} onNavigate={() => setOpen(false)} />
         </div>
       )}
     </div>

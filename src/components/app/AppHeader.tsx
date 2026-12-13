@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { identifyForAnalytics, resetAnalyticsIdentity } from "@/lib/analytics-client";
 import { usePathname, useRouter } from "next/navigation";
@@ -49,11 +49,46 @@ export function useProductEntries(showOutlier: boolean) {
   const outlierHref = useDashboardHref("outlier");
   const signalHref = useDashboardHref("signal");
   // Outlier is always listed. Where the person is not allowed in yet it is "coming soon" and is not a link.
-  return [
-    { key: "workspace", label: "Creos Labs home", href: workspaceHref as string | null, soon: false },
-    { key: "outlier", label: "Outlier", href: showOutlier ? outlierHref : null, soon: !showOutlier },
-    { key: "signal", label: "Signal", href: signalHref as string | null, soon: false },
-  ];
+  return {
+    home: { key: "workspace", label: "Workspace home", href: workspaceHref as string },
+    apps: [
+      { key: "signal", label: "Signal", href: signalHref as string | null, soon: false },
+      { key: "outlier", label: "Outlier", href: showOutlier ? outlierHref : null, soon: !showOutlier },
+    ],
+  };
+}
+
+// The menu both switchers open: the workspace home first, then a titled list of the apps, the one the person is in marked. One component, so the
+// two switchers cannot drift apart.
+export function ProductMenuItems({ entries, current, onNavigate }: { entries: ReturnType<typeof useProductEntries>; current: string; onNavigate: () => void }) {
+  const titleId = useId();
+  return (
+    <>
+      <Link href={entries.home.href} role="menuitem" onClick={onNavigate} className={cx(styles.menuItem, current === "workspace" && styles.menuItemCurrent)} aria-current={current === "workspace" ? "true" : undefined}>
+        {entries.home.label}
+        {current === "workspace" && <span className={styles.menuCurrentDot} aria-hidden="true" />}
+      </Link>
+      <div className={styles.menuRule} role="separator" />
+      <p id={titleId} className={styles.menuSection}>
+        Apps
+      </p>
+      <div role="group" aria-labelledby={titleId}>
+        {entries.apps.map((e) =>
+          e.href === null ? (
+            <span key={e.key} role="menuitem" aria-disabled="true" className={cx(styles.menuItem, styles.menuItemMuted)} style={{ cursor: "not-allowed", opacity: 0.6 }}>
+              {e.label}
+              <span style={{ fontSize: 11 }}>Coming soon</span>
+            </span>
+          ) : (
+            <Link key={e.key} href={e.href} role="menuitem" onClick={onNavigate} className={cx(styles.menuItem, e.key === current && styles.menuItemCurrent)} aria-current={e.key === current ? "true" : undefined}>
+              {e.label}
+              {e.key === current && <span className={styles.menuCurrentDot} aria-hidden="true" />}
+            </Link>
+          ),
+        )}
+      </div>
+    </>
+  );
 }
 
 function ProductSwitcher({ current, showOutlier }: { current: Exclude<AppProduct, "workspace">; showOutlier: boolean }) {
@@ -81,26 +116,7 @@ function ProductSwitcher({ current, showOutlier }: { current: Exclude<AppProduct
       </button>
       {open && (
         <div className={cx(styles.menu, styles.menuLeft)} style={{ left: 24, top: "calc(100% + 8px)", minWidth: 190 }} role="menu">
-          <p className={cx(styles.mono, styles.menuLabel)}>Switch app</p>
-          {entries.map((e) => (
-            e.href === null ? (
-              <span key={e.key} role="menuitem" aria-disabled="true" className={cx(styles.menuItem, styles.menuItemMuted)} style={{ cursor: "not-allowed", opacity: 0.6 }}>
-                {e.label}
-                <span style={{ fontSize: 11 }}>Coming soon</span>
-              </span>
-            ) : (
-              <Link
-                key={e.key}
-                href={e.href}
-                role="menuitem"
-                onClick={() => setOpen(false)}
-                className={cx(styles.menuItem, e.key !== current && styles.menuItemMuted)}
-              >
-                {e.label}
-                {e.key === current && <span style={{ color: "var(--ws-accent-text)" }}>•</span>}
-              </Link>
-            )
-          ))}
+          <ProductMenuItems entries={entries} current={current} onNavigate={() => setOpen(false)} />
         </div>
       )}
     </div>

@@ -1023,6 +1023,30 @@
   color: var(--ws-ink-60);
 }
 
+/* The app switcher: the title over the list of apps, and the app you are in. */
+.menuSection {
+  margin: 0;
+  padding: 8px 12px 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ws-ink-60);
+}
+
+.menuItemCurrent {
+  background: var(--ws-surface-header);
+  font-weight: 700;
+}
+
+.menuCurrentDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ws-accent);
+}
+
 .attentionDot {
   width: 8px;
   height: 8px;
@@ -3046,6 +3070,18 @@ textarea.input {
 }
 
 .shell[data-skin="signal"] .menuItem:hover {
+  background: var(--sg-surface-raised);
+}
+
+.shell[data-skin="signal"] .menuSection {
+  padding: 8px 12px 4px;
+  font: var(--sg-type-overline);
+  letter-spacing: var(--sg-tracking-overline);
+  text-transform: uppercase;
+  color: var(--sg-ink-label);
+}
+
+.shell[data-skin="signal"] .menuItemCurrent {
   background: var(--sg-surface-raised);
 }
 
