@@ -4,7 +4,7 @@ import Link from "next/link";
 import styles from "./site.module.css";
 import { BrandLockup } from "@/components/brand";
 import { ENQUIRE_HREF, cx } from "./ui";
-import { useProductHref, useLandingHref, useDashboardHref } from "@/lib/use-product-href";
+import { useProductHref, useLandingHref } from "@/lib/use-product-href";
 
 const YEAR = 2026;
 
@@ -20,12 +20,11 @@ export function SiteFooter({ variant, product, isLoggedIn = false }: { variant: 
   const cookiesHref = useProductHref("root", "/cookies");
   const outlierHref = useLandingHref("outlier");
   const signalHref = useLandingHref("signal");
-  // One entry for returning customers: the login page (back to this product afterwards),
-  // or straight into the product when already signed in.
+  // One entry for returning customers: the login page (back to this product afterwards). Someone already signed in gets none here: the header
+  // carries "Open <product>", and a second link to the same place in the footer only repeated it.
   const rootLoginHref = useProductHref("root", "/login");
   const loginHref = product ? `${rootLoginHref}?next=${encodeURIComponent(`/${product}`)}` : rootLoginHref;
-  const dashboardHref = useDashboardHref(product ?? "signal");
-  const accountLink = isLoggedIn ? <a href={dashboardHref}>Open {product === "outlier" ? "Outlier" : "Signal"}</a> : <Link href={loginHref}>Log in</Link>;
+  const accountLink = isLoggedIn ? null : <Link href={loginHref}>Log in</Link>;
 
   if (variant === "home") {
     return (
