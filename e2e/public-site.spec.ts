@@ -235,6 +235,10 @@ test("the Outlier FAQs answer what a buyer asks, and say only what Outlier does"
   const text = (await faq.textContent()) ?? "";
   // Outlier does write a starting script (Repurpose); the old answer said it did not.
   expect(text).toContain("drafts an original script");
+  // YouTube is tracked and scored, but not analysed: the answers say so.
+  expect(text).toContain("YouTube Shorts");
+  expect(text).toContain("not for YouTube Shorts");
+  expect(text).toContain("can’t be analysed this way");
   expect(text).not.toMatch(/\bNo\. It shows you the structure/);
   await expect(faq.locator('a[href="#access"]')).toHaveText("Request early access");
 });
