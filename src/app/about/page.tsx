@@ -5,11 +5,13 @@ import Footer from "@/components/Footer";
 import { Reveal } from "@/components/Reveal";
 import { LiquidButton } from "@/components/ui/button";
 import { LiveDot } from "@/components/LiveDot";
+import { pageMeta } from "@/lib/site-meta";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "About — Creos Labs",
   description: "Creos Labs builds focused marketing tools for people building brands.",
-};
+  path: "/about",
+});
 
 const PRINCIPLES = [
   {

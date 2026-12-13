@@ -9,7 +9,11 @@ import { PricingSection, ProductClose } from "./ProductSections";
 import { SignalPlans } from "./SignalPlans";
 import { PlatformSection } from "./SignalPlatforms";
 import { IntegrationsLine } from "./IntegrationsBand";
-import { Accent, Asterisk, Avatar, Emoji, Eyebrow, Grey, Mono, PillLinks, ProductBadge, TEAMS_HREF, cx } from "./ui";
+import { Shot } from "./Shot";
+import reportHero from "../../../public/marketing/signal-report-score.webp";
+import scoreCard from "../../../public/marketing/signal-score-card.webp";
+import libraryShot from "../../../public/marketing/signal-library.webp";
+import { Accent, Avatar, Emoji, Eyebrow, Grey, HeroCtas, Mono, PillLinks, ProductBadge, TEAMS_HREF, cx } from "./ui";
 import { serverProductHref, serverDashboardHref } from "@/lib/product-links";
 import { getUser } from "@/lib/supabase/data";
 
@@ -92,18 +96,6 @@ const JOURNEY: JourneyStage[] = [
   },
 ];
 
-const BEATS = [
-  { flex: 20, tone: styles.beatA, name: "Problem", time: "0–3 s" },
-  { flex: 40, tone: styles.beatB, name: "Demonstration", time: "3–9 s" },
-  { flex: 40, tone: styles.beatC, name: "Proof", time: "9–15 s" },
-];
-
-const CRITERIA = [
-  { emoji: "✅", title: "Hook lands in the first 1.5 s", note: "Lands at 1.2 s", verdict: "Pass" },
-  { emoji: "✅", title: "Pain named on screen", note: "Text overlay in frame one", verdict: "Pass" },
-  { emoji: "⚠️", title: "Face or product in the first frame", note: "Face enters at 0.8 s", verdict: "Partial", hot: true },
-];
-
 const STEPS = [
   { emoji: "🎯", title: "Score", body: "Every asset assessed against criteria for its format and the placements you choose." },
   {
@@ -112,14 +104,6 @@ const STEPS = [
     body: "On Agency plans, every score is placed against the other creative analysed for that brand in the same format and scoring method, so a number means something concrete.",
   },
   { emoji: "🗂️", title: "Review", body: "Upload a whole round of creative at once and see every score land side by side." },
-];
-
-const ROUND = [
-  { title: "Hydration serum — problem/solution", format: "9:16 video", flag: "Two competing CTAs", score: 82, thumb: "🧴", square: false },
-  { title: "Hydration serum — founder story", format: "9:16 video", flag: "Hook lands at 2.4 s", score: 74, thumb: "🧴", square: false },
-  { title: "Hydration serum — UGC review", format: "9:16 video", flag: "No product in first frame", score: 69, thumb: "🧴", square: false },
-  { title: "Before/after carousel", format: "1:1 static", flag: "Benefit needs sound", score: 63, thumb: "🖼️", square: true },
-  { title: "Offer banner", format: "1:1 static", flag: "Brand missing in final frame", score: 51, thumb: "🖼️", square: true },
 ];
 
 export async function SignalPage() {
@@ -174,53 +158,18 @@ export async function SignalPage() {
                 Upload creative before you publish. Every asset is assessed against criteria for its format and placement, with a prioritised
                 revision plan. Agency plans add beat-by-beat analysis and benchmarking against each brand’s own history.
               </p>
+              <HeroCtas secondary={{ href: "/examples/signal", label: "See an example report" }} />
               <PillLinks
                 links={[
                   { href: "#how", label: "How it works" },
                   { href: "#demo", label: "See a breakdown" },
                   { href: "#pricing", label: "Pricing" },
-                  { href: "#access", label: "Early access" },
                 ]}
               />
             </div>
 
             <div className={styles.pHeroCard}>
-              <div className={styles.liveCard}>
-                <div className={styles.liveHead}>
-                  <Mono>● Live analysis</Mono>
-                  <Asterisk size={20} light />
-                </div>
-                <div className={cx(styles.liveItem, styles.liveItemHot)}>
-                  <Mono>01 / Score</Mono>
-                  <div className={styles.bigScoreRow}>
-                    <Emoji className={styles.thumbPhone}>🧴</Emoji>
-                    <span className={cx(styles.disp, styles.bigScore)}>82</span>
-                    <Mono className={styles.bigScoreOf}>/100</Mono>
-                  </div>
-                  <p className={styles.liveText}>
-                    Hydration serum, 15 s vertical. <b>Top 10%</b> of your 24 other 9:16 assets.
-                  </p>
-                </div>
-                <div className={styles.liveItem}>
-                  <Mono>02 / Flagged</Mono>
-                  <div className={styles.liveTitleRow}>
-                    <span className={styles.liveTitle}>One clear CTA</span>
-                    <Emoji style={{ fontSize: 20 }}>⚠️</Emoji>
-                  </div>
-                  <p className={styles.liveSmall}>Two offers compete in the last 3 s.</p>
-                  <div className={styles.flagPills}>
-                    <span>
-                      <Emoji style={{ fontSize: 12 }}>✅</Emoji>6 pass
-                    </span>
-                    <span>
-                      <Emoji style={{ fontSize: 12 }}>⚠️</Emoji>2 partial
-                    </span>
-                    <span>
-                      <Emoji style={{ fontSize: 12 }}>❌</Emoji>1 fail
-                    </span>
-                  </div>
-                </div>
-              </div>
+              <Shot src={scoreCard} alt="A Signal readiness score of 87, ready for review, with what to fix first and what is working well" caption="Example report on illustrative data." priority />
             </div>
           </div>
 
@@ -247,48 +196,10 @@ export async function SignalPage() {
               </div>
 
               <div className={cx(styles.col, styles.colWide)}>
-                <div className={styles.demoPanel}>
-                  <div className={styles.demoThumb}>
-                    <Emoji>👩🏽</Emoji>
-                    <span className={styles.demoThumbCap}>Dry skin by 3pm?</span>
-                    <Mono className={styles.demoThumbTag}>9:16 · 0:00</Mono>
-                    <Emoji className={styles.demoThumbEmoji}>🧴</Emoji>
-                  </div>
-                  <div className={styles.demoMain}>
-                    <div className={styles.demoTitle}>
-                      <b>Hydration serum, 15 s vertical</b>
-                      <Mono>Scored against 9:16 video criteria, before launch</Mono>
-                    </div>
-                    <div className={styles.scoreStrip}>
-                      <span className={styles.disp}>82</span>
-                      <div>
-                        <Mono>/100</Mono>
-                        <span>Top 10% of your 24 other 9:16 assets</span>
-                      </div>
-                    </div>
-                    <div className={styles.beatBars}>
-                      {BEATS.map((b) => (
-                        <div key={b.name} className={styles.beat} style={{ flex: `${b.flex} 1 0` }}>
-                          <i className={b.tone} />
-                          <b>{b.name}</b>
-                          <Mono>{b.time}</Mono>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  <ul className={styles.critList} style={{ listStyle: "none", margin: 0, padding: 0 }}>
-                    {CRITERIA.map((c) => (
-                      <li key={c.title} className={cx(styles.crit, c.hot && styles.critHot)}>
-                        <Emoji>{c.emoji}</Emoji>
-                        <div className={styles.critText}>
-                          <b>{c.title}</b>
-                          <span>{c.note}</span>
-                        </div>
-                        <Mono>{c.verdict}</Mono>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                <Shot src={reportHero} alt="A Signal report: the creative, its readiness score, the score broken into best practice and technical checks, and what to fix first" caption="Example report on illustrative data." />
+                <a href="/examples/signal" className={cx(styles.btn, styles.btnPaper, styles.btnMobFull, styles.shotLink)}>
+                  Open the example report ↗
+                </a>
               </div>
             </div>
           </div>
@@ -330,31 +241,7 @@ export async function SignalPage() {
                 Upload a whole round of creative at once, then compare any two side by side and see what is holding the weaker one back.
               </p>
             </div>
-            <ol className={styles.rankList} style={{ listStyle: "none", margin: 0, padding: 0 }}>
-              {ROUND.map((row, i) => (
-                <li key={row.title} className={cx(styles.rank, i === 0 && styles.rankHot)}>
-                  <span className={cx(styles.disp, styles.rankNum)}>{String(i + 1).padStart(2, "0")}</span>
-                  <Emoji className={row.square ? styles.rankThumbSq : styles.rankThumb}>{row.thumb}</Emoji>
-                  <div className={styles.rankMain}>
-                    <span className={styles.rankTitle}>{row.title}</span>
-                    <div className={styles.rankMeta}>
-                      <Mono className={styles.chipLight}>{row.format}</Mono>
-                      <span>⚑ {row.flag}</span>
-                    </div>
-                  </div>
-                  <div className={styles.rankBarCol}>
-                    <div className={cx(styles.rankBar, i === 0 && styles.rankBarHot)} aria-hidden="true">
-                      <i style={{ width: `${row.score}%` }} />
-                    </div>
-                    <span className={cx(styles.disp, styles.rankScoreSig)}>
-                      {row.score}
-                      <Mono className={styles.rankOf}>/100</Mono>
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <Mono className={styles.caption}>Sample data.</Mono>
+            <Shot src={libraryShot} tone="light" alt="The Signal creative library: every analysed creative at its own shape, with its readiness score and band" caption="The creative library, on illustrative example data." />
           </div>
         </section>
 

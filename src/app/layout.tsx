@@ -12,13 +12,11 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://www.creos-labs.com"),
   title: TITLE,
   description: DESCRIPTION,
-  alternates: {
-    canonical: "/",
-  },
+  // No canonical address and no `og:url` here: they are per page (see src/lib/site-meta.ts). Pages that do not set their own
+  // (the signed-in app, dialogs) are not for search engines anyway.
   openGraph: {
     title: TITLE,
     description: DESCRIPTION,
-    url: "/",
     siteName: "Creos Labs",
     type: "website",
   },

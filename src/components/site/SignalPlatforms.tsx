@@ -40,6 +40,9 @@ const GROUPS: { id: GroupId; name: string; sub?: string; logos: { file: string; 
   { id: "pinterest", name: "Pinterest", logos: [{ file: "pinterest", alt: "Pinterest" }] },
 ];
 
+// The platforms by name, for other pages that list them.
+export const PLATFORM_NAMES = GROUPS.map((g) => g.name);
+
 const placementsFor = (group: GroupId) =>
   PLATFORMS.filter((p) => PLACEMENT[p].group === group)
     .sort((a, b) => PLACEMENT[a].order - PLACEMENT[b].order)

@@ -10,9 +10,9 @@ import type { CarouselSlideView, StaticFinding } from "@/app/signal/data";
 // it is a made-up 60-second video run through the REAL assessment, summary and recommendation code, so the screens show how that code lays out.
 // Development only (the routes that use it return 404 in production).
 
-const frameSvg = (t: number) => {
+const frameSvg = (t: number, label = "Fixture") => {
   const hue = (t * 23) % 360;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},38%,34%)"/><stop offset="1" stop-color="hsl(${(hue + 40) % 360},32%,16%)"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/><circle cx="${180 + t * 4}" cy="170" r="62" fill="rgba(255,255,255,0.18)"/><rect x="330" y="${120 + (t % 3) * 10}" width="210" height="14" rx="7" fill="rgba(255,255,255,0.5)"/><rect x="330" y="${150 + (t % 3) * 10}" width="150" height="14" rx="7" fill="rgba(255,255,255,0.3)"/><text x="24" y="340" font-family="Helvetica" font-size="18" fill="rgba(255,255,255,0.7)">Fixture frame ${t}s</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},38%,34%)"/><stop offset="1" stop-color="hsl(${(hue + 40) % 360},32%,16%)"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/><circle cx="${180 + t * 4}" cy="170" r="62" fill="rgba(255,255,255,0.18)"/><rect x="330" y="${120 + (t % 3) * 10}" width="210" height="14" rx="7" fill="rgba(255,255,255,0.5)"/><rect x="330" y="${150 + (t % 3) * 10}" width="150" height="14" rx="7" fill="rgba(255,255,255,0.3)"/><text x="24" y="340" font-family="Helvetica" font-size="18" fill="rgba(255,255,255,0.7)">${label} frame ${t}s</text></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 };
 
@@ -35,7 +35,6 @@ const criteria = fixtureCriteria;
 const DURATION = 60;
 const times = [0, 6, 12, 18, 24, 30, 36, 42, 48, 54];
 export const fixtureFrames = times.map((t) => ({ t, url: frameSvg(t) }));
-const frames = fixtureFrames;
 
 const findings: VideoFinding[] = [
   { id: "f1", t: 0, criterion: "Hook window text on screen", tier: 1, failure: true, body: "No text appears in the first seconds, so the message depends on the audio." },
@@ -60,15 +59,19 @@ const fixPlan: FixPlan = {
   ctaLines: ["Apply today", "See open roles"],
 };
 
-export function videoFixture(): AssetDetail {
+// `example` makes the same synthetic report read as a public example (names and picture captions say "Example", not "Fixture"). The
+// public page /examples/signal uses it: synthetic data run through the real assessment, never a real customer or a real score.
+export function videoFixture(opts: { example?: boolean } = {}): AssetDetail {
   const platforms = ["YouTube In-Stream", "YouTube Demand Gen"] as const;
   const assessments = platforms.map((platform) =>
     assess({ platform, format: "video", objective: "general", criteria, width: 1920, height: 1080, durationSeconds: DURATION, audio: "detected", methodologyVersion: METHODOLOGY_VERSION })
   );
   const primary = assessments[0];
+  const label = opts.example ? "Example" : "Fixture";
+  const frames = opts.example ? times.map((t) => ({ t, url: frameSvg(t, label) })) : fixtureFrames;
   const asset: Asset = {
-    id: "fixture-video",
-    filename: "Fixture testimonial 16x9.mp4",
+    id: opts.example ? "example-video" : "fixture-video",
+    filename: opts.example ? "Example testimonial 16x9.mp4" : "Fixture testimonial 16x9.mp4",
     format: "video",
     platforms: [...platforms],
     score: primary.readiness,

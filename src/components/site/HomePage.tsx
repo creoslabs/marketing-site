@@ -5,16 +5,13 @@ import { HomeHero } from "./HomeHero";
 import { TryLink } from "./TryLink";
 import { IntegrationsBand } from "./IntegrationsBand";
 import { Accent, Asterisk, Avatar, AvatarStack, Emoji, Eyebrow, Mono, cx } from "./ui";
+import { Shot } from "./Shot";
+import { PLATFORM_NAMES } from "./SignalPlatforms";
+import scoreCard from "../../../public/marketing/signal-score-card.webp";
 
-const PILLS_SIGNAL = ["Video + static", "Meta · TikTok · YouTube", "Pre-publish"];
+// The placements come from the product's own list (SignalPlatforms), so this line can't name fewer or more than Signal assesses.
+const PILLS_SIGNAL = ["Video + static", PLATFORM_NAMES.join(" · "), "Pre-publish"];
 const PILLS_OUTLIER = ["Creator watchlists", "Auto-transcribed", "No account connection"];
-
-const CHECKLIST = [
-  { emoji: "✅", label: "Hook in first 3 seconds", verdict: "Pass" },
-  { emoji: "✅", label: "Captions on", verdict: "Pass" },
-  { emoji: "⚠️", label: "Brand shown early", verdict: "Partial", hot: true },
-  { emoji: "❌", label: "Text inside safe zone", verdict: "Fail" },
-];
 
 const WATCHLIST = [
   { who: "🧔🏾", handle: "@creator_one · Reel", quote: "“Nobody tells you this about…”", mult: "6.2×", fill: 92, hot: true },
@@ -99,40 +96,7 @@ export function HomePage() {
                   Score your ads against platform best practice <span>before you spend a dollar on them.</span>
                 </p>
 
-                <div className={cx(styles.preview, styles.sigPreview)}>
-                  <div className={styles.sigThumbCol}>
-                    <div className={styles.sigThumb}>
-                      <Emoji style={{ fontSize: 56 }}>👩🏽</Emoji>
-                      <Mono className={styles.sigThumbTag}>9:16 · Video</Mono>
-                      <Emoji className={styles.sigThumbEmoji}>🎬</Emoji>
-                    </div>
-                    <div className={styles.sigScoreCol}>
-                      <span className={styles.disp}>82</span>
-                      <Mono>Best practice</Mono>
-                    </div>
-                  </div>
-                  <div className={styles.sigTopRow}>
-                    <Emoji className={styles.sigTopThumb}>👩🏽</Emoji>
-                    <div className={styles.sigTopMeta}>
-                      <Mono>Checklist · Meta</Mono>
-                      <span className={styles.disp}>82</span>
-                      <Mono>Best practice</Mono>
-                    </div>
-                  </div>
-                  <div className={styles.sigList}>
-                    <div className={styles.sigListHead}>
-                      <Mono>Checklist · Meta</Mono>
-                      <Emoji style={{ fontSize: 16 }}>📋</Emoji>
-                    </div>
-                    {CHECKLIST.map((c) => (
-                      <div key={c.label} className={cx(styles.checkRow, c.hot && styles.checkRowHot)}>
-                        <Emoji>{c.emoji}</Emoji>
-                        <span>{c.label}</span>
-                        <Mono>{c.verdict}</Mono>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <Shot src={scoreCard} alt="A Signal readiness score of 87, ready for review, with what to fix first and what is working well" caption="Example report on illustrative data." />
 
                 <div className={styles.pillRow}>
                   {PILLS_SIGNAL.map((p) => (

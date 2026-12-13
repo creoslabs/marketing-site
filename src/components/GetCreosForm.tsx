@@ -6,6 +6,14 @@ import styles from "@/components/site/site.module.css";
 
 type Status = "idle" | "loading" | "success" | "error";
 
+// A request for early access is the site's one conversion. It is counted in PostHog and in Google Analytics (as a lead), with the page
+// it came from and nothing else: never the email address.
+export function trackRequest() {
+  const source = window.location.pathname;
+  posthog.capture("waitlist_requested", { source });
+  (window as unknown as { gtag?: (...args: unknown[]) => void }).gtag?.("event", "generate_lead", { method: "early_access_form", source });
+}
+
 // The one signup mechanism on the site — it lives in the early-access card
 // (the `#access` section every "Request access" button points to) so there's
 // a single moment where a visitor enters their email.
@@ -33,7 +41,7 @@ export function GetCreosForm() {
         return;
       }
 
-      posthog.capture("waitlist_requested");
+      trackRequest();
       setStatus("success");
       setEmail("");
     } catch {

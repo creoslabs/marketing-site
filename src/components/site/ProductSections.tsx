@@ -10,9 +10,9 @@ const PRODUCTS: Record<Product, { name: string; blurb: string; emoji: string }> 
   signal: { name: "Signal", blurb: "Creative analysis", emoji: "🎯" },
 };
 
-// Early-access section: invite-only while the products are being tested, so
-// no pricing is shown anywhere. The three rows say what an invitation covers;
-// the card is the one place a visitor leaves their email.
+// Early-access section: invite-only while the products are being tested. (The Signal page also shows its plans and prices above this,
+// so a visitor can see what they would be asking for; the plans' own buttons point here.) The three rows say what an invitation
+// covers; the card is the one place a visitor leaves their email.
 export function PricingSection({ product, teamsCopy }: { product: Product; teamsCopy: string }) {
   const other: Product = product === "outlier" ? "signal" : "outlier";
   const rows = [PRODUCTS[product], PRODUCTS[other]];
