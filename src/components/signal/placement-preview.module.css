@@ -1,0 +1,127 @@
+/* The placement preview on the report's Technical tab. Tokens only; the bands and dashed safe area match slide-safe-zone.module.css. */
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.pick {
+  display: block;
+}
+
+.select {
+  width: 100%;
+  height: var(--sg-control-h);
+  box-sizing: border-box;
+  padding: 0 34px 0 12px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--sg-surface-control) url("/brand/signal/icons/chevron-down.svg") no-repeat right 12px center;
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--sg-radius-round);
+  color: var(--ws-ink);
+  font: var(--sg-type-label);
+  cursor: pointer;
+}
+
+.select:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+.single {
+  margin: 0;
+  font: var(--sg-type-label);
+  color: var(--ws-ink);
+}
+
+/* A dark stage the frame sits on, in both themes (approved: native-ratio previews on dark stages). */
+.stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 220px;
+  padding: 8px;
+  box-sizing: border-box;
+  background: var(--sg-surface-inverse);
+  border-radius: var(--sg-radius-inset);
+}
+
+.frame {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  border-radius: var(--sg-radius-xs);
+  /* The placement's own screen: where the creative does not reach, the bars show. */
+  background: color-mix(in srgb, var(--sg-scrim) 100%, transparent);
+  box-shadow: inset 0 0 0 1px var(--sg-line-control);
+}
+
+.creative {
+  position: absolute;
+  display: block;
+  object-fit: contain;
+}
+
+.band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: color-mix(in srgb, var(--sg-scrim) 55%, transparent);
+  pointer-events: none;
+}
+
+.top {
+  top: 0;
+}
+
+.bottom {
+  bottom: 0;
+}
+
+.safe {
+  position: absolute;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  border: 1px dashed var(--sg-success-soft);
+  pointer-events: none;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+}
+
+.facts dt {
+  font: var(--sg-type-overline);
+  letter-spacing: var(--sg-tracking-overline);
+  text-transform: uppercase;
+  color: var(--sg-ink-label);
+}
+
+.facts dd {
+  margin: 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink);
+}
+
+.note {
+  margin: 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

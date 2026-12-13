@@ -70,9 +70,9 @@ Dark theme first; light is checked after every dark screen matches. "Matched" me
 |---|---|---|
 | Shell: sidebar, header, theme control, logo, dot grid | yes | |
 | Overview | yes | |
-| New analysis | yes | |
+| New analysis | yes | Placements checklist under the platform cards is ours (2.3.0; not drawn) |
 | Creative library | yes | list view is ours (the file draws grid and folders only) |
-| Analysis overview, Creative, Technical and Platform tabs | yes | |
+| Analysis overview, Creative, Technical and Platform tabs | yes | Technical tab's placement preview (real frames per assessed placement) and Platform tab's "Across placements" card are ours (2.3.0) |
 | Integrations | yes | Settings tab strip is ours |
 | First-time setup, step 1 | yes | steps 2 to 4 share the same classes; not compared frame by frame |
 | Compare, original vs revision, vertical vs landscape | yes (visual language) | previews sit on equal dark stages at their own ratio; scores take band colours; the revision view is titled "Original vs. revision". The "Visual comparison, no head-to-head score" mode for different placements is not built: the product withholds scores only for different scoring methods (see decisions) |

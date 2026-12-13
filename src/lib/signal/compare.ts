@@ -1,4 +1,4 @@
-import type { Assessment } from "@/app/signal/methodology";
+import { PLACEMENTS_SINCE, versionAtLeast, type Assessment } from "@/app/signal/methodology";
 import { categoryScores } from "@/app/signal/presentation";
 import { displayName } from "@/app/signal/presentation";
 
@@ -113,6 +113,8 @@ export function compare(left: Side, right: Side): Comparison {
   base.leader = !revision && base.delta !== 0 ? (base.delta > 0 ? b.id : a.id) : null;
   base.caveats.push("Each score comes from an AI reading of sampled frames plus measurements from the file. Signal has not yet measured how much a score can vary between analyses of the same creative, so a small difference may not be a real one.");
   if (a.assessment.evidence.provisional || b.assessment.evidence.provisional) base.caveats.push("At least one score is provisional because too little could be assessed, so treat the difference with extra caution.");
+  // From 2.3.0 a creative assessed for several placements is scored as their average; the checks compared below are its first placement's.
+  if (a.platforms.length > 1 && versionAtLeast(a.methodologyVersion, PLACEMENTS_SINCE)) base.caveats.push(`Both scores are the average of the same ${a.platforms.length} placements. The checks compared are for ${a.platforms[0]}; each placement's own results are in its report.`);
   if (unverified > 0) base.caveats.push(`${unverified} check${unverified === 1 ? " was" : "s were"} unable to be verified for one or both creatives and ${unverified === 1 ? "is" : "are"} left out of the comparison.`);
   return base;
 }

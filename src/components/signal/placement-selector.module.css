@@ -1,0 +1,96 @@
+/* The placement checklist on New analysis. Layout only plus token-based treatment; rows follow the platform option card
+   (control fill, 1px control line, 7px radius, tinted when chosen), one row per placement, grouped under an overline. */
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.groupName {
+  margin: 0;
+  font: var(--sg-type-overline);
+  letter-spacing: var(--sg-tracking-overline);
+  text-transform: uppercase;
+  color: var(--sg-ink-label);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  min-height: var(--sg-control-h);
+  padding: 6px 10px;
+  box-sizing: border-box;
+  background: var(--sg-surface-control);
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--ws-radius-control);
+  cursor: pointer;
+}
+
+.row:has(.box:checked) {
+  background: var(--ws-accent-tint);
+  border-color: var(--sg-line-selected);
+}
+
+.row:has(.box:disabled) {
+  cursor: default;
+}
+
+.item[data-level="unsupported"] .name {
+  color: var(--sg-ink-muted);
+}
+
+.box {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ws-accent);
+}
+
+.box:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+.name {
+  min-width: 0;
+  font: var(--sg-type-label);
+  color: var(--ws-ink);
+}
+
+.hint {
+  margin: 0;
+  padding: 0 10px 0 36px;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+@media (max-width: 760px) {
+  .row {
+    min-height: 44px;
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

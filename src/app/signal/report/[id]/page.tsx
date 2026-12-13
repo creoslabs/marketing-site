@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getUser } from "@/lib/supabase/data";
 import { track } from "@/lib/analytics";
 import { notFound } from "next/navigation";
-import { getAssetDetail, getClients, getFormatScores, peersOf, percentileWithin } from "../../live-data";
+import { comparablePeers, getAssetDetail, getClients, getFormatScores, percentileWithin } from "../../live-data";
 import { getActiveOrg } from "@/lib/signal/org";
 import { can } from "@/lib/signal/roles";
 import { getActiveShare } from "@/lib/signal/shares";
@@ -41,7 +41,8 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
   const clientName = clients.find((c) => c.id === live.asset.clientId)?.name ?? null;
 
   // Measured against the same client's other work, not the whole workspace.
-  const peers = peersOf(scores, live.asset.clientId, live.asset.methodologyVersion);
+  // Same client, method, objective and placements (comparablePeers); fewer than enough and no benchmark is shown.
+  const peers = comparablePeers(scores, { clientId: live.asset.clientId, methodologyVersion: live.asset.methodologyVersion, objective: live.asset.objective ?? null, platforms: live.asset.platforms });
   const benchmarks = live.access.advancedBenchmarking;
   const percentile = benchmarks ? percentileWithin(live.asset.score, live.asset.format, peers) : null;
 
@@ -75,6 +76,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
       canEdit={org ? can.share(org.role) : true}
       analysisStatus={analysisStatus}
       clientName={clientName}
+      placementInfo={live.placementInfo}
     />
   );
 }

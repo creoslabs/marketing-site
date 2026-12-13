@@ -20,7 +20,8 @@ import {
 } from "./criteria";
 import type { AiContext } from "@/lib/posthog-server";
 import { judgeVideoCriteria, judgeStaticCriteria, aggregateSafeZone, AI_VERSION, PROMPT_VERSION, type JudgedCarousel, type JudgedStatic, type JudgedVideo, type TopFixResult } from "./claude";
-import { assess, fitCriteria, METHODOLOGY_VERSION, type Assessment, type Objective, type UnverifiedCheck } from "@/app/signal/methodology";
+import { assess, fitCriteria, overallReadinessOf, METHODOLOGY_VERSION, type Assessment, type Objective, type UnverifiedCheck } from "@/app/signal/methodology";
+import { fitInPlacement, placementRecord, type PlacementRecord } from "@/app/signal/placements";
 import { HOOK_WINDOW_SECONDS } from "@/app/signal/data";
 import type { Beat, Criterion, FixPlan, MomentumPoint, Platform, StaticFinding, VideoFinding } from "@/app/signal/data";
 
@@ -29,6 +30,8 @@ export type PlatformResult = {
   score: number;
   // Critical issues: technical requirements that fail plus strategic areas rated Weak.
   failedChecks: number;
+  // Their names, so the issues shared by several placements are counted once overall.
+  failedNames?: string[];
   criteria: Criterion[];
   // The two parts of the readiness score. Technical is null when no requirement could be verified.
   strategicScore: number;
@@ -73,6 +76,10 @@ export type AnalysisMeta = {
   // When sustained movement first appears (measured between consecutive frames); null when none was found.
   motionOnsetSeconds?: number | null;
   objective: Objective;
+  // The placements this analysis was assessed for, with how well the measured file suited each when it was analysed (2.3.0 onward).
+  placements?: PlacementRecord;
+  // How the overall readiness was made from the placements' (2.3.0 onward): their average, or the one placement's own.
+  overall?: { basis: "average" | "primary"; placements: number };
 };
 
 export type PipelineResult = {
@@ -144,8 +151,16 @@ function toPlatformResult(
   context?: CreativeContext | null
 ): PlatformResult {
   const a: Assessment = assess({ platform, format, objective, criteria, width: m.width, height: m.height, durationSeconds: m.durationSeconds, unverified, context });
-  const critical = a.technical.filter((t) => t.status === "fail").length + a.strategic.filter((s) => s.status === "weak").length;
-  return { platform, score: a.readiness, failedChecks: critical, criteria, strategicScore: a.strategicScore, technicalScore: a.technicalPassRate };
+  const failedNames = [...a.technical.filter((t) => t.status === "fail").map((t) => t.name), ...a.strategic.filter((s) => s.status === "weak").map((s) => s.name)];
+  return { platform, score: a.readiness, failedChecks: failedNames.length, failedNames, criteria, strategicScore: a.strategicScore, technicalScore: a.technicalPassRate };
+}
+
+// The headline numbers of an analysis from its placements' results (methodology 2.3.0): the overall readiness and its parts (see
+// overallReadinessOf), and the critical issues counted once however many placements share them.
+export function overallOf(results: PlatformResult[], version: string = METHODOLOGY_VERSION): { score: number; strategicScore: number; technicalScore: number | null; failedChecks: number; basis: "average" | "primary" } {
+  const o = overallReadinessOf(results.map((r) => ({ readiness: r.score, strategicScore: r.strategicScore, technicalScore: r.technicalScore })), version);
+  const failedChecks = o.basis === "primary" ? (results[0]?.failedChecks ?? 0) : new Set(results.flatMap((r) => r.failedNames ?? [])).size;
+  return { score: o.readiness, strategicScore: o.strategicScore, technicalScore: o.technicalScore, failedChecks, basis: o.basis };
 }
 
 export function shapeTopFix(t: TopFixResult): PipelineResult["topFix"] {
@@ -223,7 +238,7 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
     const platformVarying: Criterion[] = [
       durationCriterion(metadata.durationSeconds, platform),
       ...(audioOnsetCriterion(audio, platform, audioNote) ? [audioOnsetCriterion(audio, platform, audioNote) as Criterion] : []),
-      safeZoneCriterion(safeZone.measurement.topClearancePct, safeZone.measurement.bottomClearancePct, platform, "video", { topT: safeZone.topT, bottomT: safeZone.bottomT }),
+      safeZoneCriterion(safeZone.measurement.topClearancePct, safeZone.measurement.bottomClearancePct, platform, "video", { topT: safeZone.topT, bottomT: safeZone.bottomT }, fitInPlacement(platform, metadata.width, metadata.height)),
       ...hookChecks.flatMap((h) => ("criterion" in h ? [h.criterion] : [])),
     ];
     const criteria = [...fitCriteria(platform, "video", measured), ...platformVarying, ...judged.criteria];
@@ -239,11 +254,12 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
     failure: f.failure && !primaryAssessment.strategic.some((s) => s.name === f.criterion && s.status === "strong"),
   }));
 
+  const overall = overallOf(platformResults);
   return {
-    score: primary.score,
-    failedChecks: primary.failedChecks,
-    strategicScore: primary.strategicScore,
-    technicalScore: primary.technicalScore,
+    score: overall.score,
+    failedChecks: overall.failedChecks,
+    strategicScore: overall.strategicScore,
+    technicalScore: overall.technicalScore,
     width: metadata.width,
     height: metadata.height,
     durationSeconds: metadata.durationSeconds,
@@ -281,6 +297,8 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
       creativeContext: context,
       classification: judged.classification,
       objective,
+      placements: placementRecord(platforms, { format: "video", width: metadata.width, height: metadata.height, durationSeconds: metadata.durationSeconds }),
+      overall: { basis: overall.basis, placements: platformResults.length },
     },
   };
 }
@@ -300,18 +318,19 @@ export async function runStaticPipeline(filePath: string, platforms: Platform[],
   const platformResults = platforms.map((platform) => {
     const criteria = [
       ...fitCriteria(platform, "static", measured),
-      safeZoneCriterion(judged.safeZoneMeasurement.topClearancePct, judged.safeZoneMeasurement.bottomClearancePct, platform, "static"),
+      safeZoneCriterion(judged.safeZoneMeasurement.topClearancePct, judged.safeZoneMeasurement.bottomClearancePct, platform, "static", undefined, fitInPlacement(platform, metadata.width, metadata.height)),
       ...judged.criteria,
     ];
     return toPlatformResult(platform, criteria, "static", objective, measured, undefined, context);
   });
   const primary = platformResults[0];
+  const overall = overallOf(platformResults);
 
   return {
-    score: primary.score,
-    failedChecks: primary.failedChecks,
-    strategicScore: primary.strategicScore,
-    technicalScore: primary.technicalScore,
+    score: overall.score,
+    failedChecks: overall.failedChecks,
+    strategicScore: overall.strategicScore,
+    technicalScore: overall.technicalScore,
     width: metadata.width,
     height: metadata.height,
     criteria: primary.criteria,
@@ -321,6 +340,16 @@ export async function runStaticPipeline(filePath: string, platforms: Platform[],
     assessment: judged.assessment,
     fixPlan: judged.fixPlan,
     contentHash,
-    meta: { methodologyVersion: METHODOLOGY_VERSION, aiVersion: AI_VERSION, cached: fromCache, tokens: fromCache ? { input: 0, output: 0 } : judged.tokens, creativeContext: context, classification: judged.classification, objective },
+    meta: {
+      methodologyVersion: METHODOLOGY_VERSION,
+      aiVersion: AI_VERSION,
+      cached: fromCache,
+      tokens: fromCache ? { input: 0, output: 0 } : judged.tokens,
+      creativeContext: context,
+      classification: judged.classification,
+      objective,
+      placements: placementRecord(platforms, { format: "static", width: metadata.width, height: metadata.height }),
+      overall: { basis: overall.basis, placements: platformResults.length },
+    },
   };
 }

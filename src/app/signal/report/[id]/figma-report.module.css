@@ -1897,3 +1897,10 @@
 .verdictInfo::before {
   background: var(--sg-ink-muted);
 }
+
+/* The placement preview (2.3.0): a real frame per assessed placement replaces the fixed illustrative phone, so the card grows with
+   its content instead of the drawn 405px. Logged in discrepancies-and-open-decisions.md. */
+.overlayCardFlow {
+  height: auto;
+  min-height: 405px;
+}

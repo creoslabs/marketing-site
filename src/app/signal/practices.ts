@@ -17,7 +17,7 @@ import {
   type Platform,
 } from "./data";
 
-export const PRACTICES_READ_ON = "2026-12-07";
+export const PRACTICES_READ_ON = "2026-12-13";
 
 export type PracticeTopic = "Length" | "Hook" | "Sound and captions" | "Safe zone" | "Pacing and style" | "Format" | "Text" | "Branding" | "Call to action";
 
@@ -43,6 +43,16 @@ const META_REELS = { label: "Meta: Instagram Reels ads", url: "https://www.faceb
 const META_STORIES = { label: "Meta: Stories ads", url: "https://www.facebook.com/business/ads/stories-ad-format" };
 const META_VIDEO = { label: "Meta Ads Guide: video", url: "https://www.facebook.com/business/ads-guide/update/video" };
 const SNAP = { label: "Snapchat ad formats", url: "https://forbusiness.snapchat.com/advertising/ad-formats" };
+// Read 2026-12-13 for methodology 2.3.0 (docs/signal-placements.md).
+const M_RATIOS = { label: "Meta Business Help: aspect ratios by placement", url: "https://www.facebook.com/business/help/682655495435254" };
+const M_FB_FEED = { label: "Meta Ads Guide: Facebook Feed video", url: "https://www.facebook.com/business/ads-guide/update/video/facebook-feed" };
+const M_IG_FEED = { label: "Meta Ads Guide: Instagram Feed video", url: "https://www.facebook.com/business/ads-guide/update/video/instagram-feed" };
+const M_FB_STORY = { label: "Meta Ads Guide: Facebook Stories video", url: "https://www.facebook.com/business/ads-guide/update/video/facebook-story" };
+const M_IG_STORY = { label: "Meta Ads Guide: Instagram Stories video", url: "https://www.facebook.com/business/ads-guide/update/video/instagram-story" };
+const M_FB_REELS = { label: "Meta Ads Guide: Facebook Reels video", url: "https://www.facebook.com/business/ads-guide/update/video/facebook-facebook-reels" };
+const M_IG_REELS = { label: "Meta Ads Guide: Instagram Reels video", url: "https://www.facebook.com/business/ads-guide/update/video/instagram-reels" };
+const G_IN_FEED = { label: "Google Ads: in-feed video ad specs", url: "https://support.google.com/google-ads/answer/6227733" };
+const G_SHORTS = { label: "Google Ads: Shorts ads", url: "https://support.google.com/google-ads/answer/16041697" };
 
 const OFFICIAL: Record<Platform, Practice[]> = {
   TikTok: [
@@ -71,7 +81,8 @@ const OFFICIAL: Record<Platform, Practice[]> = {
   ],
   "YouTube Shorts": [
     off("Format", "Vertical 9:16 at 1080×1920.", G_SPECS.label, G_SPECS.url),
-    off("Length", "6 to 60 seconds.", G_SPECS.label, G_SPECS.url),
+    off("Length", "Up to 3 minutes, but only the first 60 seconds play in the Shorts feed. For action, 10 to 30 second vertical videos are suggested.", G_SHORTS.label, G_SHORTS.url),
+    off("Format", "Horizontal videos are served with blurred bars above and below in the vertical Shorts feed.", G_SHORTS.label, G_SHORTS.url),
     off("Length", "Under 60 seconds is recommended; viewers can swipe away immediately.", G_FORMATS.label, G_FORMATS.url),
     off("Safe zone", "Keep the logo, product and on-screen text inside the safe area shown in Google's 1080×1920 reference image (the numbers are only in the image). Overlays and buttons vary by surface.", G_VERTICAL.label, G_VERTICAL.url),
     off("Sound and captions", "YouTube is almost entirely a sound-on experience, so design the audio, not just the picture.", G_ABCD.label, G_ABCD.url),
@@ -102,6 +113,44 @@ const OFFICIAL: Record<Platform, Practice[]> = {
     off("Length", "Single image or video ads run 3 to 180 seconds.", SNAP.label, SNAP.url),
   ],
   Pinterest: [],
+  "Facebook Feed": [
+    off("Format", "4:5 (1440×1800) is Meta's recommended size for Facebook Feed; Facebook Feed accepts 1.91:1, 16:9, 1:1 and 4:5.", M_FB_FEED.label, M_FB_FEED.url),
+    off("Format", "On the desktop Facebook Feed a video is shown at 1:1, which can leave bars either side.", M_RATIOS.label, M_RATIOS.url),
+    off("Sound and captions", "Sound and captions are optional but recommended.", M_FB_FEED.label, M_FB_FEED.url),
+    off("Call to action", "For awareness and reach goals the headline, description and button are hidden on mobile Feed, so the video has to carry the message.", M_FB_FEED.label, M_FB_FEED.url),
+  ],
+  "Instagram Feed": [
+    off("Format", "9:16 (1080×1920) is Meta's recommended size for Instagram Feed video; 4:5 for images. Instagram Feed accepts 9:16 to 1.91:1.", M_IG_FEED.label, M_IG_FEED.url),
+    off("Sound and captions", "Sound and captions are optional but recommended.", M_IG_FEED.label, M_IG_FEED.url),
+  ],
+  "Facebook Stories": [
+    off("Format", "9:16 at 1440×2560 is recommended.", M_FB_STORY.label, M_FB_STORY.url),
+    off("Safe zone", "Keep roughly the top 14%, the bottom 35% and 6% at each side free of text and logos.", M_FB_STORY.label, M_FB_STORY.url),
+    off("Length", "Videos of 15 seconds or less play in full; longer ones are split into Stories cards.", M_FB_STORY.label, M_FB_STORY.url),
+    off("Sound and captions", "Use movement and sound to capture attention quickly; captions are recommended.", M_FB_STORY.label, M_FB_STORY.url),
+  ],
+  "Instagram Stories": [
+    off("Format", "9:16 at 1440×2560 is recommended.", M_IG_STORY.label, M_IG_STORY.url),
+    off("Safe zone", "Keep roughly the top 14%, the bottom 35% and 6% at each side free of text and logos.", M_IG_STORY.label, M_IG_STORY.url),
+    off("Length", "Videos under 16 seconds play in full; longer ones may be split into up to three Stories cards.", M_IG_STORY.label, M_IG_STORY.url),
+    off("Sound and captions", "Include movement and sound to capture attention quickly; captions are recommended.", M_IG_STORY.label, M_IG_STORY.url),
+  ],
+  "Facebook Reels": [
+    off("Format", "9:16 at 1440×2560 is the recommended ratio.", M_FB_REELS.label, M_FB_REELS.url),
+    off("Safe zone", "Keep roughly the top 14%, the bottom 35% and 6% at each side free of text and logos.", M_FB_REELS.label, M_FB_REELS.url),
+    off("Sound and captions", "Sound is optional but strongly recommended; captions are recommended.", M_FB_REELS.label, M_FB_REELS.url),
+  ],
+  "Instagram Reels": [
+    off("Format", "9:16 at 1440×2560 is recommended.", M_IG_REELS.label, M_IG_REELS.url),
+    off("Safe zone", "Keep the top 14%, the bottom 35% and 6% at each side free of text and logos.", M_IG_REELS.label, M_IG_REELS.url),
+    off("Sound and captions", "Sound is optional but strongly recommended; captions are recommended.", M_IG_REELS.label, M_IG_REELS.url),
+  ],
+  "YouTube In-Feed": [
+    off("Format", "16:9 and 1:1 are recommended for in-feed video, at 1080p. Vertical is accepted, but Google says some campaign types do not show vertical ads in-feed.", G_IN_FEED.label, G_IN_FEED.url),
+    off("Length", "Any length; about 15 to 20 seconds is suggested for awareness, 2 to 3 minutes for consideration.", G_IN_FEED.label, G_IN_FEED.url),
+    off("Text", "The headline can be up to 100 characters (over 25 may be shortened on some devices), with a two-line description.", G_IN_FEED.label, G_IN_FEED.url),
+    off("Branding", "Feature the brand early and often.", G_VIDEO_BP.label, G_VIDEO_BP.url),
+  ],
 };
 
 // Signal's own guidance, built from the same thresholds the results use, so

@@ -14,6 +14,8 @@ import {
 } from "@/app/signal/methodology";
 import type { ResolvedBrand } from "@/app/signal/report-branding";
 import { SPECS_VERIFIED_ON } from "@/app/signal/specs";
+import { placementContextOf } from "@/app/signal/placements";
+import { overallReadiness } from "./report-facts";
 import {
   categoryScores,
   reportCounts,
@@ -84,6 +86,11 @@ export type ReportModel = {
     methodologyVersion: string;
   };
   exec: ExecSummary;
+  // How the headline was made from the placements: "Average of 2 placements: ..." from 2.3.0 with several, else null. And how the
+  // placements were decided (chosen one by one, or came with the platform before 2.3.0).
+  overall: { note: string | null; placementContext: string; chosen: boolean };
+  // The creative's measured size, so the publishing page can draw it whole in each placement's frame.
+  size: { width: number; height: number } | null;
   platforms: ReportPlatformSection[];
   topFix: { title: string; body: string; timestamps: string[]; benefit: string; priority: string | null; criteria: string[] };
   fixChanges: { target: string; instruction: string }[];
@@ -265,6 +272,11 @@ export async function buildReportModel(args: {
       methodologyVersion: detail.methodologyVersion,
     },
     exec,
+    overall: (() => {
+      const ctx = placementContextOf(detail.placementInfo?.record ?? null, asset.platforms);
+      return { note: overallReadiness(assessments, asset.score, detail.placementInfo?.overallBasis).note, placementContext: ctx.text, chosen: ctx.chosen };
+    })(),
+    size: asset.width && asset.height ? { width: asset.width, height: asset.height } : null,
     platforms: assessments.map((a) => ({ label: PLATFORM_LABEL[a.platform], readiness: a.readiness, assessment: a })),
     topFix: {
       title: detail.topFix.title,

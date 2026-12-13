@@ -15,7 +15,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { formatClock } from "./format";
 import { scoringFormat } from "./data";
 import { assessCarousel } from "@/lib/signal/carousel-assess";
-import { applyStoredScores, assess, buildExecSummary, hasEnoughPeers, isObjective, LEGACY_METHODOLOGY_VERSION, MIN_PEERS_FOR_COMPARISON, versionAtLeast, type Assessment, type ExecSummary, type Objective, type UnverifiedCheck } from "./methodology";
+import { applyStoredScores, assess, buildExecSummary, hasEnoughPeers, isObjective, LEGACY_METHODOLOGY_VERSION, MIN_PEERS_FOR_COMPARISON, PLACEMENTS_SINCE, versionAtLeast, type Assessment, type ExecSummary, type Objective, type UnverifiedCheck } from "./methodology";
+import { sanitisePlacementRecord, type PlacementRecord } from "./placements";
 import type { SignalClient, Asset, Beat, Criterion, FailureStreak, FailureTheme, FixPlan, AssetFormat, CarouselSlideView, MomentumPoint, Platform, PlatformScore, StaticFinding, VideoFinding } from "./data";
 
 // Links to stored previews are signed with the service role rather than the
@@ -271,7 +272,7 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
 // getLibrary() for this (as the report page originally did) meant every
 // report view paid for a signed-URL request for the *entire* library just
 // to compute one number.
-export const getFormatScores = cache(async (): Promise<{ score: number; format: AssetFormat; clientId: string | null; methodologyVersion: string }[]> => {
+export const getFormatScores = cache(async (): Promise<{ score: number; format: AssetFormat; clientId: string | null; methodologyVersion: string; objective: Objective | null; platforms: Platform[] }[]> => {
   if (!isSupabaseConfigured()) return [];
 
   const supabase = await createClient();
@@ -281,13 +282,13 @@ export const getFormatScores = cache(async (): Promise<{ score: number; format: 
   const build = (columns: string) => {
     let q = supabase.from("signal_assets").select(columns).eq("status", "done");
     if (orgId) q = q.eq("org_id", orgId);
-    return q.returns<{ score: number | null; format: AssetFormat; client_id?: string | null; methodology_version?: string | null }[]>();
+    return q.returns<{ score: number | null; format: AssetFormat; client_id?: string | null; methodology_version?: string | null; objective?: string | null; platforms?: Platform[] | null }[]>();
   };
-  const first = await build("score, format, client_id, methodology_version");
+  const first = await build("score, format, client_id, methodology_version, objective, platforms");
   const second = first.error ? await build("score, format, client_id") : null;
   const data = first.error ? (second!.error ? (await build("score, format")).data : second!.data) : first.data;
 
-  return (data ?? []).map((row) => ({ score: row.score ?? 0, format: row.format, clientId: row.client_id ?? null, methodologyVersion: row.methodology_version ?? LEGACY_METHODOLOGY_VERSION }));
+  return (data ?? []).map((row) => ({ score: row.score ?? 0, format: row.format, clientId: row.client_id ?? null, methodologyVersion: row.methodology_version ?? LEGACY_METHODOLOGY_VERSION, objective: isObjective(row.objective) ? row.objective : null, platforms: row.platforms ?? [] }));
 });
 
 // The scores an asset should be measured against: other assets of the same
@@ -297,6 +298,19 @@ export const getFormatScores = cache(async (): Promise<{ score: number; format: 
 // made under the same method count as peers.
 export function peersOf<T extends { clientId: string | null; methodologyVersion?: string | null }>(rows: T[], clientId: string | null, method?: string | null): T[] {
   return rows.filter((r) => r.clientId === clientId && (method === undefined || (r.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION) === (method ?? LEGACY_METHODOLOGY_VERSION)));
+}
+
+// The analyses one creative's score can fairly be ranked against (the report's and the PDF's benchmark): the same client, the same
+// scoring method, the same campaign objective and the same set of assessed placements (each placement has its own requirements, and
+// from 2.3.0 a score of several placements is their average). Rows that predate a recorded objective count as "general".
+export function comparablePeers<T extends { clientId: string | null; methodologyVersion?: string | null; objective?: Objective | null; platforms?: Platform[] }>(
+  rows: T[],
+  of: { clientId: string | null; methodologyVersion?: string | null; objective?: Objective | null; platforms: Platform[] }
+): T[] {
+  const key = (ps: Platform[] | undefined) => [...(ps ?? [])].sort().join("|");
+  const want = key(of.platforms);
+  const objective = of.objective ?? "general";
+  return peersOf(rows, of.clientId, of.methodologyVersion ?? null).filter((r) => (r.objective ?? "general") === objective && key(r.platforms) === want);
 }
 
 // For views that summarise a whole library: the analyses made under the newest scoring method that has enough of them to
@@ -392,6 +406,10 @@ export type AssetDetail = {
   // What this account's plan includes. The deeper outputs it doesn't include have
   // already been withheld from this object, on the server.
   access: AccessFlags;
+  // How the placements were decided (chosen one by one from 2.3.0, with each one's suitability for the file; null before), and how
+  // the headline readiness was made from them: their average (2.3.0, several placements) or the first placement's own score.
+  // Optional so fixtures and analyses made before it read as before.
+  placementInfo?: { record: PlacementRecord | null; overallBasis: "average" | "primary" };
 };
 
 // cache() dedupes this across generateMetadata and the page component,
@@ -640,7 +658,11 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
   // Every readiness number on a report is the one stored with the analysis: the headline, the placement table and the matrix all read it.
   // Re-reading stored evidence can differ slightly (for example an earlier audio reading is now shown as unable to verify), and then the
   // difference is recorded on the assessment and explained on the Methodology tab, never swapped in silently.
-  applyStoredScores(assessments, (platform) => (platform === asset.platforms[0] ? asset.score : platformScores.find((p) => p.platform === platform)?.score));
+  // From 2.3.0 an analysis of several placements stores their average as its headline score, so the first placement's own stored score
+  // is read from its own row. Earlier analyses stored the first placement's score as the headline, and keep being read that way.
+  const averaged = versionAtLeast(asset.methodologyVersion, PLACEMENTS_SINCE) && asset.platforms.length > 1;
+  const primaryRowScore = (platformScoreRows ?? []).find((r) => r.platform === asset.platforms[0])?.score;
+  applyStoredScores(assessments, (platform) => (platform === asset.platforms[0] ? (averaged ? primaryRowScore : asset.score) : platformScores.find((p) => p.platform === platform)?.score));
   const exec = buildExecSummary({
     assessment: assessments[0],
     score: asset.score,
@@ -730,6 +752,10 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
     beats,
     momentum,
     fixPlan,
+    placementInfo: {
+      record: sanitisePlacementRecord(assetRow.placement_selection ?? assetRow.analysis_meta?.placements),
+      overallBasis: averaged ? "average" : "primary",
+    },
   };
 }
 

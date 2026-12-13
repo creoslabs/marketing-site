@@ -505,3 +505,15 @@
     padding-right: 0;
   }
 }
+
+/* Under the placement checklist: the one line that says how the placements were chosen, or what is missing before a run. */
+.placementNote {
+  margin: 0;
+  padding-top: 8px;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.placementNote[role="alert"] {
+  color: var(--ws-error);
+}

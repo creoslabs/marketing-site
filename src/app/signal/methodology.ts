@@ -34,12 +34,18 @@ import {
   type Format,
   type Platform,
 } from "./data";
-import { ASPECT_TOLERANCE, PLATFORM_SPECS, SPECS_VERIFIED_ON, type SpecSource } from "./specs";
+import { ASPECT_TOLERANCE, specFor, specsVerifiedOn, type SpecSource } from "./specs";
 import { dimensionsLabel, formatClock, orientationOf, ratioLabel } from "./format";
 import { displayName } from "./labels";
 import { withoutUnsupportedSpeakerNote } from "@/lib/signal/audio-evidence";
 
-export const METHODOLOGY_VERSION = "2.2.0";
+export const METHODOLOGY_VERSION = "2.3.0";
+// 2.3.0 assesses only the placements a person chose (placements.ts), adds Facebook and Instagram Feed, Stories and Reels and YouTube
+// In-Feed as placements of their own, reads each placement's requirements from the official pages as re-read on 2026-12-13
+// (specs.ts; earlier analyses keep the requirements they were assessed against), measures the safe zone in the placement's own frame
+// where the platform states how it shows a creative of another shape, and makes the overall readiness the average of the chosen
+// placements' readiness (one placement: that placement's readiness, as before). Documented in docs/signal-methodology-2.3.md.
+export const PLACEMENTS_SINCE = "2.3.0";
 // 2.2.0 reads the creative's context (what it is and how it is made) before deciding which techniques are expected: optional
 // techniques and alternative ways of capturing attention carry no penalty, silent creative is not asked for opening audio, and a
 // deliberate style (animation, a measured edit) is not scored as a lack of the expected one. Analyses made under 2.1.0 and
@@ -222,8 +228,8 @@ export function evidenceOf(strategic: StrategicResult[], format: Format = "video
 export type UnverifiedCheck = { name: string; evidence: string };
 type Measured = { width?: number | null; height?: number | null; durationSeconds?: number | null; audio?: AudioStatus | null; audioReason?: string | null; audioPeakDb?: number | null; unverified?: UnverifiedCheck[] | null };
 
-function techResult(name: string, status: TechnicalStatus, evidence: string, platform: Platform): TechnicalResult {
-  const spec = PLATFORM_SPECS[platform];
+function techResult(name: string, status: TechnicalStatus, evidence: string, platform: Platform, version?: string | null): TechnicalResult {
+  const spec = specFor(platform, version);
   return {
     kind: "technical",
     name,
@@ -231,18 +237,20 @@ function techResult(name: string, status: TechnicalStatus, evidence: string, pla
     evidence,
     source: "measured",
     references: status === "unverified" || status === "na" ? [] : spec.sources,
-    verifiedOn: status === "unverified" || status === "na" ? null : SPECS_VERIFIED_ON,
+    verifiedOn: status === "unverified" || status === "na" ? null : specsVerifiedOn(platform, version),
   };
 }
 
-export function assessTechnical(platform: Platform, format: Format, m: Measured): TechnicalResult[] {
+// `version`: the methodology the analysis was made under. An analysis is always read against the requirements it was assessed
+// against (specs.ts keeps the earlier values), so a platform revising its page never changes an old result.
+export function assessTechnical(platform: Platform, format: Format, m: Measured, version?: string | null): TechnicalResult[] {
   const label = PLATFORM_LABEL[platform];
-  const full = PLATFORM_SPECS[platform];
+  const full = specFor(platform, version);
   // A spec read from a video page says nothing about still images.
   const covered = full.formats.includes(format);
   const spec = covered
     ? full
-    : { ...full, acceptedAspect: null, minResolution: null, minWidthByLength: undefined, duration: null, minResolutionStatic: undefined, note: `${label}'s official ${format === "static" ? "image" : "video"} requirements could not be confirmed.` };
+    : { ...full, acceptedAspect: null, acceptedAspectStatic: undefined, minWidth: undefined, minResolution: null, minWidthByLength: undefined, duration: null, minResolutionStatic: undefined, note: `${label}'s official ${format === "static" ? "image" : "video"} requirements could not be confirmed.` };
   const out: TechnicalResult[] = [];
   const w = m.width ?? 0;
   const h = m.height ?? 0;
@@ -252,51 +260,57 @@ export function assessTechnical(platform: Platform, format: Format, m: Measured)
 
   // Aspect ratio
   if (!haveSize) {
-    out.push(techResult("Aspect ratio", "unverified", "Dimensions were not recorded for this asset.", platform));
-  } else if (spec.acceptedAspect) {
+    out.push(techResult("Aspect ratio", "unverified", "Dimensions were not recorded for this asset.", platform, version));
+  } else if (format === "static" && spec.acceptedAspectStatic !== undefined ? spec.acceptedAspectStatic : spec.acceptedAspect) {
     const ratio = w / h;
-    const acc = spec.acceptedAspect;
+    const acc = (format === "static" && spec.acceptedAspectStatic !== undefined ? spec.acceptedAspectStatic : spec.acceptedAspect)!;
     const ok =
       "ratios" in acc
         ? acc.ratios.some((r) => Math.abs(ratio - r.ratio) / r.ratio <= ASPECT_TOLERANCE)
         : ratio >= acc.between[0] * (1 - ASPECT_TOLERANCE) && ratio <= acc.between[1] * (1 + ASPECT_TOLERANCE);
     const accepted = "ratios" in acc ? acc.ratios.map((r) => r.label).join(", ") : acc.label;
-    out.push(techResult("Aspect ratio", ok ? "pass" : "fail", `${dimensionsLabel(w, h)}. ${label} accepts ${accepted}.`, platform));
+    out.push(techResult("Aspect ratio", ok ? "pass" : "fail", `${dimensionsLabel(w, h)}. ${label} accepts ${accepted}.`, platform, version));
   } else {
-    out.push(techResult("Aspect ratio", "unverified", `${dimensionsLabel(w, h)}. ${unverified("The accepted ratios")}`, platform));
+    out.push(techResult("Aspect ratio", "unverified", `${dimensionsLabel(w, h)}. ${unverified("The accepted ratios")}`, platform, version));
   }
 
   // Minimum resolution
   if (!haveSize) {
-    out.push(techResult("Minimum resolution", "unverified", "Dimensions were not recorded for this asset.", platform));
+    out.push(techResult("Minimum resolution", "unverified", "Dimensions were not recorded for this asset.", platform, version));
   } else if (spec.minWidthByLength && format !== "static") {
     const rule = spec.minWidthByLength;
     const d = m.durationSeconds;
     if (d == null || d <= 0) {
-      out.push(techResult("Minimum resolution", "unverified", `${w}×${h}. The minimum width depends on the video's length, which was not recorded for this asset.`, platform));
+      out.push(techResult("Minimum resolution", "unverified", `${w}×${h}. The minimum width depends on the video's length, which was not recorded for this asset.`, platform, version));
     } else {
       const min = d < rule.underSeconds ? rule.shortMin : rule.longMin;
       const when = d < rule.underSeconds ? `ads under ${rule.underSeconds} seconds` : `ads of ${rule.underSeconds} seconds or longer`;
-      out.push(techResult("Minimum resolution", w >= min ? "pass" : "fail", `${w}×${h}. ${label} needs a width of at least ${min}px for ${when}.`, platform));
+      out.push(techResult("Minimum resolution", w >= min ? "pass" : "fail", `${w}×${h}. ${label} needs a width of at least ${min}px for ${when}.`, platform, version));
     }
+  } else if (format === "static" && spec.minResolutionStatic && !spec.minResolution) {
+    const min = spec.minResolutionStatic;
+    out.push(techResult("Minimum resolution", w >= min[0] && h >= min[1] ? "pass" : "fail", `${w}×${h}. ${label} needs at least ${min[0]}×${min[1]}.`, platform, version));
+  } else if (spec.minWidth?.[format] != null) {
+    const min = spec.minWidth[format]!;
+    out.push(techResult("Minimum resolution", w >= min ? "pass" : "fail", `${w}×${h}. ${label} needs a width of at least ${min}px${format === "static" ? " for an image" : ""}.`, platform, version));
   } else if (spec.minResolution) {
     const mr = spec.minResolution;
     const min = (format === "static" ? spec.minResolutionStatic : undefined) ?? mr.any ?? mr[orientationOf(w, h)];
     if (min) {
       const ok = w >= min[0] && h >= min[1];
-      out.push(techResult("Minimum resolution", ok ? "pass" : "fail", `${w}×${h}. ${label} needs at least ${min[0]}×${min[1]}.`, platform));
+      out.push(techResult("Minimum resolution", ok ? "pass" : "fail", `${w}×${h}. ${label} needs at least ${min[0]}×${min[1]}.`, platform, version));
     } else {
-      out.push(techResult("Minimum resolution", "unverified", `${w}×${h}. ${unverified("The minimum for this orientation")}`, platform));
+      out.push(techResult("Minimum resolution", "unverified", `${w}×${h}. ${unverified("The minimum for this orientation")}`, platform, version));
     }
   } else {
-    out.push(techResult("Minimum resolution", "unverified", `${w}×${h}. ${unverified("The minimum resolution")}`, platform));
+    out.push(techResult("Minimum resolution", "unverified", `${w}×${h}. ${unverified("The minimum resolution")}`, platform, version));
   }
 
   // Duration limits (video only)
   if (format === "static") {
-    out.push(techResult("Video length limits", "na", "Not applicable to a static image.", platform));
+    out.push(techResult("Video length limits", "na", "Not applicable to a static image.", platform, version));
   } else if (m.durationSeconds == null || m.durationSeconds <= 0) {
-    out.push(techResult("Video length limits", "unverified", "Duration was not recorded for this asset.", platform));
+    out.push(techResult("Video length limits", "unverified", "Duration was not recorded for this asset.", platform, version));
   } else if (spec.duration && (spec.duration.minSeconds != null || spec.duration.maxSeconds != null)) {
     const d = m.durationSeconds;
     const { minSeconds, maxSeconds } = spec.duration;
@@ -308,9 +322,9 @@ export function assessTechnical(platform: Platform, format: Format, m: Measured)
         : maxSeconds != null
           ? `up to ${formatClock(maxSeconds)}`
           : `at least ${formatClock(minSeconds ?? 0)}`;
-    out.push(techResult("Video length limits", tooShort || tooLong ? "fail" : "pass", `${formatClock(d)}. ${label} accepts ${range}.`, platform));
+    out.push(techResult("Video length limits", tooShort || tooLong ? "fail" : "pass", `${formatClock(d)}. ${label} accepts ${range}.`, platform, version));
   } else {
-    out.push(techResult("Video length limits", "unverified", `${formatClock(m.durationSeconds)}. ${unverified("The length limits")}`, platform));
+    out.push(techResult("Video length limits", "unverified", `${formatClock(m.durationSeconds)}. ${unverified("The length limits")}`, platform, version));
   }
 
   return out;
@@ -409,6 +423,9 @@ function fitFromMeasurement(platform: Platform, format: Format, m: Measured): St
   if (!(w > 0 && h > 0)) return out;
   const ratio = w / h;
   const accepted = ASPECT_TARGETS[platform][format];
+  // A placement that does not run this media type has no shape to recommend (the selector and the analyse route keep such a
+  // pairing from being assessed at all).
+  if (accepted.length === 0) return out;
   const best = accepted[0];
   const match = accepted.find((t) => Math.abs(ratio - t.ratio) < 0.03);
   const wants = accepted.length === 1 ? best.label : `${best.label} (or ${accepted.slice(1).map((t) => t.label).join(", ")})`;
@@ -606,6 +623,25 @@ export function readinessOf(strategicScore: number, technicalPassRate: number | 
   return Math.round(strategicScore * STRATEGIC_WEIGHT + technicalPassRate * TECHNICAL_WEIGHT);
 }
 
+// The overall readiness of a creative across the placements it was assessed for.
+//   From 2.3.0 every assessed placement was chosen by a person, so each counts equally: the overall readiness, and its two parts, are
+//   the rounded averages of the placements'. A technical part is averaged over the placements where something could be verified, and
+//   is null when nothing could be verified anywhere. One placement gives that placement's own numbers, exactly as before.
+//   Before 2.3.0 the placements came with the platform card, not from a choice, and the headline was the first placement's score.
+//   Those analyses keep that rule (their stored score is never recalculated).
+// Equal weighting is a stated assumption (docs/signal-methodology-2.3.md): Signal has no spend or delivery split to weight by.
+export type OverallReadiness = { readiness: number; strategicScore: number; technicalScore: number | null; basis: "average" | "primary"; placements: number };
+export function overallReadinessOf(parts: { readiness: number; strategicScore: number; technicalScore: number | null }[], version?: string | null): OverallReadiness {
+  if (parts.length === 0) return { readiness: 0, strategicScore: 0, technicalScore: null, basis: "primary", placements: 0 };
+  if (parts.length === 1 || !versionAtLeast(version, PLACEMENTS_SINCE)) {
+    const p = parts[0];
+    return { readiness: p.readiness, strategicScore: p.strategicScore, technicalScore: p.technicalScore, basis: "primary", placements: parts.length };
+  }
+  const mean = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) / xs.length);
+  const tech = parts.map((p) => p.technicalScore).filter((t): t is number => typeof t === "number" && Number.isFinite(t));
+  return { readiness: mean(parts.map((p) => p.readiness)), strategicScore: mean(parts.map((p) => p.strategicScore)), technicalScore: tech.length ? mean(tech) : null, basis: "average", placements: parts.length };
+}
+
 export function assess(input: {
   platform: Platform;
   format: Format;
@@ -626,8 +662,8 @@ export function assess(input: {
 }): Assessment {
   const objective = input.objective ?? "general";
   const measured: Measured = { width: input.width, height: input.height, durationSeconds: input.durationSeconds, audio: input.audio, audioReason: input.audioReason, audioPeakDb: input.audioPeakDb, unverified: input.unverified };
-  const technical = assessTechnical(input.platform, input.format, measured);
   const version = input.methodologyVersion ?? METHODOLOGY_VERSION;
+  const technical = assessTechnical(input.platform, input.format, measured, version);
   const strategic = assessStrategic(input.platform, input.format, objective, input.criteria, measured, { version, context: input.context ?? null });
   const strategicScore = strategicScoreOf(strategic);
   const technicalPassRate = technicalPassRateOf(technical);

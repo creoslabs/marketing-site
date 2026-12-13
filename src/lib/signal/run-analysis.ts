@@ -140,10 +140,11 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
       contextCorrection = sanitiseStored(parent?.analysis_meta?.contextCorrection)?.current ?? null;
     }
     const pipelineOptions = { objective: objective ?? "general", cache, contextCorrection, ai: { distinctId: user.id, orgId: org?.id ?? null, sessionId: assetId } };
-    // A carousel is scored for Meta's carousel feed, the placement the design draws; the other placements come later.
+    // Every format is scored for exactly the placements chosen for it (a carousel: Meta's feeds, which the route has checked). A
+    // carousel saved before 2.3.0 with no placement of its own is re-run for the combined Meta Feed it was made for.
     const result =
       format === "carousel"
-        ? await runCarouselPipeline(slideTemps, ["Meta Feed"], pipelineOptions)
+        ? await runCarouselPipeline(slideTemps, platforms.length > 0 ? platforms : ["Meta Feed"], pipelineOptions)
         : format === "video"
           ? await runVideoPipeline(tempPath, platforms, pipelineOptions)
           : await runStaticPipeline(tempPath, platforms, pipelineOptions);
@@ -189,6 +190,9 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
         })
         .eq("id", assetId)
     );
+    // Migration 0042: the placements chosen and how well the measured file suited each. Also kept in analysis_meta.placements (saved
+    // above), so nothing is lost before the migration is run; until then this write is skipped.
+    if (result.meta.placements) await softWrite("placement selection", () => admin.from("signal_assets").update({ placement_selection: result.meta.placements }).eq("id", assetId));
     // Migration 0032: the two parts of the score, kept so the library can show and sort them. Skipped until the migration is run.
     await softWrite("score parts", () => admin.from("signal_assets").update({ strategic_score: result.strategicScore, technical_score: result.technicalScore }).eq("id", assetId));
     // Carousel: what was judged and measured about each slide, kept with the slide so the report can show one at a time.

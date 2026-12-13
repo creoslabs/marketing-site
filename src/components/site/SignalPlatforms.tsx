@@ -6,19 +6,27 @@ import { CUT_PACE_THRESHOLDS, HOOK_WINDOW_SECONDS, PLATFORMS, SAFE_ZONE_THRESHOL
 // list (PLATFORMS in app/signal/data.ts) so this section can't name one the app
 // doesn't assess. Every Platform has to be decided below: TypeScript fails the build
 // if the app gains a placement this page neither shows nor deliberately leaves out.
-// Snapchat and Pinterest are assessed by the app but are not advertised on the site
-// (null below), so the page never claims more than it shows.
+// Only the placements a new analysis can be run for are advertised: the combined Meta values, YouTube Demand Gen (a campaign
+// type, not a placement), Snapchat and Pinterest are kept for earlier analyses only (null below), so the page never claims more
+// than the product offers. Facebook and Instagram share the labels Feed, Stories and Reels; a label is listed once.
 type GroupId = "meta" | "tiktok" | "youtube";
 
 // Where each placement appears on this page, and what it is called there.
 const PLACEMENT: Record<Platform, { group: GroupId; label: string; order: number } | null> = {
-  "Meta Feed": { group: "meta", label: "Feed", order: 0 },
-  Meta: { group: "meta", label: "Reels", order: 1 },
-  "Meta Stories": { group: "meta", label: "Stories", order: 2 },
+  "Facebook Feed": { group: "meta", label: "Feed", order: 0 },
+  "Instagram Feed": { group: "meta", label: "Feed", order: 0 },
+  "Facebook Reels": { group: "meta", label: "Reels", order: 1 },
+  "Instagram Reels": { group: "meta", label: "Reels", order: 1 },
+  "Facebook Stories": { group: "meta", label: "Stories", order: 2 },
+  "Instagram Stories": { group: "meta", label: "Stories", order: 2 },
   TikTok: { group: "tiktok", label: "In-feed", order: 0 },
   "YouTube Shorts": { group: "youtube", label: "Shorts", order: 0 },
-  "YouTube Demand Gen": { group: "youtube", label: "Demand Gen", order: 1 },
+  "YouTube In-Feed": { group: "youtube", label: "In-feed", order: 1 },
   "YouTube In-Stream": { group: "youtube", label: "In-stream", order: 2 },
+  "Meta Feed": null,
+  Meta: null,
+  "Meta Stories": null,
+  "YouTube Demand Gen": null,
   Snapchat: null,
   Pinterest: null,
 };
@@ -44,7 +52,7 @@ const GROUPS: { id: GroupId; name: string; sub?: string; logos: { file: string; 
   { id: "youtube", name: "YouTube", logos: [{ file: "youtube", alt: "YouTube" }] },
 ];
 
-// "Meta (Feed, Reels, Stories), TikTok (In-feed), YouTube (Shorts, Demand Gen, In-stream)": the same list as the section, for prose.
+// "Meta (Feed, Reels, Stories), TikTok (In-feed), YouTube (Shorts, In-feed, In-stream)": the same list as the section, for prose.
 export const placementSummary = () => GROUPS.map((g) => `${g.name} (${placementsFor(g.id).join(", ")})`).join(", ");
 
 // The platforms by name, for other pages that list them.
@@ -53,18 +61,19 @@ export const PLATFORM_NAMES = GROUPS.map((g) => g.name);
 const placementsFor = (group: GroupId) =>
   ADVERTISED_PLATFORMS.filter((p) => placed(p).group === group)
     .sort((a, b) => placed(a).order - placed(b).order)
-    .map((p) => placed(p).label);
+    .map((p) => placed(p).label)
+    .filter((label, i, all) => all.indexOf(label) === i);
 
 // An example of one creative judged differently per placement. The scores are
 // illustrative, and said to be. The opportunities are real: each is built from the
 // numbers the product actually uses for that placement, so they can't drift from it.
 const EXAMPLE: { platform: Platform; logo: string; name: string; score: number; opportunity: string }[] = [
   {
-    platform: "Meta",
+    platform: "Instagram Reels",
     logo: "instagram",
-    name: "Meta Reels",
+    name: "Instagram Reels",
     score: 82,
-    opportunity: `Keep captions out of the bottom ${SAFE_ZONE_THRESHOLDS.Meta.bottomPct}% that the Reels interface covers.`,
+    opportunity: `Keep captions out of the bottom ${SAFE_ZONE_THRESHOLDS["Instagram Reels"].bottomPct}% that the Reels interface covers.`,
   },
   {
     platform: "TikTok",

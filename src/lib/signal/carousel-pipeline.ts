@@ -4,8 +4,9 @@ import { safeZoneCriterion } from "./criteria";
 import { imageToDataUrl, probeImage } from "./media";
 import { AI_VERSION, CAROUSEL_PROMPT_VERSION, PROMPT_VERSION, judgeCarouselCriteria, type JudgedCarousel, type JudgedSlide } from "./claude";
 import { assessCarousel, carouselMeasuredCriteria, combineSlideVerdicts, type SlideSize } from "./carousel-assess";
-import { hashFile, shapeTopFix, type PipelineOptions, type PipelineResult, type PlatformResult } from "./pipeline";
+import { hashFile, overallOf, shapeTopFix, type PipelineOptions, type PipelineResult, type PlatformResult } from "./pipeline";
 import { METHODOLOGY_VERSION } from "@/app/signal/methodology";
+import { placementRecord } from "@/app/signal/placements";
 import type { Criterion, Platform } from "@/app/signal/data";
 
 // Analyses a carousel from its slide files, in order. The model sees every slide in one call; each slide check is judged per slide and
@@ -68,16 +69,17 @@ export async function runCarouselPipeline(slideFiles: string[], platforms: Platf
   const platformResults: PlatformResult[] = platforms.map((platform) => {
     const criteria: Criterion[] = [...judged.sequence, ...slideCriteria(judged.slides), carouselSafeZone(judged.slides, platform), ...carouselMeasuredCriteria(platform, sizes)];
     const a = assessCarousel({ platform, objective, criteria, slides: sizes, context });
-    const critical = a.technical.filter((t) => t.status === "fail").length + a.strategic.filter((s) => s.status === "weak").length;
-    return { platform, score: a.readiness, failedChecks: critical, criteria, strategicScore: a.strategicScore, technicalScore: a.technicalPassRate };
+    const failedNames = [...a.technical.filter((t) => t.status === "fail").map((t) => t.name), ...a.strategic.filter((s) => s.status === "weak").map((s) => s.name)];
+    return { platform, score: a.readiness, failedChecks: failedNames.length, failedNames, criteria, strategicScore: a.strategicScore, technicalScore: a.technicalPassRate };
   });
   const primary = platformResults[0];
+  const overall = overallOf(platformResults);
 
   return {
-    score: primary.score,
-    failedChecks: primary.failedChecks,
-    strategicScore: primary.strategicScore,
-    technicalScore: primary.technicalScore,
+    score: overall.score,
+    failedChecks: overall.failedChecks,
+    strategicScore: overall.strategicScore,
+    technicalScore: overall.technicalScore,
     // The first slide stands for the carousel wherever one size is needed (the library row, the asset's dimensions).
     width: sizes[0].width,
     height: sizes[0].height,
@@ -89,6 +91,16 @@ export async function runCarouselPipeline(slideFiles: string[], platforms: Platf
     fixPlan: judged.fixPlan,
     contentHash,
     carousel: { slides: judged.slides.map((s, i) => ({ width: sizes[i].width, height: sizes[i].height, message: s.message, legibility: s.legibility, product: s.product, topClearancePct: s.topClearancePct, bottomClearancePct: s.bottomClearancePct })) },
-    meta: { methodologyVersion: METHODOLOGY_VERSION, aiVersion: `${AI_VERSION}/c${CAROUSEL_PROMPT_VERSION}`, cached: fromCache, tokens: fromCache ? { input: 0, output: 0 } : judged.tokens, creativeContext: context, classification: judged.classification, objective },
+    meta: {
+      methodologyVersion: METHODOLOGY_VERSION,
+      aiVersion: `${AI_VERSION}/c${CAROUSEL_PROMPT_VERSION}`,
+      cached: fromCache,
+      tokens: fromCache ? { input: 0, output: 0 } : judged.tokens,
+      creativeContext: context,
+      classification: judged.classification,
+      objective,
+      placements: placementRecord(platforms, { format: "carousel", width: sizes[0].width, height: sizes[0].height }),
+      overall: { basis: overall.basis, placements: platformResults.length },
+    },
   };
 }

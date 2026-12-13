@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { renderFigmaReportHtml } from "./report-html-figma";
 import type { ReportModel } from "./report-data";
+import { assess } from "@/app/signal/methodology";
 
 const model = {
   title: "Spring <b>Serum</b>",
@@ -41,7 +42,9 @@ describe("renderFigmaReportHtml", () => {
 });
 
 describe("the PDF's layout and pictures", () => {
-  const html = renderFigmaReportHtml({ ...model, cover: { dataUrl: "data:image/jpeg;base64,COVER", ratio: 16 / 9 } } as unknown as ReportModel);
+  const feed = assess({ platform: "Facebook Feed", format: "static", criteria: [], width: 1080, height: 1080 });
+  const placed = { ...model, size: { width: 1080, height: 1080 }, platforms: [{ label: "Facebook Feed", readiness: feed.readiness, assessment: feed }] } as unknown as ReportModel;
+  const html = renderFigmaReportHtml({ ...placed, cover: { dataUrl: "data:image/jpeg;base64,COVER", ratio: 16 / 9 } } as unknown as ReportModel);
   const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
 
   it("never cuts content off: a page grows with what it holds instead of hiding the rest", () => {
@@ -58,9 +61,21 @@ describe("the PDF's layout and pictures", () => {
 
   it("uses only this creative's own picture, never a stock or sample image", () => {
     expect(html).not.toContain("pdf-placement-preview");
-    // The placement preview on page 3 is the cover picture; with no picture there is a plain screen and no image.
-    expect(html).toContain('<div class="phone"><img src="data:image/jpeg;base64,COVER" alt="">');
-    const noPicture = renderFigmaReportHtml({ ...model, cover: null } as unknown as ReportModel);
-    expect(noPicture).toContain('<div class="phone"><i class="pShade">');
+    // The placement preview on page 3 is the cover picture, drawn whole in the placement's frame; with no picture there is a plain
+    // screen and no image.
+    expect(html).toMatch(/<div class="phone" style="[^"]*"><img src="data:image\/jpeg;base64,COVER" alt=""/);
+    const noPicture = renderFigmaReportHtml({ ...placed, cover: null } as unknown as ReportModel);
+    expect(noPicture).toMatch(/<div class="phone" style="[^"]*"><i style=/);
+    expect(noPicture).not.toContain("<img src=\"data:image/jpeg;base64,COVER");
+  });
+
+  it("draws the creative whole in the placement's frame, with that placement's margins, and no illustrative overlay", () => {
+    expect(html).not.toContain("Illustrative overlay");
+    const shorts = assess({ platform: "YouTube Shorts", format: "video", criteria: [], width: 1920, height: 1080, durationSeconds: 20 });
+    const wide = renderFigmaReportHtml({ ...placed, cover: { dataUrl: "data:image/jpeg;base64,COVER", ratio: 16 / 9 }, size: { width: 1920, height: 1080 }, platforms: [{ label: "YouTube Shorts", readiness: shorts.readiness, assessment: shorts }] } as unknown as ReportModel);
+    // 16:9 in a 9:16 frame: full width, letterboxed in the middle, never cropped; Google's own wording is quoted.
+    expect(wide).toMatch(/object-fit:contain/);
+    expect(wide).toMatch(/top:34\.\d+%;left:0%;width:100%;height:31\.\d+%/);
+    expect(wide).toContain("blurred bars");
   });
 });

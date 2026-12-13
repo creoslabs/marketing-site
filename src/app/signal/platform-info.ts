@@ -13,6 +13,13 @@ const GROUP: Record<Platform, string> = {
   "YouTube In-Stream": "YouTube",
   Snapchat: "Snapchat",
   Pinterest: "Pinterest",
+  "Facebook Feed": "Meta",
+  "Instagram Feed": "Meta",
+  "Facebook Stories": "Meta",
+  "Instagram Stories": "Meta",
+  "Facebook Reels": "Meta",
+  "Instagram Reels": "Meta",
+  "YouTube In-Feed": "YouTube",
 };
 
 const PLACEMENT: Partial<Record<Platform, string>> = {
@@ -23,6 +30,13 @@ const PLACEMENT: Partial<Record<Platform, string>> = {
   "YouTube Shorts": "Shorts",
   "YouTube Demand Gen": "Demand Gen",
   "YouTube In-Stream": "In-stream",
+  "Facebook Feed": "Facebook Feed",
+  "Instagram Feed": "Instagram Feed",
+  "Facebook Stories": "Facebook Stories",
+  "Instagram Stories": "Instagram Stories",
+  "Facebook Reels": "Facebook Reels",
+  "Instagram Reels": "Instagram Reels",
+  "YouTube In-Feed": "In-feed",
 };
 
 export const platformGroup = (p: Platform): string => GROUP[p] ?? PLATFORM_LABEL[p];

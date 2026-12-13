@@ -1,3 +1,4 @@
+import { clearanceInPlacement, type PlacementFit } from "@/app/signal/placements";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import ffmpegPath from "@ffmpeg-installer/ffmpeg";
@@ -162,15 +163,22 @@ export function safeZoneCriterion(
   format: Format,
   // When the closest approach to an edge was, for video (from per-frame
   // measurements). Lets the evidence point at a moment.
-  worst?: { topT?: number; bottomT?: number }
+  worst?: { topT?: number; bottomT?: number },
+  // From 2.3.0: the creative's shape against the placement's screen. Where the platform says it shows this shape with bars (a
+  // horizontal video in Shorts), the interface covers the bars first, so clearance is measured against the placement's frame and
+  // the evidence says so. Anywhere else the creative's own frame is used, as before.
+  fit?: PlacementFit
 ): Criterion {
   const { topPct, bottomPct } = SAFE_ZONE_THRESHOLDS[platform];
-  const worstShortfall = Math.max(topPct - topClearancePct, bottomPct - bottomClearancePct);
+  const inFrame = fit ? clearanceInPlacement(fit, topClearancePct, bottomClearancePct) : { topPct: topClearancePct, bottomPct: bottomClearancePct, adjusted: false };
+  const worstShortfall = Math.max(topPct - inFrame.topPct, bottomPct - inFrame.bottomPct);
   const verdict: Criterion["verdict"] = worstShortfall <= 0 ? "pass" : worstShortfall <= 5 ? "partial" : "fail";
+  const measuredText = `Closest key content is ${topClearancePct}% from the top${worst?.topT != null ? ` (at ${formatClock(worst.topT)})` : ""} and ${bottomClearancePct}% from the bottom${worst?.bottomT != null ? ` (at ${formatClock(worst.bottomT)})` : ""}, estimated from sampled frames`;
+  const frameText = inFrame.adjusted && fit?.note ? ` ${fit.note} In ${PLATFORM_LABEL[platform]}'s frame that is ${inFrame.topPct}% from the top and ${inFrame.bottomPct}% from the bottom.` : "";
   return {
     name: SAFE_ZONE_CRITERION_NAME[format],
     tier: 1,
-    evidence: `Closest key content is ${topClearancePct}% from the top${worst?.topT != null ? ` (at ${formatClock(worst.topT)})` : ""} and ${bottomClearancePct}% from the bottom${worst?.bottomT != null ? ` (at ${formatClock(worst.bottomT)})` : ""}, estimated from sampled frames. Signal's guideline for ${PLATFORM_LABEL[platform]} is ${topPct}% / ${bottomPct}% clear.`,
+    evidence: `${measuredText}.${frameText} Signal's guideline for ${PLATFORM_LABEL[platform]} is ${topPct}% / ${bottomPct}% clear.`,
     verdict,
   };
 }

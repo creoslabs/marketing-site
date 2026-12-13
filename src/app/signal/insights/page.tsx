@@ -35,6 +35,7 @@ export default async function InsightsPage(props: PageProps<"/signal/insights">)
     score: a.score,
     format: a.format,
     platform: a.platforms[0],
+    placements: a.platforms,
     objective: a.objective,
     methodologyVersion: a.methodologyVersion,
     createdAtIso: a.createdAtIso,

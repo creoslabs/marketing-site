@@ -91,9 +91,9 @@ export function carouselMeasuredCriteria(platform: Platform, slides: SlideSize[]
 
 // The technical requirements, checked for every slide: the worst result for each requirement decides, and says which slide it was.
 const SEVERITY: Record<TechnicalResult["status"], number> = { fail: 3, unverified: 2, pass: 1, na: 0 };
-export function carouselTechnical(platform: Platform, slides: SlideSize[]): TechnicalResult[] {
-  if (slides.length === 0) return assessTechnical(platform, "static", {});
-  const perSlide = slides.map((s) => assessTechnical(platform, "static", { width: s.width, height: s.height }));
+export function carouselTechnical(platform: Platform, slides: SlideSize[], version?: string | null): TechnicalResult[] {
+  if (slides.length === 0) return assessTechnical(platform, "static", {}, version);
+  const perSlide = slides.map((s) => assessTechnical(platform, "static", { width: s.width, height: s.height }, version));
   return perSlide[0].map((first, k) => {
     let worst = { r: first, i: 0 };
     perSlide.forEach((list, i) => {
@@ -117,7 +117,7 @@ export function assessCarousel(input: {
   const version = input.methodologyVersion ?? METHODOLOGY_VERSION;
   const first = input.slides[0];
   const measured = { width: first?.width ?? null, height: first?.height ?? null };
-  const technical = carouselTechnical(input.platform, input.slides);
+  const technical = carouselTechnical(input.platform, input.slides, version);
   // The measured carousel checks above carry the names `assessStrategic` would otherwise add from one size, so it adds none twice.
   const strategic = assessStrategic(input.platform, "static", objective, input.criteria, measured, { version, context: input.context ?? null });
   const strategicScore = strategicScoreOf(strategic);

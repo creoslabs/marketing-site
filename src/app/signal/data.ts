@@ -21,9 +21,34 @@ export type Tier = 1 | 2;
 // "Meta" is kept as the stored value for Meta Reels — it's what every
 // existing analysis in the database already says — and is only *labelled*
 // "Meta Reels" in the UI (see PLATFORM_LABEL), so no data needs migrating.
-export type Platform = "TikTok" | "Meta" | "Meta Stories" | "Meta Feed" | "YouTube Shorts" | "YouTube Demand Gen" | "YouTube In-Stream" | "Snapchat" | "Pinterest";
+//
+// From methodology 2.3.0 a person chooses the placements explicitly (placements.ts), and Meta is assessed per app as well as per
+// placement, because Facebook and Instagram publish different pages for each: Facebook Feed, Instagram Feed, Facebook Stories,
+// Instagram Stories, Facebook Reels, Instagram Reels. YouTube In-Feed is its own placement. The combined values ("Meta",
+// "Meta Stories", "Meta Feed"), "YouTube Demand Gen" (a campaign type, not a placement), Snapchat and Pinterest are kept so every
+// earlier analysis still reads exactly as it was assessed; they are no longer offered for new analyses (LEGACY_PLACEMENTS).
+export type Platform =
+  | "TikTok"
+  | "Meta"
+  | "Meta Stories"
+  | "Meta Feed"
+  | "YouTube Shorts"
+  | "YouTube Demand Gen"
+  | "YouTube In-Stream"
+  | "Snapchat"
+  | "Pinterest"
+  | "Facebook Feed"
+  | "Instagram Feed"
+  | "Facebook Stories"
+  | "Instagram Stories"
+  | "Facebook Reels"
+  | "Instagram Reels"
+  | "YouTube In-Feed";
 
-export const PLATFORMS: Platform[] = ["TikTok", "Meta", "Meta Stories", "Meta Feed", "YouTube Shorts", "YouTube Demand Gen", "YouTube In-Stream", "Snapchat", "Pinterest"];
+export const PLATFORMS: Platform[] = [
+  "TikTok", "Meta", "Meta Stories", "Meta Feed", "YouTube Shorts", "YouTube Demand Gen", "YouTube In-Stream", "Snapchat", "Pinterest",
+  "Facebook Feed", "Instagram Feed", "Facebook Stories", "Instagram Stories", "Facebook Reels", "Instagram Reels", "YouTube In-Feed",
+];
 
 export const PLATFORM_LABEL: Record<Platform, string> = {
   TikTok: "TikTok",
@@ -35,6 +60,13 @@ export const PLATFORM_LABEL: Record<Platform, string> = {
   "YouTube In-Stream": "YouTube In-Stream",
   Snapchat: "Snapchat",
   Pinterest: "Pinterest",
+  "Facebook Feed": "Facebook Feed",
+  "Instagram Feed": "Instagram Feed",
+  "Facebook Stories": "Facebook Stories",
+  "Instagram Stories": "Instagram Stories",
+  "Facebook Reels": "Facebook Reels",
+  "Instagram Reels": "Instagram Reels",
+  "YouTube In-Feed": "YouTube In-Feed",
 };
 
 export const PLATFORM_SHORT: Record<Platform, string> = {
@@ -47,13 +79,20 @@ export const PLATFORM_SHORT: Record<Platform, string> = {
   "YouTube In-Stream": "IN-STREAM",
   Snapchat: "SNAP",
   Pinterest: "PIN",
+  "Facebook Feed": "FB FEED",
+  "Instagram Feed": "IG FEED",
+  "Facebook Stories": "FB STORY",
+  "Instagram Stories": "IG STORY",
+  "Facebook Reels": "FB REELS",
+  "Instagram Reels": "IG REELS",
+  "YouTube In-Feed": "IN-FEED",
 };
 
 // How the picker groups placements, for display only.
 export const PLATFORM_GROUPS: { name: string; targets: Platform[] }[] = [
   { name: "TikTok", targets: ["TikTok"] },
-  { name: "Meta", targets: ["Meta", "Meta Stories", "Meta Feed"] },
-  { name: "YouTube", targets: ["YouTube Shorts", "YouTube Demand Gen", "YouTube In-Stream"] },
+  { name: "Meta", targets: ["Facebook Feed", "Instagram Feed", "Facebook Stories", "Instagram Stories", "Facebook Reels", "Instagram Reels", "Meta", "Meta Stories", "Meta Feed"] },
+  { name: "YouTube", targets: ["YouTube In-Stream", "YouTube In-Feed", "YouTube Shorts", "YouTube Demand Gen"] },
   { name: "Snapchat", targets: ["Snapchat"] },
   { name: "Pinterest", targets: ["Pinterest"] },
 ];
@@ -87,6 +126,17 @@ export const SAFE_ZONE_THRESHOLDS: Record<Platform, { topPct: number; bottomPct:
   "YouTube In-Stream": { topPct: 5, bottomPct: 12 },
   Snapchat: { topPct: 8, bottomPct: 16 },
   Pinterest: { topPct: 6, bottomPct: 12 },
+  // 2.3.0 placements. Feeds keep the small edge margin; Stories and Reels the margins Meta publishes (see placements.ts for sources).
+  "Facebook Feed": { topPct: 5, bottomPct: 5 },
+  "Instagram Feed": { topPct: 5, bottomPct: 5 },
+  // Meta's Ads Guide (2026-12-13) gives the same margins for Stories as for Reels: roughly 14% top, 35% bottom (and 6% each side,
+  // which Signal does not measure). The legacy "Meta Stories" value above is kept for earlier analyses.
+  "Facebook Stories": { topPct: 14, bottomPct: 35 },
+  "Instagram Stories": { topPct: 14, bottomPct: 35 },
+  "Facebook Reels": { topPct: 14, bottomPct: 35 },
+  "Instagram Reels": { topPct: 14, bottomPct: 35 },
+  // A feed card: a thumbnail and title, with little chrome over the picture. Signal's guideline, not a Google figure.
+  "YouTube In-Feed": { topPct: 5, bottomPct: 5 },
 };
 
 export type Criterion = {
@@ -232,6 +282,14 @@ export const HOOK_WINDOW_SECONDS: Record<Platform, number> = {
   "YouTube In-Stream": 5,
   Snapchat: 2,
   Pinterest: 3,
+  "Facebook Feed": 3,
+  "Instagram Feed": 3,
+  "Facebook Stories": 2,
+  "Instagram Stories": 2,
+  "Facebook Reels": 2,
+  "Instagram Reels": 2,
+  // A feed card is chosen from a thumbnail and plays muted on hover or scroll; judged on the same 3s as other feeds.
+  "YouTube In-Feed": 3,
 };
 
 // Duration: TikTok performs best short and direct-response-paced (9-15s
@@ -249,6 +307,14 @@ export const DURATION_THRESHOLDS: Record<Platform, { passSeconds: number; partia
   "YouTube In-Stream": { passSeconds: 15, partialSeconds: 60 },
   Snapchat: { passSeconds: 10, partialSeconds: 30 },
   Pinterest: { passSeconds: 15, partialSeconds: 30 },
+  "Facebook Feed": { passSeconds: 30, partialSeconds: 60 },
+  "Instagram Feed": { passSeconds: 30, partialSeconds: 60 },
+  "Facebook Stories": { passSeconds: 15, partialSeconds: 60 },
+  "Instagram Stories": { passSeconds: 15, partialSeconds: 60 },
+  "Facebook Reels": { passSeconds: 30, partialSeconds: 60 },
+  "Instagram Reels": { passSeconds: 30, partialSeconds: 60 },
+  // Google's best practice for awareness in-feed is about 15 to 20 seconds; longer consideration cuts are an opportunity, never weak.
+  "YouTube In-Feed": { passSeconds: 20, partialSeconds: 60 },
 };
 
 // The same product story is often cut roughly 2x faster on TikTok than the
@@ -264,6 +330,13 @@ export const CUT_PACE_THRESHOLDS: Record<Platform, { fastSeconds: number; modera
   "YouTube In-Stream": { fastSeconds: 4, moderateSeconds: 8 },
   Snapchat: { fastSeconds: 2, moderateSeconds: 4 },
   Pinterest: { fastSeconds: 4, moderateSeconds: 8 },
+  "Facebook Feed": { fastSeconds: 4, moderateSeconds: 8 },
+  "Instagram Feed": { fastSeconds: 4, moderateSeconds: 8 },
+  "Facebook Stories": { fastSeconds: 3, moderateSeconds: 6 },
+  "Instagram Stories": { fastSeconds: 3, moderateSeconds: 6 },
+  "Facebook Reels": { fastSeconds: 3, moderateSeconds: 6 },
+  "Instagram Reels": { fastSeconds: 3, moderateSeconds: 6 },
+  "YouTube In-Feed": { fastSeconds: 4, moderateSeconds: 8 },
 };
 
 // Aspect ratios each placement accepts, per format. The first entry is the
@@ -286,6 +359,16 @@ export const ASPECT_TARGETS: Record<Platform, Record<Format, { ratio: number; la
   "YouTube In-Stream": { video: [R_16_9, R_1_1, R_9_16], static: [R_16_9] },
   Snapchat: { video: [R_9_16], static: [R_9_16] },
   Pinterest: { video: [R_2_3, R_4_5, R_1_1, R_9_16], static: [R_2_3, R_4_5, R_1_1] },
+  // 2.3.0 placements: the ratios each platform calls recommended (placements.ts cites the pages). An empty list means the
+  // placement does not run that media type, so there is no shape to recommend.
+  "Facebook Feed": { video: [R_4_5, R_1_1], static: [R_4_5, R_1_1] },
+  // Meta's Ads Guide recommends 9:16 for Instagram Feed video and 4:5 for images; 1:1 and 4:5 are supported for both.
+  "Instagram Feed": { video: [R_9_16, R_4_5, R_1_1], static: [R_4_5, R_1_1] },
+  "Facebook Stories": { video: [R_9_16], static: [R_9_16] },
+  "Instagram Stories": { video: [R_9_16], static: [R_9_16] },
+  "Facebook Reels": { video: [R_9_16], static: [R_9_16] },
+  "Instagram Reels": { video: [R_9_16], static: [R_9_16] },
+  "YouTube In-Feed": { video: [R_16_9, R_1_1], static: [] },
 };
 
 // ---------------------------------------------------------------------
