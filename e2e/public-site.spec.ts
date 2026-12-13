@@ -122,3 +122,60 @@ test("the Signal page's pictures are the product, named as examples, and load", 
   }
   await expect(page.getByText(/illustrative example data|on illustrative data/i).first()).toBeVisible();
 });
+
+test("the two product cards on the homepage share their rows, so their pictures, tags and links line up", async ({ page }) => {
+  await page.goto("/");
+  const cards = page.locator("#products article");
+  await expect(cards).toHaveCount(2);
+  const boxes = await cards.evaluateAll((els) => els.map((el) => ({ top: el.getBoundingClientRect().top, rows: [...el.children].map((c) => Math.round(c.getBoundingClientRect().height)), h: Math.round(el.getBoundingClientRect().height) })));
+  // Side by side (wide enough): same height, and every row the same height in both. Stacked (narrow): nothing to compare.
+  if (Math.abs(boxes[0].top - boxes[1].top) < 2) {
+    expect(boxes[0].h).toBe(boxes[1].h);
+    expect(boxes[0].rows).toEqual(boxes[1].rows);
+  }
+});
+
+test("the Signal page names no Snapchat or Pinterest, and shows no asset as ready for review", async ({ page }) => {
+  for (const path of ["/", "/products/signal"]) {
+    await page.goto(path);
+    const text = (await page.locator("body").innerText()).toLowerCase();
+    expect(text, path).not.toMatch(/snapchat|pinterest/);
+    expect(text, path).not.toContain("ready for review");
+    const alts = (await page.locator("img").evaluateAll((els) => els.map((e) => e.getAttribute("alt") ?? ""))).join(" ").toLowerCase();
+    expect(alts, path).not.toMatch(/snapchat|pinterest|ready for review/);
+  }
+  await page.goto("/products/signal");
+  await expect(page.getByLabel("Supported platforms and their placements").getByRole("listitem")).toHaveCount(3);
+});
+
+test("See it in action offers the example report, not a second request-access button", async ({ page }) => {
+  await page.goto("/products/signal");
+  const demo = page.locator("#demo");
+  await expect(demo.getByRole("link", { name: /example report/i })).toBeVisible();
+  await expect(demo.getByRole("link", { name: /request access/i })).toHaveCount(0);
+});
+
+test("the Signal FAQs answer what a buyer asks, and say only what the plans and the privacy policy say", async ({ page }) => {
+  await page.goto("/products/signal");
+  const faq = page.locator("#faq");
+  const questions = (await faq.locator("summary").allInnerTexts()).map((q) => q.trim());
+  expect(questions).toEqual([
+    "What can Signal check, and on which platforms?",
+    "What does the score mean?",
+    "What do I get in a report?",
+    "Can I send a report to a client?",
+    "Can I check a whole round of creative at once?",
+    "Does Signal connect to my advertising accounts?",
+    "What happens to the files I upload?",
+    "How do I get access, and what does it cost?",
+    "Already using Signal?",
+  ]);
+  // Answers are inside closed <details>, so read the page text, not what is visible.
+  const text = (await faq.textContent()) ?? "";
+  expect(text).toContain("Meta (Feed, Reels, Stories), TikTok (In-feed), YouTube (Shorts, Demand Gen, In-stream)");
+  expect(text).toContain("A$49 a month for Brand, A$149 for Agency and A$299 for Agency Pro");
+  expect(text).not.toMatch(/snapchat|pinterest/i);
+  // The answer about files points at the policy that backs it.
+  await expect(faq.locator('a[href="/privacy#collect"]')).toHaveText("privacy policy");
+  await expect(faq.locator('a[href="#access"]')).toHaveText("Request early access");
+});

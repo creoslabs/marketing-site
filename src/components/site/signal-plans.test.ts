@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COMING_SOON, COMPARE, SIGNAL_PLANS, perClient } from "./signal-plans";
-import { PLATFORM_NAMES } from "./SignalPlatforms";
+import { ADVERTISED_PLATFORMS, NOT_ADVERTISED, PLATFORM_NAMES, placementSummary } from "./SignalPlatforms";
 import { FEATURE_KEYS, FUTURE_FEATURES, PLAN_ENTITLEMENTS, type FeatureKey } from "@/lib/signal/entitlements";
 import { PLAN_ANALYSIS_LIMIT, PLAN_WORKSPACE_LIMIT } from "@/lib/signal/plans";
 import { PLATFORMS } from "@/app/signal/data";
@@ -109,9 +109,20 @@ describe("the comparison table", () => {
 });
 
 describe("the placements the site names", () => {
-  it("are the platforms the product assesses, no more and no fewer", () => {
-    const expected = new Set(PLATFORMS.map((p) => (p.startsWith("Meta") ? "Meta" : p.startsWith("YouTube") ? "YouTube" : p)));
+  it("are only platforms the product assesses, and every one the product assesses is either shown or deliberately left out", () => {
+    expect(new Set([...ADVERTISED_PLATFORMS, ...NOT_ADVERTISED])).toEqual(new Set(PLATFORMS));
+    for (const p of ADVERTISED_PLATFORMS) expect(NOT_ADVERTISED).not.toContain(p);
+  });
+
+  it("do not advertise Snapchat or Pinterest", () => {
+    expect(NOT_ADVERTISED.sort()).toEqual(["Pinterest", "Snapchat"]);
+    expect(PLATFORM_NAMES).toEqual(["Meta", "TikTok", "YouTube"]);
+    expect(placementSummary()).toBe("Meta (Feed, Reels, Stories), TikTok (In-feed), YouTube (Shorts, Demand Gen, In-stream)");
+    expect(placementSummary()).not.toMatch(/snapchat|pinterest/i);
+  });
+
+  it("name every advertised platform's group", () => {
+    const expected = new Set(ADVERTISED_PLATFORMS.map((p) => (p.startsWith("Meta") ? "Meta" : p.startsWith("YouTube") ? "YouTube" : p)));
     expect(new Set(PLATFORM_NAMES)).toEqual(expected);
-    expect(PLATFORM_NAMES).toHaveLength(expected.size);
   });
 });

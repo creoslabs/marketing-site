@@ -14,7 +14,12 @@ export default async function LibraryFixture({ searchParams }: { searchParams: P
   if (process.env.NODE_ENV === "production") notFound();
   const { carousel, example } = await searchParams;
   // `?example=1` names the made-up creatives "Example ...", for the screenshots on the public site.
-  const base = fixtureAssets().filter((a) => a.clientId === "c1").map((a) => (example === "1" ? { ...a, filename: a.filename.replace(/^Fixture/, "Example") } : a));
+  const base = fixtureAssets().filter((a) => a.clientId === "c1").map((a) => {
+    if (example !== "1") return a;
+    // The public pictures show work with something left to do, so no asset in them is listed as ready.
+    const score = a.score >= 85 ? a.score - 12 : a.score;
+    return { ...a, filename: a.filename.replace(/^Fixture/, "Example"), score, strategicScore: Math.round(score - 2), technicalScore: Math.round(Math.min(100, score + 3)) };
+  });
   const assets = carousel === "1" ? [{ ...base.find((a) => a.id === "fx-5")!, id: "fx-carousel", filename: "Fixture carousel 4 slides", format: "carousel" as const, slideCount: 4, score: 81, platforms: ["Meta Feed" as const] }, ...base] : base;
   return (
     <SignalFrame>

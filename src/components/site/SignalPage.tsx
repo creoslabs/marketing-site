@@ -7,7 +7,8 @@ import { Faq, type FaqItem } from "./Faq";
 import { Journey, type JourneyStage } from "./Journey";
 import { PricingSection, ProductClose } from "./ProductSections";
 import { SignalPlans } from "./SignalPlans";
-import { PlatformSection } from "./SignalPlatforms";
+import { SIGNAL_PLANS } from "./signal-plans";
+import { PlatformSection, placementSummary } from "./SignalPlatforms";
 import { IntegrationsLine } from "./IntegrationsBand";
 import { Shot } from "./Shot";
 import reportHero from "../../../public/marketing/signal-report-score.webp";
@@ -112,22 +113,47 @@ export async function SignalPage() {
   const dashboardHref = serverDashboardHref(headerList, "signal");
   const isLoggedIn = Boolean(await getUser());
 
+  // Every answer below states something the product does today (plan features read from SIGNAL_PLANS and the placement list, not typed here).
   const faqs: FaqItem[] = [
     {
-      q: "Which formats can Signal score?",
-      a: "Static images and video ads — each format is scored against its own criteria, so a video score and a static score are never averaged together.",
+      q: "What can Signal check, and on which platforms?",
+      a: `Video and static image ads, before you publish. Each is assessed against best practice for the placements you choose: ${placementSummary()}. Video and static are scored against their own criteria, so a video score and a static score are never averaged together.`,
     },
     {
-      q: "What does the score compare against?",
-      a: "The score rates the creative against best-practice criteria for the placements you choose. On Agency plans it is also set against the other creative analysed for that brand in the same format and scoring method. It is a rating of readiness, not a prediction of results.",
+      q: "What does the score mean?",
+      a: "It rates how well the creative meets best practice for its placements and your campaign objective, from 0 to 100, by combining technical requirements measured from the file with strategic checks. It is a rating of readiness, not a prediction of how the ad will perform. On Agency plans it is also set against the other creative analysed for that brand in the same format and scoring method.",
+    },
+    {
+      q: "What do I get in a report?",
+      a: "A readiness score, what to fix first, the checks behind the score, and the requirements for each placement. You can download it as a PDF. Agency plans add beat-by-beat analysis of video, a detailed revision brief, alternative hook and call-to-action ideas, and a cross-placement comparison.",
+    },
+    {
+      q: "Can I send a report to a client?",
+      a: "Yes. On every plan you can create a read-only link that a client opens without an account, set it to expire, and turn it off at any time. Agency plans add detailed technical PDFs and white-labelled reports under your own branding.",
+    },
+    {
+      q: "Can I check a whole round of creative at once?",
+      a: "Yes. Upload several files together. Each is scored on its own, they sit side by side in your library, and you can compare any two in the same format to see what is holding the weaker one back.",
     },
     {
       q: "Does Signal connect to my advertising accounts?",
       a: "No. Signal assesses the creative files you upload. It doesn’t connect to your advertising accounts or publish anything.",
     },
     {
-      q: "Can I review a whole campaign at once?",
-      a: "Yes. Upload a round of creative together and every score lands side by side.",
+      q: "What happens to the files I upload?",
+      a: (
+        <>
+          We delete the original video once it has been analysed and keep the keyframes the report is built from; uploaded images are kept so the report can show them. You can delete a creative at any time. Details are in the <Link href="/privacy#collect">privacy policy</Link>.
+        </>
+      ),
+    },
+    {
+      q: "How do I get access, and what does it cost?",
+      a: (
+        <>
+          Signal is open by invitation while we test it. <a href="#access">Request early access</a> and we’ll be in touch when a spot opens. Plans are A${SIGNAL_PLANS[0].price} a month for {SIGNAL_PLANS[0].name}, A${SIGNAL_PLANS[1].price} for {SIGNAL_PLANS[1].name} and A${SIGNAL_PLANS[2].price} for {SIGNAL_PLANS[2].name} (AUD, excluding GST), with unlimited team members on every plan. What each includes is in the pricing section above.
+        </>
+      ),
     },
     {
       q: "Already using Signal?",
@@ -169,7 +195,7 @@ export async function SignalPage() {
             </div>
 
             <div className={styles.pHeroCard}>
-              <Shot src={scoreCard} alt="A Signal readiness score of 87, ready for review, with what to fix first and what is working well" caption="Example report on illustrative data." priority />
+              <Shot src={scoreCard} alt="A Signal readiness score of 81, with what to fix first and what is working well" caption="Example report on illustrative data." priority />
             </div>
           </div>
 
@@ -190,9 +216,6 @@ export async function SignalPage() {
                   Upload creative before you publish. Signal checks it against what tends to hold attention and tells you what to change. On
                   Agency plans it also breaks the video down beat by beat and benchmarks the score against the brand’s earlier work.
                 </p>
-                <a href="#access" className={cx(styles.btn, styles.btnPaper, styles.btnMobFull)} style={{ alignSelf: "flex-start" }}>
-                  Request access ↗
-                </a>
               </div>
 
               <div className={cx(styles.col, styles.colWide)}>
