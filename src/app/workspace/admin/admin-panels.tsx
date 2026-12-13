@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ws-toast";
 import { useConfirm } from "@/components/ws-confirm";
-import { Disclosure } from "@/components/app/controls";
+import { Disclosure, Switch } from "@/components/app/controls";
 import { ActionButton, Callout, Cell, Checkbox, Field, ItemList, Panel, PanelHead, Pill, SelectInput, Table, TableHead, TableRow, TextArea, TextInput, type PillTone } from "@/components/signal/signal-ui";
 import a from "./admin-panels.module.css";
 import { ORG_PLANS, PLAN_LABEL, type OrgPlan } from "@/app/signal/report-branding";
@@ -13,6 +13,8 @@ import { OVERRIDE_PRESETS, validateOverrides, type EntitlementOverrides } from "
 
 export type InviteRow = { id: string; email: string; plan: OrgPlan; workspaceName: string | null; status: "pending" | "used" | "expired"; expiresAt: string; createdAt: string; link: string | null };
 export type WorkspaceRow = { id: string; name: string; plan: OrgPlan; limitOverride: number | null; workspaceOverride: number | null; overrides: EntitlementOverrides; workspaces: number; workspaceLimit: number | null; used: number; limit: number; members: number; createdAt: string };
+
+export type OutlierPauseState = { paused: boolean; note: string | null; since: string | null; source: "setting" | "environment" | "unreadable" | null };
 
 export type ActiveOrgRow = { id: string; name: string; plan: OrgPlan; members: number; workspaces: number; analyses: number; last: string | null };
 
@@ -411,6 +413,68 @@ export function ActiveOrganisationsCard({ rows, truncated }: { rows: ActiveOrgRo
         </Table>
       )}
       {truncated && <p className={a.foot}>More than 5,000 analyses in the period, so the ranking uses the most recent 5,000.</p>}
+    </Panel>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Pause Outlier pulls
+// ---------------------------------------------------------------------
+// The operator's switch for the paid Apify scrape. While it is on, the daily schedule, "Pull now" and the on-demand fetch of a TikTok video
+// all stop; what is already in Outlier is untouched. The optional note is shown to people who try to pull.
+export function OutlierPullsCard({ initial }: { initial: OutlierPauseState }) {
+  const toast = useToast();
+  const router = useRouter();
+  const [state, setState] = useState(initial);
+  const [note, setNote] = useState(initial.note ?? "");
+  const [busy, setBusy] = useState(false);
+  const forced = state.source === "environment";
+
+  async function save(paused: boolean) {
+    setBusy(true);
+    const { ok, data } = await call("/api/admin/outlier-pause", "PUT", { paused, note });
+    setBusy(false);
+    if (!ok || typeof data?.paused !== "boolean") return toast(errorText(data, "Couldn’t save that."), "error");
+    setState(data as unknown as OutlierPauseState);
+    toast(paused ? "Outlier pulls are paused." : "Outlier pulls are running again.", "success");
+    router.refresh();
+  }
+
+  return (
+    <Panel>
+      <PanelHead
+        overline="Outlier"
+        title="Pause fetching posts"
+        sub="Stops every scheduled and manual pull, and the on-demand video fetch for TikTok transcripts, so no Apify spend while it is on. Posts, scores and analyses already in Outlier are unchanged."
+        action={<Pill tone={state.paused ? "amber" : "good"}>{state.paused ? "Paused" : "Running"}</Pill>}
+      />
+      <div className={a.lookupForm}>
+        <div className={a.pauseRow}>
+          <Switch checked={state.paused} disabled={busy || forced} label="Pause Outlier pulls" onChange={(next) => void save(next)} />
+          <span>{state.paused ? "Pulls are paused" : "Pulls are running"}</span>
+        </div>
+        {forced && (
+          <Callout tone="amber" title="Paused from the server settings">
+            OUTLIER_PULLS_PAUSED is set in the server environment, which overrides this switch. Remove it there and redeploy to resume.
+          </Callout>
+        )}
+        {state.source === "unreadable" && (
+          <Callout tone="amber" title="Held while the setting can’t be read">
+            The pause setting couldn’t be read from the database, so pulls are held for safety. This clears once it can.
+          </Callout>
+        )}
+        <Field label="Message shown to people who try to pull" htmlFor="pause-note" hint="Optional. Shown after the standard line, for example when pulls are expected back.">
+          <TextInput id="pause-note" maxLength={300} value={note} disabled={busy || forced} onChange={(e) => setNote(e.target.value)} placeholder="We expect to resume on Monday." />
+        </Field>
+        {state.paused && !forced && (
+          <div>
+            <ActionButton variant="secondary" disabled={busy || note.trim() === (state.note ?? "")} onClick={() => void save(true)}>
+              {busy ? "Saving…" : "Save message"}
+            </ActionButton>
+          </div>
+        )}
+        {state.paused && state.since && <p className={a.muted}>Paused since {fmt(state.since)}.</p>}
+      </div>
     </Panel>
   );
 }

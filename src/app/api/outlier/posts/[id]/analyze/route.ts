@@ -4,6 +4,7 @@ import { getVerifiedUser } from "@/lib/supabase/data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { analyzeOutlierPost } from "@/lib/outlier/analyze-post";
 import { shouldNotify } from "@/lib/notification-prefs";
+import { getOutlierPause, pausedMessage } from "@/lib/outlier/pause";
 
 // Download + ffmpeg + Groq transcription + a Claude text call for one short
 // video — the same order of magnitude as Signal's per-asset video pipeline.
@@ -35,6 +36,13 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/outlier/po
 
   if (!post || (post.outlier_handles as unknown as { user_id: string }).user_id !== user.id) {
     return NextResponse.json({ error: "Post not found." }, { status: 404 });
+  }
+
+  // A TikTok post with no video file yet needs a paid Apify fetch to get one. That waits while fetching is paused; a post that already has its
+  // video (every Instagram post, and TikTok posts fetched before) is analysed as normal.
+  if (!post.video_url && post.platform === "TT") {
+    const pause = await getOutlierPause(admin);
+    if (pause.paused) return NextResponse.json({ error: pausedMessage(pause, "video"), paused: true }, { status: 503 });
   }
 
   const result = await analyzeOutlierPost({ admin, post, userId: user.id });
