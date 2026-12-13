@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getCookieDomain } from "./lib/supabase/cookie-domain";
 import { safeNext } from "./lib/safe-next";
 import { isCrossSiteWrite } from "./lib/same-origin";
+import { rewritePath } from "./lib/proxy-paths";
 import { SCOPE_COOKIE, SCOPE_COOKIE_MAX_AGE, isWorkspaceId } from "./lib/signal/scope-cookie";
 
 // Set by this proxy (and only here) to the user id it just verified with
@@ -89,15 +90,7 @@ export async function proxy(request: NextRequest) {
   // outlier.<host>/outlier/feed) — a path that already carries the prefix
   // (an old absolute link, an asset route like /outlier/icon.svg) is left
   // alone rather than doubled up.
-  const rewrittenPath = !subdomainProduct
-    ? originalPath
-    : originalPath === "/"
-      ? `/products/${subdomainProduct}`
-      : originalPath === "/app"
-        ? `/${subdomainProduct}`
-        : originalPath.startsWith(`/${subdomainProduct}`) || originalPath.startsWith("/api/")
-          ? originalPath
-          : `/${subdomainProduct}${originalPath}`;
+  const rewrittenPath = rewritePath(originalPath, subdomainProduct);
 
   // Built at response time (not earlier) so it carries any session-cookie
   // refresh Supabase made to request.cookies; the client's own headers are

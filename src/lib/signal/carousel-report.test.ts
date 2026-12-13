@@ -92,6 +92,6 @@ describe("the PDF of a carousel", () => {
   });
 
   it("does not crop the cover slide", () => {
-    expect(html).toContain("carouselStill");
+    expect(html).not.toMatch(/\.still img \{[^}]*object-fit: cover/);
   });
 });

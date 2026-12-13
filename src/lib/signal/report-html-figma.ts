@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { placementState } from "@/lib/signal/placement-state";
+import { placementStatus, readySummary, type PlacementTone } from "@/lib/signal/report-facts";
 import { timestampLabel } from "@/app/signal/presentation";
 import type { ReportModel } from "./report-data";
 
@@ -36,17 +37,6 @@ function wordmarkUri(): string | null {
   return wordmark;
 }
 
-let previewUri: string | null | undefined;
-function illustrationUri(): string | null {
-  if (previewUri !== undefined) return previewUri;
-  try {
-    previewUri = `data:image/png;base64,${fs.readFileSync(path.join(process.cwd(), "public/brand/signal/pdf-placement-preview.png")).toString("base64")}`;
-  } catch {
-    previewUri = null;
-  }
-  return previewUri;
-}
-
 const IMPACT = { high: ["HIGH IMPACT", "#faf7e9", "#675509"], medium: ["MEDIUM IMPACT", "#f6f7f9", "#384550"], low: ["LOW IMPACT", "#f6f7f9", "#384550"] } as const;
 
 function arc(value: number): string {
@@ -74,10 +64,16 @@ function intro(kicker: string, title: string, size: number, sub?: string, extra 
   return `<div class="intro"><p class="kick">${esc(kicker)}</p>${extra ? `<div class="introRow"><h1 style="font-size:${size}px;line-height:${size + 6}px">${esc(title)}</h1>${extra}</div>` : `<h1 style="font-size:${size}px;line-height:${size + 6}px">${esc(title)}</h1>`}${sub ? `<p class="lede">${esc(sub)}</p>` : ""}</div>`;
 }
 
-function statusOf(a: ReportModel["platforms"][number]): { word: string; bg: string; ink: string } {
-  const s = placementState(a.assessment);
-  if (s.technical.status === "failed" || s.technical.status === "partial" || s.technical.status === "incomplete" || a.readiness < 85) return { word: "Review", bg: "#faf7e9", ink: "#675509" };
-  return { word: "Ready", bg: "#e6f4ec", ink: "#17614a" };
+// The same state, in the same words, as the report on screen and the client page (lib/signal/report-facts.ts).
+const TONE: Record<PlacementTone, { bg: string; ink: string }> = {
+  good: { bg: "#e6f4ec", ink: "#17614a" },
+  review: { bg: "#faf7e9", ink: "#675509" },
+  info: { bg: "#eef1f5", ink: "#384550" },
+  risk: { bg: "#fbe9e7", ink: "#8a2c1d" },
+};
+function statusOf(a: ReportModel["platforms"][number]): { word: string; bg: string; ink: string; reason: string } {
+  const s = placementStatus(a.assessment);
+  return { word: s.word, ...TONE[s.tone], reason: s.reason };
 }
 
 export function renderFigmaReportHtml(m: ReportModel): string {
@@ -87,6 +83,10 @@ export function renderFigmaReportHtml(m: ReportModel): string {
   const creative = m.recs.filter((r) => r.kind !== "technical");
   const technical = m.recs.filter((r) => r.kind === "technical");
   const cover = m.hero?.dataUrl ?? m.cover?.dataUrl ?? null;
+  // The creative at its own shape on a dark ground, never cropped: a tall one keeps the narrow column, a wide or square one is as wide as its
+  // shape allows at the page's height, up to a limit that leaves the score card room.
+  const ratio = m.cover?.ratio && m.cover.ratio > 0 ? m.cover.ratio : 0.5625;
+  const stillWidth = Math.round(Math.max(124, Math.min(150, 220 * ratio)));
   const pct = m.comparison?.percentile ?? null;
 
   // ---- 1. Executive summary ----
@@ -100,7 +100,7 @@ export function renderFigmaReportHtml(m: ReportModel): string {
     <p class="line1">${esc([m.file.platforms, m.file.summaryLine].filter(Boolean).join("  ·  "))}</p>
     <p class="line2">Platform guidance verified ${esc(m.specsVerifiedOn)}</p>
     <div class="summary">
-      <div class="still${m.file.kind === "carousel" ? " carouselStill" : ""}">${cover ? `<img src="${esc(cover)}" alt="">` : ""}<span class="stillShade"></span></div>
+      <div class="still" style="width:${stillWidth}px">${cover ? `<img src="${esc(cover)}" alt="">` : ""}<span class="stillShade"></span></div>
       <div class="score">
         <p class="scoreKick">OVERALL READINESS</p>
         <div class="scoreRow"><div class="arc">${arc(readiness)}<b>${readiness}</b><i>/ 100</i></div><div class="assess"><p class="tier">${esc(m.exec.tier)}</p><p class="assessText">${esc(m.exec.assessment)}</p></div></div>
@@ -157,7 +157,8 @@ export function renderFigmaReportHtml(m: ReportModel): string {
   );
 
   // ---- 3. Technical & platform checks ----
-  const ready = m.platforms.filter((p) => statusOf(p).word === "Ready").length;
+  const readyLine = readySummary(m.platforms.map((p) => p.assessment));
+  const allReady = m.platforms.length > 0 && m.platforms.every((p) => statusOf(p).word === "Ready");
   const techFirst = m.techByPlatform[0];
   const rows = m.platforms.map((p) => {
     const st = statusOf(p);
@@ -165,14 +166,15 @@ export function renderFigmaReportHtml(m: ReportModel): string {
     const issue = a.technical.find((t) => t.status === "fail") ?? a.technical.find((t) => t.status === "unverified");
     return `<div class="trow"><b class="tname">${esc(p.label)}</b><div class="tguide"><b>${esc(issue ? issue.name : "Requirements met")}</b><span>${esc(issue ? issue.evidence : "Meets the requirements that could be checked.")}</span></div><span class="status" style="background:${st.bg};color:${st.ink}">${st.word}</span></div>`;
   });
-  const illo = illustrationUri();
+  // The placement preview shows this creative itself (a carousel's first slide), never a stock picture. With no picture there is a plain dark screen.
+  const illo = m.cover?.dataUrl ?? m.hero?.dataUrl ?? m.frames[0]?.dataUrl ?? null;
   const readings = (techFirst?.rows ?? []).slice(0, 3);
   const notes = [...technical.slice(0, 2).map((r) => ({ t: r.title, b: r.summary })), ...m.exec.priorities.slice(0, 2).map((r) => ({ t: r.name, b: r.detail }))].slice(0, 2);
   const p3 = page(
     m,
     3,
     `${intro("03 / PUBLISHING REVIEW", "Technical & platform checks", 33, "Check cropping, overlays, and export settings before publishing.")}
-    <div class="block"><div class="blockHead"><h2 class="h2b">Placement readiness</h2><span class="pill2" style="background:#e6f4ec;color:#17614a">${ready} of ${m.platforms.length} ready</span></div>
+    <div class="block"><div class="blockHead"><h2 class="h2b">Placement readiness</h2><span class="pill2" style="${allReady ? "background:#e6f4ec;color:#17614a" : "background:#faf7e9;color:#675509"}">${esc(readyLine)}</span></div>
       <div class="table"><div class="thead"><span style="width:115px">PLACEMENT</span><span style="width:277px">FORMAT / GUIDANCE</span><span style="width:70px">STATUS</span></div>${rows.join('<div class="trule"></div>').replace(/^/, '<div class="trule"></div>')}</div></div>
     <div class="block"><h2 class="h2b" style="font-size:19px">Safe areas &amp; export details</h2>
       <div class="two">
@@ -195,7 +197,8 @@ const CSS = `
 html, body { margin: 0; padding: 0; }
 body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #171a1e; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 p, h1, h2 { margin: 0; }
-.page { width: 595px; height: 842px; zoom: 1.3333; background: #fff; display: flex; flex-direction: column; break-after: page; page-break-after: always; overflow: hidden; }
+/* A page is at least one A4 page and grows with what it holds, so nothing is cut off: content that does not fit continues on the next sheet. */
+.page { width: 595px; min-height: 842px; zoom: 1.3333; background: #fff; display: flex; flex-direction: column; break-after: page; page-break-after: always; }
 .page:last-child { break-after: auto; page-break-after: auto; }
 .mast { height: 74px; background: #171a1e; display: flex; align-items: center; justify-content: space-between; padding: 0 36px; flex: none; }
 .lock { display: flex; align-items: center; gap: 7px; }
@@ -207,7 +210,8 @@ p, h1, h2 { margin: 0; }
 .identKicker { font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: 1px; color: #f2dd55; }
 .identName { font-size: 11px; line-height: 15px; font-weight: 500; color: #dfe3e8; }
 .rule { height: 3px; background: #f2dd55; flex: none; }
-.body { flex: 1; min-height: 0; padding: 26px 36px 17px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+.body { flex: 1; padding: 26px 36px 17px; display: flex; flex-direction: column; gap: 14px; }
+.step, .rec, .trow, .reading, .note, .cat, .test, .diagram { break-inside: avoid; page-break-inside: avoid; }
 .foot { height: 54px; padding: 0 36px; flex: none; display: flex; flex-direction: column; gap: 10px; }
 .footRule { height: 1px; background: #dadee4; }
 .footRow { display: flex; justify-content: space-between; align-items: center; font-size: 10px; line-height: 14px; color: #4c5762; }
@@ -223,17 +227,16 @@ h1 { font-weight: 700; color: #171a1e; overflow-wrap: anywhere; }
 .pill { display: inline-flex; align-items: center; gap: 5px; background: #faf7e9; padding: 6px 10px; border-radius: 5px; flex: none; }
 .pill i { font-style: normal; font-size: 9px; line-height: 12px; font-weight: 700; color: #675509; }
 .pill b { font-size: 13px; line-height: 17px; font-weight: 700; color: #171a1e; }
-.summary { display: flex; gap: 15px; height: 220px; }
-.still { position: relative; width: 124px; height: 100%; flex: none; border-radius: 8px; overflow: hidden; background: #9f9688; }
-.still img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.still.carouselStill img { object-fit: contain; background: #171a1e; }
+.summary { display: flex; gap: 15px; min-height: 220px; }
+.still { position: relative; width: 124px; height: 220px; flex: none; border-radius: 8px; overflow: hidden; background: #171a1e; display: flex; align-items: center; justify-content: center; }
+.still img { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
 .slideStrip { display: flex; flex-direction: column; gap: 8px; }
 .slideRow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .slideFig { margin: 0; display: flex; flex-direction: column; gap: 3px; }
 .slideFig img { width: 100%; height: 64px; object-fit: contain; background: #171a1e; border-radius: 5px; display: block; }
 .slideFig figcaption { font-size: 9px; line-height: 12px; font-weight: 700; color: #53616c; text-align: center; }
-.stillShade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12,8,4,.42), rgba(12,8,4,0) 50%, rgba(12,8,4,.5)); }
-.score { flex: 1; min-width: 0; height: 100%; background: #faf7e9; border: 1px solid #e6dfc9; border-radius: 8px; padding: 17px 18px; display: flex; flex-direction: column; justify-content: space-between; }
+.stillShade { display: none; }
+.score { flex: 1; min-width: 0; gap: 12px; background: #faf7e9; border: 1px solid #e6dfc9; border-radius: 8px; padding: 17px 18px; display: flex; flex-direction: column; justify-content: space-between; }
 .scoreKick { font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: .85px; color: #675509; }
 .scoreRow { display: flex; align-items: center; gap: 15px; }
 .arc { position: relative; width: 116px; height: 82px; flex: none; background: #171a1e; border-radius: 8px; }
@@ -295,10 +298,10 @@ h1 { font-weight: 700; color: #171a1e; overflow-wrap: anywhere; }
 .tguide b { font-weight: 500; }
 .tguide span { color: #384550; }
 .status { width: 70px; flex: none; padding: 3px 7px; border-radius: 4px; font-size: 10px; line-height: 13px; font-weight: 700; width: auto; }
-.two { display: flex; gap: 10px; height: 180px; }
+.two { display: flex; gap: 10px; min-height: 180px; }
 .diagram { width: 205px; height: 100%; flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #f6f7f9; border: 1px solid #dde2e7; border-radius: 6px; }
-.phone { position: relative; width: 91px; height: 161.84px; flex: none; border-radius: 5.18px; overflow: hidden; background: #2a2724; }
-.phone img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.phone { position: relative; width: 91px; height: 161.84px; flex: none; border-radius: 5.18px; overflow: hidden; background: #171a1e; }
+.phone img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .phone i { position: absolute; }
 .pShade { inset: 0; background: rgba(18,14,10,.26); }
 .pSafe { left: 5.18px; top: 12.67px; width: 68.54px; height: 115.77px; border: .576px dashed #8eddb0; border-radius: 1.73px; }

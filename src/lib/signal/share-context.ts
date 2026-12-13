@@ -1,4 +1,6 @@
 import { cache } from "react";
+import { headers } from "next/headers";
+import { isLinkPreviewBot } from "@/lib/signal/preview-bots";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveShare } from "@/lib/signal/shares";
 import { getReportSettings } from "@/lib/signal/branding";
@@ -23,7 +25,9 @@ export type ShareContext = {
 const RASTER = /\.(png|jpe?g|webp)$/i;
 
 async function build(token: string, count: boolean): Promise<ShareContext | null> {
-  const resolved = await resolveShare(token, { count });
+  // A link preview drawn by a chat app or mail client is not the client reading the report, so it is not counted as a view.
+  const viewer = count ? await headers().then((h) => h.get("user-agent")).catch(() => null) : null;
+  const resolved = await resolveShare(token, { count: count && !isLinkPreviewBot(viewer) });
   if (!resolved) return null;
   const admin = createAdminClient();
   const asset = await admin.from("signal_assets").select("client_id, display_name").eq("id", resolved.assetId).maybeSingle();

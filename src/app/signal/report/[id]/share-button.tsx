@@ -125,7 +125,7 @@ export function ShareButton({ assetId, initial, size, control }: { assetId: stri
               </Field>
               <Callout>
                 {share.views} view{share.views === 1 ? "" : "s"}
-                {share.lastViewedAt ? `, last opened ${when(share.lastViewedAt)}` : ", not opened yet"}. {share.expiresAt ? `Expires ${when(share.expiresAt)}.` : "Never expires."} Views include your own.
+                {share.lastViewedAt ? `, last opened ${when(share.lastViewedAt)}` : ", not opened yet"}. {share.expiresAt ? `Expires ${when(share.expiresAt)}.` : "Never expires."} Views include your own; link previews drawn by chat apps and email are not counted.
               </Callout>
             </>
           ) : (

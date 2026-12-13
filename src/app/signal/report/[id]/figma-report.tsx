@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ws-toast";
 import { AppMain } from "@/components/app/ui";
 import { placementState } from "@/lib/signal/placement-state";
+import { headlineCounts, placementStatus, readyCount as readyOf, subScores, type PlacementTone } from "@/lib/signal/report-facts";
 import { analyzeOne } from "../../analyze/analyze-dropzone";
 import { PLATFORM_LABEL, SAFE_ZONE_THRESHOLDS, type Asset, type CarouselSlideView, type MomentumPoint, type Platform, type StaticFinding, type VideoFinding } from "../../data";
 import { SlideViewer } from "@/components/signal/slide-viewer";
@@ -138,12 +139,11 @@ function Finding({ index, rec, passed, where, selected }: { index: number; rec?:
   );
 }
 
-function stateOf(a: Assessment): { label: string; cls: string } {
-  const s = placementState(a);
-  if (s.technical.status === "failed") return { label: "Overlap risk", cls: r.stateRisk };
-  if (s.technical.status === "partial" || s.technical.status === "incomplete") return { label: "Review", cls: r.stateReview };
-  if (a.readiness >= 85) return { label: "Ready", cls: r.stateReady };
-  return { label: "Review", cls: r.stateReview };
+// One rule for a placement's state, shared with the PDF and the client page (lib/signal/report-facts.ts).
+const STATE_CLASS: Record<PlacementTone, string> = { good: r.stateReady, review: r.stateReview, info: r.stateInfo, risk: r.stateRisk };
+function stateOf(a: Assessment): { label: string; cls: string; reason: string } {
+  const s = placementStatus(a);
+  return { label: s.word, cls: STATE_CLASS[s.tone], reason: s.reason };
 }
 
 export function FigmaReport(p: FigmaReportProps) {
@@ -171,6 +171,9 @@ export function FigmaReport(p: FigmaReportProps) {
   const duration = p.durationSeconds ?? null;
   const title = assetTitle(asset);
   const band = bandOf(primary.readiness);
+  // The same numbers the library and the dashboard show: the scores stored with the analysis, and counts in one set of words.
+  const scores = subScores({ strategic: asset.strategicScore, technical: asset.technicalScore }, state);
+  const counts = headlineCounts(primary, p.recommendations, status);
 
   const open = p.recommendations.filter((x) => !["resolved", "dismissed"].includes(status[x.id] ?? "outstanding")).sort((a, b) => ORDER[a.priority] - ORDER[b.priority]);
   const technicalRecs = open.filter((x) => x.kind === "technical");
@@ -256,7 +259,7 @@ export function FigmaReport(p: FigmaReportProps) {
   );
 
   const slideFindings = p.slideFindings ?? [];
-  const count = (n: number) => `${n} ${n === 1 ? "opportunity" : "opportunities"} found`;
+  const count = (n: number) => `${n} recommended ${n === 1 ? "change" : "changes"}`;
   const list = (items: Recommendation[], passed: { where: string; title: string; body: string } | null, kicker: string, heading: string, countText: string) => {
     // On the shared page every finding is in the overview list; the sections add only what the overview does not say.
     if (shared && kicker !== "OVERVIEW FINDINGS") return null;
@@ -287,19 +290,18 @@ export function FigmaReport(p: FigmaReportProps) {
       <div className={r.sideHead}>
         <p className={r.sideKicker}>PLATFORM READINESS</p>
         <span className={r.sideCount}>
-          {assessments.filter((a) => stateOf(a).label === "Ready").length} of {assessments.length} ready
+          {readyOf(assessments)} of {assessments.length} ready
         </span>
       </div>
       {assessments.map((a) => {
         const s = stateOf(a);
-        const ps = placementState(a);
         return (
           <div key={a.platform} className={r.pl}>
             <PlatformTile platform={a.platform} size={26} />
             <span className={r.plText}>
               <span className={r.plName}>{PLATFORM_LABEL[a.platform]}</span>
               <span className={r.plNote}>
-                {ps.technical.failed > 0 ? `${ps.technical.failed} requirement${ps.technical.failed === 1 ? "" : "s"} not met` : ps.technical.verified > 0 ? `${ps.technical.met} of ${ps.technical.applicable} requirements met` : "Requirements not verified"}
+                {s.reason}
               </span>
             </span>
             <span className={`${r.state} ${s.cls}`}>{s.label}</span>
@@ -419,17 +421,17 @@ export function FigmaReport(p: FigmaReportProps) {
           <div className={r.subs}>
             <div className={r.sub}>
               <span className={r.subName}>Best practice</span>
-              <span className={r.subValue}>{Math.round(state.strategicScore)}</span>
+              <span className={r.subValue}>{Math.round(scores.strategic)}</span>
               <span className={r.subBar}>
-                <i style={{ width: `${Math.max(0, Math.min(100, state.strategicScore))}%`, background: BAND_COLOUR[bandOf(state.strategicScore).tone as keyof typeof BAND_COLOUR] }} />
+                <i style={{ width: `${Math.max(0, Math.min(100, scores.strategic))}%`, background: BAND_COLOUR[bandOf(scores.strategic).tone as keyof typeof BAND_COLOUR] }} />
               </span>
               <span className={r.subNote}>{strategicChecks > 0 ? `${state.strategic.strong} / ${strategicChecks} checks strong` : "No checks scored"}</span>
             </div>
             <div className={r.sub}>
               <span className={r.subName}>Technical</span>
-              <span className={r.subValue}>{state.technicalScore === null ? "—" : Math.round(state.technicalScore)}</span>
+              <span className={r.subValue}>{scores.technical === null ? "—" : Math.round(scores.technical)}</span>
               <span className={r.subBar}>
-                <i style={{ width: `${state.technicalScore === null ? 0 : Math.max(0, Math.min(100, state.technicalScore))}%`, background: state.technicalScore === null ? undefined : BAND_COLOUR[bandOf(state.technicalScore).tone as keyof typeof BAND_COLOUR] }} />
+                <i style={{ width: `${scores.technical === null ? 0 : Math.max(0, Math.min(100, scores.technical))}%`, background: scores.technical === null ? undefined : BAND_COLOUR[bandOf(scores.technical).tone as keyof typeof BAND_COLOUR] }} />
               </span>
               <span className={r.subNote}>{state.technical.failed > 0 ? sevenNote(state.technical.failed, "requirement not met", "requirements not met") : state.technical.verified > 0 ? "All verified requirements met" : "Not verified"}</span>
             </div>
@@ -439,8 +441,8 @@ export function FigmaReport(p: FigmaReportProps) {
               <p className={r.factLabel}>FIX FIRST</p>
               <p className={r.factTitle}>{exec.highestImpact || "Nothing to fix first"}</p>
               <p className={r.factNote}>
-                {exec.criticalIssues > 0 ? `${sevenNote(exec.criticalIssues, "critical issue", "critical issues")} · ` : ""}
-                {sevenNote(exec.opportunities, "opportunity", "opportunities")}
+                {counts.technicalText ? `${counts.technicalText} · ` : ""}
+                {counts.findingsText}
               </p>
             </div>
             <div className={r.fact}>
@@ -493,7 +495,7 @@ export function FigmaReport(p: FigmaReportProps) {
           <h2 className={r.reviewTitle}>How the cut holds attention</h2>
           <p className={r.reviewLede}>Review the opening, strongest moment, and the midpoint edit.</p>
           <div className={r.scoreBox}>
-            <b>{Math.round(state.strategicScore)}</b>
+            <b>{Math.round(scores.strategic)}</b>
             <span>CREATIVE</span>
           </div>
           {isVideo && duration ? (
@@ -628,7 +630,7 @@ export function FigmaReport(p: FigmaReportProps) {
     </>
   );
 
-  const readyCount = assessments.filter((a) => stateOf(a).label === "Ready").length;
+  const readyCount = readyOf(assessments);
   const platform = (
     <>
       <div className={r.hero}>
@@ -643,11 +645,15 @@ export function FigmaReport(p: FigmaReportProps) {
               <span className={`${r.matrixChip} ${r.stateReady}`}>
                 {readyCount} of {assessments.length} ready
               </span>
-              {assessments.length - readyCount > 0 && (
-                <span className={`${r.matrixChip} ${r.stateReview}`}>
-                  {assessments.length - readyCount} needs review
-                </span>
-              )}
+              {(["Review", "Not verified", "Not met"] as const).map((word) => {
+                const n = assessments.filter((a) => stateOf(a).label === word).length;
+                const probe = assessments.find((a) => stateOf(a).label === word);
+                return n > 0 && probe ? (
+                  <span key={word} className={`${r.matrixChip} ${stateOf(probe).cls}`}>
+                    {n} {word.toLowerCase()}
+                  </span>
+                ) : null;
+              })}
             </div>
           </div>
           <div className={r.table} role="table" aria-label="Placement readiness">

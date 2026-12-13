@@ -39,3 +39,28 @@ describe("renderFigmaReportHtml", () => {
     expect(html).not.toContain("Performance benchmark");
   });
 });
+
+describe("the PDF's layout and pictures", () => {
+  const html = renderFigmaReportHtml({ ...model, cover: { dataUrl: "data:image/jpeg;base64,COVER", ratio: 16 / 9 } } as unknown as ReportModel);
+  const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+
+  it("never cuts content off: a page grows with what it holds instead of hiding the rest", () => {
+    expect(css).not.toMatch(/\.page \{[^}]*overflow: hidden/);
+    expect(css).not.toMatch(/\.body \{[^}]*overflow: hidden/);
+    expect(css).toMatch(/\.page \{[^}]*min-height: 842px/);
+    expect(css).not.toMatch(/\.page \{[^}]*[^-]height: 842px/);
+  });
+
+  it("shows the creative at its own shape, never cropped", () => {
+    expect(css).not.toMatch(/\.still img \{[^}]*object-fit: cover/);
+    expect(css).not.toMatch(/\.phone img \{[^}]*object-fit: cover/);
+  });
+
+  it("uses only this creative's own picture, never a stock or sample image", () => {
+    expect(html).not.toContain("pdf-placement-preview");
+    // The placement preview on page 3 is the cover picture; with no picture there is a plain screen and no image.
+    expect(html).toContain('<div class="phone"><img src="data:image/jpeg;base64,COVER" alt="">');
+    const noPicture = renderFigmaReportHtml({ ...model, cover: null } as unknown as ReportModel);
+    expect(noPicture).toContain('<div class="phone"><i class="pShade">');
+  });
+});
