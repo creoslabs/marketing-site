@@ -1,4 +1,5 @@
 import { writeFile, unlink } from "node:fs/promises";
+import { UNSUPPORTED_FILE_MESSAGE, sniffFormat } from "@/lib/signal/upload-types";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -65,7 +66,14 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
     if (downloadError || !fileBlob) {
       throw new Error(downloadError?.message ?? "Could not download uploaded file.");
     }
-    await writeFile(tempPath, Buffer.from(await fileBlob.arrayBuffer()));
+    const fileBytes = Buffer.from(await fileBlob.arrayBuffer());
+    // The file's own header has to match what was asked for, before anything is spent on it. A renamed document, a script or a
+    // damaged file stops here with a plain message, is not retried, and does not count towards the person's analyses.
+    if (sniffFormat(fileBytes.subarray(0, 32)) !== format) {
+      await admin.storage.from("signal-assets").remove([storagePath]).catch(() => undefined);
+      throw new Error(UNSUPPORTED_FILE_MESSAGE);
+    }
+    await writeFile(tempPath, fileBytes);
 
     // The model's answer for this exact file is kept per workspace, so
     // analysing it again costs nothing and returns the same result. Never

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { requireOrg } from "@/lib/signal/org";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { MAX_UPLOAD_BYTES, SUPPORTED_TYPES_TEXT, uploadKind } from "@/lib/signal/upload-types";
 
 // Returns a signed Storage upload URL scoped to this user's own folder.
 // The browser uploads the file bytes directly to Supabase from here —
@@ -18,6 +19,15 @@ export async function POST(request: Request) {
   const filename = typeof body?.filename === "string" ? body.filename : null;
   if (!filename) {
     return NextResponse.json({ error: "Missing filename." }, { status: 400 });
+  }
+
+  // Only the supported video and image types get an upload URL, and a file the browser says is too big is refused here, before any
+  // of it is sent. (The bucket enforces the same type and size limits itself.)
+  if (!uploadKind(filename)) {
+    return NextResponse.json({ error: `That file type isn't supported. Use ${SUPPORTED_TYPES_TEXT}.` }, { status: 400 });
+  }
+  if (typeof body?.size === "number" && body.size > MAX_UPLOAD_BYTES) {
+    return NextResponse.json({ error: "That file is over 500 MB." }, { status: 413 });
   }
 
   let admin;

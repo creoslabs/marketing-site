@@ -1,4 +1,5 @@
 import { NextResponse, after } from "next/server";
+import { SUPPORTED_TYPES_TEXT, uploadKind } from "@/lib/signal/upload-types";
 import { requireOrg } from "@/lib/signal/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkAllowance } from "@/lib/signal/usage";
@@ -42,6 +43,13 @@ export async function POST(request: Request) {
   // person's own folder ("..") or names another folder can never be downloaded or deleted with the service role.
   if (!storagePath.startsWith(`${user.id}/`) || storagePath.split("/").some((part: string) => part === "." || part === "..") || !/^[^/]+\/[0-9a-f-]{36}\/[^/]+$/i.test(storagePath)) {
     return NextResponse.json({ error: "That asset doesn't belong to this organisation." }, { status: 403 });
+  }
+
+  // The upload route only issues keys for supported types, and the file kind has to match what is being asked for: a video file
+  // cannot be analysed as a still, or the other way round. The file's own header is checked again once it is downloaded.
+  const kind = uploadKind(storagePath);
+  if (!kind || kind.format !== format) {
+    return NextResponse.json({ error: `That file type isn't supported. Use ${SUPPORTED_TYPES_TEXT}.` }, { status: 400 });
   }
 
   let admin;

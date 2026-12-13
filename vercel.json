@@ -15,6 +15,10 @@
     {
       "path": "/api/cron/integrations-weekly",
       "schedule": "0 14 * * 1"
+    },
+    {
+      "path": "/api/cron/upload-cleanup",
+      "schedule": "0 16 * * *"
     }
   ]
 }

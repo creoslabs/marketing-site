@@ -1,6 +1,7 @@
 "use client";
 
 import NextImage from "next/image";
+import { UPLOAD_ACCEPT } from "@/lib/signal/upload-types";
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -685,7 +686,7 @@ export function FigmaReport(p: FigmaReportProps) {
         </div>
         {!shared && (
         <div className={r.actions}>
-          <input ref={fileRef} type="file" accept="video/*,image/*" style={{ display: "none" }} onChange={(e) => void uploadRevision(e.target.files?.[0])} />
+          <input ref={fileRef} type="file" accept={UPLOAD_ACCEPT} style={{ display: "none" }} onChange={(e) => void uploadRevision(e.target.files?.[0])} />
           <button type="button" className={r.btn} onClick={() => fileRef.current?.click()} disabled={uploading || !p.canEdit}>
             {uploading ? "Analysing…" : "Upload revision"}
           </button>

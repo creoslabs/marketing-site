@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { SUPPORTED_TYPES_TEXT, UPLOAD_ACCEPT, uploadKind } from "@/lib/signal/upload-types";
 import { explainRequestError, fetchWithTimeout, readJson, serverMessage } from "@/lib/request";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -44,7 +45,7 @@ type Run = { stage: Stage; assetId?: string; error?: string; score?: number; cou
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 function problemFor(file: File): string | null {
-  if (!file.type.startsWith("video/") && !file.type.startsWith("image/")) return "Unsupported format. Use a video or an image.";
+  if (!uploadKind(file.name)) return `Unsupported format. Use ${SUPPORTED_TYPES_TEXT}.`;
   if (file.size > MAX_BYTES) return "Over 500 MB.";
   if (file.size === 0) return "The file is empty.";
   return null;
@@ -222,7 +223,7 @@ export async function analyzeOne(
   // Told when the upload finishes and the analysis begins.
   onStage?: (stage: "uploading" | "analysing") => void
 ): Promise<{ assetId: string; score: number; counts: { pass: number; partial: number; fail: number } }> {
-  const format = file.type.startsWith("video/") ? "video" : "static";
+  const format = uploadKind(file.name)?.format ?? (file.type.startsWith("video/") ? "video" : "static");
   onStage?.("uploading");
 
   try {
@@ -243,14 +244,14 @@ async function analyzeSteps(
 ): Promise<{ assetId: string; score: number; counts: { pass: number; partial: number; fail: number } }> {
   const urlRes = await fetchWithTimeout(
     "/api/signal/upload-url",
-    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filename: file.name }) },
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filename: file.name, size: file.size }) },
     30_000
   );
   const urlData = await readJson<{ error?: string; path: string; token: string }>(urlRes);
   if (!urlRes.ok || !urlData) throw new Error(serverMessage(urlData, urlRes, "Couldn't start the upload."));
 
   const supabase = createClient();
-  const { error: uploadError } = await supabase.storage.from("signal-assets").uploadToSignedUrl(urlData.path, urlData.token, file);
+  const { error: uploadError } = await supabase.storage.from("signal-assets").uploadToSignedUrl(urlData.path, urlData.token, file, { contentType: uploadKind(file.name)?.mime ?? file.type });
   if (uploadError) throw uploadError;
 
   onStage?.("analysing");
@@ -340,7 +341,7 @@ export function AnalyzeDropzone({
       seen.add(key);
       const url = URL.createObjectURL(file);
       const problem = problemFor(file);
-      fresh.push({ id: `${Date.now()}-${fresh.length}-${Math.random().toString(36).slice(2, 7)}`, file, format: file.type.startsWith("video/") ? "video" : "static", url, meta: null, problem });
+      fresh.push({ id: `${Date.now()}-${fresh.length}-${Math.random().toString(36).slice(2, 7)}`, file, format: uploadKind(file.name)?.format ?? (file.type.startsWith("video/") ? "video" : "static"), url, meta: null, problem });
     }
     if (fresh.length === 0) return;
     setStaged((prev) => [...prev, ...fresh]);
@@ -465,7 +466,7 @@ export function AnalyzeDropzone({
               }
             }}
           >
-            <input ref={inputRef} type="file" multiple accept="video/*,image/*" style={{ display: "none" }} onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
+            <input ref={inputRef} type="file" multiple accept={UPLOAD_ACCEPT} style={{ display: "none" }} onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
             <span className={a.dropIcon}>
               <span className={a.dropGlyph} aria-hidden="true" />
             </span>
