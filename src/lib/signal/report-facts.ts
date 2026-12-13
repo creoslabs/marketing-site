@@ -70,3 +70,21 @@ export function subScores(stored: { strategic?: number | null; technical?: numbe
   }
   return { strategic: state.strategicScore, technical: state.technicalScore };
 }
+
+// "12 findings to address. No confirmed technical issues." The overview card's own one-line summary, from the same counts as everything else
+// (never the model's sentence, which can use numbers of its own).
+export function overviewSummary(c: ReturnType<typeof headlineCounts>): string {
+  if (c.findings === 0 && c.technicalFailed === 0) return c.unverified > 0 ? `Every check that could be made is met. ${c.unverified} could not be verified.` : "Every check this creative was assessed against is met.";
+  const findings = c.findings > 0 ? `${c.findings} ${c.findings === 1 ? "finding" : "findings"} to address.` : "No assessment findings.";
+  const technical = c.technicalFailed > 0 ? `${c.technicalText}.` : "No confirmed technical issues.";
+  const unverified = c.unverified > 0 ? ` ${c.unverified} could not be verified.` : "";
+  return `${findings} ${technical}${unverified}`;
+}
+
+// 1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st, 112th.
+export function ordinal(n: number): string {
+  const v = Math.round(n);
+  const last = v % 100;
+  if (last >= 11 && last <= 13) return `${v}th`;
+  return `${v}${({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[v % 10] ?? "th"}`;
+}

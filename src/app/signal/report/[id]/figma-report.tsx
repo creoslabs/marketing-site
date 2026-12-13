@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ws-toast";
 import { AppMain } from "@/components/app/ui";
 import { placementState } from "@/lib/signal/placement-state";
-import { headlineCounts, placementStatus, readyCount as readyOf, subScores, type PlacementTone } from "@/lib/signal/report-facts";
+import { headlineCounts, ordinal, overviewSummary, placementStatus, readyCount as readyOf, subScores, type PlacementTone } from "@/lib/signal/report-facts";
 import { analyzeOne } from "../../analyze/analyze-dropzone";
 import { PLATFORM_LABEL, SAFE_ZONE_THRESHOLDS, type Asset, type CarouselSlideView, type MomentumPoint, type Platform, type StaticFinding, type VideoFinding } from "../../data";
 import { SlideViewer } from "@/components/signal/slide-viewer";
@@ -390,83 +390,77 @@ export function FigmaReport(p: FigmaReportProps) {
       <div className={r.hero}>
         {viewer ?? hero}
         <div className={r.card}>
-          <div className={r.scoreTop}>
-            <div className={r.scoreText}>
-              <p className={r.eyebrow}>OVERALL READINESS</p>
-              <p className={r.band}>{exec.tier}</p>
-              <p className={r.assess}>{exec.assessment}</p>
-            </div>
-            <div className={r.ring} role="img" aria-label={`Readiness ${Math.round(primary.readiness)} out of 100`}>
-              <svg width="128" height="70.3929" viewBox="0 0 128 70.3929" fill="none" aria-hidden="true">
+          <div className={r.ovTop}>
+            <div className={r.ovRing} role="img" aria-label={`Readiness ${Math.round(primary.readiness)} out of 100`}>
+              <svg viewBox="0 0 128 70.3929" fill="none" aria-hidden="true">
                 <path d="M9.60547 63.9936A54.395 54.395 0 0 1 118.395 63.9936" stroke="var(--sg-track)" strokeWidth="11.1989" strokeLinecap="round" />
                 <path d="M9.60547 63.9936A54.395 54.395 0 0 1 118.395 63.9936" stroke={BAND_COLOUR[bandOf(primary.readiness).tone as keyof typeof BAND_COLOUR]} strokeWidth="11.1989" strokeLinecap="round" pathLength={100} strokeDasharray={`${Math.max(0, Math.min(100, Math.round(primary.readiness)))} 100`} />
               </svg>
-              <span className={r.ringNum}>{Math.round(primary.readiness)}</span>
-              <span className={r.ringOf}>/ 100</span>
+              <span className={r.ovNum}>{Math.round(primary.readiness)}</span>
+              <span className={r.ovOf}>/ 100</span>
+            </div>
+            <div className={r.ovText}>
+              <p className={r.ovEyebrow}>OVERALL READINESS</p>
+              <p className={r.ovBand}>{exec.tier}</p>
+              <p className={r.ovLine}>{overviewSummary(counts)}</p>
+              {p.percentile !== null && <p className={r.ovMuted}>{ordinal(p.percentile)} percentile within this workspace</p>}
             </div>
           </div>
-          {p.percentile !== null && (
-            <div className={r.bench}>
-              <span className={r.benchLabel}>Performance benchmark</span>
-              <span className={r.benchValue}>Top {Math.max(1, 100 - p.percentile)}%</span>
-              <div className={r.benchBar} role="img" aria-label={`Scores higher than ${p.percentile}% of your other ${asset.format} creatives`}>
-                <span className={r.benchFill} style={{ display: "block", width: `${p.percentile}%` }} />
-                <span className={r.you} style={{ left: `${p.percentile}%` }}>
-                  YOU
-                </span>
-              </div>
-              <p className={r.benchNote}>Higher than {p.percentile}% of your other {asset.format} creatives in this workspace</p>
-            </div>
-          )}
-          <div className={r.subs}>
-            <div className={r.sub}>
-              <span className={r.subName}>Best practice</span>
-              <span className={r.subValue}>{Math.round(scores.strategic)}</span>
-              <span className={r.subBar}>
+
+          <div className={r.ovRule} />
+          <div className={r.ovSubs}>
+            <div className={r.ovSub}>
+              <span className={r.ovSubName}>Best practice</span>
+              <span className={r.ovSubValue}>{Math.round(scores.strategic)}</span>
+              <span className={r.ovBar}>
                 <i style={{ width: `${Math.max(0, Math.min(100, scores.strategic))}%`, background: BAND_COLOUR[bandOf(scores.strategic).tone as keyof typeof BAND_COLOUR] }} />
               </span>
-              <span className={r.subNote}>{strategicChecks > 0 ? `${state.strategic.strong} / ${strategicChecks} checks strong` : "No checks scored"}</span>
+              <span className={r.ovSubNote}>{strategicChecks > 0 ? `${state.strategic.strong} of ${strategicChecks} checks strong` : "No checks scored"}</span>
             </div>
-            <div className={r.sub}>
-              <span className={r.subName}>Technical</span>
-              <span className={r.subValue}>{scores.technical === null ? "—" : Math.round(scores.technical)}</span>
-              <span className={r.subBar}>
+            <div className={r.ovSub}>
+              <span className={r.ovSubName}>Technical</span>
+              <span className={r.ovSubValue}>{scores.technical === null ? "—" : Math.round(scores.technical)}</span>
+              <span className={r.ovBar}>
                 <i style={{ width: `${scores.technical === null ? 0 : Math.max(0, Math.min(100, scores.technical))}%`, background: scores.technical === null ? undefined : BAND_COLOUR[bandOf(scores.technical).tone as keyof typeof BAND_COLOUR] }} />
               </span>
-              <span className={r.subNote}>{state.technical.failed > 0 ? sevenNote(state.technical.failed, "requirement not met", "requirements not met") : state.technical.verified > 0 ? "All verified requirements met" : "Not verified"}</span>
+              <span className={r.ovSubNote}>{state.technical.failed > 0 ? sevenNote(state.technical.failed, "requirement not met", "requirements not met") : state.technical.verified > 0 ? "All verified requirements met" : "Not verified"}</span>
             </div>
           </div>
-          <div className={r.facts}>
-            <div className={r.fact}>
-              <p className={r.factLabel}>FIX FIRST</p>
-              <p className={r.factTitle}>{exec.highestImpact || "Nothing to fix first"}</p>
-              <p className={r.factNote}>
+
+          <div className={r.ovRule} />
+          <div className={r.ovFacts}>
+            <div className={r.ovFact}>
+              <p className={r.ovLabel}>FIX FIRST</p>
+              <p className={r.ovFactTitle}>{exec.highestImpact || "Nothing to fix first"}</p>
+              <p className={r.ovMuted}>
                 {counts.technicalText ? `${counts.technicalText} · ` : ""}
                 {counts.findingsText}
               </p>
             </div>
-            <div className={r.fact}>
-              <p className={r.factLabel}>WORKING WELL</p>
+            <div className={r.ovFact}>
+              <p className={r.ovLabel}>WORKING WELL</p>
               {exec.strengths.length === 0 ? (
-                <p className={r.factNote}>No standout strengths recorded.</p>
+                <p className={r.ovMuted}>No standout strengths recorded.</p>
               ) : (
-                <ul className={r.factList}>
+                <ul className={r.ovList}>
                   {exec.strengths.slice(0, 3).map((x) => (
-                    <li key={x.name}>{x.name}</li>
+                    <li key={x.name}>
+                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                        <path d="m3 7.4 2.6 2.6L11 4.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      {x.name}
+                    </li>
                   ))}
                 </ul>
               )}
             </div>
-            <div className={r.fact}>
-              <p className={r.factLabel}>ASSESSED FOR</p>
-              <p className={r.factTitle}>{objectiveLabel(exec.objective)}</p>
-              <p className={r.factNote}>
-                {assessments.length} placement{assessments.length === 1 ? "" : "s"} · {asset.postedAt}
-                {p.frames && p.frames.length > 0 ? ` · ${p.frames.length} frames sampled` : ""}
-              </p>
-              {exec.provisional && <p className={r.factWarn}>Provisional score: {exec.evidenceNote ?? "too little could be assessed to rely on it."}</p>}
-            </div>
           </div>
+
+          <div className={r.ovRule} />
+          <p className={r.ovMeta}>
+            {[objectiveLabel(exec.objective), `${assessments.length} placement${assessments.length === 1 ? "" : "s"}`, p.frames && p.frames.length > 0 ? `${p.frames.length} frames sampled` : null, asset.postedAt].filter(Boolean).join(" · ")}
+          </p>
+          {exec.provisional && <p className={r.ovWarn}>Provisional score: {exec.evidenceNote ?? "too little could be assessed to rely on it."}</p>}
         </div>
       </div>
       <div className={r.body}>
