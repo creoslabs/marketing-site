@@ -6,7 +6,7 @@ import posthog from "posthog-js";
 import { useToast } from "@/components/ws-toast";
 import { usePaletteActions } from "@/components/ws-command-palette";
 import { Button } from "@/components/app/ui";
-import { Modal } from "@/components/app/modal";
+import { OutlierModal } from "@/components/outlier/outlier-modal";
 import { Field, TextArea } from "@/components/signal/signal-ui";
 import a from "./video-actions.module.css";
 
@@ -134,7 +134,7 @@ export function RepurposeButton({ postId, ready }: { postId: string; ready: bool
         Repurpose into a script
       </Button>
       {open && (
-        <Modal
+        <OutlierModal
           title="Repurpose this post"
           width={440}
           busy={generating}
@@ -156,7 +156,7 @@ export function RepurposeButton({ postId, ready }: { postId: string; ready: bool
               <TextArea id={`${formId}-topic`} autoFocus value={topic} onChange={(e) => setTopic(e.target.value)} rows={3} />
             </Field>
           </form>
-        </Modal>
+        </OutlierModal>
       )}
     </>
   );

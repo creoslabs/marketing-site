@@ -7,7 +7,7 @@ import { useToast } from "@/components/ws-toast";
 import { useConfirm } from "@/components/ws-confirm";
 import { Button, appStyles as s, cx, type ButtonVariant } from "@/components/app/ui";
 import { Icon, type IconName } from "@/components/app/icons";
-import { Modal } from "@/components/app/modal";
+import { OutlierModal } from "@/components/outlier/outlier-modal";
 import { ActionButton, Callout, Field, OptionCard, SelectInput, TextArea, TextInput } from "@/components/signal/signal-ui";
 import css from "./creator-actions.module.css";
 import { parseHandleInput } from "@/lib/outlier/parse-handle-input";
@@ -166,7 +166,7 @@ export function AddCreatorButton({
         {children}
       </Button>
       {open && (
-        <Modal
+        <OutlierModal
           title="Add creator"
           busy={saving}
           onClose={() => setOpen(false)}
@@ -232,7 +232,7 @@ export function AddCreatorButton({
           </Field>
 
           <Callout>The median is each platform&rsquo;s trailing 20 posts. Under 12 posts, a platform is marked thin history and left out of Trends.</Callout>
-        </Modal>
+        </OutlierModal>
       )}
     </>
   );
@@ -276,7 +276,7 @@ export function AddPlatformButton({ creatorId }: { creatorId: string }) {
         Platform
       </Button>
       {open && (
-        <Modal
+        <OutlierModal
           title="Track another platform"
           width={440}
           busy={saving}
@@ -321,7 +321,7 @@ export function AddPlatformButton({ creatorId }: { creatorId: string }) {
               />
             </Field>
           </form>
-        </Modal>
+        </OutlierModal>
       )}
     </>
   );
@@ -702,7 +702,7 @@ export function BatchRepurposeButton({
         Repurpose top {eligible.length > 0 ? eligible.length : 3}
       </Button>
       {open && (
-        <Modal
+        <OutlierModal
           title={`Repurpose top ${eligible.length} outlier${eligible.length === 1 ? "" : "s"}`}
           width={440}
           busy={generating}
@@ -726,7 +726,7 @@ export function BatchRepurposeButton({
               <TextArea id={`${formId}-topic`} autoFocus value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="For example, budgeting tips for freelancers" rows={3} />
             </Field>
           </form>
-        </Modal>
+        </OutlierModal>
       )}
     </>
   );
