@@ -120,54 +120,77 @@ export function AddCreatorButton({
     if (filledRows.length === 0) return;
     setSaving(true);
     const [first, ...rest] = filledRows;
-    const createRes = await fetch("/api/outlier/creators", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ platform: first.platform, handle: first.handle.trim(), displayName: name.trim() }),
-    });
-    const createData = await createRes.json().catch(() => null);
-    if (!createRes.ok || !createData?.creatorId) {
-      setSaving(false);
-      toast(createData?.error ?? "Couldn't add that creator.", "error");
-      return;
-    }
-    const creatorId = createData.creatorId as string;
-    const attachResults = await Promise.all(
-      rest.map(async (row) => {
-        const res = await fetch(`/api/outlier/creators/${creatorId}/handles`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ platform: row.platform, handle: row.handle.trim() }),
-        });
-        const data = await res.json().catch(() => null);
-        return res.ok && data?.handleId ? { ok: true as const, handleId: data.handleId as string } : { ok: false as const };
-      })
-    );
-    const handleIds = attachResults.filter((r) => r.ok).map((r) => r.handleId);
-    const attachFailures = attachResults.length - handleIds.length;
-
-    if (pullAfter) {
-      await Promise.all(
-        [createData.handleId, ...handleIds].map((handleId) =>
-          fetch("/api/outlier/pull", {
+    let createData: { creatorId?: string; handleId?: string; error?: string } | null = null;
+    let handleIds: string[] = [];
+    let attachFailures = 0;
+    try {
+      const createRes = await fetch("/api/outlier/creators", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ platform: first.platform, handle: first.handle.trim(), displayName: name.trim() }),
+      });
+      createData = await createRes.json().catch(() => null);
+      if (!createRes.ok || !createData?.creatorId) {
+        setSaving(false);
+        toast(createData?.error ?? "Couldn't add that creator.", "error");
+        return;
+      }
+      const creatorId = createData.creatorId;
+      const attachResults = await Promise.all(
+        rest.map(async (row) => {
+          const res = await fetch(`/api/outlier/creators/${creatorId}/handles`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ handleId, postLimit }),
-          }).catch(() => null)
-        )
+            body: JSON.stringify({ platform: row.platform, handle: row.handle.trim() }),
+          }).catch(() => null);
+          const data = res ? await res.json().catch(() => null) : null;
+          return res?.ok && data?.handleId ? { ok: true as const, handleId: data.handleId as string } : { ok: false as const };
+        }),
       );
+      handleIds = attachResults.flatMap((r) => (r.ok ? [r.handleId] : []));
+      attachFailures = attachResults.length - handleIds.length;
+    } catch {
+      // The network dropped before anything was confirmed: say so and let the person try again, instead of leaving the dialog on "Adding…".
+      setSaving(false);
+      toast("Couldn't reach the server, so nothing was added. Check your connection and try again.", "error");
+      return;
     }
 
+    // The creator is saved: close the dialog now. A pull is a real scrape followed by the analysis of the best new outlier, and can take minutes,
+    // so it runs after the dialog has gone (the creator appears at once; the posts arrive when the pull finishes) instead of holding the dialog
+    // on "Adding…" until then.
+    const label = name.trim() || first.handle;
+    const toPull = [createData.handleId as string, ...handleIds];
     setSaving(false);
     setOpen(false);
     reset();
     posthog.capture("creator_added", { platforms: filledRows.length - attachFailures, pulled_after: pullAfter });
     if (attachFailures > 0) {
-      toast(`Added ${name.trim() || first.handle} — ${attachFailures} platform${attachFailures === 1 ? "" : "s"} couldn't be attached.`, "error");
+      toast(`Added ${label} — ${attachFailures} platform${attachFailures === 1 ? "" : "s"} couldn't be attached.`, "error");
     } else {
-      toast(`Now tracking ${name.trim() || first.handle}${pullAfter ? " — pulling now." : "."}`, "success");
+      toast(`Now tracking ${label}${pullAfter ? " — pulling their posts now." : "."}`, "success");
     }
     router.refresh();
+
+    if (pullAfter) {
+      const results = await Promise.all(
+        toPull.map(async (handleId) => {
+          const res = await fetch("/api/outlier/pull", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ handleId, postLimit }),
+          }).catch(() => null);
+          const data = res ? await res.json().catch(() => null) : null;
+          return res?.ok ? { ok: true as const, newCount: Number(data?.newCount) || 0 } : { ok: false as const };
+        }),
+      );
+      const failed = results.filter((r) => !r.ok).length;
+      const fresh = results.reduce((sum, r) => sum + (r.ok ? r.newCount : 0), 0);
+      if (failed === 0) toast(`Pulled ${label} — ${fresh} post${fresh === 1 ? "" : "s"}.`, "success");
+      else if (failed === results.length) toast(`Couldn't pull ${label}. The Progress page has the reason, and you can retry there.`, "error");
+      else toast(`Pulled part of ${label} — ${failed} platform${failed === 1 ? "" : "s"} failed. See Progress.`, "error");
+      router.refresh();
+    }
   }
 
   const empty = rows.length === 0;

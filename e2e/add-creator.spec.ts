@@ -69,6 +69,8 @@ test("a handle typed but not added is still added on submit, and what is sent is
   await dialog.getByLabel("Posts to pull per platform").selectOption("50");
   await dialog.getByRole("button", { name: "Add and pull now" }).click();
   await expect(dialog).toBeHidden();
+  // The pulls run after the dialog has closed.
+  await expect.poll(() => calls.filter((c) => c.url === "/api/outlier/pull").length).toBe(2);
 
   const creators = calls.find((c) => c.url === "/api/outlier/creators")!;
   expect(creators.body).toMatchObject({ platform: "TT", handle: "mayacooks" });
@@ -103,4 +105,50 @@ test("it fits the screen: no horizontal overflow, and every control is reachable
   expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await dialog.getByRole("button", { name: "Add without pulling" }).scrollIntoViewIfNeeded();
   await expect(dialog.getByRole("button", { name: "Add without pulling" })).toBeInViewport();
+});
+
+test("a slow pull never holds the dialog: it closes once the creator is saved and says it is pulling", async ({ page }) => {
+  let pullStarted = false;
+  await page.route("**/api/outlier/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url()).pathname;
+    if (req.method() !== "POST") return route.continue();
+    if (url === "/api/outlier/pull") {
+      // A real pull is a scrape plus an analysis and can take minutes: this one never finishes during the test.
+      pullStarted = true;
+      return new Promise(() => {});
+    }
+    return route.fulfill({ json: { creatorId: "cr-new", handleId: "h-new-1" } });
+  });
+  const dialog = await open(page);
+  await dialog.getByLabel("Handle or profile link").fill("theobuilds");
+  await dialog.getByRole("button", { name: "Add and pull now" }).click();
+  await expect(dialog).toBeHidden({ timeout: 5000 });
+  await expect(page.getByText(/Now tracking .*pulling their posts now/)).toBeVisible();
+  expect(pullStarted).toBe(true);
+});
+
+test("if the network drops while adding, the dialog says so and can be tried again, instead of staying on Adding…", async ({ page }) => {
+  await page.route("**/api/outlier/creators", (route) => (route.request().method() === "POST" ? route.abort("failed") : route.continue()));
+  const dialog = await open(page);
+  await dialog.getByLabel("Handle or profile link").fill("theobuilds");
+  await dialog.getByRole("button", { name: "Add and pull now" }).click();
+  await expect(page.getByText(/Couldn.t reach the server, so nothing was added/)).toBeVisible();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Add and pull now" })).toBeEnabled();
+});
+
+test("a pull that fails after the dialog has closed says so and points to Progress", async ({ page }) => {
+  await page.route("**/api/outlier/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url()).pathname;
+    if (req.method() !== "POST") return route.continue();
+    if (url === "/api/outlier/pull") return route.fulfill({ status: 500, json: { error: "Fetching posts isn't available right now." } });
+    return route.fulfill({ json: { creatorId: "cr-new", handleId: "h-new-1" } });
+  });
+  const dialog = await open(page);
+  await dialog.getByLabel("Handle or profile link").fill("theobuilds");
+  await dialog.getByRole("button", { name: "Add and pull now" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(/Couldn.t pull .*Progress page has the reason/)).toBeVisible();
 });
