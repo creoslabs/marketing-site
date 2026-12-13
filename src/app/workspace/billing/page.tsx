@@ -5,6 +5,7 @@ import { getAllowance } from "@/lib/signal/usage";
 import { getOrgEntitlements } from "@/lib/signal/entitlements-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { outlierVisible } from "@/lib/outlier-access";
+import { loadBillingOnline } from "@/lib/billing/view";
 import { BillingScreen } from "./billing-screen";
 
 export const metadata: Metadata = {
@@ -12,17 +13,26 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function BillingPage() {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; session_id?: string }> }) {
+  const { checkout, session_id } = await searchParams;
   const user = await getUser();
   const email = user?.email ?? "";
   const billedTo = getDisplayName(user);
   const active = await getActiveOrg();
-  const [allowance, entitlements] = await Promise.all([
-    active ? getAllowance(createAdminClient(), active.org.id).catch(() => null) : Promise.resolve(null),
-    active ? getOrgEntitlements(active.org.id).catch(() => null) : Promise.resolve(null),
-  ]);
-  const showOutlier = outlierVisible(email);
+  const admin = active ? createAdminClient() : null;
+  const entitlements = active ? await getOrgEntitlements(active.org.id).catch(() => null) : null;
   const custom = !!entitlements?.overridden;
 
-  return <BillingScreen orgName={active?.org.name ?? null} billedTo={billedTo} email={email} allowance={allowance} custom={custom} showOutlier={showOutlier} />;
+  // Online payment first: returning from Checkout may change the plan, and the allowance below should show the new one.
+  const online =
+    active && admin && user
+      ? await loadBillingOnline({ admin, orgId: active.org.id, userId: user.id, email: user.email ?? null, isOwner: active.role === "owner", custom, checkoutParam: checkout, sessionId: session_id }).catch((err) => {
+          console.error("[billing] couldn't load online billing:", err);
+          return null;
+        })
+      : null;
+  const allowance = active && admin ? await getAllowance(admin, active.org.id).catch(() => null) : null;
+  const showOutlier = outlierVisible(email);
+
+  return <BillingScreen orgName={active?.org.name ?? null} billedTo={billedTo} email={email} allowance={allowance} custom={custom} showOutlier={showOutlier} online={online} />;
 }

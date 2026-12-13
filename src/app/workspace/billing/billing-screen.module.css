@@ -171,3 +171,16 @@
   justify-content: space-between;
   gap: 12px;
 }
+
+/* "Choose a plan": a group label inside the Signal panel (the overline role). */
+.subTitle {
+  margin: 0;
+  font: var(--sg-type-overline);
+  letter-spacing: var(--sg-tracking-overline);
+  text-transform: uppercase;
+  color: var(--sg-ink-label);
+}
+
+.note a {
+  color: var(--ws-accent-text);
+}
