@@ -3,6 +3,7 @@ import { getVerifiedUser } from "@/lib/supabase/data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { pullHandle } from "@/lib/outlier/pull-handle";
 import { kickDelivery } from "@/lib/integrations/deliver";
+import { getOutlierPause, pausedMessage } from "@/lib/outlier/pause";
 
 // A metadata-only pull is fast, but the best new outlier now also gets
 // auto-analyzed (download + transcribe + Claude) in the same request —
@@ -36,6 +37,10 @@ export async function POST(request: Request) {
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : "Not configured." }, { status: 503 });
   }
+
+  // The operator can pause fetching (Admin > Outlier). Checked before any work, so a paused pull costs nothing and says why.
+  const pause = await getOutlierPause(admin);
+  if (pause.paused) return NextResponse.json({ error: pausedMessage(pause), paused: true }, { status: 503 });
 
   const { data: handle } = await admin
     .from("outlier_handles")

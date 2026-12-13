@@ -6,6 +6,7 @@ import { isCadence, isHandleDue, type Cadence } from "@/lib/outlier/handle-healt
 import { getApifyHealth, overSpendGuard, type ApifyUsage } from "@/lib/outlier/key-health";
 import { shouldNotify } from "@/lib/notification-prefs";
 import { optionalServerKey } from "@/lib/server-keys";
+import { getOutlierPause } from "@/lib/outlier/pause";
 
 // Runs on Vercel Cron once a day (see vercel.json). Each handle is then pulled
 // only if it is *due*: its own cadence decides how often (daily for creators
@@ -49,6 +50,10 @@ export async function GET(request: Request) {
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : "Not configured." }, { status: 503 });
   }
+
+  // The operator can pause all fetching (Admin > Outlier): nothing is scraped, and the run says so.
+  const pause = await getOutlierPause(admin);
+  if (pause.paused) return NextResponse.json({ paused: true, pulled: 0, reason: pause.source });
 
   // Paused handles are left alone until someone pulls them manually. The
   // cadence column comes from migration 0023; if it isn't there yet the first

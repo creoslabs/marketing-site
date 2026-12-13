@@ -7,6 +7,7 @@ import { getAllowance, getWorkspaceAllowance } from "@/lib/signal/usage";
 import { sanitiseOverrides } from "@/lib/signal/entitlements";
 import { isOrgPlan, type OrgPlan } from "@/app/signal/report-branding";
 import type { ActiveOrgRow, InviteRow, WorkspaceRow } from "./admin-panels";
+import { getOutlierPause } from "@/lib/outlier/pause";
 import { AdminScreen, parseAdminTab } from "./admin-screen";
 
 // Module-level so render stays pure.
@@ -83,5 +84,6 @@ export default async function AdminPage(props: PageProps<"/workspace/admin">) {
     .sort((a, b) => b.analyses - a.analyses)
     .slice(0, 10);
 
-  return <AdminScreen data={{ busiest, truncated: (assetRows?.length ?? 0) >= 5000, invites, workspaces }} tab={parseAdminTab(typeof tab === "string" ? tab : undefined)} />;
+  const outlierPause = await getOutlierPause(admin);
+  return <AdminScreen data={{ busiest, truncated: (assetRows?.length ?? 0) >= 5000, invites, workspaces, outlierPause }} tab={parseAdminTab(typeof tab === "string" ? tab : undefined)} />;
 }

@@ -11,6 +11,7 @@ const inDays = (d: number) => new Date(Date.now() + d * 86400000).toISOString();
 
 const DATA: AdminData = {
   truncated: false,
+  outlierPause: { paused: false, note: null, since: null, source: null },
   busiest: [
     { id: "o1", name: "Northline Studio", plan: "agency", members: 4, workspaces: 3, analyses: 42, last: ago(0) },
     { id: "o2", name: "Brightside Agency", plan: "agency_pro", members: 9, workspaces: 7, analyses: 31, last: ago(1) },
@@ -28,7 +29,7 @@ const DATA: AdminData = {
   ],
 };
 
-// Platform admin on made-up accounts, in the workspace palette, with no session or database: /qa/admin?tab=accounts|invitations|activity|lookup.
+// Platform admin on made-up accounts, in the workspace palette, with no session or database: /qa/admin?tab=accounts|invitations|activity|outlier|lookup.
 // Buttons call the real admin API and will fail. Development only: 404 in production.
 export default async function AdminFixture({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
