@@ -272,7 +272,7 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
 // getLibrary() for this (as the report page originally did) meant every
 // report view paid for a signed-URL request for the *entire* library just
 // to compute one number.
-export const getFormatScores = cache(async (): Promise<{ score: number; format: AssetFormat; clientId: string | null; methodologyVersion: string }[]> => {
+export const getFormatScores = cache(async (): Promise<{ score: number; format: AssetFormat; clientId: string | null; methodologyVersion: string; objective: Objective | null; platforms: Platform[] }[]> => {
   if (!isSupabaseConfigured()) return [];
 
   const supabase = await createClient();
@@ -282,13 +282,13 @@ export const getFormatScores = cache(async (): Promise<{ score: number; format: 
   const build = (columns: string) => {
     let q = supabase.from("signal_assets").select(columns).eq("status", "done");
     if (orgId) q = q.eq("org_id", orgId);
-    return q.returns<{ score: number | null; format: AssetFormat; client_id?: string | null; methodology_version?: string | null }[]>();
+    return q.returns<{ score: number | null; format: AssetFormat; client_id?: string | null; methodology_version?: string | null; objective?: string | null; platforms?: Platform[] | null }[]>();
   };
-  const first = await build("score, format, client_id, methodology_version");
+  const first = await build("score, format, client_id, methodology_version, objective, platforms");
   const second = first.error ? await build("score, format, client_id") : null;
   const data = first.error ? (second!.error ? (await build("score, format")).data : second!.data) : first.data;
 
-  return (data ?? []).map((row) => ({ score: row.score ?? 0, format: row.format, clientId: row.client_id ?? null, methodologyVersion: row.methodology_version ?? LEGACY_METHODOLOGY_VERSION }));
+  return (data ?? []).map((row) => ({ score: row.score ?? 0, format: row.format, clientId: row.client_id ?? null, methodologyVersion: row.methodology_version ?? LEGACY_METHODOLOGY_VERSION, objective: isObjective(row.objective) ? row.objective : null, platforms: row.platforms ?? [] }));
 });
 
 // The scores an asset should be measured against: other assets of the same
@@ -298,6 +298,19 @@ export const getFormatScores = cache(async (): Promise<{ score: number; format: 
 // made under the same method count as peers.
 export function peersOf<T extends { clientId: string | null; methodologyVersion?: string | null }>(rows: T[], clientId: string | null, method?: string | null): T[] {
   return rows.filter((r) => r.clientId === clientId && (method === undefined || (r.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION) === (method ?? LEGACY_METHODOLOGY_VERSION)));
+}
+
+// The analyses one creative's score can fairly be ranked against (the report's and the PDF's benchmark): the same client, the same
+// scoring method, the same campaign objective and the same set of assessed placements (each placement has its own requirements, and
+// from 2.3.0 a score of several placements is their average). Rows that predate a recorded objective count as "general".
+export function comparablePeers<T extends { clientId: string | null; methodologyVersion?: string | null; objective?: Objective | null; platforms?: Platform[] }>(
+  rows: T[],
+  of: { clientId: string | null; methodologyVersion?: string | null; objective?: Objective | null; platforms: Platform[] }
+): T[] {
+  const key = (ps: Platform[] | undefined) => [...(ps ?? [])].sort().join("|");
+  const want = key(of.platforms);
+  const objective = of.objective ?? "general";
+  return peersOf(rows, of.clientId, of.methodologyVersion ?? null).filter((r) => (r.objective ?? "general") === objective && key(r.platforms) === want);
 }
 
 // For views that summarise a whole library: the analyses made under the newest scoring method that has enough of them to

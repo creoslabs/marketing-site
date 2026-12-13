@@ -1,5 +1,6 @@
-import { assess, buildExecSummary, METHODOLOGY_VERSION } from "@/app/signal/methodology";
-import type { Asset, Beat, Criterion, MomentumPoint, VideoFinding, FixPlan } from "@/app/signal/data";
+import { assess, buildExecSummary, overallReadinessOf, METHODOLOGY_VERSION } from "@/app/signal/methodology";
+import type { Asset, Beat, Criterion, MomentumPoint, Platform, VideoFinding, FixPlan } from "@/app/signal/data";
+import { placementRecord } from "@/app/signal/placements";
 import { withRecommendations, type AssetDetail } from "@/app/signal/live-data";
 import { FULL_ACCESS, gateAssetDetail } from "@/lib/signal/entitlements";
 import { assessCarousel, carouselMeasuredCriteria } from "@/lib/signal/carousel-assess";
@@ -69,13 +70,17 @@ const exampleCriteria: Criterion[] = fixtureCriteria.map((c) =>
   : c,
 );
 
-export function videoFixture(opts: { example?: boolean } = {}): AssetDetail {
+// `placements` overrides the placements the made-up 16:9 testimonial was chosen for (the default is the two it suits: In-Stream and
+// In-Feed). `?placements=shorts` on /qa/report adds Shorts, which a 16:9 creative may need adapting for, to show the difference.
+export function videoFixture(opts: { example?: boolean; placements?: Platform[] } = {}): AssetDetail {
   const criteria = opts.example ? exampleCriteria : fixtureCriteria;
-  const platforms = ["YouTube In-Stream", "YouTube Demand Gen"] as const;
+  const platforms: Platform[] = opts.placements ?? ["YouTube In-Stream", "YouTube In-Feed"];
   const assessments = platforms.map((platform) =>
     assess({ platform, format: "video", objective: "general", criteria, width: 1920, height: 1080, durationSeconds: DURATION, audio: "detected", methodologyVersion: METHODOLOGY_VERSION })
   );
   const primary = assessments[0];
+  // The headline as the pipeline stores it from 2.3.0: the average of the chosen placements.
+  const overall = overallReadinessOf(assessments.map((a) => ({ readiness: a.readiness, strategicScore: a.strategicScore, technicalScore: a.technicalPassRate })), METHODOLOGY_VERSION);
   const label = opts.example ? "Example" : "Fixture";
   const frames = opts.example ? times.map((t) => ({ t, url: frameSvg(t, label) })) : fixtureFrames;
   const asset: Asset = {
@@ -83,7 +88,7 @@ export function videoFixture(opts: { example?: boolean } = {}): AssetDetail {
     filename: opts.example ? "Example testimonial 16x9.mp4" : "Fixture testimonial 16x9.mp4",
     format: "video",
     platforms: [...platforms],
-    score: primary.readiness,
+    score: overall.readiness,
     failedChecks: criteria.filter((c) => c.verdict === "fail").length,
     postedAt: "Dec 6",
     createdAtIso: "2026-12-06T00:00:00.000Z",
@@ -96,10 +101,10 @@ export function videoFixture(opts: { example?: boolean } = {}): AssetDetail {
     objective: "general",
     methodologyVersion: METHODOLOGY_VERSION,
     criteria,
-    strategicScore: primary.strategicScore,
-    technicalScore: primary.technicalPassRate,
+    strategicScore: overall.strategicScore,
+    technicalScore: overall.technicalScore,
   };
-  const exec = buildExecSummary({ assessment: primary, topFixTitle: "Hold the closing offer on screen" });
+  const exec = buildExecSummary({ assessment: primary, score: overall.readiness, topFixTitle: "Hold the closing offer on screen" });
   const raw = {
     asset,
     criteria,
@@ -123,6 +128,7 @@ export function videoFixture(opts: { example?: boolean } = {}): AssetDetail {
     creativeContext: null,
     contextCorrection: null,
     silentFile: false,
+    placementInfo: { record: placementRecord(platforms, { format: "video", width: 1920, height: 1080, durationSeconds: DURATION }), overallBasis: overall.basis },
   };
   return gateAssetDetail(withRecommendations(raw as unknown as Parameters<typeof withRecommendations>[0]), FULL_ACCESS);
 }
@@ -135,7 +141,7 @@ const slideSvg = (n: number, line: string) => {
 };
 
 export function carouselFixture(): AssetDetail {
-  const platform = "Meta Feed" as const;
+  const platform = "Facebook Feed" as const;
   const sizes = [1, 2, 3].map(() => ({ width: 1080, height: 1080 }));
   const judged = [
     { slide: 1, message: { verdict: "pass" as const, evidence: "The opening line states one clear benefit." }, legibility: { verdict: "pass" as const, evidence: "Large, high-contrast headline." }, product: { verdict: "partial" as const, evidence: "The product is small and low in the frame." }, topClearancePct: 14, bottomClearancePct: 40 },

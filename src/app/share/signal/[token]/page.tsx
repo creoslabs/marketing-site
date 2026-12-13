@@ -122,6 +122,7 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
       testIdeas={clean(detail.testIdeas)}
       assetUrl={detail.assetUrl}
       clientName={ctx.names.clientName}
+      placementInfo={detail.placementInfo}
       shared={{
         agencyName,
         logoUrl,

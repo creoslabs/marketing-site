@@ -8,19 +8,22 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ws-toast";
 import { AppMain } from "@/components/app/ui";
 import { placementState } from "@/lib/signal/placement-state";
-import { headlineCounts, placementStatus, readyCount as readyOf, subScores, type PlacementTone } from "@/lib/signal/report-facts";
+import { consolidateFindings, headlineCounts, overallReadiness, placementStatus, readyCount as readyOf, subScores, type PlacementTone } from "@/lib/signal/report-facts";
+import { placementContextOf, type PlacementRecord } from "../../placements";
 import { analyzeOne } from "../../analyze/analyze-dropzone";
 import { PLATFORM_LABEL, SAFE_ZONE_THRESHOLDS, type Asset, type CarouselSlideView, type MomentumPoint, type Platform, type StaticFinding, type VideoFinding } from "../../data";
 import { SlideViewer } from "@/components/signal/slide-viewer";
 import { SlideSafeZone } from "@/components/signal/slide-safe-zone";
 import { formatClock } from "../../format";
-import { objectiveLabel, type Assessment, type ExecSummary } from "../../methodology";
+import { objectiveLabel, STRATEGIC_LABEL, TECHNICAL_LABEL, type Assessment, type ExecSummary } from "../../methodology";
+import { displayName } from "../../labels";
 import { assetTitle, timestampLabel, type Recommendation } from "../../presentation";
 import { FollowSystemTheme } from "@/components/app/follow-system-theme";
 import { AccentTitle } from "@/components/signal/accent-title";
 import { BAND_COLOUR } from "../../band-colour";
 import { aspectOf, bandOf, ratioLabel } from "../../dashboard/overview-helpers";
 import { PlatformTile } from "../../dashboard/platform-tile";
+import { PlacementPreview } from "@/components/signal/placement-preview";
 import { ExportPdfButton, type PdfOptions } from "./report-pdf";
 import { ShareButton } from "./share-button";
 import type { ShareState } from "@/lib/signal/shares";
@@ -58,6 +61,8 @@ export type FigmaReportProps = {
   // Whether a person has marked this analysis complete. Absent where it cannot be read (the fixture, before migration 0032).
   analysisStatus?: ReviewStatus;
   clientName?: string | null;
+  // How the placements were chosen and how the headline was made from them (live-data placementInfo). Absent: read as before 2.3.0.
+  placementInfo?: { record: PlacementRecord | null; overallBasis: "average" | "primary" };
   // The client-facing page (/share/signal/[token]): read-only, branded by the workspace's report settings, no app navigation, no
   // sharing, export or editing, and no comparison with the workspace's other work. White-label shows no Signal or Creos Labs text.
   shared?: SharedBranding;
@@ -94,6 +99,9 @@ function Icon({ name, w, h }: { name: string; w: number; h: number }) {
 function whereOf(rec: Recommendation): string {
   const ts = rec.primaryTimestamps.length ? rec.primaryTimestamps : rec.timestamps;
   if (ts.length) return timestampLabel(ts);
+  // Which of the assessed placements it matters for. A finding shared by several is named once for all of them.
+  if (rec.placements.length > 2) return `${rec.placements.length} placements`;
+  if (rec.placements.length === 2) return rec.placements.map((x) => PLATFORM_LABEL[x]).join(" and ");
   if (rec.placements[0]) return PLATFORM_LABEL[rec.placements[0]];
   return rec.criteria[0] ?? "Full creative";
 }
@@ -170,7 +178,12 @@ export function FigmaReport(p: FigmaReportProps) {
   const isVideo = asset.format === "video";
   const duration = p.durationSeconds ?? null;
   const title = assetTitle(asset);
-  const band = bandOf(primary.readiness);
+  // The headline: the stored overall readiness. From 2.3.0 with several placements it is their average (and says so); otherwise the
+  // first placement's own score, exactly as before.
+  const overall = overallReadiness(assessments, exec.readiness, p.placementInfo?.overallBasis);
+  const averaged = overall.basis === "average";
+  const placementContext = placementContextOf(p.placementInfo?.record ?? null, asset.platforms);
+  const band = bandOf(overall.readiness);
   // The same numbers the library and the dashboard show: the scores stored with the analysis, and counts in one set of words.
   const scores = subScores({ strategic: asset.strategicScore, technical: asset.technicalScore }, state);
   const counts = headlineCounts(primary, p.recommendations, status);
@@ -395,13 +408,14 @@ export function FigmaReport(p: FigmaReportProps) {
               <p className={r.eyebrow}>OVERALL READINESS</p>
               <p className={r.band}>{exec.tier}</p>
               <p className={r.assess}>{exec.assessment}</p>
+              {overall.note && <p className={r.assess}>{overall.note}.</p>}
             </div>
-            <div className={r.ring} role="img" aria-label={`Readiness ${Math.round(primary.readiness)} out of 100`}>
+            <div className={r.ring} role="img" aria-label={`Readiness ${overall.readiness} out of 100${overall.note ? `. ${overall.note}` : ""}`}>
               <svg width="128" height="70.3929" viewBox="0 0 128 70.3929" fill="none" aria-hidden="true">
                 <path d="M9.60547 63.9936A54.395 54.395 0 0 1 118.395 63.9936" stroke="var(--sg-track)" strokeWidth="11.1989" strokeLinecap="round" />
-                <path d="M9.60547 63.9936A54.395 54.395 0 0 1 118.395 63.9936" stroke={BAND_COLOUR[bandOf(primary.readiness).tone as keyof typeof BAND_COLOUR]} strokeWidth="11.1989" strokeLinecap="round" pathLength={100} strokeDasharray={`${Math.max(0, Math.min(100, Math.round(primary.readiness)))} 100`} />
+                <path d="M9.60547 63.9936A54.395 54.395 0 0 1 118.395 63.9936" stroke={BAND_COLOUR[band.tone as keyof typeof BAND_COLOUR]} strokeWidth="11.1989" strokeLinecap="round" pathLength={100} strokeDasharray={`${Math.max(0, Math.min(100, overall.readiness))} 100`} />
               </svg>
-              <span className={r.ringNum}>{Math.round(primary.readiness)}</span>
+              <span className={r.ringNum}>{overall.readiness}</span>
               <span className={r.ringOf}>/ 100</span>
             </div>
           </div>
@@ -425,7 +439,7 @@ export function FigmaReport(p: FigmaReportProps) {
               <span className={r.subBar}>
                 <i style={{ width: `${Math.max(0, Math.min(100, scores.strategic))}%`, background: BAND_COLOUR[bandOf(scores.strategic).tone as keyof typeof BAND_COLOUR] }} />
               </span>
-              <span className={r.subNote}>{strategicChecks > 0 ? `${state.strategic.strong} / ${strategicChecks} checks strong` : "No checks scored"}</span>
+              <span className={r.subNote}>{averaged ? `Average of ${assessments.length} placements` : strategicChecks > 0 ? `${state.strategic.strong} / ${strategicChecks} checks strong` : "No checks scored"}</span>
             </div>
             <div className={r.sub}>
               <span className={r.subName}>Technical</span>
@@ -433,7 +447,7 @@ export function FigmaReport(p: FigmaReportProps) {
               <span className={r.subBar}>
                 <i style={{ width: `${scores.technical === null ? 0 : Math.max(0, Math.min(100, scores.technical))}%`, background: scores.technical === null ? undefined : BAND_COLOUR[bandOf(scores.technical).tone as keyof typeof BAND_COLOUR] }} />
               </span>
-              <span className={r.subNote}>{state.technical.failed > 0 ? sevenNote(state.technical.failed, "requirement not met", "requirements not met") : state.technical.verified > 0 ? "All verified requirements met" : "Not verified"}</span>
+              <span className={r.subNote}>{averaged ? (scores.technical === null ? "Not verified" : `Average of placements with a verified requirement`) : state.technical.failed > 0 ? sevenNote(state.technical.failed, "requirement not met", "requirements not met") : state.technical.verified > 0 ? "All verified requirements met" : "Not verified"}</span>
             </div>
           </div>
           <div className={r.facts}>
@@ -461,9 +475,10 @@ export function FigmaReport(p: FigmaReportProps) {
               <p className={r.factLabel}>ASSESSED FOR</p>
               <p className={r.factTitle}>{objectiveLabel(exec.objective)}</p>
               <p className={r.factNote}>
-                {assessments.length} placement{assessments.length === 1 ? "" : "s"} · {asset.postedAt}
+                {assessments.map((a) => PLATFORM_LABEL[a.platform]).join(", ")} · {asset.postedAt}
                 {p.frames && p.frames.length > 0 ? ` · ${p.frames.length} frames sampled` : ""}
               </p>
+              {!placementContext.chosen && <p className={r.factNote}>{placementContext.text}</p>}
               {exec.provisional && <p className={r.factWarn}>Provisional score: {exec.evidenceNote ?? "too little could be assessed to rely on it."}</p>}
             </div>
           </div>
@@ -556,36 +571,25 @@ export function FigmaReport(p: FigmaReportProps) {
     </>
   );
 
+  // What each assessed placement most needs looked at: a requirement not met, then how well the creative fits that placement (shape,
+  // safe zone, length), then a requirement that could not be checked.
+  const FIT = ["Aspect ratio fit", "Safe-zone overlap across full runtime", "Safe-zone overlap", "Duration"];
   const platformNotes = assessments.map((a) => {
     const failed = a.technical.find((t) => t.status === "fail");
+    const fit = a.strategic.filter((x) => FIT.includes(x.name) && (x.status === "weak" || x.status === "opportunity")).sort((x, y) => (x.status === y.status ? 0 : x.status === "weak" ? -1 : 1))[0];
     const unverified = a.technical.find((t) => t.status === "unverified");
     const s = stateOf(a);
-    return { a, s, title: failed ? failed.name : unverified ? unverified.name : "Requirements met", body: failed ? failed.evidence : unverified ? unverified.evidence : `${PLATFORM_LABEL[a.platform]} meets the requirements that could be checked.` };
+    const pick = failed ?? fit ?? unverified;
+    return { a, s, title: pick ? displayName(pick.name) : "Requirements met", body: pick ? pick.evidence : `${PLATFORM_LABEL[a.platform]} meets the requirements that could be checked.` };
   });
 
   const technical = (
     <>
       <div className={r.hero}>
-        <div className={r.overlayCard}>
+        <div className={`${r.overlayCard} ${r.overlayCardFlow}`}>
           <p className={r.overlayKicker}>PLACEMENT PREVIEW</p>
-          <p className={r.overlayTitle}>
-            {PLATFORM_LABEL[primary.platform]} · {ratioLabel(asset)}
-          </p>
-          <div className={r.phone}>
-            {frameUrl && (
-              // eslint-disable-next-line @next/next/no-img-element -- a signed storage URL or a data URL
-              <img src={frameUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-            )}
-            <span className={r.phoneShade} />
-            <span className={r.safeArea} />
-            <span className={r.sideArea} />
-            <span className={r.ctl} style={{ top: 119 }} />
-            <span className={r.ctl} style={{ top: 148 }} />
-            <span className={r.ctl} style={{ top: 177 }} />
-            <span className={r.bottomArea} />
-            <span className={r.bottomEdge} />
-          </div>
-          <p className={r.overlayNote}>Illustrative overlay, not a template.</p>
+          {/* Each assessed placement's frame and margins over the creative, drawn whole at its own shape (never cropped). */}
+          <PlacementPreview placements={assessments.map((a) => a.platform)} url={frameUrl} width={asset.width ?? null} height={asset.height ?? null} isVideo={isVideo} />
         </div>
         <div className={r.techCard}>
           <p className={r.overlayKicker}>TECHNICAL REVIEW</p>
@@ -601,9 +605,7 @@ export function FigmaReport(p: FigmaReportProps) {
           ))}
           <div className={r.legend}>
             <i />
-            Illustrative safe area
-            <i className={r.risk} />
-            Potential CTA overlap
+            In the preview: dashed is where key content should stay; shaded is what the interface may cover.
           </div>
         </div>
       </div>
@@ -629,6 +631,32 @@ export function FigmaReport(p: FigmaReportProps) {
       </div>
     </>
   );
+
+  // Several placements: what they share is said once, and what differs stays visible per placement (never folded into one word).
+  const across = consolidateFindings(assessments);
+  const statusWord = (kind: "technical" | "strategic", status: string) => (kind === "technical" ? TECHNICAL_LABEL[status as keyof typeof TECHNICAL_LABEL] : STRATEGIC_LABEL[status as keyof typeof STRATEGIC_LABEL]) ?? status;
+  const acrossCard =
+    assessments.length > 1 && (across.shared.length > 0 || across.differing.length > 0) ? (
+      <aside className={`${r.sideCard} ${r.note2}`} aria-label="Findings across placements">
+        <p className={r.sideKicker}>ACROSS PLACEMENTS</p>
+        {across.shared.length > 0 && (
+          <>
+            <p className={r.noteTitle}>Shared by all {assessments.length}</p>
+            <p className={r.noteBody}>{across.shared.map((x) => displayName(x.name)).join(", ")}</p>
+          </>
+        )}
+        {across.differing.length > 0 && (
+          <>
+            <p className={r.noteTitle}>Differs by placement</p>
+            {across.differing.map((d) => (
+              <p key={`${d.kind}:${d.name}`} className={r.noteBody}>
+                <b>{displayName(d.name)}</b>: {d.byPlacement.map((x) => `${PLATFORM_LABEL[x.platform]} ${statusWord(d.kind, x.status).toLowerCase()}`).join(" · ")}
+              </p>
+            ))}
+          </>
+        )}
+      </aside>
+    ) : null;
 
   const readyCount = readyOf(assessments);
   const platform = (
@@ -696,9 +724,10 @@ export function FigmaReport(p: FigmaReportProps) {
               BEFORE PUBLISHING
             </p>
             <p className={r.noteTitle}>Preview the placements</p>
-            <p className={r.noteBody}>Check the CTA against Reels controls and inspect the TikTok crop. Preview the caption with sound off.</p>
+            <p className={r.noteBody}>Open {assessments.length === 1 ? `the ${PLATFORM_LABEL[assessments[0].platform]} preview` : `each preview (${assessments.map((a) => PLATFORM_LABEL[a.platform]).join(", ")})`}. Check the call to action against its controls and the caption with sound off.</p>
             <p className={r.noteRule}>An automated scan is not platform approval.</p>
           </aside>
+          {acrossCard}
           {present}
         </div>
       </div>
@@ -744,7 +773,7 @@ export function FigmaReport(p: FigmaReportProps) {
           <div className={r.chips}>
             <span className={r.where}>
               {first && <PlatformTile platform={first} size={17} />}
-              {first ? PLATFORM_LABEL[first] : ""}
+              {first ? (asset.platforms.length > 1 ? `${PLATFORM_LABEL[first]} +${asset.platforms.length - 1}` : PLATFORM_LABEL[first]) : ""}
             </span>
             {isCarousel ? (
               <>

@@ -1,4 +1,4 @@
-import { LEGACY_METHODOLOGY_VERSION, MIN_PEERS_FOR_COMPARISON, objectiveLabel, type Objective } from "@/app/signal/methodology";
+import { LEGACY_METHODOLOGY_VERSION, MIN_PEERS_FOR_COMPARISON, PLACEMENTS_SINCE, objectiveLabel, versionAtLeast, type Objective } from "@/app/signal/methodology";
 import { PLATFORM_LABEL, type Platform } from "@/app/signal/data";
 
 // Benchmarks you can trust: scores are only compared with scores that mean the same
@@ -13,6 +13,8 @@ export type InsightAsset = {
   format: import("@/app/signal/data").AssetFormat;
   // The primary placement: the one the headline score belongs to.
   platform: Platform;
+  // Every placement it was assessed for. From 2.3.0 the headline is their average, so the whole set is what it belongs to.
+  placements?: Platform[];
   objective: Objective | null | undefined;
   methodologyVersion?: string | null;
   createdAtIso: string;
@@ -39,11 +41,14 @@ const medianOf = (xs: number[]) => {
 // The smallest cohort in which a trend within the cohort is shown.
 export const MIN_FOR_TREND = 6;
 
+// What a score belongs to: before 2.3.0 the first placement (its score was the headline); from 2.3.0 the set of chosen placements.
+const placementsOf = (a: InsightAsset): Platform[] => (versionAtLeast(a.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION, PLACEMENTS_SINCE) && a.placements?.length ? [...a.placements].sort() : [a.platform]);
+
 export function buildCohorts(assets: InsightAsset[]): Cohort[] {
   const groups = new Map<string, InsightAsset[]>();
   for (const a of assets) {
     const method = a.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION;
-    const key = [a.format, a.platform, a.objective ?? "general", method].join("|");
+    const key = [a.format, placementsOf(a).join("+"), a.objective ?? "general", method].join("|");
     groups.set(key, [...(groups.get(key) ?? []), a]);
   }
   return [...groups.entries()]
@@ -57,7 +62,7 @@ export function buildCohorts(assets: InsightAsset[]): Cohort[] {
       const trend = ordered.length >= MIN_FOR_TREND ? medianOf(ordered.slice(-half).map((x) => x.score)) - medianOf(ordered.slice(0, half).map((x) => x.score)) : null;
       return {
         key,
-        label: `${first.format === "video" ? "Video" : first.format === "carousel" ? "Carousel" : "Static"} · ${PLATFORM_LABEL[first.platform]} · ${objectiveLabel(first.objective)} · method v${method}`,
+        label: `${first.format === "video" ? "Video" : first.format === "carousel" ? "Carousel" : "Static"} · ${placementsOf(first).map((p) => PLATFORM_LABEL[p]).join(" + ")} · ${objectiveLabel(first.objective)} · method v${method}`,
         n: list.length,
         median: enough ? medianOf(scores) : null,
         range: enough ? ([Math.min(...scores), Math.max(...scores)] as [number, number]) : null,
@@ -81,8 +86,8 @@ export function revisionResults(assets: InsightAsset[]): RevisionResult[] {
     if (!parent) continue;
     const method = (x: InsightAsset) => x.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION;
     const reason =
-      parent.platform !== a.platform
-        ? "Scored for a different primary placement"
+      placementsOf(parent).join("+") !== placementsOf(a).join("+")
+        ? "Scored for different placements"
         : (parent.objective ?? "general") !== (a.objective ?? "general")
           ? "Scored against a different campaign objective"
           : method(parent) !== method(a)

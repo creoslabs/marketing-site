@@ -1,5 +1,5 @@
 import { filterByClient, type Asset } from "../data";
-import { MIN_PEERS_FOR_COMPARISON } from "../methodology";
+import { MIN_PEERS_FOR_COMPARISON, PLACEMENTS_SINCE, versionAtLeast } from "../methodology";
 import { getClientScope } from "@/lib/signal/scope";
 import { getLibrary, getClients, comparableByMethod, medianOf, computeScoreTrend, getFailureThemes, getRecurringPasses, getFailureStreaks } from "../live-data";
 import { BenchmarksScreen } from "./benchmarks-screen";
@@ -9,14 +9,18 @@ import { BenchmarksScreen } from "./benchmarks-screen";
 // asset's primary platform (platforms[0]): an asset targeting more than
 // one platform is only counted once here, under its primary.
 function platformMediansFor(assets: Asset[]) {
-  const platforms = [...new Set(assets.map((a) => a.platforms[0]))];
+  // A placement's median reads only scores that belong to that placement: an analysis of that placement alone, or one made before
+  // 2.3.0 (whose stored score is its first placement's). From 2.3.0 a score of several placements is their average, so it belongs to
+  // none of them and is left out here.
+  const own = assets.filter((a) => a.platforms.length === 1 || !versionAtLeast(a.methodologyVersion ?? null, PLACEMENTS_SINCE));
+  const platforms = [...new Set(own.map((a) => a.platforms[0]))];
   // A median of one or two assets is just those assets, so a platform needs
   // enough of them before it gets one.
   return platforms
     .map((platform) => ({
       platform,
-      count: assets.filter((a) => a.platforms[0] === platform).length,
-      median: medianOf(assets.filter((a) => a.platforms[0] === platform).map((a) => a.score)),
+      count: own.filter((a) => a.platforms[0] === platform).length,
+      median: medianOf(own.filter((a) => a.platforms[0] === platform).map((a) => a.score)),
     }))
     .filter((p) => p.count >= MIN_PEERS_FOR_COMPARISON)
     .map(({ platform, median }) => ({ platform, median }));

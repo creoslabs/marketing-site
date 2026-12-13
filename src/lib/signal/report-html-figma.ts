@@ -4,6 +4,11 @@ import { placementState } from "@/lib/signal/placement-state";
 import { placementStatus, readySummary, type PlacementTone } from "@/lib/signal/report-facts";
 import { timestampLabel } from "@/app/signal/presentation";
 import type { ReportModel } from "./report-data";
+import { SAFE_ZONE_THRESHOLDS } from "@/app/signal/data";
+import { fitInPlacement } from "@/app/signal/placements";
+import { displayName } from "@/app/signal/labels";
+
+const FIT = ["Aspect ratio fit", "Safe-zone overlap across full runtime", "Safe-zone overlap", "Duration"];
 
 // The PDF as drawn in the Signal Design File: three A4 pages (Executive summary, Creative findings, Technical & platform checks), each
 // with the dark masthead, the yellow rule and the footer. The file draws each page at 595 x 842; the pages are laid out at that size and
@@ -103,7 +108,7 @@ export function renderFigmaReportHtml(m: ReportModel): string {
       <div class="still" style="width:${stillWidth}px">${cover ? `<img src="${esc(cover)}" alt="">` : ""}<span class="stillShade"></span></div>
       <div class="score">
         <p class="scoreKick">OVERALL READINESS</p>
-        <div class="scoreRow"><div class="arc">${arc(readiness)}<b>${readiness}</b><i>/ 100</i></div><div class="assess"><p class="tier">${esc(m.exec.tier)}</p><p class="assessText">${esc(m.exec.assessment)}</p></div></div>
+        <div class="scoreRow"><div class="arc">${arc(readiness)}<b>${readiness}</b><i>/ 100</i></div><div class="assess"><p class="tier">${esc(m.exec.tier)}</p><p class="assessText">${esc(m.exec.assessment)}</p>${m.overall?.note ? `<p class="assessText">${esc(m.overall.note)}.</p>` : ""}</div></div>
         <div class="hr"></div>
         ${pct !== null ? `<div class="bench"><div class="benchRow"><b>Performance benchmark</b><span class="top">Top ${Math.max(1, 100 - pct)}%</span></div><p>Higher than ${pct}% of the ${esc(m.file.kind)} creatives in this workspace.</p></div>` : `<div class="bench"><p>${esc(m.file.objective)}</p></div>`}
       </div>
@@ -163,13 +168,29 @@ export function renderFigmaReportHtml(m: ReportModel): string {
   const rows = m.platforms.map((p) => {
     const st = statusOf(p);
     const a = p.assessment;
-    const issue = a.technical.find((t) => t.status === "fail") ?? a.technical.find((t) => t.status === "unverified");
-    return `<div class="trow"><b class="tname">${esc(p.label)}</b><div class="tguide"><b>${esc(issue ? issue.name : "Requirements met")}</b><span>${esc(issue ? issue.evidence : "Meets the requirements that could be checked.")}</span></div><span class="status" style="background:${st.bg};color:${st.ink}">${st.word}</span></div>`;
+    // The same rule as the on-screen report: a requirement not met, then how well the creative fits this placement, then one that could not be checked.
+    const fit = a.strategic.filter((x) => FIT.includes(x.name) && (x.status === "weak" || x.status === "opportunity")).sort((x, y) => (x.status === y.status ? 0 : x.status === "weak" ? -1 : 1))[0];
+    const issue = a.technical.find((t) => t.status === "fail") ?? fit ?? a.technical.find((t) => t.status === "unverified");
+    return `<div class="trow"><b class="tname">${esc(p.label)}</b><div class="tguide"><b>${esc(issue ? displayName(issue.name) : "Requirements met")}</b><span>${esc(issue ? issue.evidence : "Meets the requirements that could be checked.")}</span></div><span class="status" style="background:${st.bg};color:${st.ink}">${st.word}</span></div>`;
   });
   // The placement preview shows this creative itself (a carousel's first slide), never a stock picture. With no picture there is a plain dark screen.
   const illo = m.cover?.dataUrl ?? m.hero?.dataUrl ?? m.frames[0]?.dataUrl ?? null;
   const readings = (techFirst?.rows ?? []).slice(0, 3);
   const notes = [...technical.slice(0, 2).map((r) => ({ t: r.title, b: r.summary })), ...m.exec.priorities.slice(0, 2).map((r) => ({ t: r.name, b: r.detail }))].slice(0, 2);
+  // The first assessed placement's frame with the creative drawn whole inside it (never cropped) and that placement's margins shaded:
+  // the same geometry as the report's placement preview.
+  const firstPlatform = m.platforms[0]?.assessment.platform;
+  const diagram = (() => {
+    if (!firstPlatform) return "";
+    const fit = m.size ? fitInPlacement(firstPlatform, m.size.width, m.size.height) : null;
+    const frameRatio = fit?.frameRatio ?? 9 / 16;
+    const [bw, bh] = [91, 162];
+    const [fw, fh] = frameRatio >= bw / bh ? [bw, bw / frameRatio] : [bh * frameRatio, bh];
+    const sz = SAFE_ZONE_THRESHOLDS[firstPlatform];
+    const pic = illo ? (fit ? `<img src="${esc(illo)}" alt="" style="position:absolute;top:${fit.contentTopPct}%;left:${fit.contentLeftPct}%;width:${fit.contentWidthPct}%;height:${fit.contentHeightPct}%;object-fit:contain">` : `<img src="${esc(illo)}" alt="">`) : "";
+    const others = m.platforms.length > 1 ? ` The other ${m.platforms.length - 1} placement${m.platforms.length === 2 ? "" : "s"} are previewed in the report.` : "";
+    return `<div class="diagram"><div class="phone" style="width:${fw.toFixed(1)}px;height:${fh.toFixed(1)}px">${pic}<i style="left:0;right:0;top:0;height:${sz.topPct}%;background:rgba(18,14,10,.45)"></i><i style="left:0;right:0;bottom:0;height:${sz.bottomPct}%;background:rgba(18,14,10,.45)"></i><i style="left:0;right:0;top:${sz.topPct}%;bottom:${sz.bottomPct}%;border:.6px dashed #8eddb0"></i></div><div class="diagText"><b>${esc(m.platforms[0].label)}</b><span>Shaded: the top ${sz.topPct}% and bottom ${sz.bottomPct}% the interface may cover (Signal's guideline).${others}</span>${fit?.note ? `<em>${esc(fit.note)}</em>` : ""}</div></div>`;
+  })();
   const p3 = page(
     m,
     3,
@@ -178,7 +199,7 @@ export function renderFigmaReportHtml(m: ReportModel): string {
       <div class="table"><div class="thead"><span style="width:115px">PLACEMENT</span><span style="width:277px">FORMAT / GUIDANCE</span><span style="width:70px">STATUS</span></div>${rows.join('<div class="trule"></div>').replace(/^/, '<div class="trule"></div>')}</div></div>
     <div class="block"><h2 class="h2b" style="font-size:19px">Safe areas &amp; export details</h2>
       <div class="two">
-        <div class="diagram"><div class="phone">${illo ? `<img src="${illo}" alt="">` : ""}<i class="pShade"></i><i class="pSafe"></i><i class="pSide"></i><i class="pBottom"></i><i class="pEdge"></i></div><div class="diagText"><b>${esc(techFirst?.label ?? "Placement")}</b><span>Bottom controls may cover the call to action on smaller screens.</span><em>Illustrative overlay, not a template.</em></div></div>
+        ${diagram}
         <div class="readings">${
           readings.length
             ? readings.map((r) => `<div class="reading"><div class="readingTop"><b>${esc(r.name)}</b><span>${esc(r.word)}</span></div><p>${esc(r.evidence)}</p></div>`).join('<div class="trule"></div>')
