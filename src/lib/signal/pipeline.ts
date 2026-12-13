@@ -47,7 +47,7 @@ export type AnalysisMeta = {
   cached: boolean;
   sampledFrames?: number;
   // How edit pace was obtained: counted from the file, or unavailable.
-  safeZoneFrames?: { t: number; topClearancePct: number; bottomClearancePct: number }[];
+  safeZoneFrames?: { t: number; topClearancePct: number; bottomClearancePct: number; leftClearancePct?: number; rightClearancePct?: number }[];
   // What was measured about the sound, so the result can be explained later.
   // Model tokens this run used. Zero when the judgement was reused from the cache.
   tokens?: { input: number; output: number };
@@ -238,7 +238,7 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
     const platformVarying: Criterion[] = [
       durationCriterion(metadata.durationSeconds, platform),
       ...(audioOnsetCriterion(audio, platform, audioNote) ? [audioOnsetCriterion(audio, platform, audioNote) as Criterion] : []),
-      safeZoneCriterion(safeZone.measurement.topClearancePct, safeZone.measurement.bottomClearancePct, platform, "video", { topT: safeZone.topT, bottomT: safeZone.bottomT }, fitInPlacement(platform, metadata.width, metadata.height)),
+      safeZoneCriterion(safeZone.measurement.topClearancePct, safeZone.measurement.bottomClearancePct, platform, "video", { topT: safeZone.topT, bottomT: safeZone.bottomT, leftT: safeZone.leftT, rightT: safeZone.rightT }, fitInPlacement(platform, metadata.width, metadata.height), safeZone.measurement),
       ...hookChecks.flatMap((h) => ("criterion" in h ? [h.criterion] : [])),
     ];
     const criteria = [...fitCriteria(platform, "video", measured), ...platformVarying, ...judged.criteria];
@@ -318,7 +318,7 @@ export async function runStaticPipeline(filePath: string, platforms: Platform[],
   const platformResults = platforms.map((platform) => {
     const criteria = [
       ...fitCriteria(platform, "static", measured),
-      safeZoneCriterion(judged.safeZoneMeasurement.topClearancePct, judged.safeZoneMeasurement.bottomClearancePct, platform, "static", undefined, fitInPlacement(platform, metadata.width, metadata.height)),
+      safeZoneCriterion(judged.safeZoneMeasurement.topClearancePct, judged.safeZoneMeasurement.bottomClearancePct, platform, "static", undefined, fitInPlacement(platform, metadata.width, metadata.height), judged.safeZoneMeasurement),
       ...judged.criteria,
     ];
     return toPlatformResult(platform, criteria, "static", objective, measured, undefined, context);

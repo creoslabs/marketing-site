@@ -42,8 +42,14 @@ const PLACEMENT: Partial<Record<Platform, string>> = {
 export const platformGroup = (p: Platform): string => GROUP[p] ?? PLATFORM_LABEL[p];
 export const placementOf = (p: Platform): string | null => PLACEMENT[p] ?? null;
 
-// What a creative runs on: the first platform's brand and placement, and how many more placements it was assessed for.
-export function platformFacts(a: Asset): { platform: Platform | null; group: string; placement: string | null; more: number } {
+// What a creative runs on, as a library card and row say it. The logo tile is the first placement's platform. The platform names every
+// platform assessed ("Meta", or "Meta, TikTok" for a creative scored on both). The placement is the placement's name when there is one,
+// or how many placements it was scored for ("3 placements"); the report lists them by name. `names` is that list, for a tooltip.
+export function platformFacts(a: Asset): { platform: Platform | null; group: string; placement: string | null; names: string[] } {
   const first = a.platforms[0] ?? null;
-  return { platform: first, group: first ? platformGroup(first) : "", placement: first ? placementOf(first) : null, more: Math.max(0, a.platforms.length - 1) };
+  if (!first) return { platform: null, group: "", placement: null, names: [] };
+  const groups = [...new Set(a.platforms.map(platformGroup))];
+  const names = a.platforms.map((p) => PLATFORM_LABEL[p]);
+  const placement = a.platforms.length > 1 ? `${a.platforms.length} placements` : placementOf(first);
+  return { platform: first, group: groups.join(", "), placement, names };
 }

@@ -173,10 +173,15 @@ test("the library switches between thumbnails and a list", async ({ page }, info
   // Platform and placement are two columns: the platform (with its logo) and where it runs.
   await expect(page.getByRole("columnheader", { name: "Platform" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Placement" })).toBeVisible();
-  await expect(page.getByRole("table", { name: "Creatives" }).getByText("In-feed").first()).toBeVisible();
+  const table = page.getByRole("table", { name: "Creatives" });
+  await expect(table.getByText("Reels").first()).toBeVisible();
+  // A creative scored for several placements names every platform and how many placements; the names are in its title.
+  await expect(table.getByText("TikTok, Meta")).toBeVisible();
+  await expect(table.getByText("2 placements").first()).toHaveAttribute("title", "TikTok, Meta Reels");
   await page.getByRole("button", { name: "Grid view" }).click();
-  // The grid cards say the same: platform, placement, ratio.
-  await expect(page.getByText(/TikTok · In-feed · 9:16/).first()).toBeVisible();
+  // The grid cards say the same: platform, placement (or the count), ratio.
+  await expect(page.getByText(/Meta · Reels · 9:16/).first()).toBeVisible();
+  await expect(page.getByText("YouTube · 2 placements · 16:9")).toHaveAttribute("title", "YouTube In-Stream, YouTube In-Feed");
   await expect(page.getByRole("table", { name: "Creatives" })).toHaveCount(0);
 });
 

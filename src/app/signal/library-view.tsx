@@ -58,7 +58,7 @@ function Card({ asset }: { asset: Asset }) {
           </div>
           <div className={l.meta}>
             <WhereIt asset={asset} />
-            <span>{metaLine(asset)}</span>
+            <span title={platformFacts(asset).names.length > 1 ? platformFacts(asset).names.join(", ") : undefined}>{metaLine(asset)}</span>
           </div>
         </div>
         <span className={l.score}>{score}</span>
@@ -110,10 +110,12 @@ function ListRows({ assets }: { assets: Asset[] }) {
               <Cell>
                 <span className={l.where}>
                   <WhereIt asset={a} size={19} />
-                  <span>{(platformFacts(a).group || "—") + (platformFacts(a).more > 0 ? ` +${platformFacts(a).more}` : "")}</span>
+                  <span>{platformFacts(a).group || "—"}</span>
                 </span>
               </Cell>
-              <Cell>{platformFacts(a).placement ?? "—"}</Cell>
+              <Cell>
+                <span title={platformFacts(a).names.length > 1 ? platformFacts(a).names.join(", ") : undefined}>{platformFacts(a).placement ?? "—"}</span>
+              </Cell>
               <Cell>
                 <span className={l.rowScore}>
                   {score}

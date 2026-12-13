@@ -86,7 +86,7 @@ describe("16:9 video for YouTube In-Stream only", () => {
     expect(r.platformResults.map((p) => p.platform)).toEqual(["YouTube In-Stream"]);
     expect(mentions(r, "Shorts")).toBe(false);
     expect(mentions(r, "Demand Gen")).toBe(false);
-    expect(r.meta.methodologyVersion).toBe("2.3.0");
+    expect(r.meta.methodologyVersion).toBe("2.4.0");
     expect(r.meta.placements?.selected).toEqual(["YouTube In-Stream"]);
     expect(r.meta.placements?.suitability["YouTube In-Stream"]?.level).toBe("recommended");
     // The headline is In-Stream's own readiness.
@@ -199,5 +199,57 @@ describe("carousels (Meta's feeds)", () => {
     expect(r.platformResults.map((p) => p.platform)).toEqual(["Facebook Feed", "Instagram Feed"]);
     expect(r.meta.placements?.selected).toEqual(["Facebook Feed", "Instagram Feed"]);
     expect(r.score).toBe(Math.round((r.platformResults[0].score + r.platformResults[1].score) / 2));
+  });
+});
+
+// 2.4.0: Meta publishes a 6% margin at each side for Stories and Reels. No other placement publishes one, so no other is checked.
+describe("side margins (2.4.0)", () => {
+  const sided = (left: number, right: number) => ({
+    ...videoJudgement(),
+    safeZoneFrames: [
+      { t: 0.5, topClearancePct: 18, bottomClearancePct: 40, leftClearancePct: 12, rightClearancePct: 12 },
+      { t: 3, topClearancePct: 20, bottomClearancePct: 42, leftClearancePct: left, rightClearancePct: right },
+    ],
+  });
+  const SZ = "Safe-zone overlap across full runtime";
+
+  it("passes Reels when every edge is clear, and the evidence names the side margin", async () => {
+    judgeVideo.mockResolvedValue(sided(9, 10));
+    const r = await runVideoPipeline(file.vertical, ["Instagram Reels"]);
+    const sz = criterion(r, "Instagram Reels", SZ);
+    expect(sz.verdict).toBe("pass");
+    expect(sz.evidence).toMatch(/9% from the left \(at 0:03\) and 10% from the right \(at 0:03\)/);
+    expect(sz.evidence).toMatch(/6% at each side/);
+  });
+
+  it("marks Reels partial when content sits a few points inside a side margin, and fails it at the edge", async () => {
+    judgeVideo.mockResolvedValue(sided(3, 12));
+    expect(criterion(await runVideoPipeline(file.vertical, ["Facebook Reels"]), "Facebook Reels", SZ).verdict).toBe("partial");
+    judgeVideo.mockResolvedValue(sided(12, 0));
+    expect(criterion(await runVideoPipeline(file.vertical, ["Instagram Stories"]), "Instagram Stories", SZ).verdict).toBe("fail");
+  });
+
+  it("does not check the sides where no side margin is published (Shorts, TikTok), so the same tight edge costs nothing there", async () => {
+    judgeVideo.mockResolvedValue(sided(0, 0));
+    const r = await runVideoPipeline(file.vertical, ["YouTube Shorts", "TikTok", "Instagram Reels"]);
+    const shorts = criterion(r, "YouTube Shorts", SZ);
+    expect(shorts.verdict).toBe("pass");
+    expect(shorts.evidence).not.toMatch(/left|side/);
+    expect(criterion(r, "TikTok", SZ).evidence).not.toMatch(/left|side/);
+    expect(criterion(r, "Instagram Reels", SZ).verdict).toBe("fail");
+  });
+
+  it("reads a judgement without side measurements on top and bottom only, and says the sides were not measured", async () => {
+    judgeVideo.mockResolvedValue({ ...videoJudgement(), safeZoneFrames: [{ t: 0.5, topClearancePct: 18, bottomClearancePct: 40 }] });
+    const sz = criterion(await runVideoPipeline(file.vertical, ["Instagram Reels"]), "Instagram Reels", SZ);
+    expect(sz.verdict).toBe("pass");
+    expect(sz.evidence).toMatch(/side margins were not measured/);
+  });
+
+  it("checks a still image's sides the same way", async () => {
+    judgeStatic.mockResolvedValue({ ...staticJudgement(), safeZoneMeasurement: { topClearancePct: 16, bottomClearancePct: 38, leftClearancePct: 2, rightClearancePct: 20 } });
+    const r = await runStaticPipeline(file.vertical916, ["Instagram Stories", "Instagram Feed"]);
+    expect(criterion(r, "Instagram Stories", "Safe-zone overlap").verdict).toBe("partial");
+    expect(criterion(r, "Instagram Feed", "Safe-zone overlap").verdict).toBe("pass");
   });
 });

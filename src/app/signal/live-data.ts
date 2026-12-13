@@ -371,7 +371,7 @@ export type AssetDetail = {
   // Where each recommendation stands (migration 0026); empty until used.
   recStatus: Record<string, string>;
   // Per-frame safe-zone clearance (video, new analyses). Empty for older assets.
-  safeZoneFrames: { t: number; topClearancePct: number; bottomClearancePct: number }[];
+  safeZoneFrames: { t: number; topClearancePct: number; bottomClearancePct: number; leftClearancePct?: number; rightClearancePct?: number }[];
   assetUrl: string | null;
   // A carousel's slides in order (absent for anything else).
   slides?: CarouselSlideView[];

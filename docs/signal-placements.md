@@ -21,7 +21,7 @@ table (`facebook.com/business/help/682655495435254`). No page shows a "last upda
 | Facebook Reels | Ratio 9:16 to 1.91:1 (help-centre table); image ≥600×600 | 9:16 at 1440×2560; safe zone 14% / 35% / 6%; sound strongly recommended | Video minimum size; length limit ("No maximum limit") |
 | Instagram Reels | Ratio 9:16 to 1.91:1; up to 15 min; width ≥250 under 30 s, ≥500 at 30 s or more; image width ≥500 | 9:16 at 1440×2560; safe zone 14% / 35% / 6% | Video aspect tolerance |
 
-Signal measures top and bottom clearance only; the 6% side margins are not measured (logged as a gap).
+From methodology 2.4.0 the 6% side margins are measured and checked for Stories and Reels, with the top and bottom (`docs/signal-methodology-2.4.md`). Earlier analyses were checked on top and bottom only.
 
 ## TikTok: For You feed (Auction In-Feed)
 Source: `ads.tiktok.com/resources/help/article/tiktok-auction-in-feed-ads` (last updated June 2026); best practice from

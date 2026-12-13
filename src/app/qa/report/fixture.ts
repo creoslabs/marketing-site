@@ -115,7 +115,7 @@ export function videoFixture(opts: { example?: boolean; placements?: Platform[] 
     exec,
     methodologyVersion: METHODOLOGY_VERSION,
     recStatus: {},
-    safeZoneFrames: times.map((t) => ({ t, topClearancePct: 14, bottomClearancePct: 28 })),
+    safeZoneFrames: times.map((t) => ({ t, topClearancePct: 14, bottomClearancePct: 28, leftClearancePct: 8, rightClearancePct: 9 })),
     assetUrl: null,
     frames,
     durationSeconds: DURATION,
