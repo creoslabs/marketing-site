@@ -18,7 +18,7 @@ it off the screen, the upload route and the analyze route all behave as before.
 | Phase | What | State |
 |---|---|---|
 | 1 | Data model (`0041`: `carousel` format, `signal_asset_slides`), the switch and ordering on the upload screen, upload URL per slide, analyze route takes `slides`, slide files kept by the cleanup | Built, tested, not released |
-| 2 | The analysis: one multi-image AI call; sequence-level checks; findings that name slides; placement rules. **Needs the owner to define the checks and their weights first.** | Not started. Until then a carousel fails with "Carousel analysis isn't switched on yet", uncharged. |
+| 2 | The analysis: one multi-image AI call; sequence-level checks; findings that name slides; placement rules. Checks approved in `docs/signal-carousel-checks.md`. | Definitions approved; not built. Until then a carousel fails with "Carousel analysis isn't switched on yet", uncharged. |
 | 3 | Report as drawn (slide viewer, per-slide findings, safe zone), library card and filter, PDF, share link, compare, integrations, light and dark | Not started |
 | 4 | Fixtures and tests for each | Phase 1 only |
 

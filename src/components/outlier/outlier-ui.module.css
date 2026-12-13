@@ -1,0 +1,455 @@
+/* Outlier's screen parts, drawn in the Signal Design File v2 language (both themes, tokens only). The file draws no Outlier frames: each part
+   copies an approved Signal pattern and names it. See docs/outlier-design-audit.md. */
+
+/* ---------- section title (Overview "RECENT ANALYSES") ---------- */
+
+.sectionHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.sectionTitle {
+  margin: 0;
+  font: var(--sg-type-section);
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
+  color: var(--ws-ink);
+}
+
+.sectionSub {
+  margin: 0;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+.sectionAction {
+  font: var(--sg-type-label);
+  color: var(--ws-accent-text);
+  text-decoration: none;
+}
+
+.sectionAction:hover {
+  color: var(--ws-accent-text-hover);
+}
+
+/* ---------- toolbar and filter pills (Creative library toolbar) ---------- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  min-height: 55px;
+  padding: 8px 10px;
+  background: var(--sg-surface-panel);
+  border: 1px solid var(--ws-hairline);
+  border-radius: var(--sg-radius-card);
+}
+
+.toolbarGroup {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.toolbarRight {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.toolbarDivider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--sg-line-control);
+}
+
+.toolbarNote {
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+.pill {
+  height: 29px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--sg-radius-filter);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--sg-ink-label);
+  font: var(--sg-type-caption);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 150ms, background-color 150ms;
+}
+
+.pill:hover {
+  color: var(--sg-ink-strong);
+  background: var(--sg-surface-hover);
+}
+
+.pillOn,
+.pillOn:hover {
+  background: var(--ws-accent-tint);
+  border-color: var(--sg-line-selected);
+  color: var(--ws-accent-text);
+}
+
+.pillCount {
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  opacity: 0.8;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 200px;
+  padding-left: 5px;
+  color: var(--sg-ink-muted);
+}
+
+.search input {
+  width: 190px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ws-ink);
+  font: var(--sg-type-body);
+  outline: none;
+}
+
+.search input::placeholder {
+  color: var(--sg-ink-muted);
+}
+
+.search:focus-within {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+  border-radius: var(--sg-radius-filter);
+}
+
+/* ---------- the cream feature card (Overview "Latest analysis", report score card) ---------- */
+
+.feature {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 18px;
+  border-radius: var(--sg-radius-panel);
+  --ws-ink: var(--sg-ink-on-feature);
+  --sg-ink-strong: var(--sg-ink-on-feature);
+  --ws-ink-60: var(--sg-ink-on-feature-soft);
+  --ws-ink-45: var(--sg-ink-on-feature-soft);
+  --sg-ink-label: var(--sg-ink-on-feature-soft);
+  --sg-ink-muted: var(--sg-ink-on-feature-soft);
+  --ws-accent-text: var(--sg-ink-accent-on-feature);
+  --ws-hairline: var(--sg-line-feature);
+  --ws-hairline-strong: var(--sg-line-feature);
+  --ws-rule: var(--sg-line-feature);
+  --ws-rule-soft: var(--sg-line-feature);
+  --sg-track: var(--sg-surface-feature-chip);
+  background: var(--sg-surface-feature);
+  border: 1px solid var(--sg-line-feature-border);
+  color: var(--ws-ink);
+}
+
+.featureKicker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font: var(--sg-type-overline);
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--sg-ink-muted);
+}
+
+.featureDot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--sg-radius-round);
+  background: var(--ws-ink);
+}
+
+.featureTitle {
+  margin: 0;
+  font: var(--sg-type-section);
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
+  color: var(--ws-ink);
+  overflow-wrap: anywhere;
+}
+
+.featureText {
+  margin: 0;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.featureText b {
+  color: var(--ws-ink);
+  font-weight: 700;
+}
+
+/* The black pill: the action on a feature card. */
+.inverse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 15px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--sg-radius-pill);
+  background: var(--sg-surface-inverse);
+  color: var(--sg-ink-on-inverse);
+  font: var(--sg-type-control);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 100ms;
+}
+
+.inverse:active {
+  transform: scale(0.97);
+}
+
+.inverse:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.featureActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* ---------- figures (All workspaces stat cards, report sub-scores): an overline, one figure, one line ---------- */
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 11px 12px;
+  border-radius: var(--sg-radius-item);
+  background: var(--sg-surface-raised);
+}
+
+.feature .figure {
+  background: var(--sg-surface-feature-chip);
+}
+
+.figureLabel {
+  font: var(--sg-type-overline);
+  letter-spacing: 0.81px;
+  text-transform: uppercase;
+  color: var(--sg-ink-label);
+}
+
+.figureValue {
+  font: var(--sg-type-title);
+  letter-spacing: var(--sg-tracking-title);
+  font-variant-numeric: tabular-nums;
+  color: var(--ws-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.figureNote {
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- the big score (report score card numeral) ---------- */
+
+.score {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.scoreNum {
+  font: var(--sg-type-score);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ws-ink);
+}
+
+.scoreUnit {
+  font: var(--sg-type-overline);
+  letter-spacing: 0.81px;
+  text-transform: uppercase;
+  color: var(--sg-ink-label);
+}
+
+/* ---------- tag (Overview .tag) ---------- */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 2px 6px;
+  border: 1px solid var(--ws-hairline-strong);
+  border-radius: var(--sg-radius-xs);
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.tag:hover {
+  color: var(--sg-ink-strong);
+  border-color: var(--sg-line-hover);
+}
+
+/* ---------- empty state inside a panel ---------- */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 22px;
+  background: var(--sg-surface-panel);
+  border: 1px solid var(--ws-hairline);
+  border-radius: var(--sg-radius-panel);
+}
+
+.emptyTitle {
+  margin: 0;
+  font: var(--sg-type-heading);
+  color: var(--ws-ink);
+}
+
+.emptyText {
+  margin: 0 0 8px;
+  max-width: 470px;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.quiet {
+  margin: 0;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+/* ---------- people ---------- */
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.personText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.personName {
+  font: var(--sg-type-body-strong);
+  font-weight: 700;
+  color: var(--ws-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+a.personName:hover {
+  text-decoration: underline;
+}
+
+.personMeta {
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- two-column layouts (Overview top row, report body with rail) ---------- */
+
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 560fr) minmax(0, 280fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1000px) {
+  .top,
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- focus ---------- */
+
+.pill:focus-visible,
+.inverse:focus-visible,
+.sectionAction:focus-visible,
+.tag:focus-visible,
+.personName:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}

@@ -440,6 +440,8 @@ button:hover .cta-arrow {
   --sg-type-micro: 400 9px/13.5px var(--sg-font);
   --sg-type-overline: 700 9px/13.5px var(--sg-font); /* uppercase, tracking 0.7px to 1.2px */
   --sg-type-eyebrow: 700 8px/12px var(--sg-font); /* uppercase, tracking 1px to 1.3px; the smallest text new work may use */
+  --sg-type-section: 700 18px/24px var(--sg-font); /* section titles and a feature card's title (Overview "RECENT ANALYSES"); capitals, -0.035em */
+  --sg-type-score: 700 40px/44px var(--sg-font); /* the one score numeral on a score card (report score card); tabular figures */
   --sg-tracking-display: -0.8px;
   --sg-tracking-title: -0.5px;
   --sg-tracking-overline: 1px;
@@ -448,7 +450,9 @@ button:hover .cta-arrow {
   --sg-radius-xs: 4px; /* kbd, tag */
   --sg-radius-item: 8px; /* sidebar rows, icon tiles */
   --sg-radius-inset: 9px; /* drop zone, thumbnail */
+  --sg-radius-filter: 6px; /* filter tabs (All, Meta, TikTok) */
   --sg-radius-card: 10px; /* workspace tile, plan block */
+  --sg-radius-tile: 11px; /* repeated cards: library, integration and post cards */
   --sg-radius-panel: 12px;
   --sg-radius-round: 999px;
 

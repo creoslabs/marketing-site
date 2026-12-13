@@ -262,7 +262,7 @@ export function AppShell({
   const dialog = mobile && drawerOpen;
 
   return (
-    <div className={styles.shell} data-collapsed={collapsed} data-product={product.key} data-skin={product.key === "outlier" ? undefined : "signal"}>
+    <div className={styles.shell} data-collapsed={collapsed} data-product={product.key} data-skin="signal">
       <aside
         ref={asideRef}
         className={styles.sidebar}
@@ -333,7 +333,7 @@ export function AppShell({
             <span>{product.key === "signal" ? "Search creatives, clients..." : "Search"}</span>
             <span className={cx(styles.mono, styles.kbd)}>{product.key === "signal" ? "⌘ K" : "⌘K"}</span>
           </button>
-          {product.key !== "outlier" && <ThemeToggle />}
+          <ThemeToggle />
           <NotificationBell />
           {canAnalyse && (
             <Link href={newAnalysisHref} className={cx(styles.btn, styles.btnPrimary, styles.btnSm)} style={{ display: mobile ? "inline-flex" : "none" }} aria-label="New analysis">
