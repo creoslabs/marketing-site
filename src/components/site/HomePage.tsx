@@ -96,7 +96,7 @@ export function HomePage() {
                   Score your ads against platform best practice <span>before you spend a dollar on them.</span>
                 </p>
 
-                <Shot src={scoreCard} alt="A Signal readiness score of 87, ready for review, with what to fix first and what is working well" caption="Example report on illustrative data." />
+                <Shot src={scoreCard} className={styles.pcardShot} tone="light" alt="A Signal readiness score of 81 with what to fix first and what is working well" caption="Example report on illustrative data." />
 
                 <div className={styles.pillRow}>
                   {PILLS_SIGNAL.map((p) => (

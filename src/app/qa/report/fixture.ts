@@ -31,7 +31,6 @@ export const fixtureCriteria: Criterion[] = [
   { name: "Safe-zone overlap across full runtime", tier: 1, verdict: "pass", evidence: "Key content stays clear of the placement's interface areas." },
 ];
 
-const criteria = fixtureCriteria;
 const DURATION = 60;
 const times = [0, 6, 12, 18, 24, 30, 36, 42, 48, 54];
 export const fixtureFrames = times.map((t) => ({ t, url: frameSvg(t) }));
@@ -61,7 +60,17 @@ const fixPlan: FixPlan = {
 
 // `example` makes the same synthetic report read as a public example (names and picture captions say "Example", not "Fixture"). The
 // public page /examples/signal uses it: synthetic data run through the real assessment, never a real customer or a real score.
+// The public example is a creative with real work left to do (a score under 85, so it is never headlined "Ready for review"): the page shows what
+// Signal says to fix, which is the point of it.
+const exampleCriteria: Criterion[] = fixtureCriteria.map((c) =>
+  c.name === "Hook window face detected" ? { ...c, verdict: "partial", evidence: "A face appears, but only after the first second." }
+  : c.name === "Safe-zone overlap across full runtime" ? { ...c, verdict: "partial", evidence: "The closing text sits close to the lower edge the placement's controls cover." }
+  : c.name === "Sound-off redundancy" ? { ...c, verdict: "partial", evidence: "Most of the message reads with the sound off; the offer is only spoken." }
+  : c,
+);
+
 export function videoFixture(opts: { example?: boolean } = {}): AssetDetail {
+  const criteria = opts.example ? exampleCriteria : fixtureCriteria;
   const platforms = ["YouTube In-Stream", "YouTube Demand Gen"] as const;
   const assessments = platforms.map((platform) =>
     assess({ platform, format: "video", objective: "general", criteria, width: 1920, height: 1080, durationSeconds: DURATION, audio: "detected", methodologyVersion: METHODOLOGY_VERSION })

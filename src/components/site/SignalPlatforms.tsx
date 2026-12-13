@@ -2,15 +2,16 @@ import styles from "./site.module.css";
 import { Accent, Emoji, Eyebrow, cx } from "./ui";
 import { CUT_PACE_THRESHOLDS, HOOK_WINDOW_SECONDS, PLATFORMS, SAFE_ZONE_THRESHOLDS, type Platform } from "@/app/signal/data";
 
-// The platforms and placements Signal can assess, taken from the product's own
-// list (PLATFORMS in app/signal/data.ts) so this section can't claim more, or
-// less, than the app does. Every Platform has to be placed below: TypeScript fails
-// the build if the app gains a placement this page doesn't show, or a group names
-// one the app doesn't have.
-type GroupId = "meta" | "tiktok" | "youtube" | "snapchat" | "pinterest";
+// The platforms and placements this page advertises, taken from the product's own
+// list (PLATFORMS in app/signal/data.ts) so this section can't name one the app
+// doesn't assess. Every Platform has to be decided below: TypeScript fails the build
+// if the app gains a placement this page neither shows nor deliberately leaves out.
+// Snapchat and Pinterest are assessed by the app but are not advertised on the site
+// (null below), so the page never claims more than it shows.
+type GroupId = "meta" | "tiktok" | "youtube";
 
 // Where each placement appears on this page, and what it is called there.
-const PLACEMENT: Record<Platform, { group: GroupId; label: string; order: number }> = {
+const PLACEMENT: Record<Platform, { group: GroupId; label: string; order: number } | null> = {
   "Meta Feed": { group: "meta", label: "Feed", order: 0 },
   Meta: { group: "meta", label: "Reels", order: 1 },
   "Meta Stories": { group: "meta", label: "Stories", order: 2 },
@@ -18,9 +19,14 @@ const PLACEMENT: Record<Platform, { group: GroupId; label: string; order: number
   "YouTube Shorts": { group: "youtube", label: "Shorts", order: 0 },
   "YouTube Demand Gen": { group: "youtube", label: "Demand Gen", order: 1 },
   "YouTube In-Stream": { group: "youtube", label: "In-stream", order: 2 },
-  Snapchat: { group: "snapchat", label: "Snapchat ads", order: 0 },
-  Pinterest: { group: "pinterest", label: "Pinterest ads", order: 0 },
+  Snapchat: null,
+  Pinterest: null,
 };
+
+// What the page advertises: the platforms that have a place above.
+export const ADVERTISED_PLATFORMS = PLATFORMS.filter((p) => PLACEMENT[p] !== null);
+export const NOT_ADVERTISED = PLATFORMS.filter((p) => PLACEMENT[p] === null);
+const placed = (p: Platform) => PLACEMENT[p] as { group: GroupId; label: string; order: number };
 
 // Facebook and Instagram share one standard per placement, so Signal assesses Meta
 // by placement rather than by app. One group, both logos.
@@ -36,17 +42,18 @@ const GROUPS: { id: GroupId; name: string; sub?: string; logos: { file: string; 
   },
   { id: "tiktok", name: "TikTok", logos: [{ file: "tiktok", alt: "TikTok" }] },
   { id: "youtube", name: "YouTube", logos: [{ file: "youtube", alt: "YouTube" }] },
-  { id: "snapchat", name: "Snapchat", logos: [{ file: "snapchat", alt: "Snapchat" }] },
-  { id: "pinterest", name: "Pinterest", logos: [{ file: "pinterest", alt: "Pinterest" }] },
 ];
+
+// "Meta (Feed, Reels, Stories), TikTok (In-feed), YouTube (Shorts, Demand Gen, In-stream)": the same list as the section, for prose.
+export const placementSummary = () => GROUPS.map((g) => `${g.name} (${placementsFor(g.id).join(", ")})`).join(", ");
 
 // The platforms by name, for other pages that list them.
 export const PLATFORM_NAMES = GROUPS.map((g) => g.name);
 
 const placementsFor = (group: GroupId) =>
-  PLATFORMS.filter((p) => PLACEMENT[p].group === group)
-    .sort((a, b) => PLACEMENT[a].order - PLACEMENT[b].order)
-    .map((p) => PLACEMENT[p].label);
+  ADVERTISED_PLATFORMS.filter((p) => placed(p).group === group)
+    .sort((a, b) => placed(a).order - placed(b).order)
+    .map((p) => placed(p).label);
 
 // An example of one creative judged differently per placement. The scores are
 // illustrative, and said to be. The opportunities are real: each is built from the
@@ -85,7 +92,7 @@ function Logo({ file, alt, size }: { file: string; alt: string; size: number }) 
 }
 
 export function PlatformSection() {
-  const placements = PLATFORMS.length;
+  const placements = ADVERTISED_PLATFORMS.length;
   const platforms = GROUPS.length;
   return (
     <section id="platforms" className={cx(styles.platSec, styles.secRule)}>
@@ -157,9 +164,9 @@ export function PlatformSection() {
             <path d="M7.6 13.4 11.3 17 18.4 9.6" stroke="#0b0b0a" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <div className={styles.platCalloutText}>
-            <span className={styles.platCalloutTitle}>Every supported platform. Every subscription.</span>
+            <span className={styles.platCalloutTitle}>Every placement. Every subscription.</span>
             <span className={styles.platCalloutBody}>
-              Access all {asWord(placements)} supported placements across {asWord(platforms)} advertising platforms, regardless of your subscription.
+              Access all {asWord(placements)} placements across {asWord(platforms)} advertising platforms, regardless of your subscription.
             </span>
           </div>
         </div>

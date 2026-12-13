@@ -138,18 +138,43 @@ export async function OutlierPage() {
   const dashboardHref = serverDashboardHref(headerList, "outlier");
   const isLoggedIn = Boolean(await getUser());
 
+  // Every answer states what Outlier does today (checked against the pull, analysis, score and repurpose code).
   const faqs: FaqItem[] = [
     {
       q: "Which platforms does Outlier support?",
-      a: "TikTok, Instagram, and YouTube — a single creator can be tracked across any combination of them under one card.",
+      a: "TikTok, Instagram and YouTube. A single creator can be tracked across any combination of them under one card.",
     },
     {
-      q: "How is the score calculated?",
-      a: "Against the creator’s own running median views, not a universal benchmark — so a small account’s breakout post scores the same way a large account’s does.",
+      q: "Do I need to connect my own accounts?",
+      a: "No. Outlier reads the public posts of the creators you add. It doesn’t connect to your own social accounts and it never posts anything.",
+    },
+    {
+      q: "How is a post scored?",
+      a: "Each post’s views are compared with that creator’s own median views across everything pulled for them, so 2× means twice what that creator normally gets. It is not a universal benchmark: a small account’s breakout post is scored the same way as a large account’s. The more posts pulled for a creator, the steadier their baseline.",
+    },
+    {
+      q: "What counts as an outlier?",
+      a: "Posts at 2× the creator’s median or more. The Feed opens on those; you can switch to everything that has been pulled.",
+    },
+    {
+      q: "How often does it update?",
+      a: "Outlier checks the creators you track on a schedule (daily for creators who post a lot, weekly for quieter ones) and can notify you when a new post breaks out. You can also pull a creator whenever you need to.",
+    },
+    {
+      q: "What does the analysis show?",
+      a: "For a post you analyse: the transcript, the beat-by-beat structure and the style of the hook. Outlier also analyses the best new outlier from each pull for you, so you can see why it worked, not just that it did.",
     },
     {
       q: "Does it write scripts for me?",
-      a: "No. It shows you the structure of what worked — hook, beats, hook style — so you can write the next one with that in mind.",
+      a: "It writes a starting point. Pick an analysed post, say what your own content is about, and Outlier drafts an original script that borrows the post’s hook style and beat structure, not its words. You still make it your own.",
+    },
+    {
+      q: "How do I get access, and what does it cost?",
+      a: (
+        <>
+          Outlier is open by invitation while we test it. <a href="#access">Request early access</a> and we’ll be in touch when a spot opens. There is no public pricing for Outlier yet.
+        </>
+      ),
     },
     {
       q: "Already using Outlier?",
