@@ -43,7 +43,7 @@ export const SIGNAL_PLANS: PlanCard[] = [
     headline: "Score, assess and improve.",
     audience: "For in-house marketing teams.",
     value: "Launch better creative with greater confidence.",
-    price: 79,
+    price: 49,
     workspaces: PLAN_WORKSPACE_LIMIT.brand ?? 0,
     analyses: fmt(PLAN_ANALYSIS_LIMIT.brand),
     pooled: false,
@@ -67,7 +67,7 @@ export const SIGNAL_PLANS: PlanCard[] = [
     headline: "Analyse, strategise and deliver.",
     audience: "For performance and creative agencies.",
     value: "Deliver deeper creative insights as part of your client services.",
-    price: 249,
+    price: 149,
     workspaces: PLAN_WORKSPACE_LIMIT.agency ?? 0,
     analyses: fmt(PLAN_ANALYSIS_LIMIT.agency),
     pooled: true,
@@ -92,7 +92,7 @@ export const SIGNAL_PLANS: PlanCard[] = [
     headline: "Standardise, manage and scale.",
     audience: "For established agencies managing larger client portfolios.",
     value: "Standardise creative quality across your entire client portfolio.",
-    price: 499,
+    price: 299,
     workspaces: PLAN_WORKSPACE_LIMIT.agency_pro ?? 0,
     analyses: fmt(PLAN_ANALYSIS_LIMIT.agency_pro),
     pooled: true,
@@ -227,7 +227,7 @@ export const PRO_WORKSPACES = PRO.workspaces;
 export const AGENCY_WORKSPACES = AGENCY.workspaces;
 export const PRO_PER_CLIENT = perClient(PRO);
 export const AGENCY_PER_CLIENT = perClient(AGENCY);
-// "A$33–A$50": the range across the two agency plans, rounded to whole dollars.
+// e.g. "A$20–A$30": the range across the two agency plans, rounded to whole dollars.
 export const PER_CLIENT_RANGE = `A$${Math.round(Number(PRO_PER_CLIENT))}–A$${Math.round(Number(AGENCY_PER_CLIENT))}`;
 
 export const WORKSPACE_POINTS = [
