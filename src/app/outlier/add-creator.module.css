@@ -1,0 +1,373 @@
+/* The Add creator dialog, modelled on Signal's New analysis screen: a cream feature zone where you add things, the queue of what you added
+   beneath it, and a settings pane with one primary action. Layout and tokens only. */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 0;
+  margin: -4px;
+  min-width: 0;
+}
+
+.left {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 4px 22px 4px 4px;
+}
+
+/* ---------- the feature zone ---------- */
+
+.zone {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 300px;
+  padding: 24px;
+  /* The cream feature card, with its text and fields re-pointed (components.md: the feature-card recipe). */
+  --ws-ink: var(--sg-ink-on-feature);
+  --ws-ink-60: var(--sg-ink-on-feature-soft);
+  --sg-ink-label: var(--sg-ink-on-feature-soft);
+  background: var(--sg-surface-feature);
+  border: 1px dashed var(--sg-line-feature);
+  border-radius: 9px;
+  text-align: center;
+}
+
+.zoneSmall {
+  min-height: 0;
+  padding: 18px 20px;
+}
+
+.zoneIcon {
+  width: 53px;
+  height: 53px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 8px;
+  border-radius: 13px;
+  background: var(--sg-surface-feature-accent);
+  color: var(--sg-ink-accent-on-feature);
+}
+
+.zoneSmall .zoneIcon {
+  display: none;
+}
+
+.zoneTitle {
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: var(--sg-tracking-title);
+  color: var(--ws-ink);
+}
+
+.zoneSub {
+  margin: 0 0 12px;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.zoneSmall .zoneSub {
+  margin-bottom: 8px;
+}
+
+/* Platform, then the handle or link, then Add: one row, as the file picker row in New analysis. */
+.entry {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr) auto;
+  gap: 8px;
+  width: 100%;
+  max-width: 460px;
+  align-items: center;
+}
+
+.select,
+.input {
+  height: 38px;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--sg-line-feature-border, var(--sg-line-feature));
+  border-radius: var(--sg-radius-pill);
+  background-color: var(--sg-surface-feature-inset);
+  color: var(--ws-ink);
+  font: var(--sg-type-body);
+}
+
+.select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0 34px 0 14px;
+  background-image: url("/brand/signal/icons/chevron-down.svg");
+  background-repeat: no-repeat;
+  background-position: right 13px center;
+  cursor: pointer;
+}
+
+.input {
+  padding: 0 14px;
+}
+
+.input::placeholder {
+  color: var(--ws-ink-60);
+}
+
+.select:focus-visible,
+.input:focus-visible,
+.add:focus-visible,
+.choice:focus-visible,
+.run:focus-visible,
+.quiet:focus-visible,
+.remove:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+/* The black pill on a feature card. */
+.add {
+  height: 38px;
+  padding: 0 18px;
+  border: 1px solid var(--sg-surface-inverse);
+  border-radius: var(--sg-radius-pill);
+  background: var(--sg-surface-inverse);
+  color: var(--sg-ink-on-inverse);
+  font: var(--sg-type-control);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.add:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.zoneNote {
+  margin: 10px 0 0;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-label);
+}
+
+.problem {
+  margin: 8px 0 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-error);
+}
+
+/* ---------- the queue ---------- */
+
+.queue {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 4px 14px 6px;
+  list-style: none;
+  background: var(--sg-surface-panel);
+  border: 1px solid var(--ws-hairline);
+  border-radius: 9px;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.item + .item {
+  border-top: 1px solid var(--ws-hairline);
+}
+
+.tag {
+  min-width: 78px;
+  box-sizing: border-box;
+  padding: 3px 10px;
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--sg-radius-pill);
+  font: var(--sg-type-caption-strong);
+  text-align: center;
+  color: var(--ws-ink-60);
+}
+
+.handle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--sg-type-body-strong);
+  color: var(--ws-ink);
+}
+
+.remove {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--ws-radius-control);
+  background: var(--sg-surface-control);
+  color: var(--ws-ink-60);
+  cursor: pointer;
+}
+
+.remove:hover {
+  border-color: var(--sg-line-hover);
+  color: var(--ws-ink);
+}
+
+/* ---------- the settings pane ---------- */
+
+.right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 4px 4px 22px;
+  border-left: 1px solid var(--ws-hairline);
+}
+
+.settingsTitle {
+  margin: 0;
+  font: var(--sg-type-overline);
+  letter-spacing: var(--sg-tracking-overline);
+  text-transform: uppercase;
+  color: var(--sg-ink-label);
+}
+
+.settingsSub {
+  margin: 4px 0 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ws-hairline);
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.label {
+  margin: 16px 0 6px;
+  font: var(--sg-type-label);
+  color: var(--ws-ink-60);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.choice {
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--sg-radius-pill);
+  background: var(--sg-surface-control);
+  color: var(--ws-ink);
+  font: var(--sg-type-body-strong);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.choiceOn {
+  border-color: var(--sg-line-selected);
+  background: var(--sg-surface-selected);
+}
+
+.hint {
+  margin: 6px 0 0;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+.note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 16px;
+  padding: 11px;
+  border-radius: 7px;
+  background: var(--ws-accent-tint);
+}
+
+.noteIcon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.noteBody {
+  margin: 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 18px;
+}
+
+/* One primary per view: flat yellow, no glow. */
+.run {
+  height: 40px;
+  width: 100%;
+  border: 0;
+  border-radius: var(--sg-radius-pill);
+  background: var(--ws-accent);
+  color: var(--ws-accent-ink);
+  font: var(--sg-type-control);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.quiet {
+  height: 36px;
+  width: 100%;
+  border: 1px solid var(--ws-btn-secondary-border);
+  border-radius: var(--sg-radius-pill);
+  background: var(--ws-btn-secondary-bg);
+  color: var(--ws-btn-secondary-ink);
+  font: var(--sg-type-control);
+  cursor: pointer;
+}
+
+.run:disabled,
+.quiet:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .left {
+    padding-right: 4px;
+  }
+
+  .right {
+    padding: 18px 4px 4px;
+    border-left: 0;
+    border-top: 1px solid var(--ws-hairline);
+  }
+
+  .zone {
+    min-height: 0;
+  }
+
+  .entry {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .entry .select {
+    grid-column: 1 / -1;
+  }
+}

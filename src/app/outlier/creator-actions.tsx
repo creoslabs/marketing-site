@@ -8,8 +8,10 @@ import { useConfirm } from "@/components/ws-confirm";
 import { Button, appStyles as s, cx, type ButtonVariant } from "@/components/app/ui";
 import { Icon, type IconName } from "@/components/app/icons";
 import { OutlierModal } from "@/components/outlier/outlier-modal";
-import { ActionButton, Callout, Field, OptionCard, SelectInput, TextArea, TextInput } from "@/components/signal/signal-ui";
+import { ActionButton, Field, OptionCard, SelectInput, TextArea, TextInput } from "@/components/signal/signal-ui";
 import css from "./creator-actions.module.css";
+import add from "./add-creator.module.css";
+import NextImage from "next/image";
 import { parseHandleInput } from "@/lib/outlier/parse-handle-input";
 import { CADENCES, CADENCE_LABEL, type Cadence } from "@/lib/outlier/handle-health";
 import type { Platform, Post } from "./data";
@@ -41,18 +43,6 @@ function makeRow(platform: Platform = "TT", handle = ""): HandleRow {
   return { key: nextRowKey++, platform, handle };
 }
 
-function PlatformSelect({ value, onChange, label = "Platform" }: { value: Platform; onChange: (p: Platform) => void; label?: string }) {
-  return (
-    <SelectInput value={value} onChange={(e) => onChange(e.target.value as Platform)} aria-label={label}>
-      {PLATFORM_OPTIONS.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </SelectInput>
-  );
-}
-
 // One creator, many platform handles — matches how a creator page actually
 // reads (one profile, several platforms rolled up under it), rather than
 // creating a separate "creator" per platform. The first row's platform+
@@ -74,35 +64,48 @@ export function AddCreatorButton({
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
-  const [rows, setRows] = useState<HandleRow[]>(() => [makeRow()]);
+  // The profiles added so far (the queue), and the one being typed (the entry row). A profile typed but not yet added is added when the
+  // person submits, so it is never lost.
+  const [rows, setRows] = useState<HandleRow[]>([]);
   const [newHandle, setNewHandle] = useState("");
   const [newPlatform, setNewPlatform] = useState<Platform>("TT");
+  const [problem, setProblem] = useState<string | null>(null);
   const [postLimit, setPostLimit] = useState(30);
   const [saving, setSaving] = useState(false);
   const formId = useId();
 
-  const filledRows = rows.filter((r) => r.handle.trim());
-
-  function updateRow(key: number, patch: Partial<HandleRow>) {
-    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  // What a typed entry means: a pasted profile link names its own platform; anything else is a handle on the chosen platform.
+  function entryOf(text: string): { platform: Platform; handle: string } | null {
+    const parsed = parseHandleInput(text);
+    const handle = parsed.handle.replace(/^@/, "").trim();
+    return handle ? { platform: parsed.platform ?? newPlatform, handle } : null;
   }
+  const pending = entryOf(newHandle);
+  const filledRows: HandleRow[] = [...rows, ...(pending ? [makeRow(pending.platform, pending.handle)] : [])];
+  const duplicate = (list: HandleRow[], e: { platform: Platform; handle: string }) => list.some((r) => r.platform === e.platform && r.handle.trim().toLowerCase() === e.handle.toLowerCase());
 
   function removeRow(key: number) {
     setRows((prev) => prev.filter((r) => r.key !== key));
   }
 
   function addHandleRow() {
-    const parsed = parseHandleInput(newHandle);
-    const handle = parsed.handle.replace(/^@/, "");
-    if (!handle) return;
-    setRows((prev) => [...prev, makeRow(parsed.platform ?? newPlatform, handle)]);
+    const entry = entryOf(newHandle);
+    if (!entry) return;
+    if (duplicate(rows, entry)) {
+      setProblem(`@${entry.handle} on ${PLATFORM_LABEL[entry.platform]} is already added.`);
+      return;
+    }
+    setProblem(null);
+    setRows((prev) => [...prev, makeRow(entry.platform, entry.handle)]);
+    // A pasted link names its platform; the next entry starts from it, as the person is probably adding the same creator elsewhere.
     setNewHandle("");
   }
 
   function reset() {
     setName("");
-    setRows([makeRow()]);
+    setRows([]);
     setNewHandle("");
+    setProblem(null);
     setPostLimit(30);
   }
 
@@ -160,78 +163,113 @@ export function AddCreatorButton({
     router.refresh();
   }
 
+  const empty = rows.length === 0;
+  const noteId = `${formId}-limit-label`;
+
   return (
     <>
       <Button variant={variant} size={size} icon={icon} onClick={() => setOpen(true)}>
         {children}
       </Button>
       {open && (
-        <OutlierModal
-          title="Add creator"
-          busy={saving}
-          onClose={() => setOpen(false)}
-          footer={
-            <>
-              <ActionButton variant="secondary" disabled={saving || filledRows.length === 0} onClick={() => handleSubmit(false)}>
-                Add without pulling
-              </ActionButton>
-              <ActionButton disabled={saving || filledRows.length === 0} onClick={() => handleSubmit(true)}>
-                {saving ? "Adding…" : "Add and pull now"}
-              </ActionButton>
-            </>
-          }
-        >
-          <Field label="Creator name" htmlFor={`${formId}-name`} hint="Leave empty to use the first handle.">
-            <TextInput id={`${formId}-name`} autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={filledRows[0]?.handle} />
-          </Field>
-
-          <fieldset className={css.group}>
-            <legend className={css.legend}>Handles</legend>
-            {rows.map((row, i) => (
-              <div key={row.key} className={cx(css.handleRow, rows.length === 1 && css.handleRowSingle)}>
-                <PlatformSelect value={row.platform} onChange={(p) => updateRow(row.key, { platform: p })} label={`Platform for handle ${i + 1}`} />
-                <TextInput value={row.handle} onChange={(e) => updateRow(row.key, { handle: e.target.value.replace(/^@/, "") })} placeholder="@handle" aria-label={`Handle ${i + 1}`} />
-                {rows.length > 1 && (
-                  <button type="button" onClick={() => removeRow(row.key)} aria-label={`Remove handle ${i + 1}`} className={css.iconButton}>
-                    <Icon name="close" size={13} />
+        <OutlierModal title="Add creator" busy={saving} width={880} onClose={() => setOpen(false)}>
+          <div className={add.layout}>
+            <div className={add.left}>
+              <div className={cx(add.zone, !empty && add.zoneSmall)}>
+                <span className={add.zoneIcon} aria-hidden="true">
+                  <Icon name="plus" size={22} />
+                </span>
+                <h3 className={add.zoneTitle}>{empty ? "Add a profile" : "Add another platform"}</h3>
+                <p className={add.zoneSub}>{empty ? "Paste a profile link or type a handle" : "The same creator on another platform, or a second account"}</p>
+                <div className={add.entry}>
+                  <select className={add.select} value={newPlatform} onChange={(e) => setNewPlatform(e.target.value as Platform)} aria-label="Platform">
+                    {PLATFORM_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    className={add.input}
+                    autoFocus
+                    value={newHandle}
+                    onChange={(e) => {
+                      setNewHandle(e.target.value);
+                      setProblem(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addHandleRow();
+                      }
+                    }}
+                    placeholder="@handle or profile link"
+                    aria-label="Handle or profile link"
+                    disabled={saving}
+                  />
+                  <button type="button" className={add.add} onClick={addHandleRow} disabled={saving || !pending}>
+                    Add
                   </button>
+                </div>
+                {problem && (
+                  <p className={add.problem} role="alert">
+                    {problem}
+                  </p>
                 )}
+                <p className={add.zoneNote}>TikTok, Instagram or YouTube · one creator can have several</p>
               </div>
-            ))}
-            <div className={css.handleRow}>
-              <PlatformSelect value={newPlatform} onChange={setNewPlatform} label="Platform for another handle" />
-              <TextInput
-                value={newHandle}
-                onChange={(e) => setNewHandle(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addHandleRow();
-                  }
-                }}
-                placeholder="Another @handle or profile URL"
-                aria-label="Another handle or profile URL"
-              />
-              <ActionButton variant="secondary" onClick={addHandleRow} disabled={!newHandle.trim()}>
-                Add
-              </ActionButton>
+
+              {!empty && (
+                <ul className={add.queue} aria-label="Profiles to track">
+                  {rows.map((row) => (
+                    <li key={row.key} className={add.item}>
+                      <span className={add.tag}>{PLATFORM_LABEL[row.platform]}</span>
+                      <span className={add.handle}>@{row.handle}</span>
+                      <button type="button" className={add.remove} onClick={() => removeRow(row.key)} aria-label={`Remove @${row.handle} on ${PLATFORM_LABEL[row.platform]}`} disabled={saving}>
+                        <Icon name="close" size={12} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
-            <p className={css.groupHint}>Handles roll up into one creator page, and each platform is scored against its own median.</p>
-          </fieldset>
 
-          <Field label="Posts to pull per platform" htmlFor={`${formId}-limit`} hint="Between 5 and 100.">
-            <TextInput
-              id={`${formId}-limit`}
-              type="number"
-              min={5}
-              max={100}
-              value={postLimit}
-              onChange={(e) => setPostLimit(Math.min(100, Math.max(5, Number(e.target.value) || 30)))}
-              className={css.number}
-            />
-          </Field>
+            <div className={add.right}>
+              <h3 className={add.settingsTitle}>Tracking settings</h3>
+              <p className={add.settingsSub}>Outlier scores each post against the creator&rsquo;s own usual views.</p>
 
-          <Callout>The median is each platform&rsquo;s trailing 20 posts. Under 12 posts, a platform is marked thin history and left out of Trends.</Callout>
+              <label className={add.label} htmlFor={`${formId}-name`}>
+                Creator name
+              </label>
+              <TextInput id={`${formId}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder={filledRows[0] ? `@${filledRows[0].handle}` : "Optional"} disabled={saving} />
+              <p className={add.hint}>Leave empty to use the first handle.</p>
+
+              <div className={add.label} id={noteId}>
+                Posts to pull per platform
+              </div>
+              <div className={add.choices} role="radiogroup" aria-labelledby={noteId}>
+                {[20, 30, 50, 100].map((n) => (
+                  <button key={n} type="button" role="radio" aria-checked={postLimit === n} className={cx(add.choice, postLimit === n && add.choiceOn)} onClick={() => setPostLimit(n)} disabled={saving}>
+                    {n}
+                  </button>
+                ))}
+              </div>
+
+              <div className={add.note}>
+                <NextImage className={add.noteIcon} src="/brand/signal/icons/sparkle.svg" alt="" width={14.5} height={15} unoptimized />
+                <p className={add.noteBody}>Each post is scored against that platform&rsquo;s latest 20 posts. A platform with fewer than 12 posts is marked thin history and left out of Trends.</p>
+              </div>
+
+              <div className={add.actions}>
+                <button type="button" className={add.run} disabled={saving || filledRows.length === 0} onClick={() => handleSubmit(true)}>
+                  {saving ? "Adding…" : "Add and pull now"}
+                </button>
+                <button type="button" className={add.quiet} disabled={saving || filledRows.length === 0} onClick={() => handleSubmit(false)}>
+                  Add without pulling
+                </button>
+              </div>
+            </div>
+          </div>
         </OutlierModal>
       )}
     </>
