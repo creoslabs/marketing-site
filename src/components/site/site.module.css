@@ -3170,6 +3170,8 @@
 .priceCol {
   flex: 1 1 380px;
   min-width: 0;
+  /* The card is the whole section now (there is no list beside it), so it keeps a form's width. */
+  max-width: 560px;
 }
 
 .priceCard {

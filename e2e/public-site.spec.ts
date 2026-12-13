@@ -179,3 +179,62 @@ test("the Signal FAQs answer what a buyer asks, and say only what the plans and 
   await expect(faq.locator('a[href="/privacy#collect"]')).toHaveText("privacy policy");
   await expect(faq.locator('a[href="#access"]')).toHaveText("Request early access");
 });
+
+test("an address that does not exist gets the site's own 404 page, with the 404 status and the ways back", async ({ page }) => {
+  const res = await page.goto("/this-page-does-not-exist");
+  expect(res?.status()).toBe(404);
+  await expect(page).toHaveTitle(/Page not found/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/page not found/i);
+  // The site's header and footer are there, so the visitor is never stranded.
+  await expect(page.getByRole("banner")).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "Explore Signal" })).toHaveAttribute("href", "/products/signal");
+  await expect(page.getByRole("link", { name: "Explore Outlier" })).toHaveAttribute("href", "/products/outlier");
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  // A real page is not shown the 404.
+  expect((await page.goto("/products/signal"))?.status()).toBe(200);
+});
+
+test("the Signal steps are Score, Review, Revise", async ({ page }) => {
+  await page.goto("/products/signal");
+  const steps = page.locator("#how h3");
+  await expect(steps).toHaveText(["Score", "Review", "Revise"]);
+  await expect(page.locator("#how")).not.toContainText(/benchmark/i);
+});
+
+test("the early-access sections no longer list the products beside the form", async ({ page }) => {
+  for (const path of ["/products/signal", "/products/outlier"]) {
+    await page.goto(path);
+    const access = page.locator("#access");
+    await expect(access.getByLabel("Email address")).toBeVisible();
+    const text = (await access.innerText()).toLowerCase();
+    expect(text, path).not.toContain("next in line");
+    expect(text, path).not.toContain("something new is forming");
+    expect(text, path).not.toContain("content intelligence");
+    expect(text, path).not.toContain("creative analysis");
+  }
+});
+
+test("the Outlier FAQs answer what a buyer asks, and say only what Outlier does", async ({ page }) => {
+  await page.goto("/products/outlier");
+  const faq = page.locator("#faq");
+  const questions = (await faq.locator("summary").allInnerTexts()).map((q) => q.trim());
+  expect(questions).toEqual([
+    "Which platforms does Outlier support?",
+    "Do I need to connect my own accounts?",
+    "How is a post scored?",
+    "What counts as an outlier?",
+    "How often does it update?",
+    "What does the analysis show?",
+    "Does it write scripts for me?",
+    "How do I get access, and what does it cost?",
+    "Already using Outlier?",
+  ]);
+  const text = (await faq.textContent()) ?? "";
+  // Outlier does write a starting script (Repurpose); the old answer said it did not.
+  expect(text).toContain("drafts an original script");
+  expect(text).not.toMatch(/\bNo\. It shows you the structure/);
+  await expect(faq.locator('a[href="#access"]')).toHaveText("Request early access");
+});

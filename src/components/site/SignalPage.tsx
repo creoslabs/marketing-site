@@ -98,13 +98,21 @@ const JOURNEY: JourneyStage[] = [
 ];
 
 const STEPS = [
-  { emoji: "🎯", title: "Score", body: "Every asset assessed against criteria for its format and the placements you choose." },
   {
-    emoji: "📊",
-    title: "Benchmark (Agency plans)",
-    body: "On Agency plans, every score is placed against the other creative analysed for that brand in the same format and scoring method, so a number means something concrete.",
+    emoji: "🎯",
+    title: "Score",
+    body: "Upload an image or video before it goes live. Signal assesses it against criteria for its format and the placements you choose, and gives it a readiness score. Agency plans also set the score against the brand’s earlier work.",
   },
-  { emoji: "🗂️", title: "Review", body: "Upload a whole round of creative at once and see every score land side by side." },
+  {
+    emoji: "🔎",
+    title: "Review",
+    body: "See what to fix first, the checks behind the score, and each placement’s requirements. Upload a whole round and compare any two side by side to see what is holding the weaker one back.",
+  },
+  {
+    emoji: "✏️",
+    title: "Revise",
+    body: "Make the changes and upload the revision. Signal scores it again and shows how the score moved, so you can mark the analysis complete when you’re happy with the score and its trade-offs.",
+  },
 ];
 
 export async function SignalPage() {
