@@ -19,6 +19,13 @@ import type { Platform, Post } from "./data";
 const PLATFORM_LABEL: Record<Platform, string> = { TT: "TikTok", IG: "Instagram", YT: "YouTube" };
 const PLATFORM_OPTIONS = (["TT", "IG", "YT"] as const).map((p) => ({ value: p, label: PLATFORM_LABEL[p] }));
 
+// What each platform's card says and shows: the marks Signal's platform cards use (Instagram has only the single-colour glyph), and what can be pasted.
+const PLATFORM_HINT: Record<Platform, { note: string; placeholder: string; mark?: string; w?: number; h?: number; glyph?: string }> = {
+  TT: { note: "@handle or tiktok.com/@handle", placeholder: "@handle or tiktok.com link", mark: "/brand/signal/platforms/tiktok.svg", w: 13.2, h: 15 },
+  IG: { note: "@handle or instagram.com/handle", placeholder: "@handle or instagram.com link", glyph: "/brand/platforms/instagram.svg" },
+  YT: { note: "@channel or youtube.com/@channel", placeholder: "@channel or youtube.com link", mark: "/brand/signal/platforms/youtube.svg", w: 16, h: 11.3 },
+};
+
 // Runs `fn` over `items` with at most `limit` in flight at once — faster
 // than one-at-a-time for a handful of items, but still bounded so pulling an
 // entire watchlist (potentially dozens of handles) doesn't fire that many
@@ -164,7 +171,6 @@ export function AddCreatorButton({
   }
 
   const empty = rows.length === 0;
-  const noteId = `${formId}-limit-label`;
 
   return (
     <>
@@ -182,13 +188,6 @@ export function AddCreatorButton({
                 <h3 className={add.zoneTitle}>{empty ? "Add a profile" : "Add another platform"}</h3>
                 <p className={add.zoneSub}>{empty ? "Paste a profile link or type a handle" : "The same creator on another platform, or a second account"}</p>
                 <div className={add.entry}>
-                  <select className={add.select} value={newPlatform} onChange={(e) => setNewPlatform(e.target.value as Platform)} aria-label="Platform">
-                    {PLATFORM_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
                   <input
                     className={add.input}
                     autoFocus
@@ -196,6 +195,9 @@ export function AddCreatorButton({
                     onChange={(e) => {
                       setNewHandle(e.target.value);
                       setProblem(null);
+                      // A pasted profile link names its platform, and the platform card follows it as it is typed.
+                      const named = parseHandleInput(e.target.value).platform;
+                      if (named) setNewPlatform(named);
                     }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
@@ -203,7 +205,7 @@ export function AddCreatorButton({
                         addHandleRow();
                       }
                     }}
-                    placeholder="@handle or profile link"
+                    placeholder={`${PLATFORM_HINT[newPlatform].placeholder}`}
                     aria-label="Handle or profile link"
                     disabled={saving}
                   />
@@ -241,28 +243,53 @@ export function AddCreatorButton({
               <label className={add.label} htmlFor={`${formId}-name`}>
                 Creator name
               </label>
-              <TextInput id={`${formId}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder={filledRows[0] ? `@${filledRows[0].handle}` : "Optional"} disabled={saving} />
-              <p className={add.hint}>Leave empty to use the first handle.</p>
+              <TextInput id={`${formId}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder={filledRows[0] ? `@${filledRows[0].handle}` : "Optional, defaults to the first handle"} disabled={saving} />
 
-              <div className={add.label} id={noteId}>
+              <div className={add.label} id={`${formId}-platform-label`}>
+                Platform
+              </div>
+              <div className={add.radios} role="radiogroup" aria-labelledby={`${formId}-platform-label`}>
+                {PLATFORM_OPTIONS.map((o) => {
+                  const on = newPlatform === o.value;
+                  const hint = PLATFORM_HINT[o.value];
+                  return (
+                    <button key={o.value} type="button" role="radio" aria-checked={on} disabled={saving} className={cx(add.radio, on && add.radioOn)} onClick={() => setNewPlatform(o.value)}>
+                      <span className={add.radioIcon} aria-hidden="true">
+                        {hint.mark ? <NextImage src={hint.mark} alt="" width={hint.w} height={hint.h} unoptimized /> : <span className={add.glyph} style={{ WebkitMaskImage: `url(${hint.glyph})`, maskImage: `url(${hint.glyph})` }} />}
+                      </span>
+                      <span>
+                        <span className={add.radioName}>{o.label}</span>
+                        <span className={add.radioNote}>{hint.note}</span>
+                      </span>
+                      <span className={cx(add.dot, on && add.dotOn)} aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <label className={add.label} htmlFor={`${formId}-limit`}>
                 Posts to pull per platform
-              </div>
-              <div className={add.choices} role="radiogroup" aria-labelledby={noteId}>
+              </label>
+              <select id={`${formId}-limit`} className={add.picker} value={postLimit} onChange={(e) => setPostLimit(Number(e.target.value))} disabled={saving}>
                 {[20, 30, 50, 100].map((n) => (
-                  <button key={n} type="button" role="radio" aria-checked={postLimit === n} className={cx(add.choice, postLimit === n && add.choiceOn)} onClick={() => setPostLimit(n)} disabled={saving}>
-                    {n}
-                  </button>
+                  <option key={n} value={n}>
+                    {n} posts
+                  </option>
                 ))}
-              </div>
+              </select>
 
               <div className={add.note}>
                 <NextImage className={add.noteIcon} src="/brand/signal/icons/sparkle.svg" alt="" width={14.5} height={15} unoptimized />
-                <p className={add.noteBody}>Each post is scored against that platform&rsquo;s latest 20 posts. A platform with fewer than 12 posts is marked thin history and left out of Trends.</p>
+                <div>
+                  <p className={add.noteTitle}>Scored against the creator&rsquo;s own median</p>
+                  <p className={add.noteBody}>Each post is compared with that platform&rsquo;s latest 20 posts. A platform with fewer than 12 posts is marked thin history and left out of Trends.</p>
+                </div>
               </div>
 
               <div className={add.actions}>
                 <button type="button" className={add.run} disabled={saving || filledRows.length === 0} onClick={() => handleSubmit(true)}>
                   {saving ? "Adding…" : "Add and pull now"}
+                  {!saving && <Icon name="arrowRight" size={14} />}
                 </button>
                 <button type="button" className={add.quiet} disabled={saving || filledRows.length === 0} onClick={() => handleSubmit(false)}>
                   Add without pulling

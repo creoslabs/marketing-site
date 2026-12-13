@@ -27,6 +27,8 @@ test("a pasted profile link names its platform and joins the list; a repeat is r
   const dialog = await open(page);
   const entry = dialog.getByLabel("Handle or profile link");
   await entry.fill("https://www.instagram.com/maya.okafor");
+  // The platform card follows the pasted link.
+  await expect(dialog.getByRole("radio", { name: /Instagram/ })).toHaveAttribute("aria-checked", "true");
   await entry.press("Enter");
   const list = dialog.getByRole("list", { name: "Profiles to track" });
   await expect(list.getByRole("listitem")).toHaveCount(1);
@@ -61,10 +63,10 @@ test("a handle typed but not added is still added on submit, and what is sent is
   await entry.fill("https://www.tiktok.com/@mayacooks");
   await entry.press("Enter");
   // Second profile: chosen platform, typed, never added with the button.
-  await dialog.getByLabel("Platform", { exact: true }).selectOption("YT");
+  await dialog.getByRole("radio", { name: /YouTube/ }).click();
+  await expect(dialog.getByRole("radio", { name: /YouTube/ })).toHaveAttribute("aria-checked", "true");
   await entry.fill("mayacooks");
-  await dialog.getByRole("radio", { name: "50" }).click();
-  await expect(dialog.getByRole("radio", { name: "50" })).toHaveAttribute("aria-checked", "true");
+  await dialog.getByLabel("Posts to pull per platform").selectOption("50");
   await dialog.getByRole("button", { name: "Add and pull now" }).click();
   await expect(dialog).toBeHidden();
 
