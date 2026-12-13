@@ -12,16 +12,18 @@ const PRODUCTS: Record<Product, { name: string }> = {
 
 // Early-access section: invite-only while the products are being tested. (The Signal page also shows its plans and prices above this,
 // so a visitor can see what they would be asking for; the plans' own buttons point here.) The card is the one place a visitor leaves
-// their email.
+// their email. The words are on the left and the form on the right; they stack, words first, when the page is narrow.
 export function PricingSection({ product, teamsCopy }: { product: Product; teamsCopy: string }) {
   return (
     <section id="access" className={styles.pricingSec}>
       <div className={styles.wrap}>
-        <Eyebrow>Early access</Eyebrow>
-        <h2 className={cx(styles.disp, styles.h2)}>
-          {PRODUCTS[product].name} is invite-only <Accent>while we test.</Accent>
-        </h2>
         <div className={styles.priceRow}>
+          <div className={styles.priceCopy}>
+            <Eyebrow>Early access</Eyebrow>
+            <h2 className={cx(styles.disp, styles.h2)}>
+              {PRODUCTS[product].name} is <span style={{ whiteSpace: "nowrap" }}>invite-only</span> <Accent>while we test.</Accent>
+            </h2>
+          </div>
           <div className={styles.priceCol}>
             <div className={styles.priceCard}>
               <Mono>Early access</Mono>

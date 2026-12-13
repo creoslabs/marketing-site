@@ -3118,8 +3118,17 @@
 .priceRow {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 56px;
+  align-items: center;
+  gap: 40px 64px;
+}
+
+/* The words: the eyebrow and the heading, beside the form. */
+.priceCopy {
+  flex: 1 1 420px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 .includes {
@@ -4957,10 +4966,10 @@
   align-self: flex-start;
 }
 
-/* When the early-access section stacks, the form comes first: the buttons that point at #access must land on something a visitor can fill in. */
+/* When the early-access section stacks, the heading is short enough that the form still sits in the first screen after the buttons that point at #access. */
 @media (max-width: 900px) {
   .priceCol {
-    order: -1;
     flex-basis: 100%;
+    max-width: none;
   }
 }
