@@ -83,6 +83,22 @@ export function Eyebrow({ children, tone = "accent" }: { children: ReactNode; to
   return <div className={cx(styles.mono, toneClass)}>{children}</div>;
 }
 
+// The product heroes' main action: ask for early access (the #access card on the same page), with one quieter way to look first.
+export function HeroCtas({ secondary }: { secondary?: { href: string; label: string } }) {
+  return (
+    <div className={styles.ctaRow}>
+      <a href="#access" className={cx(styles.btn, styles.btnAccent, styles.btnMobFull)}>
+        Request early access
+      </a>
+      {secondary && (
+        <a href={secondary.href} className={cx(styles.btn, styles.btnPaper, styles.btnMobFull)}>
+          {secondary.label}
+        </a>
+      )}
+    </div>
+  );
+}
+
 export function PillLinks({ links }: { links: Array<{ href: string; label: string }> }) {
   return (
     <div className={styles.pillLinkRow}>

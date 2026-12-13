@@ -1,0 +1,35 @@
+# The public site (creos-labs.com)
+
+## Addresses and sharing tags
+
+- One helper, `src/lib/site-meta.ts` (`pageMeta`), sets each public page's title, description, **canonical address**, `og:url`, Open Graph and Twitter cards
+  (with the sharing images). Use it for every new public page. The root layout deliberately sets **no** canonical address or `og:url`: Next replaces
+  a page's whole `openGraph`/`alternates`, so a layout default used to tell search engines that every page was the home page.
+- `src/app/sitemap.ts` lists the public pages (home, both product pages, the example report, about, the legal pages). `src/app/robots.ts` keeps crawlers
+  out of the API, share links and the apps.
+- `e2e/public-site.spec.ts` checks every page's canonical, `og:url`, title, image and card, that no two pages share an address, and that the sitemap
+  lists pages that open.
+
+## Early access
+
+- The product heroes (`/products/signal`, `/products/outlier`) open with **Request early access** (`HeroCtas`), which goes to the `#access` card on the
+  same page. When the section stacks (under 900px) the form comes first, so the button lands on something to fill in.
+- The form is `GetCreosForm` → `POST /api/waitlist` (table `waitlist`, migration `0021`). A repeat email is accepted quietly. One request is counted once,
+  in PostHog (`waitlist_requested`) and Google Analytics (`generate_lead`), with the page path and **never the email**.
+- Tested: `src/app/api/waitlist/route.test.ts` (what is accepted and stored), `src/components/GetCreosForm.test.tsx` (what is sent, shown and counted),
+  `e2e/public-site.spec.ts` (the real page, with the endpoint stubbed, and Google Analytics' own queue). Not tested: a real insert into the live
+  `waitlist` table, which needs a real database; do one real submission after deploy and check the row.
+
+## Example report and pictures
+
+- `/examples/signal` is a public, read-only Signal report on **synthetic** data (a made-up 60-second testimonial run through the real assessment code,
+  `videoFixture({ example: true })`). It says it is an example at the top and shows no real customer, creative or score.
+- The pictures on the home and Signal pages are made from that page and from `/qa/library?example=1` by `scripts/marketing-shots.mjs` (needs a dev server). They are
+  cropped so the app's sidebar (example account and plan names) never appears. Each carries a caption that says it is example data.
+- Not replaced: the Outlier previews on the home and Outlier pages, the Journey cards, the orbit on the home page and the platform example. They are
+  drawn illustrations (and labelled illustrative where they carry numbers). Outlier needs a picture decision: its fixture uses made-up creator handles.
+
+## What the Signal page claims
+
+`src/components/site/signal-plans.test.ts` reads the plan cards and the comparison against the entitlements, plan limits and placement list the app
+enforces, so a plan cannot advertise what it does not include, hide what it has, or name fewer or more platforms than Signal assesses.

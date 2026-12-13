@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/site-meta";
 import styles from "@/components/site/site.module.css";
 import { CONTACT_EMAIL, LegalPage, LegalSection } from "@/components/site/LegalPage";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Privacy Policy — Creos Labs",
   description: "What Creos Labs collects, why, who it's shared with, and the choices you have.",
-  alternates: { canonical: "/privacy" },
-};
+  path: "/privacy",
+});
 
 const TOC = [
   { id: "who", label: "Who we are" },

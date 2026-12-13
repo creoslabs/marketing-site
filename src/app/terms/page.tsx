@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/site-meta";
 import { CONTACT_EMAIL, LegalPage, LegalSection } from "@/components/site/LegalPage";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Terms of Use — Creos Labs",
   description: "The terms that apply when you use Creos Labs, Outlier and Signal.",
-  alternates: { canonical: "/terms" },
-};
+  path: "/terms",
+});
 
 const TOC = [
   { id: "agreement", label: "Agreement" },

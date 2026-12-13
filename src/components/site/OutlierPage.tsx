@@ -7,7 +7,7 @@ import { Faq, type FaqItem } from "./Faq";
 import { Journey, type JourneyStage } from "./Journey";
 import { PricingSection, ProductClose } from "./ProductSections";
 import { IntegrationsLine } from "./IntegrationsBand";
-import { Accent, Asterisk, Avatar, Emoji, Eyebrow, Grey, Mono, PillLinks, ProductBadge, cx } from "./ui";
+import { Accent, Asterisk, Avatar, Emoji, Eyebrow, Grey, HeroCtas, Mono, PillLinks, ProductBadge, cx } from "./ui";
 import { serverProductHref, serverDashboardHref } from "@/lib/product-links";
 import { getUser } from "@/lib/supabase/data";
 
@@ -180,11 +180,10 @@ export async function OutlierPage() {
                 Track creators across TikTok, Instagram and YouTube. Every post scored against its own running median. See why it worked,
                 not just that it did.
               </p>
+              <HeroCtas secondary={{ href: "#how", label: "How it works" }} />
               <PillLinks
                 links={[
-                  { href: "#how", label: "How it works" },
                   { href: "#score", label: "The score" },
-                  { href: "#access", label: "Early access" },
                 ]}
               />
             </div>

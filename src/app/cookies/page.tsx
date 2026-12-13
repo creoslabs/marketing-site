@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/site-meta";
 import styles from "@/components/site/site.module.css";
 import { CONTACT_EMAIL, LegalPage, LegalSection } from "@/components/site/LegalPage";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Cookie Notice — Creos Labs",
   description: "The cookies and similar storage Creos Labs uses, and how to control them.",
-  alternates: { canonical: "/cookies" },
-};
+  path: "/cookies",
+});
 
 const TOC = [
   { id: "what", label: "What this covers" },

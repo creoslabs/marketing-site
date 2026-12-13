@@ -12,8 +12,9 @@ export const metadata: Metadata = { title: "Library fixture", robots: { index: f
 // `?carousel=1` adds a carousel to the list, so its card and the format filter can be seen.
 export default async function LibraryFixture({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const { carousel } = await searchParams;
-  const base = fixtureAssets().filter((a) => a.clientId === "c1");
+  const { carousel, example } = await searchParams;
+  // `?example=1` names the made-up creatives "Example ...", for the screenshots on the public site.
+  const base = fixtureAssets().filter((a) => a.clientId === "c1").map((a) => (example === "1" ? { ...a, filename: a.filename.replace(/^Fixture/, "Example") } : a));
   const assets = carousel === "1" ? [{ ...base.find((a) => a.id === "fx-5")!, id: "fx-carousel", filename: "Fixture carousel 4 slides", format: "carousel" as const, slideCount: 4, score: 81, platforms: ["Meta Feed" as const] }, ...base] : base;
   return (
     <SignalFrame>
