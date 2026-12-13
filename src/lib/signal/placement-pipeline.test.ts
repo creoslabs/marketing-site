@@ -86,7 +86,7 @@ describe("16:9 video for YouTube In-Stream only", () => {
     expect(r.platformResults.map((p) => p.platform)).toEqual(["YouTube In-Stream"]);
     expect(mentions(r, "Shorts")).toBe(false);
     expect(mentions(r, "Demand Gen")).toBe(false);
-    expect(r.meta.methodologyVersion).toBe("2.4.0");
+    expect(r.meta.methodologyVersion).toBe("2.5.0");
     expect(r.meta.placements?.selected).toEqual(["YouTube In-Stream"]);
     expect(r.meta.placements?.suitability["YouTube In-Stream"]?.level).toBe("recommended");
     // The headline is In-Stream's own readiness.
@@ -126,12 +126,12 @@ describe("16:9 video for YouTube In-Stream only", () => {
 });
 
 describe("9:16 video", () => {
-  it("is recommended for Reels and Shorts and assessed only for what was chosen", async () => {
-    const r = await runVideoPipeline(file.vertical, ["Instagram Reels", "Facebook Reels"]);
-    expect(r.platformResults.map((p) => p.platform)).toEqual(["Instagram Reels", "Facebook Reels"]);
-    expect(criterion(r, "Instagram Reels", "Aspect ratio fit").verdict).toBe("pass");
-    // The lower third at 10% sits inside the 35% Reels interface: the same finding on both, said once when consolidated.
-    expect(criterion(r, "Instagram Reels", "Safe-zone overlap across full runtime").verdict).toBe("fail");
+  it("is recommended for Reels and Stories and assessed only for what was chosen", async () => {
+    const r = await runVideoPipeline(file.vertical, ["Facebook & Instagram Reels", "Facebook & Instagram Stories"]);
+    expect(r.platformResults.map((p) => p.platform)).toEqual(["Facebook & Instagram Reels", "Facebook & Instagram Stories"]);
+    expect(criterion(r, "Facebook & Instagram Reels", "Aspect ratio fit").verdict).toBe("pass");
+    // The lower third at 10% sits inside the 35% interface of both: the same finding on both, said once when consolidated.
+    expect(criterion(r, "Facebook & Instagram Reels", "Safe-zone overlap across full runtime").verdict).toBe("fail");
     const assessments = r.platformResults.map((p) => assessOf(r, p.platform, "video"));
     const { shared, differing } = consolidateFindings(assessments);
     expect(shared.map((s) => s.name)).toContain("Safe-zone overlap across full runtime");
@@ -148,9 +148,9 @@ describe("9:16 video", () => {
 });
 
 describe("static images", () => {
-  it("1:1 for Facebook and Instagram Feed: recommended, and Feed's requirements are met", async () => {
-    const r = await runStaticPipeline(file.square, ["Facebook Feed", "Instagram Feed"]);
-    for (const p of ["Facebook Feed", "Instagram Feed"] as const) {
+  it("1:1 for Meta's Feed: recommended, and the requirements of both apps' feeds are met", async () => {
+    const r = await runStaticPipeline(file.square, ["Facebook & Instagram Feed"]);
+    for (const p of ["Facebook & Instagram Feed"] as const) {
       expect(criterion(r, p, "Aspect ratio fit").verdict).toBe("pass");
       const a = assessOf(r, p, "static");
       expect(a.technical.find((t) => t.name === "Aspect ratio")?.status).toBe("pass");
@@ -159,31 +159,31 @@ describe("static images", () => {
     }
   });
 
-  it("4:5 for Instagram Feed only: one placement, the recommended shape", async () => {
-    const r = await runStaticPipeline(file.portrait45, ["Instagram Feed"]);
+  it("4:5 for Feed only: one placement, the recommended shape", async () => {
+    const r = await runStaticPipeline(file.portrait45, ["Facebook & Instagram Feed"]);
     expect(r.platformResults).toHaveLength(1);
-    expect(criterion(r, "Instagram Feed", "Aspect ratio fit").verdict).toBe("pass");
+    expect(criterion(r, "Facebook & Instagram Feed", "Aspect ratio fit").verdict).toBe("pass");
   });
 
-  it("an intentionally unsuitable choice (a 9:16 image for Facebook Feed) fails the ratio Facebook Feed accepts, and says why", async () => {
-    const r = await runStaticPipeline(file.vertical916, ["Facebook Feed"]);
-    expect(r.meta.placements?.suitability["Facebook Feed"]?.level).toBe("adapt");
-    const a = assessOf(r, "Facebook Feed", "static");
+  it("an intentionally unsuitable choice (a 9:16 image for Feed) fails the ratios Facebook Feed accepts (the stricter app), and says why", async () => {
+    const r = await runStaticPipeline(file.vertical916, ["Facebook & Instagram Feed"]);
+    expect(r.meta.placements?.suitability["Facebook & Instagram Feed"]?.level).toBe("adapt");
+    const a = assessOf(r, "Facebook & Instagram Feed", "static");
     const aspect = a.technical.find((t) => t.name === "Aspect ratio")!;
     expect(aspect.status).toBe("fail");
     expect(aspect.evidence).toMatch(/1\.91:1, 16:9, 1:1, 4:5/);
   });
 
   it("4:5 for Stories: the ratio check is not enforced where Meta's own pages disagree", async () => {
-    const r = await runStaticPipeline(file.portrait45, ["Instagram Stories"]);
-    const a = assessOf(r, "Instagram Stories", "static");
+    const r = await runStaticPipeline(file.portrait45, ["Facebook & Instagram Stories"]);
+    const a = assessOf(r, "Facebook & Instagram Stories", "static");
     expect(a.technical.find((t) => t.name === "Aspect ratio")?.status).toBe("unverified");
-    expect(criterion(r, "Instagram Stories", "Aspect ratio fit").verdict).toBe("partial");
+    expect(criterion(r, "Facebook & Instagram Stories", "Aspect ratio fit").verdict).toBe("partial");
   });
 });
 
 describe("carousels (Meta's feeds)", () => {
-  it("are scored for each chosen feed, and averaged", async () => {
+  it("are scored for Meta's Feed, the one placement that runs them", async () => {
     const slide = (n: number) => ({ slide: n, message: { verdict: "pass" as const, evidence: "e" }, legibility: { verdict: "pass" as const, evidence: "e" }, product: { verdict: "pass" as const, evidence: "e" }, topClearancePct: 14, bottomClearancePct: 16 });
     judgeCarousel.mockReset().mockResolvedValue({
       sequence: ["Opening slide", "Sequence flow", "Closing action", "Visual consistency"].map((name) => ({ name, tier: 2 as const, verdict: "pass" as const, evidence: "e" })),
@@ -195,10 +195,10 @@ describe("carousels (Meta's feeds)", () => {
       classification: null,
       fixPlan,
     } as unknown as JudgedCarousel);
-    const r = await runCarouselPipeline([file.square, file.square], ["Facebook Feed", "Instagram Feed"]);
-    expect(r.platformResults.map((p) => p.platform)).toEqual(["Facebook Feed", "Instagram Feed"]);
-    expect(r.meta.placements?.selected).toEqual(["Facebook Feed", "Instagram Feed"]);
-    expect(r.score).toBe(Math.round((r.platformResults[0].score + r.platformResults[1].score) / 2));
+    const r = await runCarouselPipeline([file.square, file.square], ["Facebook & Instagram Feed"]);
+    expect(r.platformResults.map((p) => p.platform)).toEqual(["Facebook & Instagram Feed"]);
+    expect(r.meta.placements?.selected).toEqual(["Facebook & Instagram Feed"]);
+    expect(r.score).toBe(r.platformResults[0].score);
   });
 });
 
@@ -215,8 +215,8 @@ describe("side margins (2.4.0)", () => {
 
   it("passes Reels when every edge is clear, and the evidence names the side margin", async () => {
     judgeVideo.mockResolvedValue(sided(9, 10));
-    const r = await runVideoPipeline(file.vertical, ["Instagram Reels"]);
-    const sz = criterion(r, "Instagram Reels", SZ);
+    const r = await runVideoPipeline(file.vertical, ["Facebook & Instagram Reels"]);
+    const sz = criterion(r, "Facebook & Instagram Reels", SZ);
     expect(sz.verdict).toBe("pass");
     expect(sz.evidence).toMatch(/9% from the left \(at 0:03\) and 10% from the right \(at 0:03\)/);
     expect(sz.evidence).toMatch(/6% at each side/);
@@ -224,32 +224,53 @@ describe("side margins (2.4.0)", () => {
 
   it("marks Reels partial when content sits a few points inside a side margin, and fails it at the edge", async () => {
     judgeVideo.mockResolvedValue(sided(3, 12));
-    expect(criterion(await runVideoPipeline(file.vertical, ["Facebook Reels"]), "Facebook Reels", SZ).verdict).toBe("partial");
+    expect(criterion(await runVideoPipeline(file.vertical, ["Facebook & Instagram Reels"]), "Facebook & Instagram Reels", SZ).verdict).toBe("partial");
     judgeVideo.mockResolvedValue(sided(12, 0));
-    expect(criterion(await runVideoPipeline(file.vertical, ["Instagram Stories"]), "Instagram Stories", SZ).verdict).toBe("fail");
+    expect(criterion(await runVideoPipeline(file.vertical, ["Facebook & Instagram Stories"]), "Facebook & Instagram Stories", SZ).verdict).toBe("fail");
   });
 
   it("does not check the sides where no side margin is published (Shorts, TikTok), so the same tight edge costs nothing there", async () => {
     judgeVideo.mockResolvedValue(sided(0, 0));
-    const r = await runVideoPipeline(file.vertical, ["YouTube Shorts", "TikTok", "Instagram Reels"]);
+    const r = await runVideoPipeline(file.vertical, ["YouTube Shorts", "TikTok", "Facebook & Instagram Reels"]);
     const shorts = criterion(r, "YouTube Shorts", SZ);
     expect(shorts.verdict).toBe("pass");
     expect(shorts.evidence).not.toMatch(/left|side/);
     expect(criterion(r, "TikTok", SZ).evidence).not.toMatch(/left|side/);
-    expect(criterion(r, "Instagram Reels", SZ).verdict).toBe("fail");
+    expect(criterion(r, "Facebook & Instagram Reels", SZ).verdict).toBe("fail");
   });
 
   it("reads a judgement without side measurements on top and bottom only, and says the sides were not measured", async () => {
     judgeVideo.mockResolvedValue({ ...videoJudgement(), safeZoneFrames: [{ t: 0.5, topClearancePct: 18, bottomClearancePct: 40 }] });
-    const sz = criterion(await runVideoPipeline(file.vertical, ["Instagram Reels"]), "Instagram Reels", SZ);
+    const sz = criterion(await runVideoPipeline(file.vertical, ["Facebook & Instagram Reels"]), "Facebook & Instagram Reels", SZ);
     expect(sz.verdict).toBe("pass");
     expect(sz.evidence).toMatch(/side margins were not measured/);
   });
 
   it("checks a still image's sides the same way", async () => {
     judgeStatic.mockResolvedValue({ ...staticJudgement(), safeZoneMeasurement: { topClearancePct: 16, bottomClearancePct: 38, leftClearancePct: 2, rightClearancePct: 20 } });
-    const r = await runStaticPipeline(file.vertical916, ["Instagram Stories", "Instagram Feed"]);
-    expect(criterion(r, "Instagram Stories", "Safe-zone overlap").verdict).toBe("partial");
-    expect(criterion(r, "Instagram Feed", "Safe-zone overlap").verdict).toBe("pass");
+    const r = await runStaticPipeline(file.vertical916, ["Facebook & Instagram Stories", "Facebook & Instagram Feed"]);
+    expect(criterion(r, "Facebook & Instagram Stories", "Safe-zone overlap").verdict).toBe("partial");
+    expect(criterion(r, "Facebook & Instagram Feed", "Safe-zone overlap").verdict).toBe("pass");
+  });
+});
+
+// 2.5.0: Meta is Feed, Stories and Reels, each covering Facebook and Instagram. Where the two apps state different limits, the
+// stricter applies; an analysis made with the per-app placements of 2.3.0 or 2.4.0 is still read as it was.
+describe("Meta as three placements (2.5.0)", () => {
+  it("Feed takes the stricter ratio list: a 9:16 video Instagram Feed would accept fails Feed, because Facebook Feed does not accept it", async () => {
+    const r = await runVideoPipeline(file.vertical, ["Facebook & Instagram Feed"]);
+    const a = assessOf(r, "Facebook & Instagram Feed", "video");
+    expect(a.technical.find((t) => t.name === "Aspect ratio")?.status).toBe("fail");
+  });
+
+  it("Stories takes the shorter length limit (Facebook's 3 minutes, not Instagram's 60)", async () => {
+    const a = assess({ platform: "Facebook & Instagram Stories", format: "video", criteria: [], width: 1080, height: 1920, durationSeconds: 200, methodologyVersion: METHODOLOGY_VERSION });
+    expect(a.technical.find((t) => t.name === "Video length limits")?.status).toBe("fail");
+  });
+
+  it("a stored per-app result keeps reading against that app's own requirements", () => {
+    // Instagram Feed accepts 9:16 video; an analysis made for it under 2.4.0 is not re-read against Facebook's list.
+    const a = assess({ platform: "Instagram Feed", format: "video", criteria: [], width: 1080, height: 1920, durationSeconds: 15, methodologyVersion: "2.4.0" });
+    expect(a.technical.find((t) => t.name === "Aspect ratio")?.status).toBe("pass");
   });
 });

@@ -39,7 +39,12 @@ import { dimensionsLabel, formatClock, orientationOf, ratioLabel } from "./forma
 import { displayName } from "./labels";
 import { withoutUnsupportedSpeakerNote } from "@/lib/signal/audio-evidence";
 
-export const METHODOLOGY_VERSION = "2.4.0";
+export const METHODOLOGY_VERSION = "2.5.0";
+// 2.5.0 offers Meta as three placements, Feed, Stories and Reels, each covering Facebook and Instagram, instead of six per-app ones.
+// Where the two apps state different limits the stricter applies (specs.ts), so a creative can be scored differently from a 2.4.0
+// analysis of the same file (for example a 9:16 video for Feed, which Facebook Feed does not accept). Analyses made under 2.4.0 and
+// earlier keep their placements and scores. Documented in docs/signal-methodology-2.5.md.
+export const COMBINED_META_SINCE = "2.5.0";
 // 2.4.0 checks Meta's side margins: on Facebook and Instagram Stories and Reels key content must also stay about 6% clear of the
 // left and right edges (data.ts SAFE_ZONE_SIDES), measured from the same frames as the top and bottom. Nothing else changes; an
 // analysis made under 2.3.0 keeps its score and its top-and-bottom safe-zone result. Documented in docs/signal-methodology-2.4.md.

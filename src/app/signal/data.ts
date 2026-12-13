@@ -27,6 +27,11 @@ export type Tier = 1 | 2;
 // Instagram Stories, Facebook Reels, Instagram Reels. YouTube In-Feed is its own placement. The combined values ("Meta",
 // "Meta Stories", "Meta Feed"), "YouTube Demand Gen" (a campaign type, not a placement), Snapchat and Pinterest are kept so every
 // earlier analysis still reads exactly as it was assessed; they are no longer offered for new analyses (LEGACY_PLACEMENTS).
+//
+// From methodology 2.5.0 Meta is offered as three placements again, Feed, Stories and Reels, each covering Facebook and Instagram
+// (an ad bought for Meta's Feed runs on both). Each has its own stored value ("Facebook & Instagram Feed" and so on, labelled "Meta
+// Feed"), so analyses made under 2.3.0 and 2.4.0 with the six per-app values, and earlier ones with the combined values above, keep
+// reading exactly as they were assessed. Where Facebook's and Instagram's stated requirements differ, the stricter applies (specs.ts).
 export type Platform =
   | "TikTok"
   | "Meta"
@@ -43,11 +48,15 @@ export type Platform =
   | "Instagram Stories"
   | "Facebook Reels"
   | "Instagram Reels"
-  | "YouTube In-Feed";
+  | "YouTube In-Feed"
+  | "Facebook & Instagram Feed"
+  | "Facebook & Instagram Stories"
+  | "Facebook & Instagram Reels";
 
 export const PLATFORMS: Platform[] = [
   "TikTok", "Meta", "Meta Stories", "Meta Feed", "YouTube Shorts", "YouTube Demand Gen", "YouTube In-Stream", "Snapchat", "Pinterest",
   "Facebook Feed", "Instagram Feed", "Facebook Stories", "Instagram Stories", "Facebook Reels", "Instagram Reels", "YouTube In-Feed",
+  "Facebook & Instagram Feed", "Facebook & Instagram Stories", "Facebook & Instagram Reels",
 ];
 
 export const PLATFORM_LABEL: Record<Platform, string> = {
@@ -67,6 +76,9 @@ export const PLATFORM_LABEL: Record<Platform, string> = {
   "Facebook Reels": "Facebook Reels",
   "Instagram Reels": "Instagram Reels",
   "YouTube In-Feed": "YouTube In-Feed",
+  "Facebook & Instagram Feed": "Meta Feed",
+  "Facebook & Instagram Stories": "Meta Stories",
+  "Facebook & Instagram Reels": "Meta Reels",
 };
 
 export const PLATFORM_SHORT: Record<Platform, string> = {
@@ -86,12 +98,15 @@ export const PLATFORM_SHORT: Record<Platform, string> = {
   "Facebook Reels": "FB REELS",
   "Instagram Reels": "IG REELS",
   "YouTube In-Feed": "IN-FEED",
+  "Facebook & Instagram Feed": "FEED",
+  "Facebook & Instagram Stories": "STORY",
+  "Facebook & Instagram Reels": "REELS",
 };
 
 // How the picker groups placements, for display only.
 export const PLATFORM_GROUPS: { name: string; targets: Platform[] }[] = [
   { name: "TikTok", targets: ["TikTok"] },
-  { name: "Meta", targets: ["Facebook Feed", "Instagram Feed", "Facebook Stories", "Instagram Stories", "Facebook Reels", "Instagram Reels", "Meta", "Meta Stories", "Meta Feed"] },
+  { name: "Meta", targets: ["Facebook & Instagram Feed", "Facebook & Instagram Stories", "Facebook & Instagram Reels", "Facebook Feed", "Instagram Feed", "Facebook Stories", "Instagram Stories", "Facebook Reels", "Instagram Reels", "Meta", "Meta Stories", "Meta Feed"] },
   { name: "YouTube", targets: ["YouTube In-Stream", "YouTube In-Feed", "YouTube Shorts", "YouTube Demand Gen"] },
   { name: "Snapchat", targets: ["Snapchat"] },
   { name: "Pinterest", targets: ["Pinterest"] },
@@ -137,6 +152,10 @@ export const SAFE_ZONE_THRESHOLDS: Record<Platform, { topPct: number; bottomPct:
   "Instagram Reels": { topPct: 14, bottomPct: 35 },
   // A feed card: a thumbnail and title, with little chrome over the picture. Signal's guideline, not a Google figure.
   "YouTube In-Feed": { topPct: 5, bottomPct: 5 },
+  // 2.5.0: Facebook and Instagram give the same margins for each placement, so the combined placements keep them.
+  "Facebook & Instagram Feed": { topPct: 5, bottomPct: 5 },
+  "Facebook & Instagram Stories": { topPct: 14, bottomPct: 35 },
+  "Facebook & Instagram Reels": { topPct: 14, bottomPct: 35 },
 };
 
 // Left and right margins, as a percentage of frame width, for the placements whose platform publishes them. From methodology
@@ -147,6 +166,8 @@ export const SAFE_ZONE_SIDES: Partial<Record<Platform, number>> = {
   "Instagram Stories": 6,
   "Facebook Reels": 6,
   "Instagram Reels": 6,
+  "Facebook & Instagram Stories": 6,
+  "Facebook & Instagram Reels": 6,
 };
 
 export type Criterion = {
@@ -298,6 +319,9 @@ export const HOOK_WINDOW_SECONDS: Record<Platform, number> = {
   "Instagram Stories": 2,
   "Facebook Reels": 2,
   "Instagram Reels": 2,
+  "Facebook & Instagram Feed": 3,
+  "Facebook & Instagram Stories": 2,
+  "Facebook & Instagram Reels": 2,
   // A feed card is chosen from a thumbnail and plays muted on hover or scroll; judged on the same 3s as other feeds.
   "YouTube In-Feed": 3,
 };
@@ -323,6 +347,9 @@ export const DURATION_THRESHOLDS: Record<Platform, { passSeconds: number; partia
   "Instagram Stories": { passSeconds: 15, partialSeconds: 60 },
   "Facebook Reels": { passSeconds: 30, partialSeconds: 60 },
   "Instagram Reels": { passSeconds: 30, partialSeconds: 60 },
+  "Facebook & Instagram Feed": { passSeconds: 30, partialSeconds: 60 },
+  "Facebook & Instagram Stories": { passSeconds: 15, partialSeconds: 60 },
+  "Facebook & Instagram Reels": { passSeconds: 30, partialSeconds: 60 },
   // Google's best practice for awareness in-feed is about 15 to 20 seconds; longer consideration cuts are an opportunity, never weak.
   "YouTube In-Feed": { passSeconds: 20, partialSeconds: 60 },
 };
@@ -346,6 +373,9 @@ export const CUT_PACE_THRESHOLDS: Record<Platform, { fastSeconds: number; modera
   "Instagram Stories": { fastSeconds: 3, moderateSeconds: 6 },
   "Facebook Reels": { fastSeconds: 3, moderateSeconds: 6 },
   "Instagram Reels": { fastSeconds: 3, moderateSeconds: 6 },
+  "Facebook & Instagram Feed": { fastSeconds: 4, moderateSeconds: 8 },
+  "Facebook & Instagram Stories": { fastSeconds: 3, moderateSeconds: 6 },
+  "Facebook & Instagram Reels": { fastSeconds: 3, moderateSeconds: 6 },
   "YouTube In-Feed": { fastSeconds: 4, moderateSeconds: 8 },
 };
 
@@ -378,6 +408,11 @@ export const ASPECT_TARGETS: Record<Platform, Record<Format, { ratio: number; la
   "Instagram Stories": { video: [R_9_16], static: [R_9_16] },
   "Facebook Reels": { video: [R_9_16], static: [R_9_16] },
   "Instagram Reels": { video: [R_9_16], static: [R_9_16] },
+  // 2.5.0: Meta's Feed covers both apps. 4:5 and 1:1 are recommended or accepted on both; Instagram's recommended 9:16 video is not a
+  // ratio Facebook Feed accepts, so it is not recommended for the combined Feed.
+  "Facebook & Instagram Feed": { video: [R_4_5, R_1_1], static: [R_4_5, R_1_1] },
+  "Facebook & Instagram Stories": { video: [R_9_16], static: [R_9_16] },
+  "Facebook & Instagram Reels": { video: [R_9_16], static: [R_9_16] },
   "YouTube In-Feed": { video: [R_16_9, R_1_1], static: [] },
 };
 

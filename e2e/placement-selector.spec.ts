@@ -51,14 +51,16 @@ test("a 16:9 video on YouTube suggests In-Stream and In-Feed, flags Shorts, and 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
-test("Meta groups its placements as Feeds, Stories and Reels, and a 9:16 video is suggested for Stories, Reels and Instagram Feed", async ({ page }) => {
+test("Meta offers three placements, Feed, Stories and Reels, and a 9:16 video is suggested for Stories and Reels", async ({ page }) => {
   await page.goto("/qa/analyze", { waitUntil: "networkidle" });
   await page.setInputFiles('input[type="file"]', [file("story-9x16.mp4", "video/mp4")]);
-  for (const g of ["Feeds", "Stories", "Reels"]) await expect(placements(page).getByText(g, { exact: true })).toBeVisible();
-  for (const name of ["Instagram Feed", "Facebook Stories", "Instagram Stories", "Facebook Reels", "Instagram Reels"]) await expect(box(page, name)).toBeChecked();
-  // Facebook Feed does not accept 9:16: not pre-selected, still selectable.
-  await expect(box(page, "Facebook Feed")).not.toBeChecked();
-  await expect(box(page, "Facebook Feed")).toBeEnabled();
+  await expect(placements(page).getByRole("checkbox")).toHaveCount(3);
+  // No per-app rows: each placement covers Facebook and Instagram.
+  await expect(placements(page).getByText(/Facebook|Instagram/)).toHaveCount(0);
+  for (const name of ["Stories", "Reels"]) await expect(box(page, name)).toBeChecked();
+  // Facebook Feed does not accept 9:16, and Meta's Feed takes the stricter app: not pre-selected, still selectable.
+  await expect(box(page, "Feed")).not.toBeChecked();
+  await expect(box(page, "Feed")).toBeEnabled();
 });
 
 test("a still image cannot be sent to video-only placements", async ({ page }) => {
@@ -69,10 +71,9 @@ test("a still image cannot be sent to video-only placements", async ({ page }) =
   await expect(placements(page).getByText("Not supported")).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: /can’t run still images/ })).toBeVisible();
   await expect(run(page)).toBeDisabled();
-  // On Meta the same image is suggested for both feeds.
+  // On Meta the same image is suggested for Feed.
   await page.getByRole("radio", { name: /Meta/ }).click();
-  await expect(box(page, "Facebook Feed")).toBeChecked();
-  await expect(box(page, "Instagram Feed")).toBeChecked();
+  await expect(box(page, "Feed")).toBeChecked();
   await expect(run(page)).toBeEnabled();
 });
 

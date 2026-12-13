@@ -145,6 +145,24 @@ const OFFICIAL: Record<Platform, Practice[]> = {
     off("Safe zone", "Keep the top 14%, the bottom 35% and 6% at each side free of text and logos.", M_IG_REELS.label, M_IG_REELS.url),
     off("Sound and captions", "Sound is optional but strongly recommended; captions are recommended.", M_IG_REELS.label, M_IG_REELS.url),
   ],
+  // 2.5.0: Meta's placements covering both apps. Only what both apps' pages say, or each app's own wording, named as such.
+  "Facebook & Instagram Feed": [
+    off("Format", "4:5 (1440×1800) is Meta's recommended size for Facebook Feed. Facebook Feed accepts 1.91:1, 16:9, 1:1 and 4:5; Instagram Feed accepts 9:16 to 1.91:1.", M_FB_FEED.label, M_FB_FEED.url),
+    off("Format", "On the desktop Facebook Feed a video is shown at 1:1, which can leave bars either side.", M_RATIOS.label, M_RATIOS.url),
+    off("Sound and captions", "Sound and captions are optional but recommended.", M_IG_FEED.label, M_IG_FEED.url),
+    off("Call to action", "For awareness and reach goals the headline, description and button are hidden on mobile Facebook Feed, so the video has to carry the message.", M_FB_FEED.label, M_FB_FEED.url),
+  ],
+  "Facebook & Instagram Stories": [
+    off("Format", "9:16 at 1440×2560 is recommended.", M_IG_STORY.label, M_IG_STORY.url),
+    off("Safe zone", "Keep roughly the top 14%, the bottom 35% and 6% at each side free of text and logos.", M_FB_STORY.label, M_FB_STORY.url),
+    off("Length", "On Facebook, videos of 15 seconds or less play in full; on Instagram, under 16 seconds. Longer ones are split into Stories cards.", M_FB_STORY.label, M_FB_STORY.url),
+    off("Sound and captions", "Use movement and sound to capture attention quickly; captions are recommended.", M_IG_STORY.label, M_IG_STORY.url),
+  ],
+  "Facebook & Instagram Reels": [
+    off("Format", "9:16 at 1440×2560 is recommended.", M_IG_REELS.label, M_IG_REELS.url),
+    off("Safe zone", "Keep the top 14%, the bottom 35% and 6% at each side free of text and logos.", M_IG_REELS.label, M_IG_REELS.url),
+    off("Sound and captions", "Sound is optional but strongly recommended; captions are recommended.", M_FB_REELS.label, M_FB_REELS.url),
+  ],
   "YouTube In-Feed": [
     off("Format", "16:9 and 1:1 are recommended for in-feed video, at 1080p. Vertical is accepted, but Google says some campaign types do not show vertical ads in-feed.", G_IN_FEED.label, G_IN_FEED.url),
     off("Length", "Any length; about 15 to 20 seconds is suggested for awareness, 2 to 3 minutes for consideration.", G_IN_FEED.label, G_IN_FEED.url),

@@ -20,6 +20,9 @@ const GROUP: Record<Platform, string> = {
   "Facebook Reels": "Meta",
   "Instagram Reels": "Meta",
   "YouTube In-Feed": "YouTube",
+  "Facebook & Instagram Feed": "Meta",
+  "Facebook & Instagram Stories": "Meta",
+  "Facebook & Instagram Reels": "Meta",
 };
 
 const PLACEMENT: Partial<Record<Platform, string>> = {
@@ -37,19 +40,25 @@ const PLACEMENT: Partial<Record<Platform, string>> = {
   "Facebook Reels": "Facebook Reels",
   "Instagram Reels": "Instagram Reels",
   "YouTube In-Feed": "In-feed",
+  "Facebook & Instagram Feed": "Feed",
+  "Facebook & Instagram Stories": "Stories",
+  "Facebook & Instagram Reels": "Reels",
 };
 
 export const platformGroup = (p: Platform): string => GROUP[p] ?? PLATFORM_LABEL[p];
 export const placementOf = (p: Platform): string | null => PLACEMENT[p] ?? null;
 
 // What a creative runs on, as a library card and row say it. The logo tile is the first placement's platform. The platform names every
-// platform assessed ("Meta", or "Meta, TikTok" for a creative scored on both). The placement is the placement's name when there is one,
-// or how many placements it was scored for ("3 placements"); the report lists them by name. `names` is that list, for a tooltip.
+// platform assessed ("Meta", or "Meta, TikTok" for a creative scored on both). The placement names the placements ("Feed, Reels"), or,
+// when the names would not fit a card's line, how many there are ("4 placements"); the report lists them by name. `names` is the full
+// list, for a tooltip.
+const PLACEMENT_TEXT_MAX = 26;
 export function platformFacts(a: Asset): { platform: Platform | null; group: string; placement: string | null; names: string[] } {
   const first = a.platforms[0] ?? null;
   if (!first) return { platform: null, group: "", placement: null, names: [] };
   const groups = [...new Set(a.platforms.map(platformGroup))];
   const names = a.platforms.map((p) => PLATFORM_LABEL[p]);
-  const placement = a.platforms.length > 1 ? `${a.platforms.length} placements` : placementOf(first);
+  const short = [...new Set(a.platforms.map((p) => placementOf(p)).filter((x): x is string => !!x))].join(", ");
+  const placement = a.platforms.length > 1 ? (short && short.length <= PLACEMENT_TEXT_MAX ? short : `${a.platforms.length} placements`) : placementOf(first);
   return { platform: first, group: groups.join(", "), placement, names };
 }

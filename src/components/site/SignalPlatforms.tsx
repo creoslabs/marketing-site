@@ -8,17 +8,21 @@ import { CUT_PACE_THRESHOLDS, HOOK_WINDOW_SECONDS, PLATFORMS, SAFE_ZONE_THRESHOL
 // if the app gains a placement this page neither shows nor deliberately leaves out.
 // Only the placements a new analysis can be run for are advertised: the combined Meta values, YouTube Demand Gen (a campaign
 // type, not a placement), Snapchat and Pinterest are kept for earlier analyses only (null below), so the page never claims more
-// than the product offers. Facebook and Instagram share the labels Feed, Stories and Reels; a label is listed once.
+// than the product offers. From 2.5.0 Meta is Feed, Stories and Reels, each covering Facebook and Instagram; the per-app placements
+// of 2.3.0 and 2.4.0 are kept for earlier analyses only.
 type GroupId = "meta" | "tiktok" | "youtube";
 
 // Where each placement appears on this page, and what it is called there.
 const PLACEMENT: Record<Platform, { group: GroupId; label: string; order: number } | null> = {
-  "Facebook Feed": { group: "meta", label: "Feed", order: 0 },
-  "Instagram Feed": { group: "meta", label: "Feed", order: 0 },
-  "Facebook Reels": { group: "meta", label: "Reels", order: 1 },
-  "Instagram Reels": { group: "meta", label: "Reels", order: 1 },
-  "Facebook Stories": { group: "meta", label: "Stories", order: 2 },
-  "Instagram Stories": { group: "meta", label: "Stories", order: 2 },
+  "Facebook & Instagram Feed": { group: "meta", label: "Feed", order: 0 },
+  "Facebook & Instagram Reels": { group: "meta", label: "Reels", order: 1 },
+  "Facebook & Instagram Stories": { group: "meta", label: "Stories", order: 2 },
+  "Facebook Feed": null,
+  "Instagram Feed": null,
+  "Facebook Reels": null,
+  "Instagram Reels": null,
+  "Facebook Stories": null,
+  "Instagram Stories": null,
   TikTok: { group: "tiktok", label: "In-feed", order: 0 },
   "YouTube Shorts": { group: "youtube", label: "Shorts", order: 0 },
   "YouTube In-Feed": { group: "youtube", label: "In-feed", order: 1 },
@@ -69,11 +73,11 @@ const placementsFor = (group: GroupId) =>
 // numbers the product actually uses for that placement, so they can't drift from it.
 const EXAMPLE: { platform: Platform; logo: string; name: string; score: number; opportunity: string }[] = [
   {
-    platform: "Instagram Reels",
+    platform: "Facebook & Instagram Reels",
     logo: "instagram",
-    name: "Instagram Reels",
+    name: "Meta Reels",
     score: 82,
-    opportunity: `Keep captions out of the bottom ${SAFE_ZONE_THRESHOLDS["Instagram Reels"].bottomPct}% that the Reels interface covers.`,
+    opportunity: `Keep captions out of the bottom ${SAFE_ZONE_THRESHOLDS["Facebook & Instagram Reels"].bottomPct}% that the Reels interface covers.`,
   },
   {
     platform: "TikTok",

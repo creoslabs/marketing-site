@@ -25,7 +25,7 @@ const MAX_BYTES = 500 * 1024 * 1024;
 // (a Google campaign type) are not placements, so the notes name placements only.
 type GroupId = PlacementFamily;
 const GROUPS: { id: GroupId; name: string; note: string; mark: string; markW: number; markH: number }[] = [
-  { id: "meta", name: "Meta", note: "Feeds, Stories, Reels", mark: "/brand/signal/platforms/meta.svg", markW: 17.5, markH: 11.689 },
+  { id: "meta", name: "Meta", note: "Feed, Stories, Reels", mark: "/brand/signal/platforms/meta.svg", markW: 17.5, markH: 11.689 },
   { id: "tiktok", name: "TikTok", note: "For You feed", mark: "/brand/signal/platforms/tiktok.svg", markW: 13.241, markH: 15 },
   { id: "youtube", name: "YouTube", note: "In-Stream, In-Feed, Shorts", mark: "/brand/signal/platforms/youtube.svg", markW: 16, markH: 11.333 },
 ];

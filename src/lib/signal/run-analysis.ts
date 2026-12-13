@@ -144,7 +144,7 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
     // carousel saved before 2.3.0 with no placement of its own is re-run for the combined Meta Feed it was made for.
     const result =
       format === "carousel"
-        ? await runCarouselPipeline(slideTemps, platforms.length > 0 ? platforms : ["Meta Feed"], pipelineOptions)
+        ? await runCarouselPipeline(slideTemps, platforms.length > 0 ? platforms : ["Facebook & Instagram Feed"], pipelineOptions)
         : format === "video"
           ? await runVideoPipeline(tempPath, platforms, pipelineOptions)
           : await runStaticPipeline(tempPath, platforms, pipelineOptions);

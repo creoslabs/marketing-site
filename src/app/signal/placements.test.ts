@@ -7,12 +7,12 @@ const video = (width: number, height: number, durationSeconds = 15) => ({ format
 const still = (width: number, height: number) => ({ format: "static" as const, width, height });
 
 describe("the placements offered", () => {
-  it("are the supported placements only, Meta grouped as Feeds, Stories and Reels", () => {
-    expect(groupsOf("meta").map((g) => [g.name, g.items.map((i) => i.id)])).toEqual([
-      ["Feeds", ["Facebook Feed", "Instagram Feed"]],
-      ["Stories", ["Facebook Stories", "Instagram Stories"]],
-      ["Reels", ["Facebook Reels", "Instagram Reels"]],
+  it("are the supported placements only: Meta as Feed, Stories and Reels, each covering Facebook and Instagram (2.5.0)", () => {
+    expect(groupsOf("meta").map((g) => [g.name, g.items.map((i) => [i.id, i.label])])).toEqual([
+      [null, [["Facebook & Instagram Feed", "Feed"], ["Facebook & Instagram Stories", "Stories"], ["Facebook & Instagram Reels", "Reels"]]],
     ]);
+    // The per-app placements of 2.3.0 and 2.4.0 are no longer offered.
+    expect(placementsProblem(["Instagram Reels"], "video")).toMatch(/isn't a placement/);
     expect(groupsOf("tiktok")[0].items.map((i) => i.id)).toEqual(["TikTok"]);
     expect(groupsOf("youtube")[0].items.map((i) => i.id)).toEqual(["YouTube In-Stream", "YouTube In-Feed", "YouTube Shorts"]);
   });
@@ -28,25 +28,26 @@ describe("suitability from the creative's own facts", () => {
     expect(recommendedPlacements("youtube", video(1920, 1080))).toEqual(["YouTube In-Stream", "YouTube In-Feed"]);
     expect(suitabilityOf("YouTube Shorts", video(1920, 1080)).level).toBe("adapt");
   });
-  it("9:16 video: Stories, Reels, TikTok and Shorts recommended; Facebook Feed does not accept 9:16", () => {
-    expect(recommendedPlacements("meta", video(1080, 1920))).toEqual(["Instagram Feed", "Facebook Stories", "Instagram Stories", "Facebook Reels", "Instagram Reels"]);
-    expect(suitabilityOf("Facebook Feed", video(1080, 1920))).toMatchObject({ level: "adapt" });
-    expect(suitabilityOf("Facebook Feed", video(1080, 1920)).reasons[0]).toMatch(/accepts/);
+  it("9:16 video: Stories, Reels, TikTok and Shorts recommended; Meta's Feed does not, because Facebook Feed does not accept 9:16", () => {
+    expect(recommendedPlacements("meta", video(1080, 1920))).toEqual(["Facebook & Instagram Stories", "Facebook & Instagram Reels"]);
+    expect(suitabilityOf("Facebook & Instagram Feed", video(1080, 1920))).toMatchObject({ level: "adapt" });
+    expect(suitabilityOf("Facebook & Instagram Feed", video(1080, 1920)).reasons[0]).toBe("9:16 isn't a ratio Feed accepts (1.91:1, 16:9, 1:1, 4:5).");
     expect(recommendedPlacements("tiktok", video(1080, 1920))).toEqual(["TikTok"]);
     expect(recommendedPlacements("youtube", video(1080, 1920))).toEqual(["YouTube In-Stream", "YouTube Shorts"]);
   });
   it("1:1 and 4:5 stills suit the feeds; a still is not supported on video-only placements", () => {
-    expect(recommendedPlacements("meta", still(1080, 1080))).toEqual(["Facebook Feed", "Instagram Feed"]);
-    expect(recommendedPlacements("meta", still(1080, 1350))).toEqual(["Facebook Feed", "Instagram Feed"]);
+    expect(recommendedPlacements("meta", still(1080, 1080))).toEqual(["Facebook & Instagram Feed"]);
+    expect(recommendedPlacements("meta", still(1080, 1350))).toEqual(["Facebook & Instagram Feed"]);
     expect(suitabilityOf("TikTok", still(1080, 1920)).level).toBe("unsupported");
     expect(suitabilityOf("YouTube In-Stream", still(1920, 1080))).toEqual({ level: "unsupported", reasons: ["In-Stream runs video only."] });
   });
   it("a carousel runs only in Meta's feeds", () => {
-    expect(suitabilityOf("Facebook Feed", { format: "carousel", width: 1080, height: 1080 }).level).toBe("recommended");
-    expect(suitabilityOf("Instagram Stories", { format: "carousel", width: 1080, height: 1080 }).level).toBe("unsupported");
+    expect(suitabilityOf("Facebook & Instagram Feed", { format: "carousel", width: 1080, height: 1080 }).level).toBe("recommended");
+    expect(suitabilityOf("Facebook & Instagram Stories", { format: "carousel", width: 1080, height: 1080 }).level).toBe("unsupported");
   });
   it("length: over a hard limit or past what Shorts plays needs adapting; over Signal's guideline is only a note", () => {
-    expect(suitabilityOf("Facebook Stories", video(1080, 1920, 200)).level).toBe("adapt");
+    // Facebook Stories runs up to 3 minutes and Instagram up to 60: the shorter applies to Meta's Stories.
+    expect(suitabilityOf("Facebook & Instagram Stories", video(1080, 1920, 200)).reasons[0]).toBe("3:20 is longer than the 3:00 limit for Stories.");
     expect(suitabilityOf("YouTube Shorts", video(1080, 1920, 90))).toMatchObject({ level: "adapt", reasons: ["Only the first 60 seconds play in Shorts."] });
     const tiktok = suitabilityOf("TikTok", video(1080, 1920, 45));
     expect(tiktok.level).toBe("recommended");
@@ -57,13 +58,15 @@ describe("suitability from the creative's own facts", () => {
 describe("the analyse route's checks", () => {
   it("need at least one confirmed placement, from one platform, that runs the media type", () => {
     expect(placementsProblem([], "video")).toBe("Choose at least one placement.");
-    expect(placementsProblem(["Instagram Reels", "TikTok"], "video")).toBe("Choose placements from one platform.");
+    expect(placementsProblem(["Facebook & Instagram Reels", "TikTok"], "video")).toBe("Choose placements from one platform.");
     expect(placementsProblem(["YouTube Shorts"], "static")).toBe("Shorts runs video only.");
-    expect(placementsProblem(["Instagram Reels"], "carousel")).toBe("Instagram Reels doesn't run carousels.");
+    expect(placementsProblem(["Facebook & Instagram Reels"], "carousel")).toBe("Reels doesn't run carousels.");
     expect(placementsProblem(["YouTube In-Stream"], "video")).toBeNull();
   });
   it("give a revision of an earlier analysis today's equivalents of its placements", () => {
-    expect(currentPlacements(["Meta", "Meta Feed"])).toEqual(["Facebook Reels", "Instagram Reels", "Facebook Feed", "Instagram Feed"]);
+    expect(currentPlacements(["Meta", "Meta Feed"])).toEqual(["Facebook & Instagram Reels", "Facebook & Instagram Feed"]);
+    // 2.3.0 and 2.4.0 assessed Meta per app: a Facebook and an Instagram placement of the same kind become one.
+    expect(currentPlacements(["Facebook Feed", "Instagram Feed", "Instagram Reels"])).toEqual(["Facebook & Instagram Feed", "Facebook & Instagram Reels"]);
     expect(currentPlacements(["YouTube In-Stream", "YouTube Demand Gen", "YouTube Shorts"])).toEqual(["YouTube In-Stream", "YouTube Shorts"]);
     expect(currentPlacements(["Snapchat"])).toEqual([]);
   });
@@ -79,14 +82,14 @@ describe("the creative in the placement's frame", () => {
     expect(clearanceInPlacement(fit, 18, 10).bottomPct).toBeCloseTo(37.3, 0);
   });
   it("where no page says how a shape is shown, the preview shows it whole and the safe zone stays in the creative's frame", () => {
-    const fit = fitInPlacement("Instagram Stories", 1920, 1080);
+    const fit = fitInPlacement("Facebook & Instagram Stories", 1920, 1080);
     expect(fit.basis).toBe("assumed");
     expect(fit.note).toMatch(/never cropped/);
     expect(clearanceInPlacement(fit, 18, 10)).toEqual({ topPct: 18, bottomPct: 10, adjusted: false });
   });
   it("matching shapes are native", () => {
-    expect(fitInPlacement("Instagram Reels", 1080, 1920).mode).toBe("native");
-    expect(fitInPlacement("Instagram Feed", 1080, 1350).mode).toBe("native");
+    expect(fitInPlacement("Facebook & Instagram Reels", 1080, 1920).mode).toBe("native");
+    expect(fitInPlacement("Facebook & Instagram Feed", 1080, 1350).mode).toBe("native");
   });
 });
 

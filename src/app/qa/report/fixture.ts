@@ -141,7 +141,7 @@ const slideSvg = (n: number, line: string) => {
 };
 
 export function carouselFixture(): AssetDetail {
-  const platform = "Facebook Feed" as const;
+  const platform = "Facebook & Instagram Feed" as const;
   const sizes = [1, 2, 3].map(() => ({ width: 1080, height: 1080 }));
   const judged = [
     { slide: 1, message: { verdict: "pass" as const, evidence: "The opening line states one clear benefit." }, legibility: { verdict: "pass" as const, evidence: "Large, high-contrast headline." }, product: { verdict: "partial" as const, evidence: "The product is small and low in the frame." }, topClearancePct: 14, bottomClearancePct: 40 },
