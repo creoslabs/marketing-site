@@ -1,0 +1,453 @@
+/* The Add creator dialog, modelled on Signal's New analysis screen: a cream feature zone where you add things, the queue of what you added
+   beneath it, and a settings pane with one primary action. Layout and tokens only. */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 0;
+  margin: -4px;
+  min-width: 0;
+}
+
+.left {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 4px 22px 4px 4px;
+}
+
+/* ---------- the feature zone ---------- */
+
+.zone {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  min-height: 300px;
+  padding: 24px;
+  /* The cream feature card, with its text and fields re-pointed (components.md: the feature-card recipe). */
+  --ws-ink: var(--sg-ink-on-feature);
+  --ws-ink-60: var(--sg-ink-on-feature-soft);
+  --sg-ink-label: var(--sg-ink-on-feature-soft);
+  background: var(--sg-surface-feature);
+  border: 1px dashed var(--sg-line-feature);
+  border-radius: 9px;
+  text-align: center;
+}
+
+.zoneSmall {
+  flex: none;
+  min-height: 0;
+  padding: 18px 20px;
+}
+
+.zoneIcon {
+  width: 53px;
+  height: 53px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 8px;
+  border-radius: 13px;
+  background: var(--sg-surface-feature-accent);
+  color: var(--sg-ink-accent-on-feature);
+}
+
+.zoneSmall .zoneIcon {
+  display: none;
+}
+
+.zoneTitle {
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: var(--sg-tracking-title);
+  color: var(--ws-ink);
+}
+
+.zoneSub {
+  margin: 0 0 12px;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.zoneSmall .zoneSub {
+  margin-bottom: 8px;
+}
+
+/* Platform, then the handle or link, then Add: one row, as the file picker row in New analysis. */
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  width: 100%;
+  max-width: 460px;
+  align-items: center;
+}
+
+.input {
+  height: 38px;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--sg-line-feature-border, var(--sg-line-feature));
+  border-radius: var(--sg-radius-pill);
+  background-color: var(--sg-surface-feature-inset);
+  color: var(--ws-ink);
+  font: var(--sg-type-body);
+}
+
+.input {
+  padding: 0 14px;
+}
+
+.input::placeholder {
+  color: var(--ws-ink-60);
+}
+
+.input:focus-visible,
+.picker:focus-visible,
+.add:focus-visible,
+.radio:focus-visible,
+.run:focus-visible,
+.quiet:focus-visible,
+.remove:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+/* The black pill on a feature card. */
+.add {
+  height: 38px;
+  padding: 0 18px;
+  border: 1px solid var(--sg-surface-inverse);
+  border-radius: var(--sg-radius-pill);
+  background: var(--sg-surface-inverse);
+  color: var(--sg-ink-on-inverse);
+  font: var(--sg-type-control);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.add:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.zoneNote {
+  margin: 10px 0 0;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-label);
+}
+
+.problem {
+  margin: 8px 0 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-error);
+}
+
+/* ---------- the queue ---------- */
+
+.queue {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 4px 14px 6px;
+  list-style: none;
+  background: var(--sg-surface-panel);
+  border: 1px solid var(--ws-hairline);
+  border-radius: 9px;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.item + .item {
+  border-top: 1px solid var(--ws-hairline);
+}
+
+.tag {
+  min-width: 78px;
+  box-sizing: border-box;
+  padding: 3px 10px;
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--sg-radius-pill);
+  font: var(--sg-type-caption-strong);
+  text-align: center;
+  color: var(--ws-ink-60);
+}
+
+.handle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--sg-type-body-strong);
+  color: var(--ws-ink);
+}
+
+.remove {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--ws-radius-control);
+  background: var(--sg-surface-control);
+  color: var(--ws-ink-60);
+  cursor: pointer;
+}
+
+.remove:hover {
+  border-color: var(--sg-line-hover);
+  color: var(--ws-ink);
+}
+
+/* ---------- the settings pane ---------- */
+
+.right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 4px 4px 22px;
+  border-left: 1px solid var(--ws-hairline);
+}
+
+.settingsTitle {
+  margin: 0;
+  font: var(--sg-type-overline);
+  letter-spacing: var(--sg-tracking-overline);
+  text-transform: uppercase;
+  color: var(--sg-ink-label);
+}
+
+.settingsSub {
+  margin: 4px 0 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ws-hairline);
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.label {
+  margin: 16px 0 6px;
+  font: var(--sg-type-label);
+  color: var(--ws-ink-60);
+}
+
+.hint {
+  margin: 6px 0 0;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+.note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 16px;
+  padding: 11px;
+  border-radius: 7px;
+  background: var(--ws-accent-tint);
+}
+
+.noteIcon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.noteBody {
+  margin: 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 18px;
+}
+
+/* One primary per view: flat yellow, no glow. */
+.run {
+  height: 40px;
+  width: 100%;
+  border: 0;
+  border-radius: var(--sg-radius-pill);
+  background: var(--ws-accent);
+  color: var(--ws-accent-ink);
+  font: var(--sg-type-control);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.quiet {
+  height: 36px;
+  width: 100%;
+  border: 1px solid var(--ws-btn-secondary-border);
+  border-radius: var(--sg-radius-pill);
+  background: var(--ws-btn-secondary-bg);
+  color: var(--ws-btn-secondary-ink);
+  font: var(--sg-type-control);
+  cursor: pointer;
+}
+
+.run:disabled,
+.quiet:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .left {
+    padding-right: 4px;
+  }
+
+  .right {
+    padding: 18px 4px 4px;
+    border-left: 0;
+    border-top: 1px solid var(--ws-hairline);
+  }
+
+  .zone {
+    min-height: 0;
+  }
+
+  .entry {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .entry .select {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- the selectors: the platform cards and the pill select of Analysis settings ---------- */
+
+.radios {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.radio {
+  display: grid;
+  grid-template-columns: 27px minmax(0, 1fr) 14px;
+  column-gap: 10px;
+  align-items: center;
+  min-height: 50px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  background: var(--sg-surface-control);
+  border: 1px solid var(--sg-line-control);
+  border-radius: 7px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.radio:disabled {
+  cursor: default;
+}
+
+.radioOn {
+  background: var(--ws-accent-tint);
+  border-color: var(--sg-line-selected);
+}
+
+.radioIcon {
+  width: 27px;
+  height: 27px;
+  border-radius: 5px;
+  background: var(--sg-surface-raised);
+  display: grid;
+  place-items: center;
+}
+
+/* A single-colour mark, drawn in the text colour so it follows the theme. */
+.glyph {
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  color: var(--ws-ink);
+  mask: center / contain no-repeat;
+  -webkit-mask: center / contain no-repeat;
+}
+
+.radioName {
+  display: block;
+  font: var(--sg-type-body-strong);
+  color: var(--ws-ink);
+}
+
+.radioNote {
+  display: block;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  border: 1px solid var(--sg-line-control);
+}
+
+.dotOn {
+  border: 3px solid var(--sg-line-selected);
+  background: var(--ws-accent);
+  box-shadow: 0 0 0 1px var(--ws-accent);
+}
+
+.picker {
+  width: 100%;
+  height: 38px;
+  box-sizing: border-box;
+  padding: 0 40px 0 14px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--sg-surface-control) url("/brand/signal/icons/chevron-down.svg") no-repeat right 16px center;
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--sg-radius-pill);
+  color: var(--ws-ink);
+  font: var(--sg-type-body);
+  cursor: pointer;
+}
+
+.picker:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.noteTitle {
+  margin: 0;
+  font: var(--sg-type-caption-strong);
+  color: var(--ws-ink-60);
+}
+
+.run {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
