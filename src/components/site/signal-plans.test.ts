@@ -114,15 +114,15 @@ describe("the placements the site names", () => {
     for (const p of ADVERTISED_PLATFORMS) expect(NOT_ADVERTISED).not.toContain(p);
   });
 
-  it("do not advertise Snapchat or Pinterest", () => {
-    expect(NOT_ADVERTISED.sort()).toEqual(["Pinterest", "Snapchat"]);
+  it("advertise only the placements a new analysis offers: not Snapchat, Pinterest, Demand Gen or the combined Meta values", () => {
+    expect(NOT_ADVERTISED.sort()).toEqual(["Meta", "Meta Feed", "Meta Stories", "Pinterest", "Snapchat", "YouTube Demand Gen"]);
     expect(PLATFORM_NAMES).toEqual(["Meta", "TikTok", "YouTube"]);
-    expect(placementSummary()).toBe("Meta (Feed, Reels, Stories), TikTok (In-feed), YouTube (Shorts, Demand Gen, In-stream)");
+    expect(placementSummary()).toBe("Meta (Feed, Reels, Stories), TikTok (In-feed), YouTube (Shorts, In-feed, In-stream)");
     expect(placementSummary()).not.toMatch(/snapchat|pinterest/i);
   });
 
   it("name every advertised platform's group", () => {
-    const expected = new Set(ADVERTISED_PLATFORMS.map((p) => (p.startsWith("Meta") ? "Meta" : p.startsWith("YouTube") ? "YouTube" : p)));
+    const expected = new Set(ADVERTISED_PLATFORMS.map((p) => (p.startsWith("Meta") || p.startsWith("Facebook") || p.startsWith("Instagram") ? "Meta" : p.startsWith("YouTube") ? "YouTube" : p)));
     expect(new Set(PLATFORM_NAMES)).toEqual(expected);
   });
 });

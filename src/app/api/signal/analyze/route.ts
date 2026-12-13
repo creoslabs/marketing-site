@@ -8,6 +8,7 @@ import { duplicateMessage, duplicateOf, RETRY_QUEUED_MESSAGE } from "@/lib/signa
 import { isObjective, type Objective } from "@/app/signal/methodology";
 import { cleanName, isPlatform, MAX_CAMPAIGN_NAME, type Platform } from "@/app/signal/data";
 import { flushLogs } from "@/lib/posthog-logs";
+import { currentPlacements, placementsProblem } from "@/app/signal/placements";
 import { runAnalysis } from "@/lib/signal/run-analysis";
 
 // Video analysis (ffmpeg + a Claude vision call per frame batch) can run
@@ -39,12 +40,10 @@ export async function POST(request: Request) {
   const storagePath = wantsCarousel ? (slides[0]?.path ?? null) : typeof body?.path === "string" ? body.path : null;
   const filename = wantsCarousel ? (slides[0]?.filename || null) : typeof body?.filename === "string" ? body.filename : null;
   const format: "video" | "static" | "carousel" | null = body?.format === "video" || body?.format === "static" || body?.format === "carousel" ? body.format : null;
-  const platforms: Platform[] = Array.isArray(body?.platforms)
-    ? [...new Set<Platform>(body.platforms.filter(isPlatform))]
-    : [];
-  if (platforms.length === 0) platforms.push("Meta");
-  // A carousel is scored for Meta's carousel feed, whatever else was ticked.
-  if (wantsCarousel) platforms.splice(0, platforms.length, "Meta Feed");
+  // Only the placements the person chose are assessed (methodology 2.3.0): nothing is added for them and nothing is assumed. A
+  // revision sent with its original's pre-2.3.0 placements gets today's equivalents of those (currentPlacements).
+  const requested: Platform[] = Array.isArray(body?.platforms) ? [...new Set<Platform>(body.platforms.filter(isPlatform))] : [];
+  const platforms = currentPlacements(requested);
   const revisionOf = typeof body?.revisionOf === "string" ? body.revisionOf : null;
   let objective: Objective | null = isObjective(body?.objective) ? body.objective : null;
   let clientId: string | null = typeof body?.clientId === "string" && body.clientId ? body.clientId : null;
@@ -53,6 +52,10 @@ export async function POST(request: Request) {
   if (!storagePath || !filename || !format) {
     return NextResponse.json({ error: "Missing path, filename, or format." }, { status: 400 });
   }
+  // At least one confirmed placement, all from one platform, each able to run this media type (a still image is never assessed for a
+  // video-only placement; a carousel only for Meta's feeds).
+  const placementError = placementsProblem(platforms, format);
+  if (placementError) return NextResponse.json({ error: requested.length > 0 && platforms.length === 0 ? "These placements are no longer offered. Run a new analysis and choose its placements." : placementError }, { status: 400 });
   // The upload route makes the key `<user id>/<uuid>/<file name>`: nothing else is accepted, so a path that climbs out of the
   // person's own folder ("..") or names another folder can never be downloaded or deleted with the service role.
   const paths = format === "carousel" ? slides.map((s) => s.path) : [storagePath];

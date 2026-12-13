@@ -172,7 +172,7 @@ test("the Signal FAQs answer what a buyer asks, and say only what the plans and 
   ]);
   // Answers are inside closed <details>, so read the page text, not what is visible.
   const text = (await faq.textContent()) ?? "";
-  expect(text).toContain("Meta (Feed, Reels, Stories), TikTok (In-feed), YouTube (Shorts, Demand Gen, In-stream)");
+  expect(text).toContain("Meta (Feed, Reels, Stories), TikTok (In-feed), YouTube (Shorts, In-feed, In-stream)");
   expect(text).toContain("A$49 a month for Brand, A$149 for Agency and A$299 for Agency Pro");
   expect(text).not.toMatch(/snapchat|pinterest/i);
   // The answer about files points at the policy that backs it.

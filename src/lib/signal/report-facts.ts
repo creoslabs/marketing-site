@@ -1,6 +1,7 @@
 import type { Assessment } from "@/app/signal/methodology";
 import { reportCounts, type Recommendation, type ReportCounts } from "@/app/signal/presentation";
 import { placementState, type PlacementState } from "./placement-state";
+import { PLATFORM_LABEL, type Platform } from "@/app/signal/data";
 
 // The words and numbers a report uses for "how is this placement doing" and "how much is there to do", in one place. The report, the client's
 // shared page and the PDF all read these, so the same analysis cannot say "Ready" in one and "Review" in another, or "3 opportunities" in one
@@ -69,4 +70,44 @@ export function subScores(stored: { strategic?: number | null; technical?: numbe
     return { strategic: stored.strategic, technical: typeof stored.technical === "number" && Number.isFinite(stored.technical) ? stored.technical : null };
   }
   return { strategic: state.strategicScore, technical: state.technicalScore };
+}
+
+// ---------------------------------------------------------------------
+// Several placements: the overall readiness, and findings shared or not
+// ---------------------------------------------------------------------
+
+// The headline readiness, with how it was made. From 2.3.0 an analysis of several placements stores their average (each counts
+// equally); earlier ones, and any single placement, show the first placement's own score. `stored` is the score saved with the analysis.
+export function overallReadiness(assessments: Assessment[], stored: number, basis: "average" | "primary" = "primary"): { readiness: number; basis: "average" | "primary"; note: string | null } {
+  const readiness = Math.round(stored);
+  if (basis !== "average" || assessments.length < 2) return { readiness, basis: "primary", note: null };
+  return { readiness, basis: "average", note: `Average of ${assessments.length} placements: ${assessments.map((a) => `${PLATFORM_LABEL[a.platform]} ${Math.round(a.readiness)}`).join(", ")}` };
+}
+
+// A check that needs attention, as one placement's assessment states it.
+type Issue = { name: string; kind: "technical" | "strategic"; status: string; evidence: string };
+const issuesOf = (a: Assessment): Issue[] => [
+  ...a.technical.filter((t) => t.status === "fail").map((t) => ({ name: t.name, kind: "technical" as const, status: t.status, evidence: t.evidence })),
+  ...a.strategic.filter((r) => r.status === "weak" || r.status === "opportunity").map((r) => ({ name: r.name, kind: "strategic" as const, status: r.status, evidence: r.evidence })),
+];
+
+// Findings across the assessed placements: what every placement shares (said once), and what differs (kept per placement, so a
+// difference is never hidden by the consolidation). Only assessed placements are read; nothing is said about one that was not chosen.
+export type PlacementDifference = { name: string; kind: "technical" | "strategic"; byPlacement: { platform: Platform; status: string; evidence: string | null }[] };
+export function consolidateFindings(assessments: Assessment[]): { shared: Issue[]; differing: PlacementDifference[] } {
+  if (assessments.length === 0) return { shared: [], differing: [] };
+  const per = assessments.map((a) => ({ a, issues: issuesOf(a) }));
+  const names = [...new Set(per.flatMap((p) => p.issues.map((i) => `${i.kind}:${i.name}`)))];
+  const shared: Issue[] = [];
+  const differing: PlacementDifference[] = [];
+  for (const key of names) {
+    const [kind, ...rest] = key.split(":");
+    const name = rest.join(":");
+    const found = per.map(({ a, issues }) => ({ a, i: issues.find((x) => `${x.kind}:${x.name}` === key) ?? null }));
+    const statusOf = (a: Assessment) => (kind === "technical" ? a.technical.find((t) => t.name === name)?.status : a.strategic.find((r) => r.name === name)?.status) ?? "na";
+    const statuses = found.map(({ a, i }) => i?.status ?? statusOf(a));
+    if (found.every((f) => f.i) && statuses.every((x) => x === statuses[0])) shared.push(found[0].i!);
+    else differing.push({ name, kind: kind as Issue["kind"], byPlacement: found.map(({ a, i }) => ({ platform: a.platform, status: i?.status ?? statusOf(a), evidence: i?.evidence ?? null })) });
+  }
+  return { shared, differing };
 }
