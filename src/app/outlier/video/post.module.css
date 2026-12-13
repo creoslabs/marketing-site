@@ -1,0 +1,309 @@
+/* Outlier Post: layout first (grid, gap, widths). The few visual parts here (beat bar, beat swatches, transcript rows) are built from tokens
+   only and work in both themes. */
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.headRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- body: stage | score, structure, caption | transcript ---------- */
+
+.frame {
+  container-type: inline-size;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.media {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  /* On a narrow screen a 9:16 post would fill the phone: keep it to a thumbnail's width. Landscape posts take the full width. */
+  width: min(100%, 220px);
+}
+
+.media:has(.stageLandscape) {
+  width: 100%;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Two columns: the stage beside the main column, the transcript full width under both. */
+@container (min-width: 620px) {
+  .body {
+    grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  }
+
+  .media {
+    width: auto;
+  }
+
+  .rail {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Three columns: the transcript becomes the rail. */
+@container (min-width: 940px) {
+  .body {
+    grid-template-columns: minmax(220px, 280px) minmax(340px, 1fr) minmax(260px, 300px);
+  }
+
+  .rail {
+    grid-column: auto;
+  }
+}
+
+/* The dark stage at the post's own ratio: vertical posts tall, long-form YouTube 16:9. */
+.stage {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+}
+
+.stageLandscape {
+  aspect-ratio: 16 / 9;
+}
+
+.mediaActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* ---------- structure ---------- */
+
+.block {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.block + .block {
+  margin-top: 12px;
+}
+
+.beatBar {
+  display: flex;
+  gap: 4px;
+}
+
+.beatSeg {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* A beat's fill: the hook is the accent, the rest alternate two neutrals. Colour never carries the beat alone: each is named. */
+.beatFill {
+  display: block;
+  height: 10px;
+  border-radius: var(--sg-radius-xs);
+  background: var(--sg-track);
+}
+
+.beatFill[data-fill="accent"] {
+  background: var(--ws-accent);
+}
+
+.beatFill[data-fill="ink"] {
+  background: var(--ws-ink-60);
+}
+
+.beatFill[data-fill="track"] {
+  background: var(--sg-track);
+}
+
+.beatFill[data-swatch] {
+  width: 10px;
+  margin-top: 4px;
+}
+
+.beatName {
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.beatNameHook {
+  color: var(--ws-ink);
+}
+
+.beats {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.beat {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--ws-rule-soft);
+}
+
+.beat:last-child {
+  padding-bottom: 0;
+}
+
+.beatText {
+  min-width: 0;
+}
+
+.beatHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+}
+
+.beatTitle {
+  font: var(--sg-type-body-strong);
+  font-weight: 700;
+  color: var(--ws-ink);
+}
+
+.beatTime {
+  font: var(--sg-type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--sg-ink-muted);
+}
+
+.beatBody {
+  margin: 4px 0 0;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.overline {
+  display: block;
+  font: var(--sg-type-overline);
+  letter-spacing: var(--sg-tracking-overline);
+  text-transform: uppercase;
+  color: var(--sg-ink-label);
+}
+
+.hookTags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ws-rule-soft);
+}
+
+.tagList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+/* ---------- caption ---------- */
+
+.caption {
+  margin: 0;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.hashtags {
+  margin-top: 12px;
+}
+
+/* ---------- transcript ---------- */
+
+.rail {
+  min-width: 0;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: var(--sg-radius-item);
+}
+
+/* A hook line: a raised row with an accent hairline on its left, and the word "Hook" above the text, so colour is not the only signal. */
+.lineHook {
+  background: var(--sg-surface-raised);
+  box-shadow: inset 2px 0 0 var(--ws-accent-text);
+}
+
+.lineTime {
+  padding-top: 1px;
+  font: var(--sg-type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--sg-ink-muted);
+}
+
+.lineText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+  overflow-wrap: anywhere;
+}
+
+.lineHook .lineText {
+  color: var(--ws-ink);
+}

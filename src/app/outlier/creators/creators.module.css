@@ -1,0 +1,106 @@
+/* Outlier Creators: layout plus the row's small parts (rank, spark), from tokens only. Visual treatment otherwise comes from the Signal
+   table and the Outlier kit. */
+
+.creator {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* The place when the list is sorted by a ranking. */
+.rank {
+  flex: none;
+  width: 18px;
+  font: var(--sg-type-caption-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--sg-ink-muted);
+  text-align: right;
+}
+
+.figure {
+  font: var(--sg-type-body-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--ws-ink);
+}
+
+/* Trend: a spark of the creator's recent medians (neutral bars, the latest bar marked) and the change as a figure. */
+.trend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  flex: none;
+  width: 64px;
+  height: 22px;
+}
+
+.sparkBar {
+  flex: 1;
+  min-height: 3px;
+  border-radius: 1px;
+  background: var(--ws-hairline-strong);
+}
+
+.sparkUp {
+  background: var(--ws-accent);
+}
+
+.sparkDown {
+  background: var(--sg-ink-muted);
+}
+
+.trendUp {
+  font: var(--sg-type-body-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--ws-ink);
+}
+
+.trendQuiet {
+  font: var(--sg-type-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--sg-ink-muted);
+}
+
+.menuCell {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+@media (max-width: 760px) {
+  .menuCell {
+    justify-content: flex-start;
+  }
+}
+
+/* Under 760px the table stacks and hides its header, so each figure carries its own label. */
+.cellLabel {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .cellLabel {
+    display: inline;
+    min-width: 96px;
+    font: var(--sg-type-eyebrow);
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--ws-ink-60);
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

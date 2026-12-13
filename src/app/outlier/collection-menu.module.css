@@ -1,0 +1,60 @@
+/* Outlier collection menu and inline "New collection" in the Signal language. Layout and tokens only. */
+
+.anchor {
+  position: relative;
+}
+
+/* The compact trigger over a post card's dark stage (black in both themes): black fill, light glyph, control line. */
+.overlayTrigger {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--sg-radius-round);
+  background: var(--sg-surface-inverse);
+  color: var(--sg-ink-on-inverse);
+  cursor: pointer;
+  transition: border-color 150ms ease;
+}
+
+.overlayTrigger:hover,
+.overlayTrigger[aria-expanded="true"] {
+  border-color: var(--ws-accent);
+}
+
+.overlayTrigger:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+.label {
+  margin: 0;
+}
+
+.itemOn.itemOn {
+  color: var(--ws-accent-text);
+}
+
+.itemCheck {
+  flex: none;
+}
+
+.empty {
+  margin: 0;
+  padding: 8px 12px 12px;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+.create {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.createInput.createInput {
+  width: 200px;
+  height: 36px;
+}

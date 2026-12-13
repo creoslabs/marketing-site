@@ -164,6 +164,9 @@
   --ws-rule: var(--sg-line-feature);
   --ws-rule-soft: var(--sg-line-feature);
   --sg-track: var(--sg-surface-feature-chip);
+  /* Raised fills (avatars, tiles) take the chip colour, so dark-theme fills never sit under dark feature ink. */
+  --ws-surface-header: var(--sg-surface-feature-chip);
+  --sg-surface-raised: var(--sg-surface-feature-chip);
   background: var(--sg-surface-feature);
   border: 1px solid var(--sg-line-feature-border);
   color: var(--ws-ink);
@@ -452,4 +455,158 @@ a.personName:hover {
 .personName:focus-visible {
   outline: 2px solid var(--ws-accent-text);
   outline-offset: 2px;
+}
+
+/* ---------- checklist on a feature card (setup preview panel 5:585: a darker inset card of rows; stepper circles) ---------- */
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: var(--sg-radius-item);
+  background: var(--sg-surface-feature-inset);
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: var(--sg-radius-xs);
+  background: var(--sg-surface-feature-row);
+}
+
+.stepNum {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border-radius: var(--sg-radius-round);
+  border: 1px solid var(--sg-line-feature);
+  font: var(--sg-type-caption-strong);
+  color: var(--sg-ink-muted);
+}
+
+.stepCurrent .stepNum {
+  border-color: var(--ws-accent);
+  background: var(--ws-accent);
+  color: var(--ws-accent-ink);
+}
+
+.stepDone .stepNum {
+  border-color: var(--sg-surface-inverse);
+  background: var(--sg-surface-inverse);
+  color: var(--sg-ink-on-inverse);
+}
+
+.stepText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.stepTitle {
+  font: var(--sg-type-body-strong);
+  font-weight: 700;
+  color: var(--ws-ink);
+}
+
+.stepDone .stepTitle {
+  color: var(--sg-ink-muted);
+}
+
+.stepNote {
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+/* ---------- a running job: an indeterminate 3px bar on the track ---------- */
+
+.progress {
+  height: 3px;
+  border-radius: var(--sg-radius-round);
+  background: var(--sg-track);
+}
+
+/* ---------- rows of people or items with one action (Overview list rows) ---------- */
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 0;
+  border-top: 1px solid var(--ws-rule-soft);
+}
+
+.rows > li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.rowMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.rowSide {
+  flex: none;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- text roles used across screens ---------- */
+
+.textLink {
+  font: var(--sg-type-label);
+  font-weight: 700;
+  color: var(--ws-accent-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.textLink:hover {
+  color: var(--ws-accent-text-hover);
+  text-decoration: underline;
+}
+
+.textLink:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+/* An item title in sentence case (latest analysis name: title role). */
+.itemTitle {
+  margin: 0;
+  font: var(--sg-type-title);
+  letter-spacing: var(--sg-tracking-title);
+  color: var(--ws-ink);
+  overflow-wrap: anywhere;
 }

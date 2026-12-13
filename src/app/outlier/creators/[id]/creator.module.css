@@ -1,0 +1,333 @@
+/* Outlier Creator: layout plus the screen's own small parts (title block, views chart, hook-style bars, header menu), from tokens only. */
+
+/* ---------- title block ---------- */
+
+.titleBlock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.identityText {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The page title: display role, capitals, the last word in the accent (AccentTitle). */
+.name {
+  margin: 0;
+  font: var(--sg-type-display);
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
+  color: var(--ws-ink);
+  overflow-wrap: anywhere;
+}
+
+.handles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.handle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- platform tabs ---------- */
+
+.platforms {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---------- panel bodies ---------- */
+
+.panelBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.overline {
+  margin: 0;
+  font: var(--sg-type-overline);
+  letter-spacing: 0.81px;
+  text-transform: uppercase;
+  color: var(--sg-ink-label);
+}
+
+/* ---------- views chart: one series in the accent (2x and above) plus neutral bars, a dashed median and a 2x line ---------- */
+
+.chart {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 160px;
+  /* A gutter on the right holds the line labels, so they never sit on a bar. */
+  padding-right: 88px;
+}
+
+.bar {
+  flex: 1;
+  min-width: 2px;
+  border-radius: var(--sg-radius-xs) var(--sg-radius-xs) 0 0;
+  background: var(--ws-hairline-strong);
+}
+
+.barHit {
+  background: var(--ws-accent);
+}
+
+.line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px dashed var(--sg-ink-muted);
+  pointer-events: none;
+}
+
+.lineTwoX {
+  border-top-color: var(--ws-accent-text);
+}
+
+.lineLabel {
+  position: absolute;
+  right: 0;
+  padding: 0 4px;
+  font: var(--sg-type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--sg-ink-muted);
+  background: var(--sg-surface-panel);
+  border-radius: var(--sg-radius-xs);
+  pointer-events: none;
+}
+
+.lineLabelTwoX {
+  color: var(--ws-accent-text);
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 88px;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+/* ---------- hook styles: a tag link, an accent bar on the track, a count ---------- */
+
+.hooks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hook {
+  display: grid;
+  grid-template-columns: minmax(0, 130px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.hookLink {
+  font: var(--sg-type-body-strong);
+  color: var(--ws-ink);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hookLink:hover {
+  text-decoration: underline;
+}
+
+.hookLink:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+  border-radius: var(--sg-radius-xs);
+}
+
+.hookTrack {
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--sg-radius-round);
+  background: var(--sg-track);
+}
+
+.hookFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ws-accent);
+}
+
+.hookCount {
+  font: var(--sg-type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--sg-ink-muted);
+  white-space: nowrap;
+}
+
+.beats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---------- posts section ---------- */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sectionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.count {
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+/* ---------- notes ---------- */
+
+.noteActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ---------- header "more" menu (Signal menu: panel surface, 12 radius, 36px rows) ---------- */
+
+.menuWrap {
+  position: relative;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--sg-control-h);
+  height: var(--sg-control-h);
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--ws-btn-secondary-border);
+  border-radius: var(--sg-radius-pill);
+  background: var(--ws-btn-secondary-bg);
+  color: var(--ws-ink);
+  cursor: pointer;
+  transition: border-color 150ms, color 150ms;
+}
+
+.iconButton:hover {
+  border-color: var(--sg-line-hover);
+}
+
+.iconButton:focus-visible,
+.menuItem:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 6px;
+  box-sizing: border-box;
+  background: var(--sg-surface-panel);
+  border: 1px solid var(--ws-hairline-strong);
+  border-radius: var(--sg-radius-panel);
+  box-shadow: var(--ws-shadow-pop);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--sg-radius-item);
+  background: none;
+  color: var(--ws-ink);
+  font: var(--sg-type-body-strong);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover {
+  background: var(--sg-surface-raised);
+}
+
+.menuItem:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.menuDanger {
+  color: var(--ws-error);
+}
+
+.menuRule {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--ws-rule);
+}
+
+@media (max-width: 640px) {
+  .identity {
+    align-items: flex-start;
+  }
+}

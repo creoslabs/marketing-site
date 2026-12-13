@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ws-toast";
-import { Button, Mono, appStyles as s, cx } from "@/components/app/ui";
+import { Button, appStyles as s, cx } from "@/components/app/ui";
 import { Icon } from "@/components/app/icons";
+import { TextInput } from "@/components/signal/signal-ui";
+import css from "./collection-menu.module.css";
 import type { Collection } from "./data";
 
 function useOutside(onClose: () => void, active: boolean) {
@@ -67,7 +69,7 @@ export function CollectionMenu({ postId, collections, trigger = "button" }: { po
   }
 
   return (
-    <div ref={ref} style={{ position: "relative" }} onClick={(e) => e.preventDefault()}>
+    <div ref={ref} className={css.anchor} onClick={(e) => e.preventDefault()}>
       {trigger === "button" ? (
         <Button variant="ghost" icon="plus" onClick={() => setOpen((v) => !v)}>
           Add to collection
@@ -79,17 +81,18 @@ export function CollectionMenu({ postId, collections, trigger = "button" }: { po
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className={s.iconBtn}
-          style={{ width: 30, height: 30, background: "rgba(0,0,0,0.55)", borderColor: "transparent" }}
+          className={css.overlayTrigger}
         >
           <Icon name="plus" size={14} />
         </button>
       )}
       {open && (
-        <div className={s.menu} role="menu" style={{ minWidth: 220 }}>
-          <Mono className={s.menuLabel}>Collections</Mono>
+        <div className={s.menu} role="menu" aria-label="Collections">
+          <p className={cx(s.menuLabel, css.label)} aria-hidden="true">
+            Collections
+          </p>
           {collections.length === 0 ? (
-            <p style={{ margin: 0, padding: "8px 12px 12px", fontSize: 13, color: "var(--ws-ink-45)" }}>No collections yet — create one from Favourites.</p>
+            <p className={css.empty}>No collections yet. Create one from Favourites.</p>
           ) : (
             collections.map((c) => {
               const checked = isIn(c);
@@ -100,12 +103,11 @@ export function CollectionMenu({ postId, collections, trigger = "button" }: { po
                   role="menuitemcheckbox"
                   aria-checked={checked}
                   disabled={pending === c.id}
-                  className={cx(s.menuItem)}
-                  style={checked ? { color: "var(--ws-accent)" } : undefined}
+                  className={cx(s.menuItem, checked && css.itemOn)}
                   onClick={() => toggle(c)}
                 >
                   {c.name}
-                  {checked && <Icon name="check" size={14} />}
+                  {checked && <Icon name="check" size={14} className={css.itemCheck} />}
                 </button>
               );
             })
@@ -153,15 +155,14 @@ export function NewCollectionButton({ primary }: { primary?: boolean }) {
   }
 
   return (
-    <div ref={ref} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <input
+    <div ref={ref} className={css.create}>
+      <TextInput
         autoFocus
         value={name}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && handleCreate()}
         placeholder="Collection name"
-        className={s.input}
-        style={{ width: 180, height: 36, borderRadius: 999 }}
+        className={css.createInput}
         aria-label="Collection name"
       />
       <Button variant="primary" size="sm" onClick={handleCreate} disabled={saving || !name.trim()}>

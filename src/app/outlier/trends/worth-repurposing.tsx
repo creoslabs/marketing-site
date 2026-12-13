@@ -1,41 +1,43 @@
-import { getHookStylePatterns, getPostsByHookTag } from "../live-data";
+import Link from "next/link";
+import type { Post } from "../data";
+import type { HookStylePattern } from "../live-data";
+import { getPostsByHookTag } from "../live-data";
 import { BatchRepurposeButton } from "../creator-actions";
 import { formatScore } from "../format";
-import { Card, Mono, appStyles as s } from "@/components/app/ui";
-import { MediaTile } from "@/components/app/media";
+import { FeatureActions, FeatureCard, FeatureText } from "@/components/outlier/outlier-ui";
+import { PostStage } from "@/components/outlier/post-card";
+import t from "./trends.module.css";
 
-type Pattern = Awaited<ReturnType<typeof getHookStylePatterns>>[number];
+// The "Worth repurposing" card for the top hook style: the cream feature card, the one focal point of Trends. It needs every post carrying
+// that tag, which the rest of the page doesn't, so the loader below streams it in beside the ranked list instead of holding the page back.
+export async function WorthRepurposing({ top }: { top: HookStylePattern }) {
+  const posts = await getPostsByHookTag(top.tag);
+  return <WorthRepurposingCard top={top} posts={posts} />;
+}
 
-// The "Worth repurposing" card for the top hook style. It needs every post
-// carrying that tag, which the rest of the Trends page doesn't, so it streams
-// in beside the ranked list instead of holding the whole page back.
-export async function WorthRepurposing({ top }: { top: Pattern }) {
-  const topPosts = await getPostsByHookTag(top.tag);
-  const topThumbs = [...topPosts].sort((a, b) => b.score - a.score).slice(0, 2);
-  const eligible = topPosts.filter((p) => p.analysisStatus === "done").length;
+// Presentational: the same card from data already loaded (the fixture renders this directly).
+export function WorthRepurposingCard({ top, posts }: { top: HookStylePattern; posts: Post[] }) {
+  const thumbs = [...posts].sort((a, b) => b.score - a.score).slice(0, 2);
+  const eligible = posts.filter((p) => p.analysisStatus === "done").length;
 
   return (
-    <Card paper ring style={{ padding: 24 }}>
-      <Mono className={s.cardLabel} style={{ fontSize: 10, color: "#55534d" }}>
-        Worth repurposing
-      </Mono>
-      <span className={s.disp} style={{ fontSize: 30, lineHeight: 0.95 }}>
-        {top.tag}
-      </span>
-      <span style={{ fontSize: 15, color: "#46443f", lineHeight: 1.5 }}>
-        Averaged <b style={{ color: "#0b0b0a" }}>{formatScore(top.avgScore)}</b> across {top.postCount} posts from {top.creatorCount} creators you track.
-        {eligible > 0 ? ` Turn the top ${Math.min(3, eligible)} into scripts for your own content.` : " Analyze a few of them to turn them into scripts."}
-      </span>
-      <div style={{ display: "flex", gap: 8 }}>
-        {topThumbs.map((p) => (
-          <div key={p.id} style={{ width: 70, flex: "none" }}>
-            <MediaTile src={p.thumbnailUrl} height={110} emoji="🎬" />
-          </div>
-        ))}
-      </div>
-      <div>
-        <BatchRepurposeButton posts={topPosts} variant="ink" size="md" />
-      </div>
-    </Card>
+    <FeatureCard kicker="Worth repurposing" title={top.tag} aria-label={`Worth repurposing: ${top.tag}`}>
+      <FeatureText>
+        Averaged <b>{formatScore(top.avgScore)}</b> across {top.postCount} post{top.postCount === 1 ? "" : "s"} from {top.creatorCount} creator{top.creatorCount === 1 ? "" : "s"} you track.
+        {eligible > 0 ? ` Turn the top ${Math.min(3, eligible)} into scripts for your own content.` : " Analyse a few of them to turn them into scripts."}
+      </FeatureText>
+      {thumbs.length > 0 && (
+        <div className={t.thumbs}>
+          {thumbs.map((p) => (
+            <Link key={p.id} href={`/outlier/video/${p.id}`} className={t.thumb} aria-label={`Open the post: ${p.caption.split("\n")[0] || "Untitled post"}`}>
+              <PostStage src={p.thumbnailUrl} width={70} height={110} imageSizes="70px" />
+            </Link>
+          ))}
+        </div>
+      )}
+      <FeatureActions>
+        <BatchRepurposeButton posts={posts} variant="ink" size="md" />
+      </FeatureActions>
+    </FeatureCard>
   );
 }

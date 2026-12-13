@@ -3,14 +3,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Creator, Platform, Post } from "../data";
+import { getPlatformLabel } from "../data";
 import { formatCompact, formatScore } from "../format";
 import { AddCreatorButton, PullHandlesButton } from "../creator-actions";
 import { useToast } from "@/components/ws-toast";
-import { AppMain, Button, Chip, PageHeader, appStyles as s, cx } from "@/components/app/ui";
-import { PostCard, PostGrid } from "@/components/app/media";
+import { AppMain, Button, PageHeader } from "@/components/app/ui";
 import { Switch } from "@/components/app/controls";
 import { FilterMenu } from "@/components/app/filter-menu";
-import { EmptyState } from "@/components/ws-empty-state";
+import { PostCard, PostGrid } from "@/components/outlier/post-card";
+import { EmptyPanel, FilterPill, Quiet, Toolbar, ToolbarDivider, ToolbarGroup, ToolbarNote, ToolbarRight } from "@/components/outlier/outlier-ui";
+import f from "./feed.module.css";
+
+// The Feed, in the Signal v2 language (Browse: header, one filter row, a grid of cream post cards, "Show more"). One purpose: find the
+// posts worth studying. The focal point is the grid, ranked by score; the filter row narrows it; selection is hidden until asked.
 
 const OUTLIER_THRESHOLD = 2;
 const NEW_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -35,17 +40,20 @@ const RANGE_OPTIONS: Array<{ value: RangeValue; label: string }> = [
   { value: "90", label: "Last 90 days" },
 ];
 
-const PLATFORM_CODE: Record<Platform, string> = { TT: "TikTok", IG: "Instagram", YT: "YouTube" };
-
 function isFreshlyPulled(post: Post) {
   return Date.now() - new Date(post.createdAtIso).getTime() < NEW_WINDOW_MS;
 }
 
-// The Feed: every tracked creator's posts, ranked. It opens with just the
-// outliers (the default view); the rest of the posts are fetched the first
-// time they're needed — turning the outliers filter off, or filtering to a
-// creator who has none. Filters, sort and the outliers-only switch then run
-// client-side, and the grid is paginated ("Show 20 more").
+// The card's one flag: a thin-history warning first, then "New" for a post pulled in the last day, else its duration.
+function flagFor(post: Post) {
+  if (post.thin) return { text: "Thin history", warn: true };
+  if (isFreshlyPulled(post)) return { text: "New" };
+  return { text: post.duration };
+}
+
+// Every tracked creator's posts, ranked. It opens with just the outliers (the default view); the rest of the posts are fetched the first
+// time they're needed: turning the outliers filter off, or filtering to a creator who has none. Filters, sort and the outliers-only switch
+// then run client-side, and the grid is paginated ("Show 20 more").
 export function FeedGrid({
   creators,
   initialPosts,
@@ -91,8 +99,7 @@ export function FeedGrid({
   }, [allPosts, platformFilter, creatorFilter, hookFilter, range]);
 
   const outliers = useMemo(() => filtered.filter((p) => p.score >= OUTLIER_THRESHOLD), [filtered]);
-  // Nothing has crossed the bar in this view — show everything rather than
-  // an empty grid with no way to see what exists.
+  // Nothing has crossed the bar in this view: show everything rather than an empty grid with no way to see what exists.
   const noOutliersYet = filtered.length > 0 && outliers.length === 0;
   const effectiveOutliersOnly = outliersOnly && !noOutliersYet;
 
@@ -107,7 +114,7 @@ export function FeedGrid({
         setAllPosts(data.posts);
         setLoadedAll(true);
       })
-      .catch(() => toast("Couldn't load every post — try again.", "error"))
+      .catch(() => toast("Couldn't load every post. Try again.", "error"))
       .finally(() => {
         fetchingAll.current = false;
       });
@@ -150,8 +157,7 @@ export function FeedGrid({
     const ids = [...selectedIds];
     if (ids.length === 0) return;
     setFavouriting(true);
-    // A favourite is a single cheap row write, not an external API call, so
-    // there's no rate-limit reason to do these one at a time.
+    // A favourite is a single cheap row write, not an external API call, so there's no rate-limit reason to do these one at a time.
     const results = await Promise.all(
       ids.map((id) =>
         fetch(`/api/outlier/posts/${id}/favourite`, {
@@ -171,55 +177,52 @@ export function FeedGrid({
   }
 
   const sortLabel = SORT_OPTIONS.find((o) => o.value === sort)?.label.toLowerCase() ?? "score";
+  const hasPosts = allPosts.length > 0;
+  const includingUnder2x = !effectiveOutliersOnly && !noOutliersYet && outliers.length < filtered.length;
 
   return (
     <AppMain>
       <PageHeader
-        eyebrow="02 / Feed"
-        line1="Top outliers."
+        eyebrow="Feed"
+        line1="Top"
+        line2="outliers"
         sub={
-          noOutliersYet
-            ? "No posts have crossed 2× yet — showing everything pulled."
-            : `${above2x} post${above2x === 1 ? "" : "s"} above 2× across ${creators.length} creator${creators.length === 1 ? "" : "s"}, ranked by ${sortLabel}.`
+          !hasPosts
+            ? undefined
+            : noOutliersYet
+              ? "No posts have crossed 2× yet: showing everything pulled."
+              : `${above2x} post${above2x === 1 ? "" : "s"} above 2× across ${creators.length} creator${creators.length === 1 ? "" : "s"}, ranked by ${sortLabel}.`
         }
         actions={
-          <>
-            {allPosts.length > 0 && (
-              <Button variant="ghost" onClick={toggleSelectMode}>
-                {selectMode ? "Cancel" : "Select"}
-              </Button>
-            )}
-            <AddCreatorButton variant="primary" />
-          </>
+          // One primary per view: while there are no posts the empty panel holds it.
+          creators.length > 0 ? (
+            <>
+              {hasPosts && (
+                <Button variant="ghost" onClick={toggleSelectMode} aria-pressed={selectMode}>
+                  {selectMode ? "Cancel" : "Select"}
+                </Button>
+              )}
+              <AddCreatorButton variant={hasPosts ? "primary" : "ghost"} />
+            </>
+          ) : undefined
         }
       />
 
-      {allPosts.length > 0 && (
-        <div className={s.toolbar}>
+      {hasPosts && (
+        <Toolbar label="Filter posts">
           {platformsPresent.length > 1 && (
             <>
-              <div style={{ display: "flex", gap: 6 }} role="group" aria-label="Platform">
-                <button
-                  type="button"
-                  aria-pressed={platformFilter === null}
-                  className={cx(s.mono, s.chip, s.chipButton, platformFilter === null ? s.chipPaper : s.chipOutline)}
-                  onClick={() => resetPaging(setPlatformFilter)(null)}
-                >
+              <ToolbarGroup label="Platform">
+                <FilterPill on={platformFilter === null} onClick={() => resetPaging(setPlatformFilter)(null)}>
                   All
-                </button>
+                </FilterPill>
                 {platformsPresent.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    aria-pressed={platformFilter === p}
-                    className={cx(s.mono, s.chip, s.chipButton, platformFilter === p ? s.chipPaper : s.chipOutline)}
-                    onClick={() => resetPaging(setPlatformFilter)(platformFilter === p ? null : p)}
-                  >
-                    {PLATFORM_CODE[p]}
-                  </button>
+                  <FilterPill key={p} on={platformFilter === p} onClick={() => resetPaging(setPlatformFilter)(platformFilter === p ? null : p)}>
+                    {getPlatformLabel(p)}
+                  </FilterPill>
                 ))}
-              </div>
-              <span className={s.toolbarDivider} />
+              </ToolbarGroup>
+              <ToolbarDivider />
             </>
           )}
           <FilterMenu
@@ -235,62 +238,48 @@ export function FeedGrid({
             options={[{ value: "all", label: "Any hook style" }, ...hookOptions.map(([key, label]) => ({ value: key, label }))]}
           />
           <FilterMenu label="Date range" value={range} onChange={resetPaging(setRange)} options={RANGE_OPTIONS} />
-          <span className={s.toolbarRight}>
-            <span className={s.toolbarNote}>Score ≥ 2× only</span>
+          <ToolbarRight>
+            <ToolbarNote>Score ≥ 2× only</ToolbarNote>
             <Switch checked={effectiveOutliersOnly} onChange={resetPaging(setOutliersOnly)} label="Score at least 2x only" disabled={noOutliersYet} />
             <FilterMenu label="Sort" prefix="Sort: " value={sort} onChange={resetPaging(setSort)} options={SORT_OPTIONS} align="right" />
-          </span>
-        </div>
+          </ToolbarRight>
+        </Toolbar>
       )}
 
-      {allPosts.length === 0 ? (
-        <EmptyState
-          size="large"
-          emoji="📭"
-          title={creators.length === 0 ? "Nothing to show yet" : "No posts pulled yet"}
-          description={
-            creators.length === 0
-              ? "Add a creator to your watchlist to start seeing their posts ranked here."
-              : "Your watchlist is set up — pull now to start scoring posts against each creator's own median."
-          }
-          action={
-            creators.length === 0 ? (
-              <AddCreatorButton variant="primary" />
-            ) : (
-              <PullHandlesButton handles={creators.flatMap((c) => c.handles)} icon="refresh" />
-            )
-          }
-        />
+      {!hasPosts ? (
+        creators.length === 0 ? (
+          <EmptyPanel title="Nothing to show yet" action={<AddCreatorButton variant="primary" />}>
+            Add a creator to your watchlist to start seeing their posts ranked here.
+          </EmptyPanel>
+        ) : (
+          <EmptyPanel title="No posts pulled yet" action={<PullHandlesButton handles={creators.flatMap((c) => c.handles)} variant="primary" icon="refresh" />}>
+            Your watchlist is set up. Pull now to start scoring posts against each creator&rsquo;s own median.
+          </EmptyPanel>
+        )
       ) : ranked.length === 0 && needsAll ? (
-        <p style={{ margin: 0, fontSize: 14, color: "var(--ws-ink-45)" }}>Loading every post…</p>
+        <Quiet>Loading every post…</Quiet>
       ) : ranked.length === 0 ? (
-        <EmptyState size="large" emoji="🔍" title="No posts match these filters" description="Try a different creator, hook style or date range." />
+        <EmptyPanel title="No posts match these filters">Try a different creator, hook style or date range.</EmptyPanel>
       ) : (
         <>
-          <PostGrid cols={5}>
-            {shown.map((post, i) => {
+          <PostGrid>
+            {shown.map((post) => {
               const creator = creatorById.get(post.creatorId);
               const handle = creator?.handles.find((h) => h.platform === post.platform)?.handle ?? "";
               return (
                 <PostCard
                   key={post.id}
                   href={`/outlier/video/${post.id}`}
-                  ring={i === 0 && sort === "score" && !selectMode}
-                  tile={{
-                    src: post.thumbnailUrl,
-                    platform: post.platform,
-                    score: formatScore(post.score),
-                    scoreAccent: post.score >= OUTLIER_THRESHOLD,
-                    height: 280,
-                    emoji: "🎬",
-                    label: post.thin ? <span style={{ color: "var(--ws-warn)" }}>Thin history</span> : isFreshlyPulled(post) ? "New" : undefined,
-                  }}
-                  creator={{ initials: creator?.initials ?? "?", handle, avatarUrl: creator?.avatarUrl }}
-                  date={post.postedAt}
+                  platform={getPlatformLabel(post.platform)}
+                  flag={flagFor(post)}
+                  thumbnail={post.thumbnailUrl}
                   caption={post.caption.split("\n")[0]}
+                  handle={handle}
+                  date={post.postedAt}
+                  score={formatScore(post.score)}
+                  isOutlier={post.score >= OUTLIER_THRESHOLD}
                   views={formatCompact(post.views)}
                   engagement={`${post.engagement.toFixed(1)}%`}
-                  hook={post.hookTags[0]}
                   selectMode={selectMode}
                   selected={selectedIds.has(post.id)}
                   onToggle={() => toggleSelected(post.id)}
@@ -298,25 +287,27 @@ export function FeedGrid({
               );
             })}
           </PostGrid>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+          <div className={f.more}>
             {visible < ranked.length && (
               <Button variant="ghost" onClick={() => setVisible((v) => v + PAGE_SIZE)}>
                 Show {Math.min(PAGE_SIZE, ranked.length - visible)} more
               </Button>
             )}
-            <span style={{ fontSize: 13, color: "var(--ws-ink-45)" }}>
+            <Quiet>
               Showing {shown.length} of {ranked.length}
-            </span>
-            {!effectiveOutliersOnly && !noOutliersYet && outliers.length < filtered.length && <Chip variant="soft">Including posts under 2×</Chip>}
+              {includingUnder2x ? ", including posts under 2×" : ""}
+            </Quiet>
           </div>
         </>
       )}
 
       {selectMode && selectedIds.size > 0 && (
-        <div className={s.floatBar} role="status">
-          <span style={{ fontSize: 14, fontWeight: 600 }}>{selectedIds.size} selected</span>
+        <div className={f.selectBar} role="region" aria-label="Selected posts">
+          <span className={f.selectCount} aria-live="polite">
+            {selectedIds.size} selected
+          </span>
           <Button variant="primary" size="sm" onClick={favouriteSelected} disabled={favouriting}>
-            {favouriting ? "Favouriting…" : "☆ Favourite all"}
+            {favouriting ? "Favouriting…" : "Favourite all"}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())}>
             Clear

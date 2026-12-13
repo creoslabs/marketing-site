@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { appStyles as s, Chip, cx } from "@/components/app/ui";
+import { appStyles as s, cx } from "@/components/app/ui";
+import { Pill } from "@/components/signal/signal-ui";
 import { Icon } from "@/components/app/icons";
 import { createClient } from "@/lib/supabase/client";
 
@@ -23,10 +24,10 @@ export function IntegrationPromptBar({ href, text }: { href: string; text: strin
   if (hidden) return null;
   return (
     <div className={s.announce} role="status">
-      <Chip variant="accent">New</Chip>
+      <Pill tone="accent">New</Pill>
       <span className={s.announceText}>{text}</span>
       <Link href={href} className={s.announceLink} onClick={remember}>
-        Set up Slack →
+        Set up Slack
       </Link>
       <button type="button" className={cx(s.announceClose)} aria-label="Dismiss" onClick={remember}>
         <Icon name="close" size={14} />

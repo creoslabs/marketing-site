@@ -1,12 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
 import { useToast } from "@/components/ws-toast";
 import { usePaletteActions } from "@/components/ws-command-palette";
-import { Button, appStyles as s } from "@/components/app/ui";
+import { Button } from "@/components/app/ui";
 import { Modal } from "@/components/app/modal";
+import { Field, TextArea } from "@/components/signal/signal-ui";
+import a from "./video-actions.module.css";
+
+// The post page's actions as Signal pills: secondary (ghost) for Favourite and Open on platform, one primary for the next step. No glyphs
+// stand in for words: state is a word ("Saved") with a check icon.
 
 export function FavouriteButton({ postId, initialFavourited }: { postId: string; initialFavourited: boolean }) {
   const toast = useToast();
@@ -57,24 +62,30 @@ export function FavouriteButton({ postId, initialFavourited }: { postId: string;
   usePaletteActions(paletteActions);
 
   return (
-    <Button variant={saved ? "paper" : "ghost"} onClick={handleClick} disabled={pending} style={{ flex: 1 }}>
-      {saved ? "★ Saved" : "☆ Favourite"}
+    <Button variant="ghost" icon={saved ? "check" : "plus"} onClick={handleClick} disabled={pending} aria-pressed={saved}>
+      {saved ? "Saved" : "Favourite"}
     </Button>
   );
 }
 
 export function OpenOnPlatformButton({ label, url }: { label: string; url: string }) {
   const toast = useToast();
+  const text = (
+    <>
+      <span className={a.srOnly}>Open on </span>
+      {label}
+    </>
+  );
   if (!url) {
     return (
-      <Button variant="ghost" onClick={() => toast("No link for this post yet.")} style={{ flex: 1 }}>
-        {label} ↗
+      <Button variant="ghost" icon="external" onClick={() => toast("No link for this post yet.")}>
+        {text}
       </Button>
     );
   }
   return (
-    <Button variant="ghost" href={url} external style={{ flex: 1 }}>
-      {label} ↗
+    <Button variant="ghost" icon="external" href={url} external>
+      {text}
     </Button>
   );
 }
@@ -85,6 +96,7 @@ export function RepurposeButton({ postId, ready }: { postId: string; ready: bool
   const [open, setOpen] = useState(false);
   const [topic, setTopic] = useState("");
   const [generating, setGenerating] = useState(false);
+  const formId = useId();
 
   function handleOpen() {
     if (!ready) {
@@ -114,34 +126,35 @@ export function RepurposeButton({ postId, ready }: { postId: string; ready: bool
     }
   }
 
+  // The one primary on the page once the post is analysed. Before that the next step is "Transcribe & analyse", so this stays secondary
+  // (clicking it still explains why it is not ready yet).
   return (
     <>
-      <Button variant="primary" onClick={handleOpen} style={{ opacity: ready ? 1 : 0.6 }}>
+      <Button variant={ready ? "primary" : "ghost"} onClick={handleOpen}>
         Repurpose into a script
       </Button>
       {open && (
-        <Modal title="Repurpose this post" width={440} busy={generating} onClose={() => setOpen(false)}>
-          <p className={s.hint} style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>
-            We’ll write an original script for your own content, modeled on this post’s hook and beat structure — not a copy of its words.
-          </p>
-          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <textarea
-              autoFocus
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              placeholder="What's your content about? e.g. 'budgeting tips for freelancers'"
-              rows={3}
-              className={s.input}
-              aria-label="Topic"
-            />
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+        <Modal
+          title="Repurpose this post"
+          width={440}
+          busy={generating}
+          onClose={() => setOpen(false)}
+          footer={
+            <>
               <Button variant="ghost" onClick={() => setOpen(false)} disabled={generating}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" disabled={generating || !topic.trim()}>
+              <Button type="submit" form={formId} variant="primary" disabled={generating || !topic.trim()}>
                 {generating ? "Writing…" : "Generate script"}
               </Button>
-            </div>
+            </>
+          }
+        >
+          <form id={formId} onSubmit={handleSubmit} className={a.form}>
+            <p className={a.lede}>We’ll write an original script for your own content, modelled on this post’s hook and beat structure, not a copy of its words.</p>
+            <Field label="What’s your content about?" htmlFor={`${formId}-topic`} hint="For example: budgeting tips for freelancers.">
+              <TextArea id={`${formId}-topic`} autoFocus value={topic} onChange={(e) => setTopic(e.target.value)} rows={3} />
+            </Field>
           </form>
         </Modal>
       )}

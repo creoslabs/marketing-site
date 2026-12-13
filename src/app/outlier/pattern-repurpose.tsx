@@ -6,5 +6,5 @@ import { BatchRepurposeButton } from "./creator-actions";
 // button streams in on its own instead of holding the whole page back.
 export async function PatternRepurposeButton({ tag }: { tag: string }) {
   const posts = await getPostsByHookTag(tag);
-  return <BatchRepurposeButton posts={posts} variant="ink" />;
+  return <BatchRepurposeButton posts={posts} variant="ghost" />;
 }

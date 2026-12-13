@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
 import { useToast } from "@/components/ws-toast";
 import { useConfirm } from "@/components/ws-confirm";
-import { Button, Mono, appStyles as s, cx, type ButtonVariant } from "@/components/app/ui";
-import { Segmented } from "@/components/app/controls";
+import { Button, appStyles as s, cx, type ButtonVariant } from "@/components/app/ui";
 import { Icon, type IconName } from "@/components/app/icons";
 import { Modal } from "@/components/app/modal";
+import { ActionButton, Callout, Field, OptionCard, SelectInput, TextArea, TextInput } from "@/components/signal/signal-ui";
+import css from "./creator-actions.module.css";
 import { parseHandleInput } from "@/lib/outlier/parse-handle-input";
 import { CADENCES, CADENCE_LABEL, type Cadence } from "@/lib/outlier/handle-health";
 import type { Platform, Post } from "./data";
@@ -40,15 +41,15 @@ function makeRow(platform: Platform = "TT", handle = ""): HandleRow {
   return { key: nextRowKey++, platform, handle };
 }
 
-function PlatformSelect({ value, onChange, dashed }: { value: Platform; onChange: (p: Platform) => void; dashed?: boolean }) {
+function PlatformSelect({ value, onChange, label = "Platform" }: { value: Platform; onChange: (p: Platform) => void; label?: string }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value as Platform)} className={cx(s.input, dashed && s.inputDashed)} aria-label="Platform">
+    <SelectInput value={value} onChange={(e) => onChange(e.target.value as Platform)} aria-label={label}>
       {PLATFORM_OPTIONS.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
         </option>
       ))}
-    </select>
+    </SelectInput>
   );
 }
 
@@ -78,6 +79,7 @@ export function AddCreatorButton({
   const [newPlatform, setNewPlatform] = useState<Platform>("TT");
   const [postLimit, setPostLimit] = useState(30);
   const [saving, setSaving] = useState(false);
+  const formId = useId();
 
   const filledRows = rows.filter((r) => r.handle.trim());
 
@@ -170,100 +172,66 @@ export function AddCreatorButton({
           onClose={() => setOpen(false)}
           footer={
             <>
-              <Button variant="primary" disabled={saving || filledRows.length === 0} onClick={() => handleSubmit(true)}>
-                {saving ? "Adding…" : "Add and pull now"}
-              </Button>
-              <Button variant="ghost" disabled={saving || filledRows.length === 0} onClick={() => handleSubmit(false)}>
+              <ActionButton variant="secondary" disabled={saving || filledRows.length === 0} onClick={() => handleSubmit(false)}>
                 Add without pulling
-              </Button>
+              </ActionButton>
+              <ActionButton disabled={saving || filledRows.length === 0} onClick={() => handleSubmit(true)}>
+                {saving ? "Adding…" : "Add and pull now"}
+              </ActionButton>
             </>
           }
         >
-          <div>
-            <Mono className={s.fieldLabel}>Creator</Mono>
-            <input
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={filledRows[0]?.handle || "Name"}
-              className={s.input}
-              style={{ width: "100%" }}
-              aria-label="Creator name"
+          <Field label="Creator name" htmlFor={`${formId}-name`} hint="Leave empty to use the first handle.">
+            <TextInput id={`${formId}-name`} autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={filledRows[0]?.handle} />
+          </Field>
+
+          <fieldset className={css.group}>
+            <legend className={css.legend}>Handles</legend>
+            {rows.map((row, i) => (
+              <div key={row.key} className={cx(css.handleRow, rows.length === 1 && css.handleRowSingle)}>
+                <PlatformSelect value={row.platform} onChange={(p) => updateRow(row.key, { platform: p })} label={`Platform for handle ${i + 1}`} />
+                <TextInput value={row.handle} onChange={(e) => updateRow(row.key, { handle: e.target.value.replace(/^@/, "") })} placeholder="@handle" aria-label={`Handle ${i + 1}`} />
+                {rows.length > 1 && (
+                  <button type="button" onClick={() => removeRow(row.key)} aria-label={`Remove handle ${i + 1}`} className={css.iconButton}>
+                    <Icon name="close" size={13} />
+                  </button>
+                )}
+              </div>
+            ))}
+            <div className={css.handleRow}>
+              <PlatformSelect value={newPlatform} onChange={setNewPlatform} label="Platform for another handle" />
+              <TextInput
+                value={newHandle}
+                onChange={(e) => setNewHandle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addHandleRow();
+                  }
+                }}
+                placeholder="Another @handle or profile URL"
+                aria-label="Another handle or profile URL"
+              />
+              <ActionButton variant="secondary" onClick={addHandleRow} disabled={!newHandle.trim()}>
+                Add
+              </ActionButton>
+            </div>
+            <p className={css.groupHint}>Handles roll up into one creator page, and each platform is scored against its own median.</p>
+          </fieldset>
+
+          <Field label="Posts to pull per platform" htmlFor={`${formId}-limit`} hint="Between 5 and 100.">
+            <TextInput
+              id={`${formId}-limit`}
+              type="number"
+              min={5}
+              max={100}
+              value={postLimit}
+              onChange={(e) => setPostLimit(Math.min(100, Math.max(5, Number(e.target.value) || 30)))}
+              className={css.number}
             />
-          </div>
+          </Field>
 
-          <div>
-            <Mono className={s.fieldLabel}>Handles</Mono>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {rows.map((row) => (
-                <div key={row.key} className={s.fieldRow}>
-                  <PlatformSelect value={row.platform} onChange={(p) => updateRow(row.key, { platform: p })} />
-                  <input
-                    value={row.handle}
-                    onChange={(e) => updateRow(row.key, { handle: e.target.value.replace(/^@/, "") })}
-                    placeholder="@handle"
-                    className={s.input}
-                    style={{ flex: 1, minWidth: 0 }}
-                    aria-label="Handle"
-                  />
-                  {rows.length > 1 && (
-                    <button type="button" onClick={() => removeRow(row.key)} aria-label="Remove platform" className={s.iconBtn} style={{ width: 32, height: 32 }}>
-                      <Icon name="close" size={13} />
-                    </button>
-                  )}
-                </div>
-              ))}
-              <div className={s.fieldRow}>
-                <PlatformSelect value={newPlatform} onChange={setNewPlatform} dashed />
-                <input
-                  value={newHandle}
-                  onChange={(e) => setNewHandle(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addHandleRow();
-                    }
-                  }}
-                  placeholder="@handle or profile URL"
-                  className={cx(s.input, s.inputDashed)}
-                  style={{ flex: 1, minWidth: 0 }}
-                  aria-label="Another handle or profile URL"
-                />
-                <Button variant="ghost" size="sm" icon="plus" onClick={addHandleRow}>
-                  Add
-                </Button>
-              </div>
-            </div>
-            <p className={s.hint} style={{ marginTop: 10 }}>
-              Each platform is scored against its own median, so 4× on TikTok means the same as 4× on Instagram. Handles roll up into one creator page.
-            </p>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 }}>
-            <div>
-              <Mono className={s.fieldLabel}>Pull range</Mono>
-              <div className={s.fieldRow}>
-                <input
-                  type="number"
-                  min={5}
-                  max={100}
-                  value={postLimit}
-                  onChange={(e) => setPostLimit(Math.min(100, Math.max(5, Number(e.target.value) || 30)))}
-                  aria-label="Posts to pull per platform"
-                  className={s.input}
-                  style={{ width: 72 }}
-                />
-                <span style={{ fontSize: 13, color: "var(--ws-ink-60)" }}>posts per platform</span>
-              </div>
-            </div>
-            <div>
-              <Mono className={s.fieldLabel}>Median baseline</Mono>
-              <span style={{ fontSize: 14, fontWeight: 600 }}>Trailing 20 posts</span>
-            </div>
-          </div>
-          <p className={s.hint}>
-            Under 12 posts, a platform is marked <span style={{ color: "var(--ws-warn)" }}>thin history</span> and left out of Trends.
-          </p>
+          <Callout>The median is each platform&rsquo;s trailing 20 posts. Under 12 posts, a platform is marked thin history and left out of Trends.</Callout>
         </Modal>
       )}
     </>
@@ -279,6 +247,7 @@ export function AddPlatformButton({ creatorId }: { creatorId: string }) {
   const [platform, setPlatform] = useState<Platform>("TT");
   const [handle, setHandle] = useState("");
   const [saving, setSaving] = useState(false);
+  const formId = useId();
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -307,33 +276,50 @@ export function AddPlatformButton({ creatorId }: { creatorId: string }) {
         Platform
       </Button>
       {open && (
-        <Modal title="Track another platform" width={400} busy={saving} onClose={() => setOpen(false)}>
-          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <Segmented label="Platform" value={platform} options={PLATFORM_OPTIONS} onChange={setPlatform} />
-            <input
-              autoFocus
-              value={handle}
-              onChange={(e) => {
-                const parsed = parseHandleInput(e.target.value);
-                if (parsed.platform) {
-                  setPlatform(parsed.platform);
-                  setHandle(parsed.handle);
-                } else {
-                  setHandle(e.target.value);
-                }
-              }}
-              placeholder="handle or profile URL"
-              className={s.input}
-              aria-label="Handle or profile URL"
-            />
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-              <Button variant="ghost" onClick={() => setOpen(false)}>
+        <Modal
+          title="Track another platform"
+          width={440}
+          busy={saving}
+          onClose={() => setOpen(false)}
+          footer={
+            <>
+              <ActionButton variant="secondary" onClick={() => setOpen(false)} disabled={saving}>
                 Cancel
-              </Button>
-              <Button type="submit" variant="primary" disabled={saving || !handle.trim()}>
+              </ActionButton>
+              <ActionButton type="submit" form={formId} disabled={saving || !handle.trim()}>
                 {saving ? "Adding…" : "Add platform"}
-              </Button>
+              </ActionButton>
+            </>
+          }
+        >
+          <form id={formId} onSubmit={handleSubmit} className={css.form}>
+            <div className={css.group}>
+              <span id={`${formId}-platform-label`} className={css.groupLabel}>
+                Platform
+              </span>
+              <div role="radiogroup" aria-labelledby={`${formId}-platform-label`} className={css.options}>
+                {PLATFORM_OPTIONS.map((o) => (
+                  <OptionCard key={o.value} name={`${formId}-platform`} checked={platform === o.value} onSelect={() => setPlatform(o.value)} title={o.label} />
+                ))}
+              </div>
             </div>
+            <Field label="Handle or profile URL" htmlFor={`${formId}-handle`} hint="Paste a profile link and the platform is picked for you.">
+              <TextInput
+                id={`${formId}-handle`}
+                autoFocus
+                value={handle}
+                onChange={(e) => {
+                  const parsed = parseHandleInput(e.target.value);
+                  if (parsed.platform) {
+                    setPlatform(parsed.platform);
+                    setHandle(parsed.handle);
+                  } else {
+                    setHandle(e.target.value);
+                  }
+                }}
+                placeholder="@handle"
+              />
+            </Field>
           </form>
         </Modal>
       )}
@@ -449,18 +435,22 @@ export function PullHandlesButton({
 // one-click, not a decision point.
 export function PullWithLimit({ handles }: { handles: { id: string; handle: string }[] }) {
   const [postLimit, setPostLimit] = useState(30);
+  const id = useId();
 
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <input
+    <div className={css.pullLimit}>
+      <label htmlFor={id} className={css.pullLabel}>
+        Posts
+      </label>
+      <TextInput
+        id={id}
         type="number"
         min={5}
         max={100}
         value={postLimit}
         onChange={(e) => setPostLimit(Math.min(100, Math.max(5, Number(e.target.value) || 30)))}
-        aria-label="Posts to pull"
-        className={s.input}
-        style={{ width: 72 }}
+        title="Posts to pull per platform, 5 to 100"
+        className={css.pullNumber}
       />
       <PullHandlesButton handles={handles} postLimit={postLimit} icon="refresh" />
     </div>
@@ -504,7 +494,7 @@ export function RemoveCreatorButton({ creatorId, handle }: { creatorId: string; 
   );
 }
 
-// "⋯" menu on a creator row. Destructive actions live one step removed,
+// "More" menu on a creator row. Destructive actions live one step removed,
 // here, instead of as a button in every row.
 export function CreatorRowMenu({ creatorId, handle }: { creatorId: string; handle: string }) {
   const { remove, removing } = useRemoveCreator(creatorId, handle);
@@ -528,10 +518,10 @@ export function CreatorRowMenu({ creatorId, handle }: { creatorId: string; handl
   }, [open]);
 
   return (
-    <div ref={ref} style={{ position: "relative" }}>
+    <div ref={ref} className={css.anchor}>
       <button
         type="button"
-        className={s.iconBtn}
+        className={css.iconButton}
         aria-label={`More actions for @${handle}`}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -541,12 +531,11 @@ export function CreatorRowMenu({ creatorId, handle }: { creatorId: string; handl
         <Icon name="more" size={16} />
       </button>
       {open && (
-        <div className={s.menu} role="menu" style={{ minWidth: 190 }}>
+        <div className={s.menu} role="menu">
           <button
             type="button"
             role="menuitem"
-            className={s.menuItem}
-            style={{ color: "var(--ws-warn)" }}
+            className={cx(s.menuItem, css.menuDanger)}
             onClick={() => {
               setOpen(false);
               remove();
@@ -582,20 +571,19 @@ export function HandleCadenceSelect({ handleId, handle, initial }: { handleId: s
   }
 
   return (
-    <select
+    <SelectInput
       value={value}
       onChange={(e) => change(e.target.value as Cadence)}
       aria-label={`How often to pull @${handle}`}
       title="How often the scheduled pull re-scrapes this handle. Auto = daily while they post a lot, weekly when quiet."
-      className={s.input}
-      style={{ height: 28, padding: "0 8px", fontSize: 12, width: "auto" }}
+      className={css.cadence}
     >
       {CADENCES.map((c) => (
         <option key={c} value={c}>
           {CADENCE_LABEL[c]}
         </option>
       ))}
-    </select>
+    </SelectInput>
   );
 }
 
@@ -633,7 +621,7 @@ export function RemoveHandleButton({ handleId, handle }: { handleId: string; han
       onClick={handleRemove}
       disabled={removing}
       aria-label={`Stop tracking @${handle}`}
-      style={{ background: "none", border: "none", cursor: "pointer", color: "var(--ws-ink-45)", padding: 4, opacity: removing ? 0.6 : 1 }}
+      className={css.removeHandle}
     >
       <Icon name="close" size={12} />
     </button>
@@ -660,6 +648,7 @@ export function BatchRepurposeButton({
   const [open, setOpen] = useState(false);
   const [topic, setTopic] = useState("");
   const [generating, setGenerating] = useState(false);
+  const formId = useId();
 
   const eligible = [...posts]
     .filter((p) => p.analysisStatus === "done")
@@ -710,31 +699,32 @@ export function BatchRepurposeButton({
   return (
     <>
       <Button variant={variant} size={size} onClick={handleOpen}>
-        Repurpose top {eligible.length > 0 ? eligible.length : 3} →
+        Repurpose top {eligible.length > 0 ? eligible.length : 3}
       </Button>
       {open && (
-        <Modal title={`Repurpose top ${eligible.length} outlier${eligible.length === 1 ? "" : "s"}`} width={440} busy={generating} onClose={() => setOpen(false)}>
-          <p className={s.hint} style={{ fontSize: 14, color: "var(--ws-ink-60)" }}>
-            One topic, {eligible.length} original scripts — each modeled on that post’s own hook and beat structure, not a copy of its words.
-          </p>
-          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <textarea
-              autoFocus
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              placeholder="What's your content about? e.g. 'budgeting tips for freelancers'"
-              rows={3}
-              className={s.input}
-              aria-label="Topic"
-            />
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-              <Button variant="ghost" onClick={() => setOpen(false)} disabled={generating}>
+        <Modal
+          title={`Repurpose top ${eligible.length} outlier${eligible.length === 1 ? "" : "s"}`}
+          width={440}
+          busy={generating}
+          onClose={() => setOpen(false)}
+          footer={
+            <>
+              <ActionButton variant="secondary" onClick={() => setOpen(false)} disabled={generating}>
                 Cancel
-              </Button>
-              <Button type="submit" variant="primary" disabled={generating || !topic.trim()}>
+              </ActionButton>
+              <ActionButton type="submit" form={formId} disabled={generating || !topic.trim()}>
                 {generating ? "Writing…" : `Generate ${eligible.length} script${eligible.length === 1 ? "" : "s"}`}
-              </Button>
-            </div>
+              </ActionButton>
+            </>
+          }
+        >
+          <p className={css.lead}>
+            One topic, {eligible.length} original script{eligible.length === 1 ? "" : "s"}, each modelled on that post&rsquo;s own hook and beat structure, not a copy of its words.
+          </p>
+          <form id={formId} onSubmit={handleSubmit} className={css.form}>
+            <Field label="Your topic" htmlFor={`${formId}-topic`} hint="What your content is about, in a few words.">
+              <TextArea id={`${formId}-topic`} autoFocus value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="For example, budgeting tips for freelancers" rows={3} />
+            </Field>
           </form>
         </Modal>
       )}

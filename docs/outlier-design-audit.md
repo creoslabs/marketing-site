@@ -1,6 +1,6 @@
 # Outlier screens: audit and rebuild against Signal Design File v2
 
-Date: 2026-12-13. Sources: the approved Signal Design File v2 (Figma `EoV0kvAbg4yKVxF58ad9e0`, dark `0:1`, light `2024:2`) and the `signal-design` skill. The file draws **no Outlier frames**, so every Outlier screen is built from the closest approved Signal archetype (skill, `layout-and-patterns.md`) and logged as derived.
+Date: 2026-12-13. Sources: the approved Signal Design File v2 (Figma `EoV0kvAbg4yKVxF58ad9e0`, dark `0:1`, light `2024:2`) and the `signal-design` skill. The file draws **no Outlier frames**, and the owner confirmed on 2026-12-13 that **the Signal screens are not applicable to Outlier: only the styling, design principles and typography carry over** (tokens, type roles, capitals titles with the accent last word, the cream feature card, pills, panels, density and hierarchy rules). Each Outlier screen is laid out for its own content; the "closest pattern" column below names the Signal pattern whose language it borrows, not a layout to match.
 
 Decision: the owner asked on 2026-12-13 for Outlier to be rebuilt in the Signal language. This replaces D15's "Outlier keeps the old shell until it is offered to customers". Outlier now uses the `.ws-signal` palette in both themes, the Signal sidebar shell and the Signal dialog skin. Outlier's data, scoring (views ÷ the creator's own running median) and API behaviour are unchanged.
 
@@ -38,7 +38,7 @@ The shell was the old top-tab `AppHeader` (`skin="legacy"`, shared `.ws` palette
 
 ## Per-screen findings and the rebuild
 
-| Screen | Closest approved pattern | Findings | Rebuild |
+| Screen | Language borrowed from | Findings | Rebuild |
 |---|---|---|---|
 | Home | Summary and list, Overview `1:2352` / `2024:3` | Stats strip duplicates the header sentence; "Best score" repeated; paper "Pattern" card with literal colours; four side cards compete | Greeting header with the name as the accent word. Top row `560fr/280fr`: **cream feature card "Top outlier"** (native-ratio stage, score, views ÷ median, open), side rail with Pattern worth taking and Processing now. Below: section title "TODAY'S TOP OUTLIERS" with a grid; Needs attention and Recent repurposes as list panels. Onboarding is a cream setup card; a paused pull is an inline callout. |
 | Feed | Browse, Creative library `1:3735` / `2024:682` | Paper chip filters; emoji empty states; fixed-height cropped tiles | Header with Select (secondary) and Add creator (primary); one filter row (platform pills, Creator, Hook style, Date, outliers switch, sort); grid of repeated cream post cards; Show more; selection bar. |
@@ -58,4 +58,31 @@ Scoring and thresholds (2× outlier line, thin history), pulls, analysis, repurp
 
 ## Fixtures
 
-`/qa/outlier?view=home|feed|trends|creators|creator|favourites|progress|post|repurpose|tag` renders every rebuilt screen on synthetic data in the real shell (404 in production).
+Development only (404 in production), synthetic data from `src/app/qa/outlier-fixture.ts` inside the real shell (`src/app/qa/outlier-frame.tsx`):
+
+- `/qa/outlier/home` (`?state=empty`, `new`, `paused`)
+- `/qa/outlier/feed` (`?state=empty`, `unpulled`, `under`)
+- `/qa/outlier/trends` (`?state=empty`)
+- `/qa/outlier/creators` (`?state=empty`), `/qa/outlier/creator` (`?id=cr2`, `cr4`, `?platform=IG`, `?state=paused`, `empty`)
+- `/qa/outlier/favourites` (`?state=empty`)
+- `/qa/outlier/progress` (`?state=paused`, `clear`, `empty`)
+- `/qa/outlier/post` (`?id=p2` for 16:9, `?state=none`, `analysing`, `failed`, `novideo`)
+- `/qa/outlier/repurpose` (`?state=public`, `nosource`)
+- `/qa/outlier/tag` (`?state=single`, `empty`, `?tag=`)
+
+## Status (2026-12-13)
+
+All 11 screens, their loading, error and not-found states, and the Outlier dialogs and menus are rebuilt. Each screen is a props-only view with a thin `page.tsx` loader. Looked at in the browser at 1280 in dark and light and at 390; Signal Overview checked unchanged. `tsc`, `eslint`, `check:design` and the 225 unit tests pass.
+
+New shared parts: `src/components/outlier/outlier-ui.tsx` and `post-card.tsx`. New size tokens (in `.ws`, documented in the skill's `tokens.md`): `--sg-type-section`, `--sg-type-score`, `--sg-radius-filter`, `--sg-radius-tile`. Removed: `src/components/app/media.tsx` (Outlier only).
+
+## Open items
+
+1. **Best 30D on the creator page** shows `creator.bestScore` (all platforms) while its note names the best post on the active platform, so the two can disagree for a creator on two platforms. This predates the rebuild; data was not changed. Decide whether to show `platformStats[].bestScore` for the active platform.
+2. **`npm run check:design` does not scan `src/app/outlier`**; the rebuild was checked by hand (no colour literals, emoji or raw font sizes). Widen the script's scope to cover Outlier.
+3. **Transcript hook mark** is a 2px accent hairline on the left of a raised row plus a visible "HOOK" overline. The skill prohibits coloured left borders as decoration; here it marks meaning and travels with a word. Confirm or replace.
+4. **Post page** has a visually hidden `h1` ("Post by @handle: caption"), because the screen has no page header.
+5. **Accent bars in light theme** (Trends, creator hook styles) are below 3:1 as marks; the value is always printed beside them.
+6. **Parts built inside one screen that should move into the kit on next use:** selection bar (Feed), bar-row list (Trends, creator hook styles), stepper with a failed state (Progress), beat bar and transcript line (Post), matched-row comparison (Repurpose), icon button and menu (creator page), detail title block with avatar (creator page), stacked-table cell labels (Creators; probably belongs in the Signal `Table`).
+7. **Creator page header** holds handles, cadence selects, the pull control and two actions in one band; it wraps cleanly but is dense. Revisit if more per-handle controls are added.
+8. **Outlier menus** still use the shell's `appStyles` menu classes (already themed by `.shell[data-skin="signal"]`).
