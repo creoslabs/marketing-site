@@ -13,6 +13,7 @@ import {
   HOOK_WINDOW_SECONDS,
   PLATFORM_LABEL,
   SAFE_ZONE_CRITERION_NAME,
+  SAFE_ZONE_SIDES,
   SAFE_ZONE_THRESHOLDS,
   type Criterion,
   type Format,
@@ -153,9 +154,10 @@ export function cutPaceCheck(durationSeconds: number, cutTimes: number[], platfo
 // the nearest key content (text/logo/product), once, regardless of platform —
 // this turns that measurement into a per-placement verdict without a second
 // vision call. Each placement's own UI chrome covers a margin at the top and
-// bottom; content is safe when its clearance from the edge is at least that
-// margin. A few points short is still "partial" (occasional/brief overlap);
-// further short is a "fail".
+// bottom, and on Meta's Stories and Reels at each side too (from 2.4.0); content
+// is safe when its clearance from every edge is at least that margin. A few
+// points short is still "partial" (occasional/brief overlap); further short is a
+// "fail".
 export function safeZoneCriterion(
   topClearancePct: number,
   bottomClearancePct: number,
@@ -163,22 +165,38 @@ export function safeZoneCriterion(
   format: Format,
   // When the closest approach to an edge was, for video (from per-frame
   // measurements). Lets the evidence point at a moment.
-  worst?: { topT?: number; bottomT?: number },
+  worst?: { topT?: number; bottomT?: number; leftT?: number; rightT?: number },
   // From 2.3.0: the creative's shape against the placement's screen. Where the platform says it shows this shape with bars (a
   // horizontal video in Shorts), the interface covers the bars first, so clearance is measured against the placement's frame and
   // the evidence says so. Anywhere else the creative's own frame is used, as before.
-  fit?: PlacementFit
+  fit?: PlacementFit,
+  // From 2.4.0: clearance from the left and right edges, as a percentage of the creative's width. Read only where the platform
+  // publishes side margins (SAFE_ZONE_SIDES). Missing (a judgement kept from before the sides were asked for) is "not measured":
+  // the verdict then rests on top and bottom, and the evidence says the sides were not checked.
+  sides?: { leftClearancePct?: number; rightClearancePct?: number }
 ): Criterion {
   const { topPct, bottomPct } = SAFE_ZONE_THRESHOLDS[platform];
+  const sidePct = SAFE_ZONE_SIDES[platform];
   const inFrame = fit ? clearanceInPlacement(fit, topClearancePct, bottomClearancePct) : { topPct: topClearancePct, bottomPct: bottomClearancePct, adjusted: false };
-  const worstShortfall = Math.max(topPct - inFrame.topPct, bottomPct - inFrame.bottomPct);
+  const left = sides?.leftClearancePct;
+  const right = sides?.rightClearancePct;
+  const sidesMeasured = sidePct != null && Number.isFinite(left) && Number.isFinite(right);
+  const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
+  const shortfalls = [topPct - inFrame.topPct, bottomPct - inFrame.bottomPct];
+  if (sidesMeasured) shortfalls.push(sidePct - clamp(left as number), sidePct - clamp(right as number));
+  const worstShortfall = Math.max(...shortfalls);
   const verdict: Criterion["verdict"] = worstShortfall <= 0 ? "pass" : worstShortfall <= 5 ? "partial" : "fail";
-  const measuredText = `Closest key content is ${topClearancePct}% from the top${worst?.topT != null ? ` (at ${formatClock(worst.topT)})` : ""} and ${bottomClearancePct}% from the bottom${worst?.bottomT != null ? ` (at ${formatClock(worst.bottomT)})` : ""}, estimated from sampled frames`;
+  const at = (t?: number) => (t != null ? ` (at ${formatClock(t)})` : "");
+  const edges = [`${topClearancePct}% from the top${at(worst?.topT)}`, `${bottomClearancePct}% from the bottom${at(worst?.bottomT)}`];
+  if (sidesMeasured) edges.push(`${clamp(left as number)}% from the left${at(worst?.leftT)}`, `${clamp(right as number)}% from the right${at(worst?.rightT)}`);
+  const measuredText = `Closest key content is ${edges.slice(0, -1).join(", ")} and ${edges[edges.length - 1]}, estimated from sampled frames`;
   const frameText = inFrame.adjusted && fit?.note ? ` ${fit.note} In ${PLATFORM_LABEL[platform]}'s frame that is ${inFrame.topPct}% from the top and ${inFrame.bottomPct}% from the bottom.` : "";
+  const guideline = sidePct != null ? `${topPct}% / ${bottomPct}% clear, and ${sidePct}% at each side` : `${topPct}% / ${bottomPct}% clear`;
+  const notMeasured = sidePct != null && !sidesMeasured ? " The side margins were not measured for this analysis, so only the top and bottom are checked." : "";
   return {
     name: SAFE_ZONE_CRITERION_NAME[format],
     tier: 1,
-    evidence: `${measuredText}.${frameText} Signal's guideline for ${PLATFORM_LABEL[platform]} is ${topPct}% / ${bottomPct}% clear.`,
+    evidence: `${measuredText}.${frameText} Signal's guideline for ${PLATFORM_LABEL[platform]} is ${guideline}.${notMeasured}`,
     verdict,
   };
 }

@@ -4,7 +4,7 @@ import { placementState } from "@/lib/signal/placement-state";
 import { placementStatus, readySummary, type PlacementTone } from "@/lib/signal/report-facts";
 import { timestampLabel } from "@/app/signal/presentation";
 import type { ReportModel } from "./report-data";
-import { SAFE_ZONE_THRESHOLDS } from "@/app/signal/data";
+import { SAFE_ZONE_SIDES, SAFE_ZONE_THRESHOLDS } from "@/app/signal/data";
 import { fitInPlacement } from "@/app/signal/placements";
 import { displayName } from "@/app/signal/labels";
 
@@ -187,9 +187,13 @@ export function renderFigmaReportHtml(m: ReportModel): string {
     const [bw, bh] = [91, 162];
     const [fw, fh] = frameRatio >= bw / bh ? [bw, bw / frameRatio] : [bh * frameRatio, bh];
     const sz = SAFE_ZONE_THRESHOLDS[firstPlatform];
+    // Meta's Stories and Reels keep a margin at each side too (2.4.0); drawn between the top and bottom bands.
+    const side = SAFE_ZONE_SIDES[firstPlatform] ?? 0;
+    const sideBands = side ? `<i style="left:0;width:${side}%;top:${sz.topPct}%;bottom:${sz.bottomPct}%;background:rgba(18,14,10,.45)"></i><i style="right:0;width:${side}%;top:${sz.topPct}%;bottom:${sz.bottomPct}%;background:rgba(18,14,10,.45)"></i>` : "";
+    const covered = side ? `the top ${sz.topPct}%, the bottom ${sz.bottomPct}% and ${side}% at each side, which` : `the top ${sz.topPct}% and bottom ${sz.bottomPct}%`;
     const pic = illo ? (fit ? `<img src="${esc(illo)}" alt="" style="position:absolute;top:${fit.contentTopPct}%;left:${fit.contentLeftPct}%;width:${fit.contentWidthPct}%;height:${fit.contentHeightPct}%;object-fit:contain">` : `<img src="${esc(illo)}" alt="">`) : "";
     const others = m.platforms.length > 1 ? ` The other ${m.platforms.length - 1} placement${m.platforms.length === 2 ? "" : "s"} are previewed in the report.` : "";
-    return `<div class="diagram"><div class="phone" style="width:${fw.toFixed(1)}px;height:${fh.toFixed(1)}px">${pic}<i style="left:0;right:0;top:0;height:${sz.topPct}%;background:rgba(18,14,10,.45)"></i><i style="left:0;right:0;bottom:0;height:${sz.bottomPct}%;background:rgba(18,14,10,.45)"></i><i style="left:0;right:0;top:${sz.topPct}%;bottom:${sz.bottomPct}%;border:.6px dashed #8eddb0"></i></div><div class="diagText"><b>${esc(m.platforms[0].label)}</b><span>Shaded: the top ${sz.topPct}% and bottom ${sz.bottomPct}% the interface may cover (Signal's guideline).${others}</span>${fit?.note ? `<em>${esc(fit.note)}</em>` : ""}</div></div>`;
+    return `<div class="diagram"><div class="phone" style="width:${fw.toFixed(1)}px;height:${fh.toFixed(1)}px">${pic}<i style="left:0;right:0;top:0;height:${sz.topPct}%;background:rgba(18,14,10,.45)"></i><i style="left:0;right:0;bottom:0;height:${sz.bottomPct}%;background:rgba(18,14,10,.45)"></i>${sideBands}<i style="left:${side}%;right:${side}%;top:${sz.topPct}%;bottom:${sz.bottomPct}%;border:.6px dashed #8eddb0"></i></div><div class="diagText"><b>${esc(m.platforms[0].label)}</b><span>Shaded: ${covered} the interface may cover (Signal's guideline).${others}</span>${fit?.note ? `<em>${esc(fit.note)}</em>` : ""}</div></div>`;
   })();
   const p3 = page(
     m,

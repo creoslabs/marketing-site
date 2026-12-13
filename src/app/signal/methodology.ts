@@ -39,7 +39,11 @@ import { dimensionsLabel, formatClock, orientationOf, ratioLabel } from "./forma
 import { displayName } from "./labels";
 import { withoutUnsupportedSpeakerNote } from "@/lib/signal/audio-evidence";
 
-export const METHODOLOGY_VERSION = "2.3.0";
+export const METHODOLOGY_VERSION = "2.4.0";
+// 2.4.0 checks Meta's side margins: on Facebook and Instagram Stories and Reels key content must also stay about 6% clear of the
+// left and right edges (data.ts SAFE_ZONE_SIDES), measured from the same frames as the top and bottom. Nothing else changes; an
+// analysis made under 2.3.0 keeps its score and its top-and-bottom safe-zone result. Documented in docs/signal-methodology-2.4.md.
+export const SIDE_MARGINS_SINCE = "2.4.0";
 // 2.3.0 assesses only the placements a person chose (placements.ts), adds Facebook and Instagram Feed, Stories and Reels and YouTube
 // In-Feed as placements of their own, reads each placement's requirements from the official pages as re-read on 2026-12-13
 // (specs.ts; earlier analyses keep the requirements they were assessed against), measures the safe zone in the placement's own frame

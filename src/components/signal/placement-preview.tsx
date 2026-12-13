@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import v from "./placement-preview.module.css";
-import { PLATFORM_LABEL, SAFE_ZONE_THRESHOLDS, type Platform } from "@/app/signal/data";
+import { PLATFORM_LABEL, SAFE_ZONE_SIDES, SAFE_ZONE_THRESHOLDS, type Platform } from "@/app/signal/data";
 import { fitInPlacement } from "@/app/signal/placements";
 import { ratioLabel } from "@/app/signal/format";
 
@@ -20,6 +20,9 @@ export function PlacementPreview({ placements, url, width, height, isVideo }: { 
   const known = w > 0 && h > 0;
   const fit = known ? fitInPlacement(platform, w, h) : null;
   const margins = SAFE_ZONE_THRESHOLDS[platform];
+  // Meta's Stories and Reels also keep a margin at each side (from 2.4.0); other placements publish none, so none is drawn.
+  const side = SAFE_ZONE_SIDES[platform] ?? 0;
+  const covered = side ? `the top ${margins.topPct}%, the bottom ${margins.bottomPct}% and ${side}% at each side` : `the top ${margins.topPct}% and bottom ${margins.bottomPct}%`;
   const frameRatio = fit?.frameRatio ?? 9 / 16;
   const label = PLATFORM_LABEL[platform];
   const creativeShape = known ? ratioLabel(w, h) : "Unknown size";
@@ -44,7 +47,7 @@ export function PlacementPreview({ placements, url, width, height, isVideo }: { 
       )}
 
       <div className={v.stage}>
-        <div className={v.frame} style={{ aspectRatio: String(frameRatio), [frameRatio >= 1 ? "width" : "height"]: "100%" } as React.CSSProperties} role="img" aria-label={`${label} preview: the ${creativeShape} creative in a ${frameShape ?? "placement"} frame, ${mode?.toLowerCase() ?? "size unknown"}. The interface may cover the top ${margins.topPct}% and bottom ${margins.bottomPct}%.`}>
+        <div className={v.frame} style={{ aspectRatio: String(frameRatio), [frameRatio >= 1 ? "width" : "height"]: "100%" } as React.CSSProperties} role="img" aria-label={`${label} preview: the ${creativeShape} creative in a ${frameShape ?? "placement"} frame, ${mode?.toLowerCase() ?? "size unknown"}. The interface may cover ${covered}.`}>
           {!fit && url && (
             // Size not recorded (an older analysis): drawn whole inside the frame, never cropped.
             // eslint-disable-next-line @next/next/no-img-element -- a signed storage URL or a data URL
@@ -56,7 +59,14 @@ export function PlacementPreview({ placements, url, width, height, isVideo }: { 
           )}
           <span className={`${v.band} ${v.top}`} style={{ height: `${margins.topPct}%` }} aria-hidden="true" />
           <span className={`${v.band} ${v.bottom}`} style={{ height: `${margins.bottomPct}%` }} aria-hidden="true" />
-          <span className={v.safe} style={{ top: `${margins.topPct}%`, bottom: `${margins.bottomPct}%` }} aria-hidden="true" />
+          {side > 0 && (
+            // Between the top and bottom bands, so no corner is shaded twice.
+            <>
+              <span className={v.band} style={{ left: 0, right: "auto", width: `${side}%`, top: `${margins.topPct}%`, bottom: `${margins.bottomPct}%` }} aria-hidden="true" />
+              <span className={v.band} style={{ left: "auto", right: 0, width: `${side}%`, top: `${margins.topPct}%`, bottom: `${margins.bottomPct}%` }} aria-hidden="true" />
+            </>
+          )}
+          <span className={v.safe} style={{ top: `${margins.topPct}%`, bottom: `${margins.bottomPct}%`, left: `${side}%`, right: `${side}%` }} aria-hidden="true" />
         </div>
       </div>
 
@@ -79,7 +89,7 @@ export function PlacementPreview({ placements, url, width, height, isVideo }: { 
       </dl>
       {fit?.note && <p className={v.note}>{fit.note}</p>}
       <p className={v.note}>
-        Shaded: the top {margins.topPct}% and bottom {margins.bottomPct}% the {label} interface may cover (Signal’s guideline).
+        Shaded: {covered}, which the {label} interface may cover (Signal’s guideline).
       </p>
     </div>
   );

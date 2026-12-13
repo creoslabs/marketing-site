@@ -83,7 +83,7 @@ const STATIC_TIER: Record<string, 1 | 2> = {
 
 // Bump when the prompt or tool schema changes in a way that alters results:
 // it invalidates cached analyses so a changed prompt is never served stale.
-export const PROMPT_VERSION = "7";
+export const PROMPT_VERSION = "8";
 export const AI_VERSION = `${MODEL}/p${PROMPT_VERSION}`;
 
 export type TopFixResult = {
@@ -128,11 +128,21 @@ const safeZoneMeasurementSchema = {
       type: "number",
       description: "Same, for the bottom edge: the distance from the bottom edge to the nearest key content at its closest.",
     },
+    leftClearancePct: {
+      type: "number",
+      description: "Same, for the left edge, as a percentage (0-100) of frame WIDTH: the distance from the left edge to the nearest key content at its closest.",
+    },
+    rightClearancePct: {
+      type: "number",
+      description: "Same, for the right edge, as a percentage (0-100) of frame width.",
+    },
   },
-  required: ["topClearancePct", "bottomClearancePct"],
+  required: ["topClearancePct", "bottomClearancePct", "leftClearancePct", "rightClearancePct"],
 };
 
-type SafeZoneMeasurement = { topClearancePct: number; bottomClearancePct: number };
+// Left and right were added with prompt 8 (methodology 2.4.0). A judgement kept from an earlier prompt has only top and bottom,
+// so the sides are optional when read back: missing means "not measured", never "clear".
+export type SafeZoneMeasurement = { topClearancePct: number; bottomClearancePct: number; leftClearancePct?: number; rightClearancePct?: number };
 
 // For video the model reports clearance for each sampled frame and the code
 // takes the worst one, so the answer is the same number every time it is
@@ -146,20 +156,43 @@ const safeZoneFramesSchema = {
       t: { type: "integer", description: "Must exactly match one of the provided frame timestamps." },
       topClearancePct: { type: "number", description: "Distance from the top edge to the nearest key content (text, logo or product) in this frame, as a percentage (0-100) of frame height." },
       bottomClearancePct: { type: "number", description: "Same, for the bottom edge." },
+      leftClearancePct: { type: "number", description: "Distance from the left edge to the nearest key content in this frame, as a percentage (0-100) of frame WIDTH." },
+      rightClearancePct: { type: "number", description: "Same, for the right edge." },
     },
-    required: ["t", "topClearancePct", "bottomClearancePct"],
+    required: ["t", "topClearancePct", "bottomClearancePct", "leftClearancePct", "rightClearancePct"],
   },
 };
 
-export type SafeZoneFrame = { t: number; topClearancePct: number; bottomClearancePct: number };
+export type SafeZoneFrame = { t: number; topClearancePct: number; bottomClearancePct: number; leftClearancePct?: number; rightClearancePct?: number };
 
-export function aggregateSafeZone(frames: SafeZoneFrame[], fallback?: SafeZoneMeasurement): { measurement: SafeZoneMeasurement; topT?: number; bottomT?: number } {
+// The worst frame decides each edge separately, so the evidence can name the moment for each. The sides are reported only when
+// every usable frame has them (a judgement from before prompt 8 has none), so one missing frame cannot hide a tight edge.
+export function aggregateSafeZone(
+  frames: SafeZoneFrame[],
+  fallback?: SafeZoneMeasurement
+): { measurement: SafeZoneMeasurement; topT?: number; bottomT?: number; leftT?: number; rightT?: number } {
   const valid = frames.filter((f) => Number.isFinite(f.topClearancePct) && Number.isFinite(f.bottomClearancePct));
   if (valid.length === 0) return { measurement: fallback ?? { topClearancePct: 100, bottomClearancePct: 100 } };
-  const top = valid.reduce((a, b) => (b.topClearancePct < a.topClearancePct ? b : a));
-  const bottom = valid.reduce((a, b) => (b.bottomClearancePct < a.bottomClearancePct ? b : a));
+  const worstBy = (key: keyof Omit<SafeZoneFrame, "t">) => valid.reduce((a, b) => ((b[key] as number) < (a[key] as number) ? b : a));
+  const top = worstBy("topClearancePct");
+  const bottom = worstBy("bottomClearancePct");
   const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
-  return { measurement: { topClearancePct: clamp(top.topClearancePct), bottomClearancePct: clamp(bottom.bottomClearancePct) }, topT: top.t, bottomT: bottom.t };
+  const sided = valid.every((f) => Number.isFinite(f.leftClearancePct) && Number.isFinite(f.rightClearancePct));
+  if (!sided) return { measurement: { topClearancePct: clamp(top.topClearancePct), bottomClearancePct: clamp(bottom.bottomClearancePct) }, topT: top.t, bottomT: bottom.t };
+  const left = worstBy("leftClearancePct");
+  const right = worstBy("rightClearancePct");
+  return {
+    measurement: {
+      topClearancePct: clamp(top.topClearancePct),
+      bottomClearancePct: clamp(bottom.bottomClearancePct),
+      leftClearancePct: clamp(left.leftClearancePct as number),
+      rightClearancePct: clamp(right.rightClearancePct as number),
+    },
+    topT: top.t,
+    bottomT: bottom.t,
+    leftT: left.t,
+    rightT: right.t,
+  };
 }
 
 const hookMeasurementsSchema = {
@@ -500,10 +533,10 @@ export async function judgeVideoCriteria({
       CONTEXT_RULES +
       SAMPLING_RULES +
       GROUNDING_RULES +
-      "Platform UI chrome overlays the top and bottom margins of the frame, and how tight the 'hook window' " +
-      "should be, varies by platform (TikTok, Meta Reels/Stories/Feed, YouTube Shorts, Snapchat, Pinterest) — instead of judging those yourself, measure " +
-      "and report: for every frame, how much clear space there is between the top and bottom frame edges and the nearest key " +
-      "content (text/logo/product); and the timestamp each hook element (a face, on-screen " +
+      "Platform UI chrome overlays the margins of the frame (mostly top and bottom, and on some placements the sides), and how tight the 'hook window' " +
+      "should be, varies by platform (TikTok, Meta Reels/Stories/Feed, YouTube Shorts) — instead of judging those yourself, measure " +
+      "and report: for every frame, how much clear space there is between each of the four frame edges (top, bottom, left, right) and the nearest key " +
+      "content (text/logo/product), top and bottom as a percentage of frame height and left and right as a percentage of frame width; and the timestamp each hook element (a face, on-screen " +
       "text, message clarity) first appears. Movement is measured from the file by the app, so do not report it. The app converts these measurements into verdicts per platform and counts cuts itself. " +
       "Do not describe safe-zone problems in the findings: that check is computed from your frame measurements. " +
       "Also break the ad into its consecutive beats (hook, problem, demonstration, proof, offer, call to action — " +
@@ -645,10 +678,10 @@ export async function judgeStaticCriteria({
       UNTRUSTED_DATA_RULES +
       CONTEXT_RULES +
       GROUNDING_RULES +
-      "Do not describe safe-zone problems in the findings: that check is computed from your measurement. Platform UI chrome overlays the top and bottom margins, but " +
-      "exactly how much varies by platform and placement (TikTok, Meta, YouTube Shorts, Snapchat, Pinterest) — instead of judging safe-zone pass/fail yourself, " +
-      "measure and report how much clear space there is between the top and bottom frame edges and the nearest " +
-      "key content (text/logo/product); the app converts that measurement into a verdict per platform. Also write a concrete fix plan — " +
+      "Do not describe safe-zone problems in the findings: that check is computed from your measurement. Platform UI chrome overlays the margins (mostly top and bottom, and on some placements the sides), but " +
+      "exactly how much varies by platform and placement (TikTok, Meta, YouTube Shorts) — instead of judging safe-zone pass/fail yourself, " +
+      "measure and report how much clear space there is between each of the four frame edges (top, bottom, left, right) and the nearest " +
+      "key content (text/logo/product), top and bottom as a percentage of the image height and left and right as a percentage of its width; the app converts that measurement into a verdict per platform. Also write a concrete fix plan — " +
       "specific layout and copy edits, plus alternative headlines and call-to-action lines to test. " +
       "Never invent a criterion outside the fixed list.",
     tools: [

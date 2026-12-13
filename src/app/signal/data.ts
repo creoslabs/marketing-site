@@ -129,14 +129,24 @@ export const SAFE_ZONE_THRESHOLDS: Record<Platform, { topPct: number; bottomPct:
   // 2.3.0 placements. Feeds keep the small edge margin; Stories and Reels the margins Meta publishes (see placements.ts for sources).
   "Facebook Feed": { topPct: 5, bottomPct: 5 },
   "Instagram Feed": { topPct: 5, bottomPct: 5 },
-  // Meta's Ads Guide (2026-12-13) gives the same margins for Stories as for Reels: roughly 14% top, 35% bottom (and 6% each side,
-  // which Signal does not measure). The legacy "Meta Stories" value above is kept for earlier analyses.
+  // Meta's Ads Guide (2026-12-13) gives the same margins for Stories as for Reels: roughly 14% top, 35% bottom, and 6% each side
+  // (SAFE_ZONE_SIDES, checked from 2.4.0). The legacy "Meta Stories" value above is kept for earlier analyses.
   "Facebook Stories": { topPct: 14, bottomPct: 35 },
   "Instagram Stories": { topPct: 14, bottomPct: 35 },
   "Facebook Reels": { topPct: 14, bottomPct: 35 },
   "Instagram Reels": { topPct: 14, bottomPct: 35 },
   // A feed card: a thumbnail and title, with little chrome over the picture. Signal's guideline, not a Google figure.
   "YouTube In-Feed": { topPct: 5, bottomPct: 5 },
+};
+
+// Left and right margins, as a percentage of frame width, for the placements whose platform publishes them. From methodology
+// 2.4.0. Only Meta states side margins (roughly 6% each side for Stories and Reels, Ads Guide re-read 2026-12-13); TikTok and
+// Google publish no side figure on a page Signal could read, so none is invented for them and their sides are not checked.
+export const SAFE_ZONE_SIDES: Partial<Record<Platform, number>> = {
+  "Facebook Stories": 6,
+  "Instagram Stories": 6,
+  "Facebook Reels": 6,
+  "Instagram Reels": 6,
 };
 
 export type Criterion = {
@@ -512,7 +522,9 @@ function actionFor(criterion: string, verdict: "partial" | "fail", platform: Pla
       return `Make the core message clear ${hookWhen} on ${label}.`;
     default: {
       const { topPct, bottomPct } = SAFE_ZONE_THRESHOLDS[platform];
-      return `Keep text, logo and product at least ${topPct}% from the top and ${bottomPct}% from the bottom — the interface covers the rest on ${label}.`;
+      const side = SAFE_ZONE_SIDES[platform];
+      const sides = side ? `, ${bottomPct}% from the bottom and ${side}% from each side` : ` and ${bottomPct}% from the bottom`;
+      return `Keep text, logo and product at least ${topPct}% from the top${sides} — the interface covers the rest on ${label}.`;
     }
   }
 }
