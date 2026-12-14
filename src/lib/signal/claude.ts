@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { readToolInput } from "./tool-input";
 import { describeAudioEvidence, type AudioEvidence } from "./criteria";
 import { CONTEXT_SCHEMA, sanitiseContext, type CreativeContext } from "./applicability";
 import { CLASSIFICATION_SCHEMA, sanitiseClassification, type Classification } from "./taxonomy";
@@ -594,10 +595,7 @@ export async function judgeVideoCriteria({
     ],
   });
 
-  const toolUse = message.content.find((block): block is Anthropic.Messages.ToolUseBlock => block.type === "tool_use");
-  if (!toolUse) throw new Error("Claude did not return a structured analysis.");
-
-  const result = toolUse.input as {
+  const result = readToolInput(message, { lists: ["criteria", "findings"], structured: ["safeZoneFrames", "beats", "momentum", "hookMeasurements", "topFix", "fixPlan", "creativeContext", "classification"] }) as unknown as {
     criteria: { name: string; verdict: Criterion["verdict"]; evidence: string }[];
     safeZoneFrames?: SafeZoneFrame[];
     assessment?: string;
@@ -741,10 +739,7 @@ export async function judgeStaticCriteria({
     ],
   });
 
-  const toolUse = message.content.find((block): block is Anthropic.Messages.ToolUseBlock => block.type === "tool_use");
-  if (!toolUse) throw new Error("Claude did not return a structured analysis.");
-
-  const result = toolUse.input as {
+  const result = readToolInput(message, { lists: ["criteria", "findings"], structured: ["safeZoneMeasurement", "topFix", "fixPlan", "creativeContext", "classification"] }) as unknown as {
     criteria: { name: string; verdict: Criterion["verdict"]; evidence: string }[];
     safeZoneMeasurement: SafeZoneMeasurement;
     creativeContext?: unknown;
@@ -938,10 +933,7 @@ export async function judgeCarouselCriteria({
     ],
   });
 
-  const toolUse = message.content.find((block): block is Anthropic.Messages.ToolUseBlock => block.type === "tool_use");
-  if (!toolUse) throw new Error("Claude did not return a structured analysis.");
-
-  const result = toolUse.input as {
+  const result = readToolInput(message, { lists: ["sequence", "slides", "findings"], structured: ["topFix", "fixPlan", "creativeContext", "classification"] }) as unknown as {
     sequence: { name: string; verdict: Criterion["verdict"]; evidence: string }[];
     slides: { slide: number; message: SlideVerdict & { verdict: string }; legibility: SlideVerdict & { verdict: string }; product: SlideVerdict & { verdict: string }; topClearancePct: number; bottomClearancePct: number }[];
     findings: { slide: number; marker: "A" | "B" | "check"; criterion: string; body: string; region: StaticFinding["region"] }[];

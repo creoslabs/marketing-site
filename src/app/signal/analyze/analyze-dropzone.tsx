@@ -273,8 +273,23 @@ async function uploadFile(file: File, kind?: "slide"): Promise<{ path: string; t
 
   const supabase = createClient();
   const { error: uploadError } = await supabase.storage.from("signal-assets").uploadToSignedUrl(urlData.path, urlData.token, file, { contentType: uploadKind(file.name)?.mime ?? file.type });
-  if (uploadError) throw uploadError;
+  if (uploadError) throw new Error(storageMessage(uploadError));
   return urlData;
+}
+
+// Storage answers in its own words ("The object exceeded the maximum allowed size"). Those are turned into what happened and what to
+// do. The size case means storage refused the file even though it's within the size Signal allows, so the person can't fix that from
+// here; a smaller export is the one thing they can do themselves.
+function storageMessage(error: Error & { status?: number; statusCode?: string }): string {
+  const status = error.status ?? Number(error.statusCode);
+  const text = error.message ?? "";
+  if (status === 413 || /maximum allowed size|payload too large|too large/i.test(text)) {
+    return "This file is larger than uploads accept right now, so it wasn't sent. Try a smaller export, or contact support for larger files.";
+  }
+  if (status === 415 || /mime type|not supported/i.test(text)) {
+    return `This file type can't be uploaded. Use ${SUPPORTED_TYPES_TEXT}.`;
+  }
+  return "The file couldn't be uploaded, so nothing was analysed. Check your connection and try again.";
 }
 
 // Several images analysed together as one creative, in the order given. Each slide is uploaded, then one request analyses them all.
