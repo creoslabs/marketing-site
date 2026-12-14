@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MODEL } from "./model";
-import { CLASSIFICATION_SCHEMA, sanitiseClassification, TAXONOMY_VERSION, type Classification } from "./taxonomy";
+import { CLASSIFICATION_SCHEMA, readStoredClassification, sanitiseClassification, TAXONOMY_VERSION, type Classification } from "./taxonomy";
 import { isMissingSchema } from "./brand-run";
 import { optionalServerKey, requireServerKey } from "@/lib/server-keys";
 import { aiParams, createAnthropicClient, type AiContext } from "@/lib/posthog-server";
@@ -81,10 +81,11 @@ export async function classifyFrames(frames: { t: number; buffer: Buffer }[], ai
 export async function classifyAsset(admin: Db, ctx: { orgId: string; userId: string }, assetId: string, deps: ClassifyDeps = {}): Promise<ClassifyOutcome> {
   const { data: asset, error } = await admin.from("signal_assets").select("id, org_id, format, storage_path, analysis_meta").eq("id", assetId).maybeSingle();
   if (error || !asset || asset.org_id !== ctx.orgId) return { status: "not_found" };
-  if (asset.analysis_meta?.classification) return { status: "already" };
-  const have = await admin.from("signal_asset_classifications").select("asset_id").eq("asset_id", assetId).maybeSingle();
+  if (readStoredClassification(asset.analysis_meta?.classification)) return { status: "already" };
+  const have = await admin.from("signal_asset_classifications").select("classification, frames_used").eq("asset_id", assetId).maybeSingle();
   if (isMissingSchema(have.error)) return { status: "unavailable", reason: "Classifying earlier creative needs a database update (migration 0034) that hasn't been run here yet." };
-  if (have.data) return { status: "already" };
+  // Asked before: report what that answer was, so a creative the frames gave no label is not counted as classified.
+  if (have.data) return readStoredClassification(have.data.classification) ? { status: "already" } : { status: "nothing_found", framesUsed: Number(have.data.frames_used) || 0 };
 
   if (!(deps.keyPresent ?? (() => Boolean(optionalServerKey("ANTHROPIC_API_KEY"))))()) return { status: "unavailable", reason: "Classification isn't switched on for this installation (the AI service isn't connected). Nothing was changed." };
 

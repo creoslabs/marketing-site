@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { listMembers } from "./team";
 import { normaliseStatus, type ReviewStatus } from "./review";
-import { resolveClassification, sanitiseClassification, type Resolved } from "./taxonomy";
+import { readStoredClassification, resolveClassification, type Resolved } from "./taxonomy";
 
 // What the report's status panel shows for one creative: whether its analysis is marked complete, the history of that, internal
 // notes, tags, and how the creative was classified (inferred, and any correction). Reads go through the
@@ -20,16 +20,18 @@ export type ReviewData = {
 
 export async function getReviewData(assetId: string, orgId: string | null): Promise<ReviewData> {
   const supabase = await createClient();
-  const [asset, events, notes, tags, overrides, members] = await Promise.all([
+  const [asset, events, notes, tags, overrides, members, backfill] = await Promise.all([
     supabase.from("signal_assets").select("review_status, classification:analysis_meta->classification").eq("id", assetId).maybeSingle(),
     supabase.from("signal_review_events").select("id, kind, from_value, to_value, note, actor_id, created_at").eq("asset_id", assetId).order("created_at", { ascending: false }).limit(50),
     supabase.from("signal_asset_notes").select("id, body, internal, author_id, created_at").eq("asset_id", assetId).order("created_at", { ascending: false }).limit(50),
     supabase.from("signal_asset_tags").select("tag").eq("asset_id", assetId),
     supabase.from("signal_classification_overrides").select("dimension, value").eq("asset_id", assetId),
     orgId ? listMembers(orgId).catch(() => []) : Promise.resolve([]),
+    // Labels from classifying earlier creative (migration 0034), used only where the analysis has none of its own, as in the library.
+    supabase.from("signal_asset_classifications").select("classification").eq("asset_id", assetId).maybeSingle(),
   ]);
   const name = (id: string | null) => members.find((m) => m.userId === id)?.name ?? "Someone";
-  const stored = sanitiseClassification((asset.data as { classification?: unknown } | null)?.classification);
+  const stored = readStoredClassification((asset.data as { classification?: unknown } | null)?.classification) ?? readStoredClassification((backfill.data as { classification?: unknown } | null)?.classification);
   const over: Record<string, string | null> = {};
   for (const o of overrides.data ?? []) over[o.dimension] = o.value;
   return {

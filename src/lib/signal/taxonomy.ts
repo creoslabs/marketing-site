@@ -113,6 +113,15 @@ export function sanitiseClassification(raw: unknown): Classification | null {
   return Object.keys(inferred).length ? { taxonomyVersion: TAXONOMY_VERSION, inferred } : null;
 }
 
+// A saved classification has the shape sanitiseClassification returns ({ taxonomyVersion, inferred: { dimension: label } }), not the model's
+// raw answer ({ dimension: label }). Its labels are checked again, so a value since taken out of the taxonomy reads as none. The raw shape is
+// still accepted in case a record was ever saved unsanitised.
+export function readStoredClassification(stored: unknown): Classification | null {
+  if (!stored || typeof stored !== "object") return null;
+  const inferred = (stored as { inferred?: unknown }).inferred;
+  return sanitiseClassification(inferred && typeof inferred === "object" ? inferred : stored);
+}
+
 export function labelFor(dimension: string, value: string | null | undefined): string {
   if (!value) return "Unclear";
   const d = dimensionOf(dimension);

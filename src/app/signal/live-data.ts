@@ -9,7 +9,7 @@ import type { AudioStatus } from "@/lib/signal/audio-evidence";
 import { sanitiseContext, type CreativeContext } from "@/lib/signal/applicability";
 import { applyCorrection, sanitiseStored, type StoredCorrection } from "@/lib/signal/context-correction";
 import { normaliseStatus } from "@/lib/signal/review";
-import { resolveClassification, sanitiseClassification } from "@/lib/signal/taxonomy";
+import { readStoredClassification, resolveClassification } from "@/lib/signal/taxonomy";
 import { validateRecommendations, validateReportConsistency, type IntegrityReport } from "@/lib/signal/integrity";
 import { buildRecommendations, reportCounts, styleIsDeliberate, testIdeasOf, topFixView, type Recommendation } from "./presentation";
 import { FULL_ACCESS, gateAssetDetail, type AccessFlags } from "@/lib/signal/entitlements";
@@ -127,8 +127,6 @@ async function activeOrgId(): Promise<string | null> {
 // still fully demonstrable before the pipeline is wired up.
 // cache() dedupes repeat calls within one request (e.g. if a future caller
 // needs the full library more than once), same reasoning as getUser().
-// A stored classification is read through the same checks as a fresh one, so an old taxonomy value is shown as it was.
-const sanitiseStoredClassification = sanitiseClassification;
 
 // `signFor` decides whose thumbnails are prepared, because each is a request to storage: "all" (every creative), "none" (a page that shows few or
 // no thumbnails and signs those itself with signPreviews), or a client workspace id (only that workspace's, which is all a page for one workspace needs).
@@ -259,7 +257,7 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
     reviewStatus: normaliseStatus(row.review_status),
     archivedAt: row.archived_at ?? null,
     tags: tagsByAsset.get(row.id) ?? [],
-    classification: resolveClassification(sanitiseStoredClassification(row.classification) ?? sanitiseStoredClassification(backfillByAsset.get(row.id)), overridesByAsset.get(row.id)),
+    classification: resolveClassification(readStoredClassification(row.classification) ?? readStoredClassification(backfillByAsset.get(row.id)), overridesByAsset.get(row.id)),
     conceptId: row.concept_id ?? null,
     versionLabel: row.version_label ?? null,
     criteria: [],
