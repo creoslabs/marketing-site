@@ -21,6 +21,7 @@ import { MOMENT_LABEL, timeOfEvidence, type AssetEvidence } from "./evidence";
 import type { Issue, Judgements } from "./judgements";
 import type { Scored } from "./score";
 import type { CategoryResult, FindingV3 } from "./types";
+import { firstSentence } from "./text";
 
 const TECH_EDIT: Record<string, string> = {
   "Aspect ratio": "Re-export in an aspect ratio this placement accepts",
@@ -51,7 +52,7 @@ const sentence = (t: string) => {
   return s ? `${s.charAt(0).toUpperCase()}${s.slice(1)}.` : "";
 };
 const titleOf = (edit: string) => {
-  const first = edit.split(/(?<=[.;])\s+/)[0].replace(/[.;\s]+$/, "");
+  const first = firstSentence(edit, /(?<=[.;])\s+/).replace(/[.;,:\s]+$/, "");
   return first.length > 110 ? `${first.slice(0, 107).trimEnd()}…` : first;
 };
 

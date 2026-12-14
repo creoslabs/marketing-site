@@ -15,6 +15,7 @@ import type { EvidenceSource, Recommendation } from "@/app/signal/presentation";
 import { categoryDef, isV3, LEVEL_LABEL, type CategoryId } from "./config";
 import type { SpeechSegment } from "./evidence";
 import type { CategoryResult, FindingV3, V3Assessment } from "./types";
+import { firstSentence as firstSentenceOf } from "./text";
 
 export type V3Detail = {
   assessment: V3Assessment;
@@ -115,7 +116,8 @@ export function v3Assessments(v3: V3Assessment, platforms: Platform[]): Assessme
   });
 }
 
-const firstSentence = (t: string) => (t.match(/^(.+?[.!?])(\s|$)/)?.[1] ?? t).slice(0, 180);
+// Model text up to its first full sentence (./text.ts), with its own closing punctuation.
+const firstSentence = (t: string) => firstSentenceOf(t, /(?<=[.!?])\s+/).slice(0, 180);
 
 export function v3Exec(v3: V3Assessment, storedScore: number): ExecSummary {
   const cats = [...v3.strategy, ...(v3.placements[0]?.platform ?? [])];
