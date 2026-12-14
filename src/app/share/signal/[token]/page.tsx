@@ -12,6 +12,8 @@ import { shareContext, chosenLogoPath, previewFor } from "@/lib/signal/share-con
 import { documentTitle, preparedBy } from "@/lib/signal/report-meta";
 import { FigmaReport, type ReportTab } from "@/app/signal/report/[id]/figma-report";
 import { AuthIntro, AuthShell } from "@/components/signal/auth";
+import { ToastProvider } from "@/components/ws-toast";
+import { ConfirmProvider } from "@/components/ws-confirm";
 import { isShareView, type ShareView } from "./share-view";
 
 // Public: not under /signal, so the sign-in proxy never touches it, and the
@@ -105,35 +107,41 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
   const shownName = assetTitle({ filename: detail.asset.filename, displayName: detail.asset.displayName ?? ctx.names.creativeName });
 
   return (
-    <FigmaReport
-      v3={detail.v3 ?? null}
-      asset={{ ...detail.asset, filename: shownName, displayName: shownName, clientId: null, campaign: null }}
-      assessments={clean(detail.assessments)}
-      exec={clean(detail.exec)}
-      recommendations={clean(detail.recommendations)}
-      recStatus={{}}
-      frames={isVideo ? detail.frames : undefined}
-      durationSeconds={isVideo ? detail.durationSeconds : null}
-      momentum={isVideo ? detail.momentum : undefined}
-      findings={isVideo ? clean(detail.findings as VideoFinding[]) : undefined}
-      slides={detail.asset.format === "carousel" ? clean(detail.slides) : undefined}
-      slideFindings={detail.asset.format === "carousel" ? clean(detail.findings as StaticFinding[]) : undefined}
-      // Never compared with the workspace's other work on a page a client sees.
-      percentile={null}
-      testIdeas={clean(detail.testIdeas)}
-      assetUrl={detail.assetUrl}
-      clientName={ctx.names.clientName}
-      placementInfo={detail.placementInfo}
-      shared={{
-        agencyName,
-        logoUrl,
-        preparedBy: preparedBy({ agencyName: named ?? (branded.displayName || null), showSignal: branded.showSignal }),
-        footer: branded.footer || null,
-        contact: branded.contact || null,
-        accent: branded.mode === "signal" || branded.accent.toLowerCase() === SIGNAL_ACCENT ? null : branded.accent,
-        initialTab: TAB_FOR_VIEW[initialView],
-        theme: savedTheme((await cookies()).get(THEME_COOKIE)?.value),
-      }}
-    />
+    // The report screen is the signed-in one, which reports what its controls did through toasts and asks before acting. This page
+    // is outside the app's layout, so it brings those two providers itself; without them the page failed to render for everyone.
+    <ToastProvider>
+      <ConfirmProvider>
+        <FigmaReport
+          v3={detail.v3 ?? null}
+          asset={{ ...detail.asset, filename: shownName, displayName: shownName, clientId: null, campaign: null }}
+          assessments={clean(detail.assessments)}
+          exec={clean(detail.exec)}
+          recommendations={clean(detail.recommendations)}
+          recStatus={{}}
+          frames={isVideo ? detail.frames : undefined}
+          durationSeconds={isVideo ? detail.durationSeconds : null}
+          momentum={isVideo ? detail.momentum : undefined}
+          findings={isVideo ? clean(detail.findings as VideoFinding[]) : undefined}
+          slides={detail.asset.format === "carousel" ? clean(detail.slides) : undefined}
+          slideFindings={detail.asset.format === "carousel" ? clean(detail.findings as StaticFinding[]) : undefined}
+          // Never compared with the workspace's other work on a page a client sees.
+          percentile={null}
+          testIdeas={clean(detail.testIdeas)}
+          assetUrl={detail.assetUrl}
+          clientName={ctx.names.clientName}
+          placementInfo={detail.placementInfo}
+          shared={{
+            agencyName,
+            logoUrl,
+            preparedBy: preparedBy({ agencyName: named ?? (branded.displayName || null), showSignal: branded.showSignal }),
+            footer: branded.footer || null,
+            contact: branded.contact || null,
+            accent: branded.mode === "signal" || branded.accent.toLowerCase() === SIGNAL_ACCENT ? null : branded.accent,
+            initialTab: TAB_FOR_VIEW[initialView],
+            theme: savedTheme((await cookies()).get(THEME_COOKIE)?.value),
+          }}
+        />
+      </ConfirmProvider>
+    </ToastProvider>
   );
 }
