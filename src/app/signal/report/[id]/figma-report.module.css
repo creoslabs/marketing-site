@@ -130,7 +130,6 @@
 .btn:focus-visible,
 .tab:focus-visible,
 .act:focus-visible,
-.present:focus-visible,
 .thumbBtn:focus-visible {
   outline: 2px solid var(--ws-accent);
   outline-offset: 2px;
@@ -975,45 +974,6 @@
   font-size: 9px;
   line-height: 13.5px;
   color: var(--sg-ink-label);
-}
-
-.present {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  box-sizing: border-box;
-  padding: 14px 15px;
-  background: var(--sg-surface-panel);
-  border: 1px solid var(--ws-hairline);
-  border-radius: 12px;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.presentText {
-  display: grid;
-  grid-template-columns: 27px minmax(0, 1fr);
-  align-items: center;
-}
-
-.presentText > img {
-  grid-row: 1 / span 2;
-}
-
-.presentTitle {
-  font-size: 9px;
-  line-height: 13.5px;
-  font-weight: 700;
-  color: var(--ws-ink);
-}
-
-.presentNote {
-  font-size: 7px;
-  line-height: 10.5px;
-  color: var(--ws-ink-45);
 }
 
 /* ---------- creative tab ---------- */

@@ -290,17 +290,6 @@ export function FigmaReport(p: FigmaReportProps) {
   const viewer = isCarousel ? <SlideViewer slides={slides} index={slideIdx} onIndex={setSlideIdx} caption={title} /> : null;
   // On the shared page the sections sit under the overview, so the preview is not drawn a second time.
   const sectionHero = shared ? null : viewer ?? hero;
-  const present = shared ? null : (
-    <button type="button" className={r.present} onClick={() => setShareOpen(true)} disabled={!p.canShare}>
-      <span className={r.presentText}>
-        <Icon name="present" w={17} h={17} />
-        <span className={r.presentTitle}>Present to client</span>
-        <span className={r.presentNote}>Open a clean, branded report</span>
-      </span>
-      <Icon name="present-arrow" w={16} h={16} />
-    </button>
-  );
-
   const slideFindings = p.slideFindings ?? [];
   const count = (n: number) => `${n} recommended ${n === 1 ? "change" : "changes"}`;
   const list = (items: Recommendation[], passed: { where: string; title: string; body: string } | null, kicker: string, heading: string, countText: string) => {
@@ -551,7 +540,6 @@ export function FigmaReport(p: FigmaReportProps) {
         <div className={r.side}>
           {placementCard}
           {isCarousel ? slideCard : timelineCard}
-          {present}
         </div>
       </div>
     </>
@@ -621,7 +609,6 @@ export function FigmaReport(p: FigmaReportProps) {
               {p.testIdeas[2] && <p className={r.noteRule}>{p.testIdeas[2]}</p>}
             </aside>
           )}
-          {present}
         </div>
       </div>
     </>
@@ -682,7 +669,6 @@ export function FigmaReport(p: FigmaReportProps) {
             <p className={r.noteBody}>Open each placement preview. Check the call to action, text, and product framing on a smaller screen.</p>
             <p className={r.noteRule}>Recheck after the final crop or export.</p>
           </aside>
-          {present}
         </div>
       </div>
     </>
@@ -784,7 +770,6 @@ export function FigmaReport(p: FigmaReportProps) {
             <p className={r.noteRule}>An automated scan is not platform approval.</p>
           </aside>
           {acrossCard}
-          {present}
         </div>
       </div>
     </>
