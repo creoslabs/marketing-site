@@ -3,11 +3,10 @@ import { requireOrg } from "@/lib/signal/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getOrgEntitlements } from "@/lib/signal/entitlements-server";
 import { automaticTax, getStripe } from "@/lib/billing/stripe";
-import { billingOpenTo } from "@/lib/billing/access";
 import { isPaidPlan } from "@/lib/billing/plans";
 import { findPlanPrice } from "@/lib/billing/prices";
 import { isLiveStatus } from "@/lib/billing/sync";
-import { loadAccountBilling, returnBase } from "@/lib/billing/account";
+import { canPayOnline, loadAccountBilling, returnBase } from "@/lib/billing/account";
 
 // Owner only: start a Stripe Checkout for a Signal plan and answer with the page to send them to. The plan itself changes when Stripe confirms
 // payment (the webhook, or the Billing page reading the finished session), never here.
@@ -17,8 +16,9 @@ export async function POST(request: Request) {
   if (!auth.org) return NextResponse.json({ error: "Create an organisation before subscribing." }, { status: 400 });
   const org = auth.org;
 
-  const stripe = billingOpenTo(auth.user.email) ? getStripe() : null;
-  if (!stripe) return NextResponse.json({ error: "Online payment isn't switched on yet. Email hello@creos-labs.com to change your plan." }, { status: 503 });
+  const notOn = () => NextResponse.json({ error: "Online payment isn't switched on for your organisation. Email hello@creos-labs.com to change your plan." }, { status: 503 });
+  const stripe = getStripe();
+  if (!stripe) return notOn();
 
   const body = await request.json().catch(() => null);
   const plan = body?.plan;
@@ -27,6 +27,7 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const [billing, entitlements] = await Promise.all([loadAccountBilling(admin, org.id), getOrgEntitlements(org.id)]);
   if (!billing) return NextResponse.json({ error: "Billing isn't set up on our side yet. Email hello@creos-labs.com to change your plan." }, { status: 503 });
+  if (!canPayOnline(billing, auth.user.email)) return notOn();
   if (billing.plan === "enterprise" || entitlements.overridden) {
     return NextResponse.json({ error: "Your organisation has a custom arrangement. Email hello@creos-labs.com to change it." }, { status: 409 });
   }

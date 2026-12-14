@@ -27,11 +27,17 @@ export default async function AdminPage(props: PageProps<"/workspace/admin">) {
 
   const admin = createAdminClient();
   const orgSelect = (columns: string) => admin.from("organisations").select(columns).order("created_at", { ascending: false }).limit(100).returns<Record<string, any>[]>(); // eslint-disable-line @typescript-eslint/no-explicit-any
-  const [{ data: inviteRows }, withOverrides, { data: memberRows }] = await Promise.all([
+  const STRIPE_COLUMNS = "id, stripe_subscription_id, subscription_status, subscription_cancel_at";
+  const [{ data: inviteRows }, withOverrides, { data: memberRows }, withBilling] = await Promise.all([
     admin.from("customer_invites").select("id, token, email, plan, workspace_name, expires_at, accepted_at, created_at").order("created_at", { ascending: false }).limit(60),
     orgSelect("id, name, plan, monthly_analysis_limit, max_workspaces, entitlements, created_at"),
     admin.from("organisation_members").select("org_id"),
+    orgSelect(`${STRIPE_COLUMNS}, billing_online`),
   ]);
+  // Billing columns: before migration 0045 there is no "Can pay online" switch, and before 0044 no Stripe state either.
+  const billingRows = withBilling.error ? ((await orgSelect(STRIPE_COLUMNS)).data ?? []) : (withBilling.data ?? []);
+  const billingById = new Map(billingRows.map((b) => [b.id as string, b]));
+  const switchExists = !withBilling.error;
   // Analyses in the last 30 days, counted the way plan limits count them (anything not failed), to rank the busiest organisations.
   const since = new Date(nowMs() - 30 * 24 * 60 * 60 * 1000).toISOString();
   const { data: assetRows } = await admin.from("signal_assets").select("org_id, created_at").gte("created_at", since).neq("status", "failed").order("created_at", { ascending: false }).limit(5000).returns<{ org_id: string | null; created_at: string }[]>();
@@ -68,6 +74,10 @@ export default async function AdminPage(props: PageProps<"/workspace/admin">) {
         limit: allowance?.limit ?? 0,
         members: members.get(o.id) ?? 0,
         createdAt: o.created_at,
+        billingOnline: switchExists ? billingById.get(o.id)?.billing_online === true : null,
+        subscription: billingById.get(o.id)?.stripe_subscription_id
+          ? { status: billingById.get(o.id)?.subscription_status ?? null, cancelAt: billingById.get(o.id)?.subscription_cancel_at ?? null }
+          : null,
       };
     })
   );

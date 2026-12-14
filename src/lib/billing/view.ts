@@ -2,8 +2,7 @@ import "server-only";
 import type Stripe from "stripe";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getStripe } from "./stripe";
-import { billingOpenTo } from "./access";
-import { loadAccountBilling } from "./account";
+import { canPayOnline, loadAccountBilling } from "./account";
 import { isLiveStatus } from "./sync";
 import { syncSubscription } from "./sync-server";
 
@@ -28,8 +27,9 @@ export type BillingOnline = {
   card: { brand: string; last4: string; expMonth: number; expYear: number } | null;
   details: { name: string | null; email: string | null; taxId: string | null } | null;
   invoices: Array<{ id: string; date: string; amount: string; status: string; url: string | null }>;
-  // Back from Checkout: confirmed (the subscription is live), pending (paid, Stripe still finishing), or cancelled.
-  checkout: "success" | "pending" | "cancelled" | null;
+  // Back from Checkout: confirmed (the subscription is live), pending (paid, Stripe still finishing), or cancelled. "changed": back from
+  // switching plan in the portal.
+  checkout: "success" | "pending" | "cancelled" | "changed" | null;
 };
 
 const money = (cents: number, currency: string) => new Intl.NumberFormat("en-AU", { style: "currency", currency: currency.toUpperCase() }).format(cents / 100);
@@ -47,17 +47,33 @@ type Args = {
   isOwner: boolean;
   custom: boolean;
   checkoutParam?: string;
+  changedParam?: boolean;
   sessionId?: string;
 };
 
-// Null when online payment is off (no STRIPE_SECRET_KEY) or the database doesn't have migration 0044 yet.
-export async function loadBillingOnline({ admin, orgId, userId, email, isOwner, custom, checkoutParam, sessionId }: Args): Promise<BillingOnline | null> {
+// Null when online payment is off (no STRIPE_SECRET_KEY), not switched on for this account or person (see canPayOnline), or the database
+// doesn't have migration 0044 yet.
+export async function loadBillingOnline({ admin, orgId, userId, email, isOwner, custom, checkoutParam, changedParam, sessionId }: Args): Promise<BillingOnline | null> {
   const stripe = getStripe();
-  if (!stripe || !billingOpenTo(email)) return null;
+  if (!stripe) return null;
+  const before = await loadAccountBilling(admin, orgId);
+  if (!before || !canPayOnline(before, email)) return null;
 
   // Back from Checkout: read the finished session and apply it now, so the page is right without waiting for the webhook. Only a session
   // that belongs to this account is used.
   let checkout: BillingOnline["checkout"] = checkoutParam === "cancelled" ? "cancelled" : null;
+  // Back from a plan change in the portal: apply it now rather than wait for the webhook.
+  if (changedParam && isOwner) {
+    const current = await loadAccountBilling(admin, orgId);
+    if (current?.subscriptionId) {
+      try {
+        await syncSubscription(stripe, admin, current.subscriptionId);
+        checkout = "changed";
+      } catch (err) {
+        console.error("[billing] couldn't refresh the subscription after a plan change:", err);
+      }
+    }
+  }
   if (checkoutParam === "success") {
     checkout = "pending";
     if (sessionId && /^cs_[A-Za-z0-9_]+$/.test(sessionId)) {

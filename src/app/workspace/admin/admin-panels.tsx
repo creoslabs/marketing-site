@@ -10,9 +10,14 @@ import a from "./admin-panels.module.css";
 import { ORG_PLANS, PLAN_LABEL, type OrgPlan } from "@/app/signal/report-branding";
 import { PLAN_ANALYSIS_LIMIT, PLAN_WORKSPACE_LIMIT } from "@/lib/signal/plans";
 import { OVERRIDE_PRESETS, validateOverrides, type EntitlementOverrides } from "@/lib/signal/entitlements";
+import { isLiveStatus } from "@/lib/billing/sync";
 
 export type InviteRow = { id: string; email: string; plan: OrgPlan; workspaceName: string | null; status: "pending" | "used" | "expired"; expiresAt: string; createdAt: string; link: string | null };
-export type WorkspaceRow = { id: string; name: string; plan: OrgPlan; limitOverride: number | null; workspaceOverride: number | null; overrides: EntitlementOverrides; workspaces: number; workspaceLimit: number | null; used: number; limit: number; members: number; createdAt: string };
+export type WorkspaceRow = { id: string; name: string; plan: OrgPlan; limitOverride: number | null; workspaceOverride: number | null; overrides: EntitlementOverrides; workspaces: number; workspaceLimit: number | null; used: number; limit: number; members: number; createdAt: string;
+  // "Can pay online" (null before migration 0045), and the account's Stripe subscription, if it has one.
+  billingOnline: boolean | null;
+  subscription: { status: string | null; cancelAt: string | null } | null;
+};
 
 export type OutlierPauseState = { paused: boolean; note: string | null; since: string | null; source: "setting" | "environment" | "unreadable" | null };
 
@@ -181,6 +186,15 @@ export function InvitesCard({ invites }: { invites: InviteRow[] }) {
 // ---------------------------------------------------------------------
 // Workspaces: plan and limit
 // ---------------------------------------------------------------------
+// The account's Stripe subscription as one status pill: what the operator needs before touching its plan.
+function subscriptionPill(sub: WorkspaceRow["subscription"]): { tone: PillTone; text: string } | null {
+  if (!sub) return null;
+  if (sub.status === "past_due") return { tone: "amber", text: "Past due" };
+  if (isLiveStatus(sub.status)) return sub.cancelAt ? { tone: "amber", text: `Paying, ends ${fmt(sub.cancelAt)}` } : { tone: "good", text: "Paying" };
+  if (sub.status === "incomplete") return { tone: "neutral", text: "Checkout unfinished" };
+  return { tone: "neutral", text: "Lapsed" };
+}
+
 function WorkspaceLine({ w }: { w: WorkspaceRow }) {
   const toast = useToast();
   const router = useRouter();
@@ -190,7 +204,10 @@ function WorkspaceLine({ w }: { w: WorkspaceRow }) {
   const [cap, setCap] = useState(w.workspaceOverride === null ? "" : String(w.workspaceOverride));
   const initialJson = JSON.stringify(w.overrides, null, 2);
   const [json, setJson] = useState(Object.keys(w.overrides).length ? initialJson : "{}");
-  const dirty = plan !== w.plan || limit !== (w.limitOverride === null ? "" : String(w.limitOverride)) || cap !== (w.workspaceOverride === null ? "" : String(w.workspaceOverride)) || json.trim() !== (Object.keys(w.overrides).length ? initialJson : "{}");
+  const [online, setOnline] = useState(w.billingOnline === true);
+  const paying = !!w.subscription && isLiveStatus(w.subscription.status);
+  const pill = subscriptionPill(w.subscription);
+  const dirty = (w.billingOnline !== null && online !== w.billingOnline) || plan !== w.plan || limit !== (w.limitOverride === null ? "" : String(w.limitOverride)) || cap !== (w.workspaceOverride === null ? "" : String(w.workspaceOverride)) || json.trim() !== (Object.keys(w.overrides).length ? initialJson : "{}");
 
   async function save() {
     const trimmed = limit.trim();
@@ -208,7 +225,7 @@ function WorkspaceLine({ w }: { w: WorkspaceRow }) {
     const checked = validateOverrides(entitlements);
     if (!checked.ok) return toast(checked.error, "error");
     setBusy(true);
-    const { ok, data } = await call(`/api/admin/workspaces/${w.id}`, "PATCH", { plan, monthlyLimit, maxWorkspaces, entitlements: checked.value });
+    const { ok, data } = await call(`/api/admin/workspaces/${w.id}`, "PATCH", { plan, monthlyLimit, maxWorkspaces, entitlements: checked.value, ...(w.billingOnline === null ? {} : { billingOnline: online }) });
     setBusy(false);
     if (!ok) return toast(errorText(data, "Couldn’t save."), "error");
     toast("Saved.", "success");
@@ -232,7 +249,7 @@ function WorkspaceLine({ w }: { w: WorkspaceRow }) {
         </small>
       </Cell>
       <Cell>
-        <SelectInput value={plan} onChange={(e) => setPlan(e.target.value as OrgPlan)} aria-label={`Plan for ${w.name}`}>
+        <SelectInput value={plan} onChange={(e) => setPlan(e.target.value as OrgPlan)} disabled={paying} aria-label={paying ? `Plan for ${w.name}, set by their Stripe subscription` : `Plan for ${w.name}`}>
           {PLANS.map((p) => (
             <option key={p} value={p}>
               {PLAN_LABEL[p]}
@@ -252,6 +269,22 @@ function WorkspaceLine({ w }: { w: WorkspaceRow }) {
         </ActionButton>
       </Cell>
       <Cell wide>
+        <div className={a.billingRow}>
+          <span className={a.switchLabel}>
+            <Switch checked={online} onChange={setOnline} disabled={w.billingOnline === null} label={`Can pay online: ${w.name}`} />
+            <span>Can pay online</span>
+          </span>
+          {pill && <Pill tone={pill.tone}>{pill.text}</Pill>}
+          <span className={a.hint}>
+            {w.billingOnline === null
+              ? "Needs migration 0045 applied in Supabase."
+              : paying
+                ? "Pays through Stripe, so the plan follows the subscription. Change it from their Billing page or in Stripe."
+                : online
+                  ? "Their owner sees Choose a plan on Billing and can subscribe."
+                  : "Not asked to pay. The plan set here is free until you switch this on."}
+          </span>
+        </div>
         <Disclosure summary={`Entitlement overrides${Object.keys(w.overrides).length ? ` · ${Object.keys(w.overrides).length} set` : ""}`}>
           <div className={a.overrides}>
             <p className={a.hint}>
@@ -275,7 +308,7 @@ function WorkspaceLine({ w }: { w: WorkspaceRow }) {
 export function WorkspacesCard({ workspaces }: { workspaces: WorkspaceRow[] }) {
   return (
     <Panel flush>
-      <PanelHead overline="Accounts" title={`${workspaces.length} accounts`} sub="Each account is one agency, covering all its client workspaces. Leave analyses or workspaces empty to use the plan’s own numbers." />
+      <PanelHead overline="Accounts" title={`${workspaces.length} accounts`} sub="Each account is one agency, covering all its client workspaces. Leave analyses or workspaces empty to use the plan’s own numbers. Accounts can only subscribe once Can pay online is on." />
       <Table label="Accounts" columns="minmax(0, 2fr) minmax(0, 1.4fr) 130px 90px 100px 84px">
         <TableHead>
           <Cell header>Account</Cell>
@@ -286,7 +319,7 @@ export function WorkspacesCard({ workspaces }: { workspaces: WorkspaceRow[] }) {
           <Cell header />
         </TableHead>
         {workspaces.map((w) => (
-          <WorkspaceLine key={`${w.id}:${w.plan}:${w.limitOverride}:${w.workspaceOverride}:${JSON.stringify(w.overrides)}`} w={w} />
+          <WorkspaceLine key={`${w.id}:${w.plan}:${w.limitOverride}:${w.workspaceOverride}:${w.billingOnline}:${JSON.stringify(w.overrides)}`} w={w} />
         ))}
       </Table>
       <div className={a.foot}>

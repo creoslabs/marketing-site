@@ -23,9 +23,9 @@ const DATA: AdminData = {
     { id: "i3", email: "kim@oldco.com", plan: "brand", workspaceName: "Old Co", status: "expired", expiresAt: inDays(-10), createdAt: ago(30), link: "http://localhost:3000/invite/customer/expired" },
   ],
   workspaces: [
-    { id: "o1", name: "Northline Studio", plan: "agency", limitOverride: null, workspaceOverride: null, overrides: {}, workspaces: 3, workspaceLimit: 10, used: 42, limit: 100, members: 4, createdAt: ago(120) },
-    { id: "o2", name: "Brightside Agency", plan: "agency_pro", limitOverride: 600, workspaceOverride: null, overrides: { portfolioIntelligence: true }, workspaces: 7, workspaceLimit: null, used: 188, limit: 600, members: 9, createdAt: ago(200) },
-    { id: "o3", name: "Meridian Travel", plan: "brand", limitOverride: null, workspaceOverride: null, overrides: {}, workspaces: 1, workspaceLimit: 1, used: 6, limit: 25, members: 2, createdAt: ago(14) },
+    { id: "o1", name: "Northline Studio", plan: "agency", limitOverride: null, workspaceOverride: null, overrides: {}, workspaces: 3, workspaceLimit: 10, used: 42, limit: 100, members: 4, createdAt: ago(120), billingOnline: true, subscription: { status: "active", cancelAt: null } },
+    { id: "o2", name: "Brightside Agency", plan: "agency_pro", limitOverride: 600, workspaceOverride: null, overrides: { portfolioIntelligence: true }, workspaces: 7, workspaceLimit: null, used: 188, limit: 600, members: 9, createdAt: ago(200), billingOnline: true, subscription: { status: "past_due", cancelAt: null } },
+    { id: "o3", name: "Meridian Travel", plan: "brand", limitOverride: null, workspaceOverride: null, overrides: {}, workspaces: 1, workspaceLimit: 1, used: 6, limit: 25, members: 2, createdAt: ago(14), billingOnline: false, subscription: null },
   ],
 };
 

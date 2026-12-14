@@ -15,9 +15,14 @@ app sets the account's plan to match.
 | Plan rules | `src/lib/billing/sync.ts` | `active`, `trialing`, `past_due`: the price's plan. `canceled`, `unpaid`, `incomplete_expired`, `paused`: **trial** limits (workspaces and history kept). `incomplete`: no change. An Enterprise plan is never changed. |
 | Return from Checkout | `src/lib/billing/view.ts` | The Billing page reads the finished Checkout session and applies it straight away, so the owner doesn't wait for the webhook. |
 
-Entitlement overrides (founding partner, "unlimited at cost") are untouched by Stripe. Those accounts can't open Checkout. If the
-operator changes the plan in Admin on an account that pays through Stripe, the next Stripe event puts it back to the paid plan. Change the
-plan in Stripe instead.
+**Who can pay** is decided per account: Admin > Customers > Accounts > **Can pay online** (`organisations.billing_online`, migration 0045).
+Off by default, so a new or early access account is never asked to pay; the plan you set in Admin is free until you switch it on. People
+named in `STRIPE_BILLING_TESTERS` can always pay, and `STRIPE_BILLING_TESTERS=*` opens it to every account. An account with a live
+subscription can always reach its card, invoices and cancelling, whatever the switch says.
+
+Entitlement overrides (founding partner, "unlimited at cost") are untouched by Stripe. Those accounts can't open Checkout. Admin won't
+change the plan of an account that pays through Stripe (the dropdown is locked and shows its Stripe status): Stripe would keep charging the
+old plan and put it back. Change it from the owner's Billing page or in Stripe.
 
 ## Set up (test mode first)
 
@@ -44,8 +49,8 @@ plan in Stripe instead.
 
 ## Test on the real site (Stripe test mode)
 
-Production runs with **test** keys, limited to named testers by `STRIPE_BILLING_TESTERS`, so no real customer sees online payment and
-no real money moves. Your founder account has entitlement overrides, so it can't subscribe: test with a second owner account. Everything in
+Production runs with **test** keys. Only people named in `STRIPE_BILLING_TESTERS` (and accounts you switch on in Admin, so leave those
+off while testing) see online payment, and no real money moves. Your founder account has entitlement overrides, so it can't subscribe: test with a second owner account. Everything in
 Stripe below is done in the dashboard with **Test mode** switched on (top right).
 
 ### A. Stripe: products and prices
@@ -82,6 +87,8 @@ Settings > Billing > Customer portal:
 - Turn on: update payment methods; update customer information (name, email, billing address, tax ID); invoice history.
 - Cancellations: on, **at the end of the billing period**; collect a reason if you like.
 - Subscriptions: let customers switch plans, add the three Signal products (each with its one price), prorate changes.
+  Without this, the portal shows no "Update plan" and the Billing page's Switch buttons fall back to the plain portal.
+- Pausing: leave **off**. The app treats a paused subscription as unpaid, so the account drops to trial limits at once.
 - Business information: a headline, and the links `https://www.creos-labs.com/privacy` and `https://www.creos-labs.com/terms`.
 - Save. The app uses this default configuration, so `STRIPE_PORTAL_CONFIGURATION` isn't needed.
 
@@ -134,12 +141,15 @@ until an owner subscribes, and no plan changes on its own except when a paid sub
    "send" to email the link.
 3. They open the link, create their account and organisation, and are its owner. Trial: 1 brand workspace, 10 analyses a month, Signal
    reports. A trial has no end date.
-4. When ready, they open Billing, pick Brand, Agency or Agency Pro and pay in Stripe Checkout. The plan changes as soon as they return.
-5. From then on Stripe bills monthly; they manage the card, invoices, plan and cancelling from "Manage subscription".
+4. To give them a plan for free, set it on their row in Admin > Accounts and leave **Can pay online** off.
+5. When they should start paying, switch **Can pay online** on and Save. They open Billing, pick Brand, Agency or Agency Pro and pay in
+   Stripe Checkout. The plan changes as soon as they return.
+6. From then on Stripe bills monthly; they manage the card, invoices, plan and cancelling from "Manage subscription".
 
 ### Someone already using Signal
 
-Find the account in Admin > Customers. What they see on Billing depends on how it is set up today:
+Find the account in Admin > Customers. Nothing changes for them until you switch **Can pay online** on for their row. Once it's on, what
+they see on Billing depends on how the account is set up:
 
 | Account today | On Billing they see | What to do |
 |---|---|---|
@@ -151,7 +161,8 @@ Find the account in Admin > Customers. What they see on Billing depends on how i
 A discount for early customers: Stripe > Product catalog > Coupons, create a coupon, add a promotion code, and send them the code.
 Checkout has a "promotion code" field.
 
-While `STRIPE_BILLING_TESTERS` is set, only the listed emails see any of this; remove it when you open payment to everyone.
+Roll out a few accounts at a time by switching them on in Admin; no redeploy is needed. To open payment to every account at once, set
+`STRIPE_BILLING_TESTERS=*` and redeploy.
 
 ### Telling them
 
@@ -166,7 +177,7 @@ applies). Questions: hello@creos-labs.com."
 | `STRIPE_SECRET_KEY` | Yes | Without it, online payment is off and Billing reads as before. |
 | `STRIPE_WEBHOOK_SECRET` | Yes | Signing secret of the webhook endpoint. |
 | `STRIPE_PORTAL_CONFIGURATION` | Recommended | From `stripe-setup.ts`. Without it, Stripe uses the account's default portal settings. |
-| `STRIPE_BILLING_TESTERS` | While testing on the real site | Comma-separated emails. When set, only these people see online payment and can open Checkout; everyone else keeps today's Billing page. Remove it at launch. |
+| `STRIPE_BILLING_TESTERS` | Optional | Comma-separated emails of people who can always pay online (you, while testing), on top of the accounts switched on in Admin. `*` opens it to every account. Unset: only switched-on accounts. Locally, set it to `*` or your email to see the online Billing page. |
 | `STRIPE_AUTOMATIC_TAX` | Optional | `on` charges GST through Stripe Tax. Set up Stripe Tax (registration, origin address) in the dashboard first. Prices are created tax-exclusive. |
 | `NEXT_PUBLIC_SITE_URL` | Already set | Where Checkout and the portal send people back to. |
 
@@ -180,5 +191,6 @@ applies). Questions: hello@creos-labs.com."
   `update organisations set stripe_customer_id = null, stripe_subscription_id = null, subscription_status = null, stripe_price_id = null,
   current_period_end = null, subscription_cancel_at = null, billing_synced_at = null where stripe_customer_id is not null;`
   and set those accounts' plans back in Admin.
-- Remove `STRIPE_BILLING_TESTERS` (or leave it naming yourself for a soft launch).
+- Keep `STRIPE_BILLING_TESTERS` naming only yourself, and switch accounts on in Admin when it's their turn to pay (or set it to `*` to open
+  payment to everyone).
 - Run `npx tsx scripts/stripe-setup.ts --live` with the live key. Add the live webhook endpoint and its secret to Vercel production.

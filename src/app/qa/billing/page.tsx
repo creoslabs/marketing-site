@@ -36,12 +36,14 @@ const notSubscribed: BillingOnline = { ...subscribed, canSubscribe: true, hasCus
 // Online (Stripe) states, by ?state=:
 //   choose       trial account, owner, no subscription yet: the plan list with Subscribe buttons
 //   subscribed   Agency, paid by card, with invoices        success    just back from Checkout
+//   changed      just back from switching plan in the portal
 //   cancelling   set to end at the period's end             pastdue    the last payment failed
 //   lapsed       subscription ended, back on trial limits   member     a non-owner looking at a subscribed account
 const ONLINE: Record<string, { allowance: Allowance; online: BillingOnline }> = {
   choose: { allowance: allowanceFor("trial", 10, 3), online: notSubscribed },
   subscribed: { allowance: allowanceFor("agency", 400, 61), online: subscribed },
   success: { allowance: allowanceFor("agency", 400, 0), online: { ...subscribed, checkout: "success", invoices: subscribed.invoices.slice(0, 1) } },
+  changed: { allowance: allowanceFor("agency_pro", 1000, 61), online: { ...subscribed, checkout: "changed" } },
   cancelling: { allowance: allowanceFor("agency", 400, 61), online: { ...subscribed, cancelAt: inDays(18) } },
   pastdue: { allowance: allowanceFor("agency", 400, 61), online: { ...subscribed, status: "past_due", pastDue: true, invoices: [{ id: "in_3", date: inDays(-2), amount: "A$149.00", status: "open", url: "#" }, ...subscribed.invoices] } },
   lapsed: { allowance: allowanceFor("trial", 10, 0), online: { ...subscribed, status: "canceled", live: false, lapsed: true, canSubscribe: true, periodEnd: null, card: null } },

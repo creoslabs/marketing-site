@@ -13,8 +13,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function BillingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; session_id?: string }> }) {
-  const { checkout, session_id } = await searchParams;
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; session_id?: string; changed?: string }> }) {
+  const { checkout, session_id, changed } = await searchParams;
   const user = await getUser();
   const email = user?.email ?? "";
   const billedTo = getDisplayName(user);
@@ -26,7 +26,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   // Online payment first: returning from Checkout may change the plan, and the allowance below should show the new one.
   const online =
     active && admin && user
-      ? await loadBillingOnline({ admin, orgId: active.org.id, userId: user.id, email: user.email ?? null, isOwner: active.role === "owner", custom, checkoutParam: checkout, sessionId: session_id }).catch((err) => {
+      ? await loadBillingOnline({ admin, orgId: active.org.id, userId: user.id, email: user.email ?? null, isOwner: active.role === "owner", custom, checkoutParam: checkout, changedParam: changed === "1", sessionId: session_id }).catch((err) => {
           console.error("[billing] couldn't load online billing:", err);
           return null;
         })

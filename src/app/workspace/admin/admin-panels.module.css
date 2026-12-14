@@ -61,6 +61,23 @@
   color: var(--ws-ink);
 }
 
+/* "Can pay online" switch, Stripe status and what it means, above the overrides in each account row. */
+.billingRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.switchLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--sg-type-body);
+  color: var(--ws-ink);
+}
+
 .overrides {
   display: flex;
   flex-direction: column;

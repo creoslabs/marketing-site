@@ -64,3 +64,13 @@ export function ManageBillingButton({ children, variant = "secondary" }: { child
     </ActionButton>
   );
 }
+
+// Switch a live subscription to another plan: opens Stripe's confirmation page for exactly that change.
+export function SwitchPlanButton({ plan, planName }: { plan: PaidPlan; planName: string }) {
+  const { busy, go } = useStripeRedirect("/api/billing/portal", "open the plan change");
+  return (
+    <ActionButton variant="secondary" onClick={() => go({ plan })} disabled={busy} aria-label={`Switch to ${planName}`}>
+      {busy ? "Opening…" : "Switch"}
+    </ActionButton>
+  );
+}

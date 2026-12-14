@@ -6,11 +6,11 @@ import { ORG_PLANS, PLAN_LABEL, REPORT_MODES, type OrgPlan } from "@/app/signal/
 import { PLAN_ANALYSIS_LIMIT, PLAN_WORKSPACE_LIMIT } from "@/lib/signal/plans";
 import { allowedReportModes, PLAN_ENTITLEMENTS } from "@/lib/signal/entitlements";
 import type { Allowance } from "@/lib/signal/usage";
-import { PAID_PLANS } from "@/lib/billing/plans";
+import { isPaidPlan, PAID_PLANS } from "@/lib/billing/plans";
 import type { BillingOnline } from "@/lib/billing/view";
 import { SIGNAL_PLANS, PRICE_BASIS } from "@/components/site/signal-plans";
 import { STATE_LABEL } from "@/lib/workspace/overview-model";
-import { AddPaymentButton, EditBillingButton, ManageBillingButton, SubscribeButton } from "../billing-actions";
+import { AddPaymentButton, EditBillingButton, ManageBillingButton, SubscribeButton, SwitchPlanButton } from "../billing-actions";
 import b from "./billing-screen.module.css";
 
 // The list price for a plan, from the same table the public page prints, so the two can't disagree. Enterprise is set per customer and a
@@ -78,6 +78,7 @@ function checkoutNotice(online: BillingOnline): ReactNode {
   if (online.checkout === "success") return <Callout title="You’re subscribed">Thanks. Your plan is active now, and Stripe has emailed your receipt.</Callout>;
   if (online.checkout === "pending") return <Callout title="Payment received">Stripe is finishing your subscription. Your plan will update in a moment; refresh this page if it hasn’t.</Callout>;
   if (online.checkout === "cancelled") return <Callout>Checkout was cancelled. Nothing was charged.</Callout>;
+  if (online.checkout === "changed") return <Callout title="Plan updated">Your new plan’s limits apply now. Stripe shows any price difference on your invoices.</Callout>;
   return null;
 }
 
@@ -87,6 +88,8 @@ export function BillingScreen({ orgName, billedTo, email, allowance, custom, sho
   const resets = allowance ? new Date(allowance.resetsOn).toLocaleDateString("en-US", { month: "long", day: "numeric" }) : null;
   const choosing = !!online && online.canSubscribe;
   const owner = !!online?.canManage;
+  // A paying owner can switch plan from the plan list.
+  const switching = !!online && owner && online.live;
 
   let planAction: ReactNode = (
     <ActionButton variant="secondary" href="mailto:hello@creos-labs.com?subject=Signal%20plan">
@@ -186,18 +189,21 @@ export function BillingScreen({ orgName, billedTo, email, allowance, custom, sho
                     </p>
                   </div>
                 ) : (
-                  <Disclosure summary="All Signal plans">
+                  <Disclosure summary={switching ? "Change plan" : "All Signal plans"}>
                     <ItemList
                       empty=""
-                      items={ORG_PLANS.map((plan) => ({
+                      items={(switching ? PAID_PLANS : ORG_PLANS).map((plan) => ({
                         key: plan,
                         label: (
                           <span className={`${b.planText} ${plan === allowance.plan ? "" : b.dim}`}>
-                            <span className={b.planName}>{PLAN_LABEL[plan]}</span>
+                            <span className={b.planName}>
+                              {PLAN_LABEL[plan]}
+                              {switching ? ` · ${costOf(plan, false)}` : ""}
+                            </span>
                             <span className={b.planDetail}>{planSummary(plan)}</span>
                           </span>
                         ),
-                        detail: plan === allowance.plan ? <Pill tone="accent">Your plan</Pill> : undefined,
+                        detail: plan === allowance.plan ? <Pill tone="accent">Your plan</Pill> : switching && isPaidPlan(plan) ? <SwitchPlanButton plan={plan} planName={PLAN_LABEL[plan]} /> : undefined,
                       }))}
                     />
                     <p className={b.note}>{PRICE_BASIS}</p>

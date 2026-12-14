@@ -18,6 +18,7 @@ const SCREENS: { path: string; name: string; heading: RegExp }[] = [
   { path: "/qa/billing?state=choose", name: "billing-stripe-choose", heading: /billing and subscriptions/i },
   { path: "/qa/billing?state=subscribed", name: "billing-stripe-subscribed", heading: /billing and subscriptions/i },
   { path: "/qa/billing?state=success", name: "billing-stripe-success", heading: /billing and subscriptions/i },
+  { path: "/qa/billing?state=changed", name: "billing-stripe-changed", heading: /billing and subscriptions/i },
   { path: "/qa/billing?state=cancelling", name: "billing-stripe-cancelling", heading: /billing and subscriptions/i },
   { path: "/qa/billing?state=pastdue", name: "billing-stripe-pastdue", heading: /billing and subscriptions/i },
   { path: "/qa/billing?state=lapsed", name: "billing-stripe-lapsed", heading: /billing and subscriptions/i },
