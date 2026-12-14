@@ -6,6 +6,7 @@ import path from "node:path";
 import ffmpegPath from "@ffmpeg-installer/ffmpeg";
 import ffprobePath from "@ffprobe-installer/ffprobe";
 import sharp from "sharp";
+import { displaySize } from "./video-rotation";
 
 const run = promisify(execFile);
 
@@ -30,10 +31,12 @@ export async function probeVideo(filePath: string): Promise<VideoMetadata> {
   if (!videoStream) {
     throw new Error("No video stream found in uploaded file.");
   }
+  // The size it is shown at: a portrait phone recording is often stored landscape with a rotation flag (video-rotation.ts).
+  const { width, height } = displaySize(videoStream);
   return {
     durationSeconds: Number(parsed.format?.duration ?? videoStream.duration ?? 0),
-    width: Number(videoStream.width),
-    height: Number(videoStream.height),
+    width,
+    height,
   };
 }
 

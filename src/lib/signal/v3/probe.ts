@@ -5,10 +5,11 @@ import { stat } from "node:fs/promises";
 import ffprobePath from "@ffprobe-installer/ffprobe";
 import sharp from "sharp";
 import type { FileFacts } from "./evidence";
+import { displaySize, type ProbedVideoStream } from "../video-rotation";
 
 const run = promisify(execFile);
 
-type ProbeStream = { codec_type?: string; codec_name?: string; width?: number; height?: number; pix_fmt?: string; avg_frame_rate?: string; r_frame_rate?: string; duration?: string; bit_rate?: string };
+type ProbeStream = { codec_type?: string; codec_name?: string; width?: number; height?: number; pix_fmt?: string; avg_frame_rate?: string; r_frame_rate?: string; duration?: string; bit_rate?: string } & Pick<ProbedVideoStream, "tags" | "side_data_list">;
 type ProbeJson = { streams?: ProbeStream[]; format?: { format_name?: string; duration?: string; bit_rate?: string; size?: string } };
 
 const num = (v: unknown) => {
@@ -31,8 +32,8 @@ export function factsFromProbe(p: ProbeJson, sizeBytes: number | null): FileFact
   const size = sizeBytes ?? num(p.format?.size);
   const bitrate = num(p.format?.bit_rate) ?? (size && duration ? (size * 8) / duration : null);
   return {
-    width: Number(v.width) || 0,
-    height: Number(v.height) || 0,
+    // As shown, not as stored: a rotated phone recording keeps its portrait size (../video-rotation.ts).
+    ...displaySize(v),
     durationSeconds: duration,
     sizeBytes: size,
     container: p.format?.format_name ?? null,
