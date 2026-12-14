@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   if (!storagePath || !filename || !format) {
     return NextResponse.json({ error: "Missing path, filename, or format." }, { status: 400 });
   }
-  // At least one confirmed placement, all from one platform, each able to run this media type (a still image is never assessed for a
+  // At least one confirmed placement, from any platform, each able to run this media type (a still image is never assessed for a
   // video-only placement; a carousel only for Meta's Feed, the one placement Signal assesses carousels for).
   const placementError = placementsProblem(platforms, format);
   if (placementError) return NextResponse.json({ error: requested.length > 0 && platforms.length === 0 ? "These placements are no longer offered. Run a new analysis and choose its placements." : placementError }, { status: 400 });

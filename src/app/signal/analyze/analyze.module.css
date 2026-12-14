@@ -231,7 +231,6 @@
 }
 
 .btn:focus-visible,
-.radio:focus-visible,
 .select:focus-visible,
 .run:focus-visible {
   outline: 2px solid var(--ws-accent);
@@ -304,77 +303,14 @@
   padding-bottom: 8px;
 }
 
-.radios {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
-}
 
-.radio {
-  display: grid;
-  grid-template-columns: 27px minmax(0, 1fr) 14px;
-  column-gap: 8px;
-  align-items: center;
-  min-height: 50px;
-  padding: 8px 10px;
-  box-sizing: border-box;
-  background: var(--sg-surface-control);
-  border: 1px solid var(--sg-line-control);
-  border-radius: 7px;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
 
-.radio:disabled {
-  cursor: default;
-}
 
-.radioOn {
-  background: var(--ws-accent-tint);
-  border-color: var(--sg-line-selected);
-}
 
-.radioIcon {
-  position: relative;
-  width: 25px;
-  height: 25px;
-  border-radius: 5px;
-  background: var(--sg-surface-raised);
-  display: grid;
-  place-items: center;
-}
 
-.radioName {
-  display: block;
-  font-size: 9px;
-  line-height: 13.5px;
-  color: var(--ws-ink);
-}
 
-.radioNote {
-  display: block;
-  padding-top: 2px;
-  font-size: 7px;
-  line-height: 10.5px;
-  color: var(--ws-ink-45);
-}
 
-.dot {
-  width: 12px;
-  height: 12px;
-  box-sizing: border-box;
-  border-radius: 6px;
-  border: 1px solid var(--sg-line-control);
-}
 
-.dotOn {
-  border: 3px solid var(--sg-line-selected);
-  background: var(--ws-accent);
-  box-shadow: 0 0 0 1px var(--ws-accent);
-}
 
 .select {
   width: 100%;

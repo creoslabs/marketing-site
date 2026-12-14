@@ -8,8 +8,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import NextImage from "next/image";
 import { type Format, type Platform } from "../data";
-import { suitabilityOf, type PlacementFamily } from "../placements";
-import { noPlacementRuns, PlacementSelector, suggestedPlacements, type FileSpecs } from "@/components/signal/placement-selector";
+import { familyOf, suitabilityOf, type PlacementFamily } from "../placements";
+import { chosenSummary, noPlacementRuns, PlacementSelector, placementSuitability, PlatformTabs, suggestedPlacements, type FileSpecs } from "@/components/signal/placement-selector";
 import { OBJECTIVES, isObjective, type Objective } from "../methodology";
 import { formatClock, ratioLabel } from "../format";
 import { Button, Card, Mono, StatusBadge, appStyles as s, cx } from "@/components/app/ui";
@@ -20,17 +20,25 @@ import { MAX_SLIDES, MIN_SLIDES, carouselBlocker, isSlideFile, slideCountProblem
 
 const MAX_BYTES = 500 * 1024 * 1024;
 
-// The file's "Primary platform" cards. A card chooses the platform; the placements under it (PlacementSelector) choose exactly what is
-// assessed (methodology 2.3.0). Nothing is assessed for a placement that was not chosen. Spark Ads (a TikTok ad format) and Demand Gen
-// (a Google campaign type) are not placements, so the notes name placements only.
+// The platform tiles on New analysis. A tile opens its platform's placements (PlacementSelector); the placements chosen, on any number of
+// platforms, are exactly what is assessed (methodology 2.3.0; several platforms in one analysis from 2026-12-14). Nothing is assessed
+// for a placement that was not chosen. Spark Ads (a TikTok ad format) and Demand Gen (a Google campaign type) are not placements.
 type GroupId = PlacementFamily;
-const GROUPS: { id: GroupId; name: string; note: string; mark: string; markW: number; markH: number }[] = [
-  { id: "meta", name: "Meta", note: "Feed, Stories, Reels", mark: "/brand/signal/platforms/meta.svg", markW: 17.5, markH: 11.689 },
-  { id: "tiktok", name: "TikTok", note: "For You feed", mark: "/brand/signal/platforms/tiktok.svg", markW: 13.241, markH: 15 },
-  { id: "youtube", name: "YouTube", note: "In-Stream, In-Feed, Shorts", mark: "/brand/signal/platforms/youtube.svg", markW: 16, markH: 11.333 },
+const GROUPS: { id: GroupId; name: string; mark: string; markW: number; markH: number }[] = [
+  { id: "meta", name: "Meta", mark: "/brand/signal/platforms/meta.svg", markW: 17.5, markH: 11.689 },
+  { id: "tiktok", name: "TikTok", mark: "/brand/signal/platforms/tiktok.svg", markW: 13.241, markH: 15 },
+  { id: "youtube", name: "YouTube", mark: "/brand/signal/platforms/youtube.svg", markW: 16, markH: 11.333 },
 ];
 
 type Meta = { width: number; height: number; duration: number | null };
+
+export type AnalyzeFixture = { files: { name: string; format: Format; width: number; height: number; duration: number | null }[]; platforms?: PlacementFamily[]; carousel?: boolean };
+
+// A fixture's waiting file: an empty file with known facts and a plain placeholder picture at its shape (nothing is uploaded).
+function fixtureStaged(f: AnalyzeFixture["files"][number], i: number): Staged {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${f.width}" height="${f.height}"><rect width="100%" height="100%" fill="gray"/></svg>`; // sg-literal: fixture placeholder
+  return { id: `fixture-${i}`, file: new File([], f.name), format: f.format, url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, meta: { width: f.width, height: f.height, duration: f.duration }, problem: null };
+}
 
 type Staged = {
   id: string;
@@ -335,6 +343,7 @@ export function AnalyzeDropzone({
   defaultClientId,
   remaining,
   carousels = false,
+  fixture,
 }: {
   // Keys the remembered settings, so each workspace keeps its own.
   workspaceId: string | null;
@@ -344,22 +353,27 @@ export function AnalyzeDropzone({
   remaining: number | null;
   // Whether several images can be analysed together as one carousel (decided on the server, from the feature flag).
   carousels?: boolean;
+  // Dev fixtures only (/qa/analyze): files already waiting, with their facts, and the platforms chosen. Never set in the product.
+  fixture?: AnalyzeFixture;
 }) {
   const router = useRouter();
   const clientId = defaultClientId;
   const campaign = "";
   const [objective, setObjective] = useState<Objective>("general");
-  const [group, setGroup] = useState<GroupId>("meta");
+  // The platforms the placements are suggested on: the ones the person chose placements on last time (Meta at first).
+  const [platforms, setPlatforms] = useState<GroupId[]>(fixture?.platforms ?? ["meta"]);
+  // The platform whose placements are showing.
+  const [view, setView] = useState<GroupId>(fixture?.platforms?.[0] ?? "meta");
   // The placements chosen for this batch. Pre-selected from the files' own facts until the person changes them (`touched`).
   const [selected, setSelected] = useState<Platform[]>([]);
   const [touched, setTouched] = useState(false);
-  const [staged, setStaged] = useState<Staged[]>([]);
+  const [staged, setStaged] = useState<Staged[]>(() => (fixture?.files ?? []).map(fixtureStaged));
   const [runs, setRuns] = useState<Record<string, Run>>({});
   const [running, setRunning] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [scorecardSort, setScorecardSort] = useState<ScorecardSort>("score");
   // Several images can be analysed one by one (the default) or together as one carousel.
-  const [asCarousel, setAsCarousel] = useState(false);
+  const [asCarousel, setAsCarousel] = useState(fixture?.carousel ?? false);
   const inputRef = useRef<HTMLInputElement>(null);
   const stagedRef = useRef<Staged[]>([]);
   stagedRef.current = staged;
@@ -369,21 +383,31 @@ export function AnalyzeDropzone({
   // remembered in this browser, per workspace.
   const settingsKey = `signal:defaults:${workspaceId ?? "none"}`;
   useEffect(() => {
+    if (fixture) return;
     try {
-      const saved = JSON.parse(window.localStorage.getItem(settingsKey) ?? "null") as { objective?: unknown; group?: unknown } | null;
+      const saved = JSON.parse(window.localStorage.getItem(settingsKey) ?? "null") as { objective?: unknown; platforms?: unknown; group?: unknown } | null;
       if (saved && isObjective(saved.objective)) setObjective(saved.objective);
-      if (saved && GROUPS.some((g) => g.id === saved.group)) setGroup(saved.group as GroupId);
+      // `group` is the one platform remembered before several could be chosen.
+      const remembered = Array.isArray(saved?.platforms) ? saved.platforms : saved?.group ? [saved.group] : [];
+      const known = GROUPS.map((g) => g.id).filter((id) => remembered.includes(id));
+      if (known.length) {
+        setPlatforms(known);
+        setView(known[0]);
+      }
     } catch {
       // Remembering settings is a convenience, never required.
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a fixture is fixed for the page's life
   }, [settingsKey]);
   useEffect(() => {
+    if (fixture) return;
     try {
-      window.localStorage.setItem(settingsKey, JSON.stringify({ objective, group }));
+      window.localStorage.setItem(settingsKey, JSON.stringify({ objective, platforms }));
     } catch {
       // As above.
     }
-  }, [settingsKey, objective, group]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
+  }, [settingsKey, objective, platforms]);
 
   // Free the object URLs when leaving the page.
   useEffect(
@@ -454,7 +478,7 @@ export function AnalyzeDropzone({
   // What each waiting file is, as the placement checks read it. A carousel's slides are checked as one carousel.
   const specOf = (i: Staged): FileSpecs | null => (i.meta ? { name: i.file.name, format: carousel ? "carousel" : i.format, width: i.meta.width, height: i.meta.height, durationSeconds: i.meta.duration } : null);
   const fileSpecs = ready.map(specOf).filter((x): x is FileSpecs => x !== null);
-  const specsKey = `${group}|${carousel}|${fileSpecs.map((f) => `${f.format}:${f.width}x${f.height}:${f.durationSeconds ?? ""}`).join(",")}`;
+  const specsKey = `${carousel}|${fileSpecs.map((f) => `${f.format}:${f.width}x${f.height}:${f.durationSeconds ?? ""}`).join(",")}`;
   // The chosen placements a file can run (a still is never sent to a video-only placement).
   const placementsFor = (i: Staged): Platform[] => {
     const spec = specOf(i);
@@ -465,11 +489,17 @@ export function AnalyzeDropzone({
   const credits = carousel ? (toRun.length > 0 ? 1 : 0) : toRun.length;
   const overAllowance = remaining !== null && credits > remaining;
 
-  // Pre-select the placements every waiting file suits, until the person chooses for themselves. A new platform or a new set of files
-  // starts from the suggestion again.
+  // Pre-select the placements every waiting file suits on the chosen platforms, until the person chooses for themselves.
   useEffect(() => {
-    if (touched) return;
-    setSelected(suggestedPlacements(group, fileSpecs));
+    // A placement the new files cannot run has no row to untick, so it is dropped.
+    if (touched) setSelected((prev) => (fileSpecs.length ? prev.filter((x) => placementSuitability(x, fileSpecs).level !== "unsupported") : prev));
+    else {
+      const suggested = suggestedPlacements(platforms, fileSpecs);
+      setSelected(suggested);
+      // Open on the first platform something is suggested for.
+      const first = suggested.length ? familyOf(suggested[0]) : null;
+      if (first) setView(first);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- specsKey stands for fileSpecs
   }, [specsKey, touched]);
 
@@ -528,7 +558,7 @@ export function AnalyzeDropzone({
   }
 
   // At least one confirmed placement for every file before anything starts.
-  const placementProblem = staged.length > 0 && toRun.length > 0 && staged.every((i) => i.problem || i.meta) ? (selected.length === 0 ? (noPlacementRuns(group, GROUPS.find((g) => g.id === group)?.name ?? "This platform", fileSpecs) ?? "Choose at least one placement.") : withoutPlacement.length > 0 ? `No chosen placement runs ${withoutPlacement.length === 1 ? withoutPlacement[0].file.name : `${withoutPlacement.length} of these files`}. Choose one that does, or remove ${withoutPlacement.length === 1 ? "it" : "them"}.` : null) : null;
+  const placementProblem = staged.length > 0 && toRun.length > 0 && staged.every((i) => i.problem || i.meta) ? (selected.length === 0 ? (noPlacementRuns(fileSpecs) ?? "Choose at least one placement.") : withoutPlacement.length > 0 ? `No chosen placement runs ${withoutPlacement.length === 1 ? withoutPlacement[0].file.name : `${withoutPlacement.length} of these files`}. Choose one that does, or remove ${withoutPlacement.length === 1 ? "it" : "them"}.` : null) : null;
   const canRun = !(toRun.length === 0 || running || overAllowance || Boolean(countProblem) || Boolean(placementProblem) || staged.some((i) => !i.problem && !i.meta));
   const empty = staged.length === 0;
   // Upload until something is chosen, Configure while it waits to run, Analyze once it is running or done.
@@ -636,54 +666,31 @@ export function AnalyzeDropzone({
           </div>
 
           <div className={a.label} id="analysis-platform-label">
-            Primary platform
+            Platforms
           </div>
-          <div className={a.radios} role="radiogroup" aria-labelledby="analysis-platform-label">
-            {GROUPS.map((g) => {
-              const on = g.id === group;
-              return (
-                <button
-                  key={g.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  disabled={running}
-                  className={cx(a.radio, on && a.radioOn)}
-                  onClick={() => {
-                    if (g.id === group) return;
-                    setGroup(g.id);
-                    setTouched(false);
-                  }}
-                >
-                  <span className={a.radioIcon} aria-hidden="true">
-                    <NextImage src={g.mark} alt="" width={g.markW} height={g.markH} unoptimized />
-                  </span>
-                  <span>
-                    <span className={a.radioName}>{g.name}</span>
-                    <span className={a.radioNote}>{g.note}</span>
-                  </span>
-                  <span className={cx(a.dot, on && a.dotOn)} aria-hidden="true" />
-                </button>
-              );
-            })}
-          </div>
+          <PlatformTabs tabs={GROUPS} current={view} onSelect={setView} selected={selected} disabled={running} labelledBy="analysis-platform-label" />
 
-          <div className={cx(a.label, a.labelGap)} id="analysis-placements-label">
-            Placements
-          </div>
+          <div className={cx(a.label, a.labelGap)}>{GROUPS.find((g) => g.id === view)?.name} placements</div>
           <PlacementSelector
-            family={group}
+            family={view}
             files={fileSpecs}
             selected={selected}
             disabled={running}
-            labelledBy="analysis-placements-label"
             onChange={(next) => {
               setSelected(next);
               setTouched(true);
+              // Placements are suggested next time on the platforms chosen now.
+              const used = GROUPS.map((g) => g.id).filter((id) => next.some((x) => familyOf(x) === id));
+              if (used.length) setPlatforms(used);
             }}
           />
           <p className={a.placementNote} role={placementProblem ? "alert" : undefined}>
-            {placementProblem ?? (fileSpecs.length === 0 ? "Add a creative and Signal suggests the placements that suit it." : touched ? "Only the placements you choose are assessed." : "Suggested from the file’s shape, size and length. Only the placements you choose are assessed.")}
+            {placementProblem ??
+              (selected.length === 0
+                ? fileSpecs.length === 0
+                  ? "Add a creative and Signal suggests the placements that suit it."
+                  : "Choose at least one placement."
+                : `${touched ? "Chosen" : "Suggested from the file’s shape, size and length"}: ${chosenSummary(selected)}.${selected.length > 1 ? " Each placement is scored on its own; the overall score is their average." : ""}`)}
           </p>
 
           <div className={cx(a.label, a.labelGap)} id="analysis-objective-label">

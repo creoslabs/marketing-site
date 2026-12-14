@@ -158,11 +158,13 @@ export function LibraryView({ rows, clientNames }: { rows: LibraryRowLite[]; cli
   }
 
   const live = rows.map((r) => r.asset).filter((a) => !a.archivedAt);
-  const groups = GROUP_ORDER.filter((g) => live.some((a) => a.platforms[0] && platformGroup(a.platforms[0]) === g));
+  // A creative assessed for several platforms is listed under each of them.
+  const onPlatform = (a: (typeof live)[number], g: string) => a.platforms.some((p) => platformGroup(p) === g);
+  const groups = GROUP_ORDER.filter((g) => live.some((a) => onPlatform(a, g)));
 
   const q = query.trim().toLowerCase();
   const visible = live
-    .filter((a) => group === "all" || (a.platforms[0] && platformGroup(a.platforms[0]) === group))
+    .filter((a) => group === "all" || onPlatform(a, group))
     .filter((a) => !q || `${a.filename} ${assetTitle(a)} ${a.clientId ? (clientNames[a.clientId] ?? "") : ""}`.toLowerCase().includes(q))
     .sort((x, y) => new Date(y.createdAtIso).getTime() - new Date(x.createdAtIso).getTime());
 

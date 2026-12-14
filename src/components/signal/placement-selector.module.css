@@ -1,10 +1,78 @@
-/* The placement checklist on New analysis. Layout only plus token-based treatment; rows follow the platform option card
-   (control fill, 1px control line, 7px radius, tinted when chosen), one row per placement, grouped under an overline. */
+/* Placements on New analysis: platform tiles (tabs) over one platform's placement checklist. Layout only plus token-based treatment.
+   Tiles and rows follow the platform option card (control fill, 1px control line, 7px radius, tinted when chosen); the tile being
+   looked at carries the tab strip's 2px accent underline. Placements the files cannot run get no row; one line says why. */
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  padding: 8px 0 6px;
+}
+
+.tab {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 40px;
+  padding: 0;
+  box-sizing: border-box;
+  background: var(--sg-surface-control);
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--ws-radius-control);
+  cursor: pointer;
+  transition: background-color 150ms, border-color 150ms;
+}
+
+.tab:hover:not(:disabled) {
+  border-color: var(--sg-line-hover);
+}
+
+.tab[data-chosen] {
+  background: var(--ws-accent-tint);
+  border-color: var(--sg-line-selected);
+}
+
+/* The platform being looked at: the tab strip's underline, under the tile. */
+.tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: -7px;
+  height: 2px;
+  border-radius: var(--sg-radius-round);
+  background: var(--ws-accent);
+}
+
+.tab:disabled {
+  cursor: default;
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+.count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: var(--sg-radius-round);
+  background: var(--ws-accent);
+  color: var(--sg-ink-on-accent);
+  font: var(--sg-type-overline);
+}
 
 .groups {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   padding-top: 8px;
 }
 
@@ -14,13 +82,6 @@
   gap: 6px;
 }
 
-.groupName {
-  margin: 0;
-  font: var(--sg-type-overline);
-  letter-spacing: var(--sg-tracking-overline);
-  text-transform: uppercase;
-  color: var(--sg-ink-label);
-}
 
 .item {
   display: flex;
@@ -51,10 +112,6 @@
   cursor: default;
 }
 
-.item[data-level="unsupported"] .name {
-  color: var(--sg-ink-muted);
-}
-
 .box {
   width: 16px;
   height: 16px;
@@ -80,9 +137,19 @@
   color: var(--ws-ink-60);
 }
 
+.unavailable {
+  margin: 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
 @media (max-width: 760px) {
   .row {
     min-height: 44px;
+  }
+
+  .tab {
+    height: 44px;
   }
 }
 

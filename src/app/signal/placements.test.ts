@@ -56,9 +56,11 @@ describe("suitability from the creative's own facts", () => {
 });
 
 describe("the analyse route's checks", () => {
-  it("need at least one confirmed placement, from one platform, that runs the media type", () => {
+  it("need at least one confirmed placement that runs the media type, from any platform", () => {
     expect(placementsProblem([], "video")).toBe("Choose at least one placement.");
-    expect(placementsProblem(["Facebook & Instagram Reels", "TikTok"], "video")).toBe("Choose placements from one platform.");
+    // A vertical video for Meta's Reels and Stories, YouTube Shorts and TikTok in one analysis.
+    expect(placementsProblem(["Facebook & Instagram Reels", "Facebook & Instagram Stories", "YouTube Shorts", "TikTok"], "video")).toBeNull();
+    expect(placementsProblem(["Facebook & Instagram Feed", "TikTok"], "carousel")).toBe("Signal assesses carousels for Meta's Feed only.");
     expect(placementsProblem(["YouTube Shorts"], "static")).toBe("Shorts runs video only.");
     expect(placementsProblem(["Facebook & Instagram Reels"], "carousel")).toBe("Signal assesses carousels for Meta's Feed only.");
     expect(placementsProblem(["YouTube In-Stream"], "video")).toBeNull();

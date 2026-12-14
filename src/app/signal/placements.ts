@@ -95,6 +95,8 @@ export const LEGACY_PLACEMENTS: Platform[] = [
   "Facebook Feed", "Instagram Feed", "Facebook Stories", "Instagram Stories", "Facebook Reels", "Instagram Reels",
 ];
 
+// Placements in the order the selector lists them (Meta, TikTok, YouTube), so the first one, which leads the library card, is predictable.
+export const inPlacementOrder = (ps: Platform[]): Platform[] => [...ps].sort((a, b) => SELECTABLE_PLACEMENTS.indexOf(a) - SELECTABLE_PLACEMENTS.indexOf(b));
 export const isSelectablePlacement = (p: unknown): p is Platform => typeof p === "string" && (SELECTABLE_PLACEMENTS as string[]).includes(p);
 export const placementDef = (p: Platform): PlacementDef | null => PLACEMENT_DEFS.find((d) => d.id === p) ?? null;
 export const placementsOf = (family: PlacementFamily): PlacementDef[] => PLACEMENT_DEFS.filter((d) => d.family === family);
@@ -202,13 +204,12 @@ export function recommendedPlacements(family: PlacementFamily, s: CreativeSpecs)
     .map((d) => d.id);
 }
 
-// What is wrong with a requested set of placements, for the analyse route. Null when it can be analysed.
+// What is wrong with a requested set of placements, for the analyse route. Null when it can be analysed. The placements may come from
+// several platforms (from 2026-12-14): each is assessed on its own, exactly as before, and the headline stays their average.
 export function placementsProblem(placements: Platform[], format: AssetFormat): string | null {
   if (placements.length === 0) return "Choose at least one placement.";
   const bad = placements.find((p) => !isSelectablePlacement(p));
   if (bad) return `${PLATFORM_LABEL[bad]} isn't a placement a new analysis can use.`;
-  const families = new Set(placements.map(familyOf));
-  if (families.size > 1) return "Choose placements from one platform.";
   for (const p of placements) {
     const s = suitabilityOf(p, { format, width: null, height: null });
     if (s.level === "unsupported") return s.reasons[0];

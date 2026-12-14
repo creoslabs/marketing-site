@@ -34,6 +34,12 @@ which is a campaign type, not a placement), so its findings and recommendations 
    placement's score; those analyses keep it.
 6. **Critical issues** in a multi-placement analysis count a failing check once however many placements share it.
 
+7. **Several platforms in one analysis (from 2026-12-14, no version change).** The analyse route no longer requires the chosen
+   placements to come from one platform: a 9:16 video can be assessed for Meta's Stories and Reels, YouTube Shorts and TikTok's For
+   You feed at once. Nothing about how a placement is scored changed: the model reads the file once (the frames already cover the
+   longest hook window chosen), each placement gets its own result, and the headline is their equal-weight average (rule 5). It is
+   still one analysis. The library files it under every platform it was assessed for.
+
 ## What is saved
 - `signal_assets.platforms`: exactly the chosen placements (from 2.3.0).
 - `analysis_meta.placements` and, once migration `0042` is applied, `signal_assets.placement_selection`: the chosen placements and

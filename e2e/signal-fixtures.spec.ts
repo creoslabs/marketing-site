@@ -299,3 +299,31 @@ test("pages a visitor reaches without choosing a theme follow their system, and 
   await expect(page.locator(".ws-signal").first()).toHaveAttribute("data-theme", "light");
   await page.context().clearCookies();
 });
+
+test("New analysis shows one platform's placements at a time, takes placements on several, and says once why one is not offered", async ({ page }) => {
+  // A 9:16 video, suggested on Meta and TikTok: each platform with a chosen placement says so in its tile.
+  await page.goto("/qa/analyze?files=vertical&platforms=meta,tiktok");
+  const tabs = page.getByRole("tablist", { name: "Platforms" });
+  await expect(tabs.getByRole("tab", { name: "Meta, 2 placements chosen" })).toHaveAttribute("aria-selected", "true");
+  await expect(tabs.getByRole("tab", { name: "TikTok, 1 placement chosen" })).toBeVisible();
+  const panel = page.getByRole("tabpanel");
+  await expect(panel.getByRole("checkbox", { name: "Meta Stories" })).toBeChecked();
+  await expect(panel.getByRole("checkbox", { name: "Meta Feed" })).not.toBeChecked();
+  // Arrow keys move between platforms; a placement chosen on YouTube marks its tile.
+  await tabs.getByRole("tab", { name: /^TikTok/ }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.getByRole("tab", { name: "YouTube" })).toHaveAttribute("aria-selected", "true");
+  await panel.getByRole("checkbox", { name: "YouTube Shorts" }).check();
+  await expect(tabs.getByRole("tab", { name: "YouTube, 1 placement chosen" })).toBeVisible();
+  await expect(page.getByText(/^Chosen: Meta Stories and Reels; TikTok For You feed \(In-Feed\); YouTube Shorts\. Each placement is scored on its own/)).toBeVisible();
+
+  // A carousel runs on Meta's Feed only: the reason is said once, not under every row.
+  await page.goto("/qa/analyze?files=carousel&platforms=meta");
+  await expect(page.getByRole("tabpanel").getByRole("checkbox")).toHaveCount(1);
+  await expect(page.getByText("Signal assesses carousels for Meta's Feed only.")).toHaveCount(1);
+
+  // Still images on TikTok: no rows, one line.
+  await page.goto("/qa/analyze?files=stills&platforms=meta");
+  await page.getByRole("tab", { name: "TikTok" }).click();
+  await expect(page.getByRole("tabpanel")).toHaveText("TikTok runs video only.");
+});

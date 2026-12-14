@@ -70,7 +70,7 @@ Dark theme first; light is checked after every dark screen matches. "Matched" me
 |---|---|---|
 | Shell: sidebar, header, theme control, logo, dot grid | yes | |
 | Overview | yes | |
-| New analysis | yes | Placements checklist under the platform cards is ours (2.3.0; not drawn) |
+| New analysis | yes | Placements checklist under the platform cards is ours (2.3.0; not drawn); platform option cards replaced by platform tiles over one platform's placements, at the owner's request (2026-12-14) |
 | Creative library | yes | list view is ours (the file draws grid and folders only) |
 | Analysis overview, Creative, Technical and Platform tabs | yes | Technical tab's placement preview (real frames per assessed placement) and Platform tab's "Across placements" card are ours (2.3.0) |
 | Integrations | yes | Settings tab strip is ours |
