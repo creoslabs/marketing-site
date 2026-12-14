@@ -586,6 +586,8 @@ button:hover .cta-arrow {
   --sg-panel-start: #151513; /* gradient stops of --ws-card-bg, for panels that set their own angle (flat now) */
   --sg-panel-end: #151513;
   --sg-track: #3a3934; /* empty part of a meter, a bar or the score arc */
+  --sg-count-fill-low: #242320; /* derived: a count cell with a few items (Opportunities map); the hover surface, one step above the panel */
+  --sg-count-fill-high: #3a3934; /* derived: a count cell with many items; one step stronger, ink stays AA */
 
   /* Lines. --ws-hairline is the standard panel border; --ws-rule and --ws-rule-soft are the inner dividers. */
   --sg-line-soft: #3a3934;
@@ -695,6 +697,8 @@ button:hover .cta-arrow {
   --sg-panel-start: #ffffff;
   --sg-panel-end: #ffffff;
   --sg-track: #dedbd2;
+  --sg-count-fill-low: #eeece5; /* derived: a count cell with a few items (Opportunities map); the raised surface */
+  --sg-count-fill-high: #d5d0c5; /* derived: a count cell with many items; one step stronger, ink stays AA */
 
   --sg-line-soft: #d5d0c5;
   --sg-line-strong: #d5d0c5;

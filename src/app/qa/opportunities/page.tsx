@@ -9,8 +9,13 @@ import { fixtureAssets } from "../signal-fixture";
 
 export const metadata: Metadata = { title: "Opportunities fixture", robots: { index: false, follow: false } };
 
-const ANGLES = ["social_proof", "price_value", "problem_solution", "quality"];
-const FORMATS = ["testimonial", "ugc", "product_demo"];
+// A skewed mix like a real workspace: one combination made often, a few others once or twice, and many never tried.
+const PAIRS: [string, string][] = [
+  ["product_benefits", "product_led_static"], ["social_proof", "testimonial"], ["price_value", "text_led_static"], ["problem_solution", "ugc"],
+  ["product_benefits", "product_led_static"], ["social_proof", "testimonial"], ["product_benefits", "testimonial"], ["problem_solution", "ugc"],
+  ["product_benefits", "product_led_static"], ["social_proof", "testimonial"], ["price_value", "product_led_static"], ["product_benefits", "ugc"],
+  ["product_benefits", "product_led_static"], ["social_proof", "ugc"], ["product_benefits", "testimonial"], ["problem_solution", "testimonial"],
+];
 
 // Creative opportunities on made-up labels, inside the real shell: /qa/opportunities?state=ready|sparse|empty (+ &classify=1 for the classify panel).
 // Development only: 404 in production.
@@ -21,9 +26,9 @@ export default async function OpportunitiesFixture({ searchParams }: { searchPar
   const label = (i: number, a: Asset): Asset => ({
     ...a,
     id: `op-${i}`,
-    classification: { messagingAngle: { value: ANGLES[i % ANGLES.length], source: "inferred" }, visualFormat: { value: FORMATS[(i * 7 + (i > 9 ? 1 : 0)) % FORMATS.length], source: "inferred" } },
+    classification: { messagingAngle: { value: PAIRS[i][0], source: "inferred" }, visualFormat: { value: PAIRS[i][1], source: "inferred" } },
   });
-  const many = Array.from({ length: 16 }, (_, i) => label(i, base[i % base.length]));
+  const many = PAIRS.map((_, i) => label(i, base[i % base.length]));
   const assets = state === "empty" ? [] : state === "sparse" ? many.slice(0, 4) : many;
   return (
     <SignalFrame>

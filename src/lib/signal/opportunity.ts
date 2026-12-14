@@ -1,4 +1,4 @@
-import { DIMENSIONS, labelFor } from "./taxonomy";
+import { DIMENSIONS } from "./taxonomy";
 import { uniqueCreatives } from "./dashboard";
 import type { Asset } from "@/app/signal/data";
 
@@ -21,7 +21,13 @@ export type OpportunityMap = {
   angles: { value: string; label: string; total: number }[];
   formats: { value: string; label: string; total: number }[];
   cells: Cell[];
-  hypotheses: string[];
+  // The count at which a cell is "frequent": at least three, and at least a tenth of the sample.
+  frequentAt: number;
+  // Combinations of an angle and a format that are each in use but never made together, the most-used pairs first. Empty until
+  // there is enough labelled creative to call anything missing. Each is a hypothesis to test, not a finding.
+  gaps: { angle: string; format: string }[];
+  // Messaging angles in the taxonomy that no classified creative uses (only once there is enough labelled creative).
+  unusedAngles: { value: string; label: string }[];
   enough: boolean;
 };
 
@@ -52,14 +58,16 @@ export function opportunityMap(all: Asset[], filter: { format?: "video" | "stati
       cells.push({ angle: ang.value, format: fmt.value, count: n, assetIds: assets.map((a) => a.id), state: !enough ? "insufficient" : n >= frequentAt ? "frequent" : n > 0 ? "infrequent" : "unobserved" });
     }
   }
-  const hypotheses: string[] = [];
-  if (enough) {
-    // Unobserved combinations of an angle and a format that are each in use elsewhere.
-    for (const c of cells.filter((x) => x.state === "unobserved").slice(0, 4)) {
-      hypotheses.push(`No creative here combines ${labelFor("messagingAngle", c.angle).toLowerCase()} with ${labelFor("visualFormat", c.format).toLowerCase()}. That is a gap in what has been made, not evidence it would work. A test could show whether it does.`);
-    }
-    const unusedAngles = ANGLES.filter((x) => !usedAngles.some((u) => u.value === x.value));
-    if (unusedAngles.length > 0 && hypotheses.length < 5) hypotheses.push(`${unusedAngles.length} of ${ANGLES.length} messaging angles have not been used in the ${both.length} classified creatives (${unusedAngles.slice(0, 3).map((x) => x.label.toLowerCase()).join(", ")}${unusedAngles.length > 3 ? " and others" : ""}). Untried is not the same as untapped.`);
-  }
-  return { sample: both.length, unclassified: pool.length - both.length, angles: usedAngles, formats: usedFormats, cells, hypotheses, enough };
+  // Unobserved combinations of an angle and a format that are each in use elsewhere. Ordered by how much the angle and the format are
+  // used on their own (a pair of familiar pieces never put together first), then by the grid's own order. Ordering only: nothing is scored.
+  const totalOf = (list: { value: string; total: number }[], v: string) => list.find((x) => x.value === v)?.total ?? 0;
+  const gaps = enough
+    ? cells
+        .filter((x) => x.state === "unobserved")
+        .map((c, i) => ({ c, i, weight: totalOf(usedAngles, c.angle) + totalOf(usedFormats, c.format) }))
+        .sort((a, b) => b.weight - a.weight || a.i - b.i)
+        .map(({ c }) => ({ angle: c.angle, format: c.format }))
+    : [];
+  const unusedAngles = enough ? ANGLES.filter((x) => !usedAngles.some((u) => u.value === x.value)).map((x) => ({ value: x.value, label: x.label })) : [];
+  return { sample: both.length, unclassified: pool.length - both.length, angles: usedAngles, formats: usedFormats, cells, frequentAt, gaps, unusedAngles, enough };
 }

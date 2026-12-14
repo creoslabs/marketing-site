@@ -28,17 +28,26 @@
   overflow-x: auto;
 }
 
+/* Equal columns, so the grid scans evenly; the angle column is fixed and the format columns share the rest. */
 .map {
   width: 100%;
-  min-width: 480px;
+  min-width: calc(180px + var(--cols, 4) * 96px);
+  table-layout: fixed;
   border-collapse: collapse;
 }
 
-.map caption {
-  padding: 0 var(--sg-panel-pad) 12px;
-  text-align: left;
-  font: var(--sg-type-caption);
-  color: var(--sg-ink-muted);
+.map thead th:first-child {
+  width: 200px;
+}
+
+@media (max-width: 760px) {
+  .map {
+    min-width: calc(132px + var(--cols, 4) * 88px);
+  }
+
+  .map thead th:first-child {
+    width: 132px;
+  }
 }
 
 .map th {
@@ -47,13 +56,14 @@
   letter-spacing: var(--sg-tracking-overline);
   text-transform: uppercase;
   text-align: center;
+  vertical-align: bottom;
   color: var(--ws-ink-60);
   border-bottom: 1px solid var(--ws-hairline);
 }
 
 .map th small {
   display: block;
-  margin-top: 2px;
+  margin-top: 4px;
   font: var(--sg-type-caption);
   letter-spacing: 0;
   text-transform: none;
@@ -71,13 +81,13 @@
   letter-spacing: 0;
   text-transform: none;
   text-align: left;
+  vertical-align: middle;
   color: var(--ws-ink);
   border-bottom: 0;
 }
 
 .map tbody th small {
-  display: inline;
-  margin: 0 0 0 4px;
+  margin-top: 2px;
 }
 
 .map td {
@@ -93,16 +103,17 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   width: 100%;
-  min-width: 68px;
   height: 40px;
   box-sizing: border-box;
   border: 1px solid var(--ws-hairline);
   border-radius: var(--ws-radius-control);
+  background: transparent;
   font: var(--sg-type-body-strong);
   font-variant-numeric: tabular-nums;
+  color: var(--ws-ink);
   cursor: pointer;
+  transition: border-color 150ms;
 }
 
 .cell:hover {
@@ -110,51 +121,87 @@
 }
 
 .cell:focus-visible {
-  outline: 2px solid var(--ws-accent);
+  outline: 2px solid var(--ws-accent-text);
   outline-offset: 2px;
 }
 
-.on {
-  border-color: var(--ws-ink);
+/* The fill grows with the count; yellow is kept for the selected cell only. */
+.many {
+  background: var(--sg-count-fill-high);
+  border-color: var(--sg-count-fill-high);
 }
 
-/* a shape as well as a fill, so the four states never rely on colour alone */
-.frequent {
-  background: var(--ws-accent);
-  border-color: var(--ws-accent);
-  color: var(--ws-accent-ink);
+.few {
+  background: var(--sg-count-fill-low);
 }
 
-.infrequent {
-  background: var(--ws-amber-tint);
+/* Never made together: said in words, with a dashed edge. */
+.gap {
+  border-style: dashed;
+  border-color: var(--sg-line-soft);
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+/* Too little labelled creative to call anything common or untried: plain counts. */
+.counted {
+  color: var(--sg-ink-muted);
+}
+
+.counted.few {
   color: var(--ws-ink);
 }
 
-.unobserved {
-  background: transparent;
-  color: var(--sg-ink-muted);
-}
-
-.insufficient {
-  background: var(--ws-neutral-tint);
-  color: var(--sg-ink-muted);
+.cell.on {
+  border-style: solid;
+  border-color: var(--ws-accent-text);
+  box-shadow: inset 0 0 0 1px var(--ws-accent-text);
 }
 
 .legend {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px 18px;
   margin: 0;
-  padding: 12px var(--sg-panel-pad) 0;
+  padding: 12px var(--sg-panel-pad) var(--sg-panel-pad);
   list-style: none;
   font: var(--sg-type-caption);
   color: var(--ws-ink-60);
 }
 
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 16px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--ws-hairline);
+  border-radius: var(--sg-radius-xs);
+}
+
+.with {
+  color: var(--ws-ink-60);
+}
+
+.quiet {
+  color: var(--ws-ink-60);
+}
+
+.more {
+  margin: 8px 0 0;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
 .picked {
   display: flex;
   flex-direction: column;
-  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -162,6 +209,7 @@
 
 .picked a {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 8px 0;
@@ -171,11 +219,27 @@
   border-bottom: 1px solid var(--ws-rule, var(--ws-hairline));
 }
 
+.picked li:last-child a {
+  border-bottom: 0;
+}
+
 .picked a:hover span:first-child {
   text-decoration: underline;
 }
 
-.picked small {
+.picked a:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+.facts {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.facts small {
   font: var(--sg-type-caption);
   color: var(--sg-ink-muted);
   white-space: nowrap;

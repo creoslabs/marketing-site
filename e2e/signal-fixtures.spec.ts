@@ -223,10 +223,12 @@ test("the loading shapes render and the error offers a way forward", async ({ pa
   await expect(page.getByRole("link", { name: "Back to the library" })).toBeVisible();
 });
 
-test("the opportunity map names each state with a mark and opens the creatives behind a cell", async ({ page }, info) => {
+test("the opportunity map leads with what has not been tried and opens the creatives behind a cell", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "content is checked once");
   await page.goto("/qa/opportunities", { waitUntil: "networkidle" });
-  const cell = page.getByRole("button", { name: /Price and value, .*creative/ }).first();
+  await expect(page.getByRole("heading", { name: /not tried yet/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /with .*: not tried/ }).first()).toHaveText("Not tried");
+  const cell = page.getByRole("button", { name: /Price and value with .*creative/ }).first();
   await cell.click();
   await expect(cell).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("link", { name: /Fixture/ }).first()).toBeVisible();
