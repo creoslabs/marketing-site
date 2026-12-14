@@ -51,7 +51,7 @@ export function ClassifyPanel({ items, limit, canEdit }: { items: Item[]; limit:
       <PanelHead
         overline="Classify earlier creative"
         title={`${items.length} creative${items.length === 1 ? " isn’t" : "s aren’t"} classified yet`}
-        sub={`${items.length === 1 ? "It was" : "They were"} analysed before Signal described creative this way. Signal can classify ${items.length === 1 ? "it" : "them"} from the frames it already kept; where none were kept, the creative has to be analysed again. Each uses one AI request, not counted against your monthly analyses, up to ${limit} a day per organisation. Labels are Signal’s inference, and you can correct any on the creative’s Review tab. The analyses themselves are not changed.`}
+        sub={`${items.length === 1 ? "It was" : "They were"} analysed before Signal described creative this way. Signal can classify ${items.length === 1 ? "it" : "them"} from the frames it already kept; where none were kept, the creative has to be analysed again. Each uses one AI request, not counted against your monthly analyses, up to ${limit} a day per organisation. Labels are Signal’s inference; you can change any on the creative’s report, under Creative labels. The analyses themselves are not changed.`}
       />
       {canEdit && (
         <div className={o.actions}>

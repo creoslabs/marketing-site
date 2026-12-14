@@ -7,6 +7,25 @@ import { FigmaReport } from "@/app/signal/report/[id]/figma-report";
 import type { StaticFinding, VideoFinding } from "@/app/signal/data";
 import { WsUIProvider } from "@/components/ws-ui-provider";
 import { carouselFixture, v3VideoFixture, videoFixture } from "./fixture";
+import type { CreativeLabels } from "@/lib/signal/label-edits";
+
+// `?labels=none` shows the card for a creative not classified yet; `?labels=off` leaves the card out (as on the shared page). Otherwise the
+// creative carries four inferred labels, one the team changed and one the team marked not known. Synthetic values from the taxonomy,
+// for looking at the card and its edit dialog only (saving needs a session, so it fails here).
+const FIXTURE_LABELS: CreativeLabels = {
+  resolved: {
+    visualFormat: { value: "testimonial", source: "inferred", confidence: "high", evidence: "A customer speaks to camera" },
+    messagingAngle: { value: "social_proof", source: "user", inferredValue: "product_benefits" },
+    hookTactic: { value: "question", source: "inferred", confidence: "medium" },
+    toneOfVoice: { value: "friendly", source: "inferred", confidence: "medium" },
+    ctaType: { value: "shop", source: "inferred", confidence: "high" },
+  },
+  inferred: { visualFormat: "testimonial", messagingAngle: "product_benefits", hookTactic: "question", toneOfVoice: "friendly", ctaType: "shop", seasonality: "evergreen" },
+  overrides: { messagingAngle: "social_proof", seasonality: null },
+};
+function fixtureLabels(raw: string | undefined): CreativeLabels | null {
+  return raw === "off" ? null : raw === "none" ? { resolved: {}, inferred: {}, overrides: {} } : FIXTURE_LABELS;
+}
 
 export const metadata: Metadata = { title: "Report fixture", robots: { index: false, follow: false } };
 
@@ -24,7 +43,7 @@ const RATIOS: Record<string, [number, number]> = { "1x1": [1080, 1080], "4x5": [
 // assesses it for Meta Reels and Meta Stories, whose side margins (2.4.0) the placement preview shades.
 // `?method=3` shows a methodology 3.0.0 analysis (synthetic evidence through the real 3.0.0 scorer); with `&placements=feed` it adds Meta Feed,
 // which the 9:16 fixture fails technically, so the technical gate can be seen.
-export function ReportFixtureBody({ versions = 1, ratio, complete = false, carousel = false, placements, method }: { versions?: number; ratio?: string; complete?: boolean; carousel?: boolean; placements?: string; method?: string }) {
+export function ReportFixtureBody({ versions = 1, ratio, complete = false, carousel = false, placements, method, labels }: { versions?: number; ratio?: string; complete?: boolean; carousel?: boolean; placements?: string; method?: string; labels?: string }) {
   void versions;
   const live = method === "3" ? v3VideoFixture(placements === "feed" ? { placements: ["Facebook & Instagram Reels", "TikTok", "Facebook & Instagram Feed"] } : {}) : carousel ? carouselFixture() : videoFixture(placements === "shorts" ? { placements: ["YouTube In-Stream", "YouTube In-Feed", "YouTube Shorts"] } : placements === "reels" ? { placements: ["Facebook & Instagram Reels", "Facebook & Instagram Stories"] } : {});
   const size = ratio ? RATIOS[ratio] : undefined;
@@ -53,6 +72,7 @@ export function ReportFixtureBody({ versions = 1, ratio, complete = false, carou
         analysisStatus={complete ? "analysis_complete" : "in_progress"}
         clientName="Northline Studio"
         placementInfo={live.placementInfo}
+        labels={fixtureLabels(labels)}
       />
     </Suspense>
   );
@@ -60,12 +80,12 @@ export function ReportFixtureBody({ versions = 1, ratio, complete = false, carou
 
 export default async function ReportFixture({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const { versions, ratio, status, format, placements, method } = await searchParams;
+  const { versions, ratio, status, format, placements, method, labels } = await searchParams;
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
     <div className="ws ws-signal" data-theme={theme} style={{ minHeight: "100vh" }}>
       <WsUIProvider>
-        <ReportFixtureBody versions={fixtureVersions(versions)} ratio={typeof ratio === "string" ? ratio : undefined} complete={status === "complete"} carousel={format === "carousel"} placements={typeof placements === "string" ? placements : undefined} method={typeof method === "string" ? method : undefined} />
+        <ReportFixtureBody versions={fixtureVersions(versions)} ratio={typeof ratio === "string" ? ratio : undefined} complete={status === "complete"} carousel={format === "carousel"} placements={typeof placements === "string" ? placements : undefined} method={typeof method === "string" ? method : undefined} labels={typeof labels === "string" ? labels : undefined} />
       </WsUIProvider>
     </div>
   );

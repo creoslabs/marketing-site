@@ -58,7 +58,7 @@ export function OpportunityView({ assets }: { assets: Asset[] }) {
 
       {map.cells.length === 0 ? (
         <Panel>
-          <PanelHead flat title="Nothing is labelled yet" sub="Newly analysed creative is labelled automatically from its frames. You can correct any label on the creative’s Review tab." />
+          <PanelHead flat title="Nothing is labelled yet" sub="Newly analysed creative is labelled automatically from its frames. You can change any label from a fixed list on the creative’s report (Overview, Creative labels)." />
         </Panel>
       ) : (
         <Panel flush>

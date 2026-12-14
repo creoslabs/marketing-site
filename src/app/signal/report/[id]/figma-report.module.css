@@ -1899,3 +1899,93 @@
   display: block;
   color: var(--sg-ink-muted);
 }
+
+/* Creative labels (Overview side column): the slide-checks card's language. Label and value on one row, hairlines between rows. New work, so
+   caption and body type roles, nothing below 10px. */
+.labels {
+  background: var(--sg-surface-panel);
+}
+
+.labelsList {
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.labelsRow {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 8px;
+  padding: 7px 0;
+  border-top: 1px solid var(--ws-hairline);
+}
+
+.labelsRow:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.labelsRow dt {
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-label);
+}
+
+.labelsRow dd {
+  margin: 0;
+  font: var(--sg-type-caption-strong);
+  color: var(--ws-ink);
+  overflow-wrap: anywhere;
+}
+
+.labelsBy {
+  display: block;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+.labelsNote {
+  margin: 10px 0 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-ink-60);
+}
+
+/* "Edit labels" (the shared link button) and, before anything is labelled, the way to classify from saved frames. */
+.labelsActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ws-hairline);
+  font: var(--sg-type-caption);
+}
+
+.labelsActions > a:not([class]) {
+  color: var(--ws-accent-text);
+  font-weight: 600;
+}
+
+/* The edit dialog: one Field + SelectInput per dimension, two columns where there is room. */
+.labelsLede {
+  margin: 0 0 16px;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.labelsForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.labelsError {
+  margin: 16px 0 0;
+  font: var(--sg-type-caption);
+  color: var(--ws-error);
+}
+
+@media (max-width: 560px) {
+  .labelsForm {
+    grid-template-columns: 1fr;
+  }
+}

@@ -30,6 +30,8 @@ import { ExportPdfButton, type PdfOptions } from "./report-pdf";
 import { ShareButton } from "./share-button";
 import type { ShareState } from "@/lib/signal/shares";
 import type { ReviewStatus } from "@/lib/signal/review";
+import type { CreativeLabels } from "@/lib/signal/label-edits";
+import { LabelsCard } from "./report-labels";
 import r from "./figma-report.module.css";
 
 // The report as drawn in the Signal Design File: a header, four tabs (Overview, Creative, Technical, Platform), and in each a hero above a
@@ -67,6 +69,9 @@ export type FigmaReportProps = {
   clientName?: string | null;
   // How the placements were chosen and how the headline was made from them (live-data placementInfo). Absent: read as before 2.3.0.
   placementInfo?: { record: PlacementRecord | null; overallBasis: "average" | "primary" };
+  // How the creative is described (review-server getCreativeLabels): format, messaging angle and the rest, inferred or set by the team,
+  // who can change them from Signal's list. Absent or null: not shown (the shared page, or the labels could not be read).
+  labels?: CreativeLabels | null;
   // The client-facing page (/share/signal/[token]): read-only, branded by the workspace's report settings, no app navigation, no
   // sharing, export or editing, and no comparison with the workspace's other work. White-label shows no Signal or Creos Labs text.
   shared?: SharedBranding;
@@ -395,6 +400,9 @@ export function FigmaReport(p: FigmaReportProps) {
     </aside>
   );
 
+  // How the creative is described (report-labels.tsx). Not on the shared page: an internal working label.
+  const labelsCard = !shared && p.labels ? <LabelsCard assetId={asset.id} labels={p.labels} canEdit={Boolean(p.canEdit)} /> : null;
+
   // The slide on screen: the placement's margins over it, and what was judged about it. A carousel's version of the attention timeline.
   const margins = SAFE_ZONE_THRESHOLDS[primary.platform];
   const edge = (v: number | null) => (v === null ? "not measured" : `${Math.round(v)}%`);
@@ -540,6 +548,7 @@ export function FigmaReport(p: FigmaReportProps) {
         <div className={r.side}>
           {placementCard}
           {isCarousel ? slideCard : timelineCard}
+          {labelsCard}
         </div>
       </div>
     </>

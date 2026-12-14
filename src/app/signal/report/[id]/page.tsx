@@ -12,7 +12,7 @@ import { assetTitle } from "../../presentation";
 import { isDefaultOrgName } from "@/lib/signal/roles";
 import { reportTabTitle } from "@/lib/signal/report-meta";
 import { FigmaReport } from "./figma-report";
-import { getAnalysisStatus } from "@/lib/signal/review-server";
+import { getAnalysisStatus, getCreativeLabels } from "@/lib/signal/review-server";
 
 // "[Creative name] | [Workspace] | Signal". The creative's own name, never the upload's filename dumped raw;
 // the workspace is the client it belongs to, falling back to the organisation. Missing parts are left out, not guessed.
@@ -30,7 +30,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
   const { id } = await props.params;
 
   // Independent of each other — run together rather than waterfalling.
-  const [live, scores, org, clients, share, analysisStatus] = await Promise.all([getAssetDetail(id), getFormatScores(), getActiveOrg(), getClients(), getActiveShare(id), getAnalysisStatus(id).catch(() => "in_progress" as const)]);
+  const [live, scores, org, clients, share, analysisStatus, labels] = await Promise.all([getAssetDetail(id), getFormatScores(), getActiveOrg(), getClients(), getActiveShare(id), getAnalysisStatus(id).catch(() => "in_progress" as const), getCreativeLabels(id).catch(() => null)]);
   if (!live) notFound();
   const viewer = await getUser();
   if (viewer) track({ event: "report_viewed", userId: viewer.id, orgId: org?.org.id ?? null, email: viewer.email ?? null, properties: { format: live.asset.format, surface: "report" }, dedupe: [viewer.id, id, new Date().toISOString().slice(0, 10)] });
@@ -78,6 +78,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
       analysisStatus={analysisStatus}
       clientName={clientName}
       placementInfo={live.placementInfo}
+      labels={labels}
     />
   );
 }
