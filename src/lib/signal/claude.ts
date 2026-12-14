@@ -84,7 +84,8 @@ const STATIC_TIER: Record<string, 1 | 2> = {
 
 // Bump when the prompt or tool schema changes in a way that alters results:
 // it invalidates cached analyses so a changed prompt is never served stale.
-export const PROMPT_VERSION = "8";
+// 9: video frames are decoded at the shape the video is shown (non-square pixels, media.ts), so judgements of squashed frames are not reused.
+export const PROMPT_VERSION = "9";
 export const AI_VERSION = `${MODEL}/p${PROMPT_VERSION}`;
 
 export type TopFixResult = {

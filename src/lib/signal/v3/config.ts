@@ -469,7 +469,8 @@ export const GENERIC_ADVICE = /^(?:make (?:it|the (?:ad|creative|video)) (?:more
 // ---------------------------------------------------------------------
 
 // Bump when the evidence prompt, schema, frame plan or transcription changes in a way that alters evidence.
-export const EVIDENCE_VERSION = "1";
+// 2: video frames are decoded at the shape the video is shown (non-square pixels, ../media.ts); evidence read from squashed frames is not reused.
+export const EVIDENCE_VERSION = "2";
 // Bump when the assessment prompt or schema changes in a way that alters judgements.
 export const ASSESS_PROMPT_VERSION = "1";
 

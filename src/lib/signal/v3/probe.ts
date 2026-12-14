@@ -6,10 +6,11 @@ import ffprobePath from "@ffprobe-installer/ffprobe";
 import sharp from "sharp";
 import type { FileFacts } from "./evidence";
 import { displaySize, type ProbedVideoStream } from "../video-rotation";
+import { shownVideoSize } from "../media";
 
 const run = promisify(execFile);
 
-type ProbeStream = { codec_type?: string; codec_name?: string; width?: number; height?: number; pix_fmt?: string; avg_frame_rate?: string; r_frame_rate?: string; duration?: string; bit_rate?: string } & Pick<ProbedVideoStream, "tags" | "side_data_list">;
+type ProbeStream = { codec_type?: string; codec_name?: string; width?: number; height?: number; pix_fmt?: string; avg_frame_rate?: string; r_frame_rate?: string; duration?: string; bit_rate?: string } & Pick<ProbedVideoStream, "tags" | "side_data_list" | "sample_aspect_ratio">;
 type ProbeJson = { streams?: ProbeStream[]; format?: { format_name?: string; duration?: string; bit_rate?: string; size?: string } };
 
 const num = (v: unknown) => {
@@ -47,7 +48,9 @@ export function factsFromProbe(p: ProbeJson, sizeBytes: number | null): FileFact
 
 export async function probeVideoFile(filePath: string): Promise<FileFacts> {
   const [{ stdout }, s] = await Promise.all([run(ffprobePath.path, ["-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", filePath]), stat(filePath).catch(() => null)]);
-  return factsFromProbe(JSON.parse(stdout) as ProbeJson, s?.size ?? null);
+  const facts = factsFromProbe(JSON.parse(stdout) as ProbeJson, s?.size ?? null);
+  // Checked against a decoded frame, which is always the right way up, in case the rotation metadata was in a form not read above.
+  return { ...facts, ...(await shownVideoSize(filePath, { width: facts.width, height: facts.height })) };
 }
 
 export async function probeImageFile(filePath: string): Promise<FileFacts> {
