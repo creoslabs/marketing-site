@@ -95,12 +95,12 @@ export const queries = {
 
 // ---------- shaping (pure) ----------
 
-const num = (v: unknown) => {
+export const num = (v: unknown) => {
   const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? n : 0;
 };
-const col = (r: HogResult, name: string) => r.columns.indexOf(name);
-const dayOf = (v: unknown) => String(v).slice(0, 10);
+export const col = (r: HogResult, name: string) => r.columns.indexOf(name);
+export const dayOf = (v: unknown) => String(v).slice(0, 10);
 
 // One entry per calendar day ending today (or the newest day PostHog returned), so a quiet day shows as zero
 // instead of being skipped. Days are the project's, as PostHog reports them.
@@ -211,7 +211,7 @@ export function weightedLatency(models: ModelRow[]): number | null {
 
 // ---------- loading ----------
 
-async function panel<T>(fn: () => Promise<T>): Promise<Panel<T>> {
+export async function panel<T>(fn: () => Promise<T>): Promise<Panel<T>> {
   try {
     return { ok: true, data: await fn() };
   } catch (e) {

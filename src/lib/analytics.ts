@@ -35,7 +35,12 @@ export type AnalyticsEvent =
   | "pdf_exported"
   | "creative_comparison_completed"
   | "team_member_invited"
-  | "subscription_started";
+  | "subscription_started"
+  // Outlier's server-side work: pulls (Pull now and the daily schedule) and post analyses (on request and automatic).
+  | "outlier_pull_completed"
+  | "outlier_pull_failed"
+  | "outlier_post_analyzed"
+  | "outlier_post_analysis_failed";
 
 // The only properties that may be sent. Values must be a number, boolean or one of a
 // small set of short labels (a format, a plan, an error class), never free text.
@@ -63,6 +68,10 @@ const ALLOWED = new Set([
   "failed_runs",
   "runs",
   "window_minutes",
+  "platform",
+  "new_posts",
+  "posts_pulled",
+  "auto_analyzed",
 ]);
 
 const LABEL = /^[a-z0-9_.:-]{1,40}$/i;
@@ -103,6 +112,11 @@ type TrackArgs = {
   // Counts the event once however many times it is raised.
   dedupe?: string[];
 };
+
+// Whether events would be sent at all, so callers can skip work (a database lookup) that only feeds analytics.
+export function analyticsEnabled(): boolean {
+  return Boolean(process.env.POSTHOG_KEY ?? process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN) && process.env.ANALYTICS_EXCLUDE !== "true";
+}
 
 const HOST = () => (process.env.POSTHOG_HOST ?? process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com").replace(/\/$/, "");
 

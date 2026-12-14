@@ -121,6 +121,44 @@ Settings > Billing > Customer portal:
 5. If something doesn't update, Stripe > Webhooks > the endpoint lists each delivery and the response; Vercel's logs show lines tagged
    `[billing]`.
 
+## Customers: from early access to paying
+
+Signal stays invite-only. Payment is always by the account **owner**, from Workspace > Billing, by card through Stripe. Nothing is charged
+until an owner subscribes, and no plan changes on its own except when a paid subscription ends (then: trial limits).
+
+### A new person
+
+1. They use "Request early access" on the website. The email lands in the Supabase `waitlist` table (Table editor > waitlist). It isn't
+   shown in Admin.
+2. You invite them: Admin > Customers > Invitations. Email, plan **Trial**, link valid 7, 14 or 30 days, optional workspace name, tick
+   "send" to email the link.
+3. They open the link, create their account and organisation, and are its owner. Trial: 1 brand workspace, 10 analyses a month, Signal
+   reports. A trial has no end date.
+4. When ready, they open Billing, pick Brand, Agency or Agency Pro and pay in Stripe Checkout. The plan changes as soon as they return.
+5. From then on Stripe bills monthly; they manage the card, invoices, plan and cancelling from "Manage subscription".
+
+### Someone already using Signal
+
+Find the account in Admin > Customers. What they see on Billing depends on how it is set up today:
+
+| Account today | On Billing they see | What to do |
+|---|---|---|
+| Trial | Choose a plan, with Subscribe buttons | Tell them to subscribe when ready. |
+| Brand, Agency or Agency Pro set by hand, no overrides | Their plan, plus Choose a plan to start paying by card | They keep the plan free until they subscribe. Give them a date; after it, set anyone who hasn't subscribed to Trial in Admin. |
+| A plan with overrides ("custom", e.g. Founding partner, Unlimited at cost) | "Custom arrangement", no Subscribe | They can't pay online while overrides are on. If they should move to a standard plan: agree it with them, then Admin > the account > preset "Clear overrides", and they subscribe. If the arrangement stays, nothing changes. |
+| Enterprise | No Subscribe | Invoice by hand, outside this flow. |
+
+A discount for early customers: Stripe > Product catalog > Coupons, create a coupon, add a promotion code, and send them the code.
+Checkout has a "promotion code" field.
+
+While `STRIPE_BILLING_TESTERS` is set, only the listed emails see any of this; remove it when you open payment to everyone.
+
+### Telling them
+
+A short email from you is enough, for example: "Signal is moving to paid plans on <date>. Your account, workspaces and reports stay as
+they are. To keep <plan>, open Workspace > Billing and choose a plan; you pay by card through Stripe, monthly, in AUD (plus GST if it
+applies). Questions: hello@creos-labs.com."
+
 ## Environment
 
 | Variable | Needed | Notes |

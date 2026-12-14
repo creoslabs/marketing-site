@@ -11,19 +11,19 @@ import styles from "./dashboard.module.css";
 
 const nowMs = () => Date.now(); // module level so rendering stays pure
 
-function ago(iso: string): string {
+export function ago(iso: string): string {
   const mins = Math.max(0, Math.round((nowMs() - new Date(iso).getTime()) / 60_000));
   return mins < 1 ? "just now" : mins === 1 ? "1 minute ago" : `${mins} minutes ago`;
 }
 
 // PostHog sends UTC times, with or without a zone marker.
-function when(s: string | null): string {
+export function when(s: string | null): string {
   if (!s) return "—";
   const d = new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(s) ? s : `${s.replace(" ", "T")}Z`);
   return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("en-AU", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
 
-function Failed({ error, retry }: { error: string; retry?: string }) {
+export function Failed({ error, retry }: { error: string; retry?: string }) {
   return (
     <p role="status" className={styles.notice}>
       This section couldn’t load. {error}{" "}
@@ -36,7 +36,7 @@ function Failed({ error, retry }: { error: string; retry?: string }) {
   );
 }
 
-function Section({ id, title, lead, children }: { id: string; title: string; lead?: string; children: ReactNode }) {
+export function Section({ id, title, lead, children }: { id: string; title: string; lead?: string; children: ReactNode }) {
   return (
     <section id={id} className={styles.section} aria-labelledby={`${id}-h`}>
       <div className={styles.sectionHead}>
@@ -48,7 +48,7 @@ function Section({ id, title, lead, children }: { id: string; title: string; lea
   );
 }
 
-function Kpi({ label, info, scope, span = false, children }: { label: string; info?: string; scope: string; span?: boolean; children: ReactNode }) {
+export function Kpi({ label, info, scope, span = false, children }: { label: string; info?: string; scope: string; span?: boolean; children: ReactNode }) {
   return (
     <div className={`${styles.kpi} ${span ? styles.kpiSpan : ""}`}>
       <span className={styles.kpiLabel}>
@@ -61,7 +61,7 @@ function Kpi({ label, info, scope, span = false, children }: { label: string; in
   );
 }
 
-function Figs({ items }: { items: { label: string; value: string }[] }) {
+export function Figs({ items }: { items: { label: string; value: string }[] }) {
   return (
     <div className={styles.figs}>
       {items.map((f) => (
@@ -74,7 +74,7 @@ function Figs({ items }: { items: { label: string; value: string }[] }) {
   );
 }
 
-function FailedCard({ error, retry }: { error: string; retry: string }) {
+export function FailedCard({ error, retry }: { error: string; retry: string }) {
   return (
     <section className={styles.card}>
       <Failed error={error} retry={retry} />
@@ -119,8 +119,8 @@ export function SetupNotice({ status }: { status?: { key: "set" | "missing"; pro
   );
 }
 
-type OrgNames = Record<string, string>;
-const orgName = (names: OrgNames, id: string) => names[id] ?? `Unmatched · ${id.slice(0, 6)}`;
+export type OrgNames = Record<string, string>;
+export const orgName = (names: OrgNames, id: string) => names[id] ?? `Unmatched · ${id.slice(0, 6)}`;
 
 export function DashboardView({ data, orgNames, days, base }: { data: Dashboard; orgNames: OrgNames; days: Range; base: string }) {
   const a = data.analyses;

@@ -130,7 +130,7 @@ export async function GET(request: Request) {
       continue;
     }
 
-    const result = await pullHandle(admin, handle, handle.last_pulled_at ? REFRESH_PULL_LIMIT : FIRST_PULL_LIMIT);
+    const result = await pullHandle(admin, handle, handle.last_pulled_at ? REFRESH_PULL_LIMIT : FIRST_PULL_LIMIT, "scheduled");
     results.push(
       result.ok
         ? { handleId: handle.id, handle: handle.handle, ok: true, newCount: result.newCount }

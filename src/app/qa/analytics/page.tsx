@@ -42,7 +42,7 @@ export default async function AnalyticsFixture({ searchParams }: { searchParams:
   const failed = state === "failed" ? { ...data, analyses: { ok: false as const, error: "PostHog took too long to answer." } } : data;
   return (
     <WorkspaceFrame>
-      <AnalyticsScreen adminBase="/qa/admin">
+      <AnalyticsScreen adminBase="/qa/admin" analyticsBase="/qa/analytics">
         {state === "setup" ? <SetupNotice status={{ key: "missing", projectId: "ok" }} /> : <DashboardView data={failed} orgNames={{ h1: "Northline Studio", h2: "Brightside Agency" }} days={days} base="/qa/analytics" />}
       </AnalyticsScreen>
     </WorkspaceFrame>

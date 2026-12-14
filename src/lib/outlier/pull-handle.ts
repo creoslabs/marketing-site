@@ -8,6 +8,7 @@ import { shouldNotify } from "@/lib/notification-prefs";
 import { revalidateOutlier } from "@/lib/outlier/cache";
 import { emitSafe } from "@/lib/integrations/deliver";
 import { buildOutlierPayload } from "@/lib/integrations/messages";
+import { trackOutlier, type PullSurface } from "./analytics";
 
 function medianOf(nums: number[]) {
   if (nums.length === 0) return 0;
@@ -85,8 +86,11 @@ export async function pullHandle(
   // still genuinely picking up steam. 50 doesn't eliminate that (nothing
   // short of unbounded history would), but it buys meaningfully more runway
   // for a fairly cheap increase in what each pull fetches.
-  postLimit = 50
+  postLimit = 50,
+  // Who started it, for analytics only: "Pull now" (manual) or the daily cron (scheduled).
+  surface: PullSurface = "manual"
 ): Promise<PullOutcome> {
+  const startedAt = nowMs();
   const { data: jobRow } = await admin
     .from("outlier_jobs")
     .insert({ user_id: handle.user_id, handle_id: handle.id, state: "running", stage: "Pulling posts…" })
@@ -194,6 +198,7 @@ export async function pullHandle(
         admin,
         post: { ...bestNew, platform: handle.platform },
         userId: handle.user_id,
+        surface: "auto",
       });
       if (result.ok) autoAnalyzed = bestNew.id;
     }
@@ -230,6 +235,13 @@ export async function pullHandle(
       });
     }
 
+    await trackOutlier(
+      admin,
+      handle.user_id,
+      "outlier_pull_completed",
+      { surface, platform: handle.platform, new_posts: newCount, posts_pulled: rawPosts.length, auto_analyzed: autoAnalyzed !== null, duration_ms: nowMs() - startedAt },
+      jobId ? [jobId] : undefined
+    );
     revalidateOutlier(handle.user_id);
     return { ok: true, newCount, totalPulled: rawPosts.length, autoAnalyzed };
   } catch (err) {
@@ -268,6 +280,7 @@ export async function pullHandle(
         href: "/outlier/progress",
       });
     }
+    await trackOutlier(admin, handle.user_id, "outlier_pull_failed", { surface, platform: handle.platform, error_class: kind, status: outcome.pause ? "handle_paused" : "error", duration_ms: nowMs() - startedAt }, jobId ? [jobId] : undefined);
     revalidateOutlier(handle.user_id);
     return { ok: false, error: message };
   }

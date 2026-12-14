@@ -50,6 +50,10 @@
   border-radius: var(--ws-radius-control);
 }
 
+.productSwitch {
+  align-self: flex-start;
+}
+
 .segBtn {
   min-height: var(--sg-control-h);
   min-width: 44px;

@@ -45,7 +45,7 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/outlier/po
     if (pause.paused) return NextResponse.json({ error: pausedMessage(pause, "video"), paused: true }, { status: 503 });
   }
 
-  const result = await analyzeOutlierPost({ admin, post, userId: user.id });
+  const result = await analyzeOutlierPost({ admin, post, userId: user.id, surface: "manual" });
 
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 500 });

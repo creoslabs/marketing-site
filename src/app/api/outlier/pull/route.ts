@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ skipped: true, newCount: 0, totalPulled: 0, autoAnalyzed: null });
   }
 
-  const result = await pullHandle(admin, handle, postLimit);
+  const result = await pullHandle(admin, handle, postLimit, "manual");
 
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 500 });

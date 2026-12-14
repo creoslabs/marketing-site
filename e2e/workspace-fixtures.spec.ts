@@ -33,6 +33,9 @@ const SCREENS: { path: string; name: string; heading: RegExp }[] = [
   { path: "/qa/analytics?range=7", name: "analytics-7", heading: /^product analytics$/i },
   { path: "/qa/analytics?state=failed", name: "analytics-failed", heading: /^product analytics$/i },
   { path: "/qa/analytics?state=setup", name: "analytics-setup", heading: /^product analytics$/i },
+  { path: "/qa/analytics/outlier", name: "analytics-outlier-30", heading: /^product analytics$/i },
+  { path: "/qa/analytics/outlier?state=empty", name: "analytics-outlier-empty", heading: /^product analytics$/i },
+  { path: "/qa/analytics/outlier?state=failed", name: "analytics-outlier-failed", heading: /^product analytics$/i },
 ];
 
 for (const screen of SCREENS) {
@@ -67,6 +70,21 @@ test("Product analytics keeps the table behind every chart and the range control
   await expect(page.getByRole("navigation", { name: "Date range" }).locator('[aria-current="page"]')).toHaveText("30 days");
   await page.getByRole("group", { name: "People active each day: view" }).getByRole("button", { name: "Table" }).click();
   await expect(page.getByRole("table").first()).toBeVisible();
+});
+
+test("Product analytics switches between Signal and Outlier, keeping the range per product", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "structure is checked once");
+  await page.goto("/qa/analytics", { waitUntil: "networkidle" });
+  const product = page.getByRole("navigation", { name: "Product" });
+  await expect(product.locator('[aria-current="page"]')).toHaveText("Signal");
+  await product.getByRole("link", { name: "Outlier" }).click();
+  await expect(page).toHaveURL(/\/qa\/analytics\/outlier$/);
+  await expect(product.locator('[aria-current="page"]')).toHaveText("Outlier");
+  await expect(page.getByText("How people and organisations use Outlier")).toBeVisible();
+  await page.getByRole("navigation", { name: "Date range" }).getByRole("link", { name: "7 days" }).click();
+  await expect(page).toHaveURL(/\/qa\/analytics\/outlier\?range=7$/);
+  await page.getByRole("group", { name: "Screens visited: view" }).getByRole("button", { name: "Table" }).click();
+  await expect(page.getByRole("rowheader", { name: "Post pages" })).toBeVisible();
 });
 
 test("the workspace home shows each product once with its own actions, and notices as notes", async ({ page }, info) => {
