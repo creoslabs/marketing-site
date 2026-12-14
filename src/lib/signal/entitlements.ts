@@ -181,7 +181,7 @@ export function accessFlags(e: Entitlements, plan?: unknown): AccessFlags {
 
 // The loosest shape the gate needs from a loaded report.
 type FixPlanLike = { changes: unknown[]; hookLines: string[]; ctaLines: string[] };
-export type Gateable = { beats: unknown[]; momentum: unknown[]; fixPlan: FixPlanLike | null; recommendations: unknown[] };
+export type Gateable = { beats: unknown[]; momentum: unknown[]; fixPlan: FixPlanLike | null; recommendations: unknown[]; v3?: { assessment: { findings: unknown[] } } | null };
 
 // Withholds, on the server and before anything reaches a page, a PDF or a share
 // link, the deeper outputs an account isn't entitled to. They stay in the
@@ -213,6 +213,8 @@ export function gateAssetDetail<T extends Gateable>(detail: T, e: Entitlements, 
     // action that belongs to it. It never gets a partial recommendation, and what an upgrade adds is
     // further recommendations, never a change to the meaning of the one already shown.
     recommendations: e.detailedBriefs ? detail.recommendations : detail.recommendations.slice(0, 1),
+    // Methodology 3.0.0 carries its findings in the canonical assessment too: limited by exactly the same rule.
+    ...(detail.v3 ? { v3: { ...detail.v3, assessment: { ...detail.v3.assessment, findings: e.detailedBriefs ? detail.v3.assessment.findings : detail.v3.assessment.findings.slice(0, 1) } } } : {}),
     access: accessFlags(e, plan),
   };
 }

@@ -6,6 +6,9 @@ import { FULL_ACCESS, gateAssetDetail } from "@/lib/signal/entitlements";
 import { assessCarousel, carouselMeasuredCriteria } from "@/lib/signal/carousel-assess";
 import { carouselSafeZone, slideCriteria } from "@/lib/signal/carousel-pipeline";
 import type { CarouselSlideView, StaticFinding } from "@/app/signal/data";
+import { assembleV3 } from "@/lib/signal/v3/assemble";
+import { fixtureEvidence, fixtureJudgements } from "@/lib/signal/v3/fixtures";
+import { v3Assessments, v3Exec } from "@/lib/signal/v3/view";
 
 // Synthetic data for looking at the report screens without a session or a database. Nothing here is a real analysis, a real customer or a real score:
 // it is a made-up 60-second video run through the REAL assessment, summary and recommendation code, so the screens show how that code lays out.
@@ -219,6 +222,64 @@ export function carouselFixture(): AssetDetail {
     contextCorrection: null,
     silentFile: false,
     durationSeconds: undefined,
+  };
+  return gateAssetDetail(withRecommendations(raw as unknown as Parameters<typeof withRecommendations>[0]), FULL_ACCESS);
+}
+
+// ----- Methodology 3.0.0 on synthetic evidence (dev only). No model produced it; it exercises the real 3.0.0 scorer, findings and the
+// projection every surface reads (v3/view.ts). `placements` defaults to Meta Reels and TikTok; a Feed placement shows a technical gate. -----
+export function v3VideoFixture(opts: { placements?: Platform[] } = {}): AssetDetail {
+  const placements: Platform[] = opts.placements ?? ["Facebook & Instagram Reels", "TikTok"];
+  const evidence = fixtureEvidence();
+  const judgements = fixtureJudgements(placements);
+  const v3 = assembleV3({ evidence, judgements, placements, objective: "sales", brand: null, keys: { evidence: "fixture", assessment: "fixture" } });
+  const frames = evidence.frames.map((f) => ({ t: f.t, url: frameSvg(f.t) }));
+  const asset: Asset = {
+    id: "fixture-video-v3",
+    filename: "Fixture protector demo 9x16.mp4",
+    format: "video",
+    platforms: [...placements],
+    score: v3.readiness,
+    failedChecks: v3.findings.filter((f) => f.class === "mandatory").length,
+    postedAt: "Dec 14",
+    createdAtIso: "2026-12-14T00:00:00.000Z",
+    clientId: null,
+    campaign: null,
+    duration: "0:24",
+    width: evidence.file.width,
+    height: evidence.file.height,
+    durationSeconds: evidence.file.durationSeconds,
+    objective: "sales",
+    methodologyVersion: v3.methodologyVersion,
+    criteria: [],
+    strategicScore: v3.strategyScore,
+    technicalScore: null,
+  };
+  const raw = {
+    asset,
+    criteria: [],
+    platformScores: [],
+    findings: [],
+    topFix: { title: "", clears: 0, criteria: [], body: "" },
+    assessments: v3Assessments(v3, placements),
+    exec: v3Exec(v3, v3.readiness),
+    methodologyVersion: v3.methodologyVersion,
+    recStatus: {},
+    safeZoneFrames: [],
+    assetUrl: null,
+    frames,
+    durationSeconds: evidence.file.durationSeconds ?? undefined,
+    previousVersion: null,
+    nextVersion: null,
+    versionTrail: [],
+    beats: evidence.beats,
+    momentum: evidence.momentum,
+    fixPlan: null,
+    creativeContext: evidence.context,
+    contextCorrection: null,
+    silentFile: false,
+    placementInfo: { record: placementRecord(placements, { format: "video", width: evidence.file.width, height: evidence.file.height, durationSeconds: evidence.file.durationSeconds }), overallBasis: placements.length > 1 ? ("average" as const) : ("primary" as const) },
+    v3: { assessment: v3, transcript: evidence.speech.status === "transcribed" ? evidence.speech.segments : [], speechNote: null, derivedReadiness: null },
   };
   return gateAssetDetail(withRecommendations(raw as unknown as Parameters<typeof withRecommendations>[0]), FULL_ACCESS);
 }

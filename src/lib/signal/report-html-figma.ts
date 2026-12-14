@@ -1,3 +1,4 @@
+import { isV3 } from "./v3/config";
 import fs from "node:fs";
 import path from "node:path";
 import { placementState } from "@/lib/signal/placement-state";
@@ -107,7 +108,7 @@ export function renderFigmaReportHtml(m: ReportModel): string {
     <div class="summary">
       <div class="still" style="width:${stillWidth}px">${cover ? `<img src="${esc(cover)}" alt="">` : ""}<span class="stillShade"></span></div>
       <div class="score">
-        <p class="scoreKick">OVERALL READINESS</p>
+        <p class="scoreKick">${isV3(m.exec.methodologyVersion ?? m.file.methodologyVersion) ? "CREATIVE READINESS" : "OVERALL READINESS"}</p>
         <div class="scoreRow"><div class="arc">${arc(readiness)}<b>${readiness}</b><i>/ 100</i></div><div class="assess"><p class="tier">${esc(m.exec.tier)}</p><p class="assessText">${esc(m.exec.assessment)}</p>${m.overall?.note ? `<p class="assessText">${esc(m.overall.note)}.</p>` : ""}</div></div>
         <div class="hr"></div>
         ${pct !== null ? `<div class="bench"><div class="benchRow"><b>Performance benchmark</b><span class="top">Top ${Math.max(1, 100 - pct)}%</span></div><p>Higher than ${pct}% of the ${esc(m.file.kind)} creatives in this workspace.</p></div>` : `<div class="bench"><p>${esc(m.file.objective)}</p></div>`}

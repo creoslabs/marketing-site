@@ -1,3 +1,6 @@
+import { isV3 } from "@/lib/signal/v3/config";
+import { readStoredV3, transcriptOf, v3Assessments, v3Exec, v3Recommendations, v3TestIdeas, type V3Detail } from "@/lib/signal/v3/view";
+import { rederiveV3 } from "@/lib/signal/v3/assemble";
 import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
@@ -410,6 +413,8 @@ export type AssetDetail = {
   // the headline readiness was made from them: their average (2.3.0, several placements) or the first placement's own score.
   // Optional so fixtures and analyses made before it read as before.
   placementInfo?: { record: PlacementRecord | null; overallBasis: "average" | "primary" };
+  // Methodology 3.0.0: the canonical assessment the rest of this object is projected from (v3/view.ts). Absent on earlier analyses.
+  v3?: V3Detail | null;
 };
 
 // cache() dedupes this across generateMetadata and the page component,
@@ -445,6 +450,20 @@ async function loadAssetDetail(supabase: DbClient, id: string, options: { histor
 export function withRecommendations(detail: Omit<AssetDetail, "access" | "recommendations" | "integrity" | "testIdeas">): Omit<AssetDetail, "access"> {
   const primary = detail.assessments[0];
   const objective = detail.asset.objective ?? null;
+  // 3.0.0: the findings were classified, evidenced and validated when the analysis was made (v3/judgements.ts, recommendations.ts).
+  // They are read as they were stored; the 2.x brief builder would re-derive them from 2.x criteria that a 3.0.0 analysis does not have.
+  if (detail.v3) {
+    const recs = v3Recommendations(detail.v3.assessment, objective, (detail.frames ?? []).map((f) => f.t));
+    const top = recs[0];
+    return {
+      ...detail,
+      topFix: top ? { ...detail.topFix, title: top.title, body: top.summary, criteria: top.criteriaRaw, clears: top.criteriaRaw.length, timestamps: top.timestamps, priority: top.priority } : detail.topFix,
+      exec: { ...detail.exec, highestImpact: top?.title ?? detail.exec.highestImpact },
+      recommendations: recs,
+      testIdeas: v3TestIdeas(detail.v3.assessment),
+      integrity: { issues: [], errors: 0, warnings: 0 },
+    };
+  }
   const built = buildRecommendations({
     assessment: primary,
     assessments: detail.assessments,
@@ -663,12 +682,24 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
   const averaged = versionAtLeast(asset.methodologyVersion, PLACEMENTS_SINCE) && asset.platforms.length > 1;
   const primaryRowScore = (platformScoreRows ?? []).find((r) => r.platform === asset.platforms[0])?.score;
   applyStoredScores(assessments, (platform) => (platform === asset.platforms[0] ? (averaged ? primaryRowScore : asset.score) : platformScores.find((p) => p.platform === platform)?.score));
-  const exec = buildExecSummary({
+  let exec = buildExecSummary({
     assessment: assessments[0],
     score: asset.score,
     topFixTitle: topFix.title,
     aiAssessment: assetRow.assessment,
   });
+  // Methodology 3.0.0 stores one canonical assessment; everything on the report is projected from it, never re-scored by 2.x rules.
+  // Today's re-derivation from the stored evidence and judgements is kept beside it, and shown only if it differs.
+  const storedV3 = isV3(asset.methodologyVersion) ? readStoredV3(assetRow.analysis_meta?.v3) : null;
+  let v3: V3Detail | null = null;
+  if (storedV3) {
+    assessments.splice(0, assessments.length, ...v3Assessments(storedV3, asset.platforms));
+    exec = v3Exec(storedV3, asset.score);
+    const again = rederiveV3(assetRow.analysis_meta, storedV3);
+    const spoken = transcriptOf(assetRow.analysis_meta?.v3Evidence);
+    v3 = { assessment: storedV3, transcript: spoken.segments, speechNote: spoken.note, derivedReadiness: again && again.readiness !== storedV3.readiness ? again.readiness : null };
+    if (v3.derivedReadiness != null && assessments[0]) assessments[0].derivedReadiness = v3.derivedReadiness;
+  }
 
   const findings =
     assetRow.format === "video"
@@ -756,6 +787,7 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
       record: sanitisePlacementRecord(assetRow.placement_selection ?? assetRow.analysis_meta?.placements),
       overallBasis: averaged ? "average" : "primary",
     },
+    ...(v3 ? { v3 } : {}),
   };
 }
 

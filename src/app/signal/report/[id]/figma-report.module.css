@@ -1899,3 +1899,43 @@
   height: auto;
   min-height: 405px;
 }
+
+/* Methodology 3.0.0: the evidence behind a finding, and when each part of the message first appears (timeline card).
+   New work, so it keeps the 10px floor for secondary text (skill, section 4) rather than the side card's drawn 7-8px. */
+.v3Evidence {
+  margin: 8px 0 0;
+  padding: 0 0 0 16px;
+  max-width: 610px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--sg-ink-muted);
+}
+
+.v3Timeline {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--sg-line-soft);
+  display: grid;
+  gap: 6px;
+}
+
+.v3Timeline li {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 8px;
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--ws-ink);
+}
+
+.v3TimelineAt {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--sg-ink-label);
+}
+
+.v3TimelineBasis {
+  display: block;
+  color: var(--sg-ink-muted);
+}

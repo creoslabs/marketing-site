@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import styles from "@/components/app/app.module.css";
 import { Icon } from "@/components/app/icons";
 import { cx } from "@/components/app/ui";
@@ -51,7 +51,6 @@ export function ScopeSwitcher({
   limits: WorkspaceLimits | null;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
   const toast = useToast();
   // Which workspace is active. The layout (and so `scope`) is not re-rendered when someone moves between pages, so a link such as
   // /signal?client=<id> from the portfolio table would leave this naming the previous client while the page showed the new one. The
@@ -64,7 +63,9 @@ export function ScopeSwitcher({
   const [chosen, setChosen] = useState<{ base: string; id: string } | null>(null);
   if (fromUrl && (chosen?.id !== fromUrl || chosen.base !== scope)) setChosen({ base: scope, id: fromUrl });
   const active = chosen && chosen.base === scope ? chosen.id : scope;
-  const [busy, setBusy] = useState(false);
+  const [posting, setBusy] = useState(false);
+  const [switching, startTransition] = useTransition();
+  const busy = posting || switching;
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
   const [pos, setPos] = useState<React.CSSProperties>({});
@@ -86,12 +87,18 @@ export function ScopeSwitcher({
   async function pickWorkspace(key: string) {
     setOpen(false);
     if (key === active) return;
-    if (await post("/api/signal/scope", { client: key }, "Couldn’t switch workspace.")) {
-      setChosen({ base: scope, id: key });
-      // Drop any ?client= in the address so the saved choice takes effect.
-      router.replace(pathname);
+    if (!(await post("/api/signal/scope", { client: key }, "Couldn’t switch workspace."))) return;
+    // Drop any ?client= in the address so the saved choice takes effect. This only rewrites the address (Next keeps its router in step);
+    // the one refresh below then renders the layout and the page together from the new cookie. A replace() followed by a refresh() was
+    // two round trips that could land out of order, and the label used to change before either did, so the switcher could name one
+    // workspace over another workspace's creatives (and uploads made then would follow the page, not the label).
+    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+    // Inside a transition the label, and anything else reading `active`, keeps the old workspace until the new page has arrived; the
+    // switcher stays dimmed and disabled meanwhile. Clearing `chosen` lets the server's value name the workspace once it lands.
+    startTransition(() => {
+      setChosen(null);
       router.refresh();
-    }
+    });
   }
 
   async function pickAccount(id: string) {
@@ -112,7 +119,7 @@ export function ScopeSwitcher({
   const overLimit = limits && limits.limit !== null && limits.used > limits.limit;
 
   return (
-    <div ref={ref} style={{ position: "relative", opacity: busy ? 0.6 : 1 }}>
+    <div ref={ref} style={{ position: "relative", opacity: busy ? 0.6 : 1 }} aria-busy={busy || undefined}>
       <button
         type="button"
         className={cx(styles.sbSelect, styles.sbTip)}

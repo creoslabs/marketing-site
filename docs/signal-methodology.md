@@ -50,3 +50,10 @@ Verified against official pages on 2026-12-07 (links in `specs.ts` and in each r
 ## Version 2.1.0
 
 Analyses made from 2026-12-08 onward are scored under 2.1.0: creative applicability, a bounded weight for overlapping text checks, evidence-aware hook checks with measured movement, a new cut detector (counts treated as a minimum), and provisional scores. Earlier analyses keep the rules above unchanged. The full rules, rationale, validation and limits are in [signal-methodology-2.1.md](signal-methodology-2.1.md).
+
+## Version 3.0.0
+
+Built on 2026-12-14 and switched off for new analyses until it is validated: technical compliance as a per-placement gate, creative readiness
+= 40% platform suitability + 60% creative strategy, explicit category weights in a versioned config, a cached evidence layer separate from the
+contextual assessment, rubric levels scored deterministically, and four classes of findings. 2.x analyses are unchanged. Methodology, storage,
+rollout, validation status and limits: [signal-methodology-3.0.md](signal-methodology-3.0.md).

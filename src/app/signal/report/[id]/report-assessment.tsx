@@ -1,5 +1,6 @@
 "use client";
 
+import { isV3 } from "@/lib/signal/v3/config";
 import { PLATFORM_LABEL, isPlacementCriterion, type Format } from "../../data";
 import { countChips, type ReportCounts } from "../../presentation";
 import {
@@ -27,7 +28,7 @@ const muted = { fontSize: 13, color: "var(--ws-ink-45)", lineHeight: 1.45 } as c
 // about it, in a form a client can read in half a minute. The detail below it
 // is unchanged.
 export function ExecutiveSummary({ exec, objectiveName, compact, counts }: { exec: ExecSummary; objectiveName?: string; compact?: boolean; counts?: ReportCounts }) {
-  const legacy = exec.methodologyVersion !== METHODOLOGY_VERSION;
+  const legacy = !isV3(exec.methodologyVersion) && exec.methodologyVersion !== METHODOLOGY_VERSION;
   return (
     <Card style={{ padding: 24, gap: 18 }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>

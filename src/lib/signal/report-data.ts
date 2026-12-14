@@ -216,8 +216,16 @@ export async function buildReportModel(args: {
   const recs: ReportRec[] = openRecs.map((r) => ({ ...r, frame: r.frameT === null ? undefined : frames.find((f) => f.t === r.frameT) }));
   const est = estimateAfter(primary, openRecs, exec.readiness);
 
-  const bars =
-    isVideo && detail.beats.length > 0
+  // 3.0.0: the PDF names the same components as the report: creative readiness's two parts, then each placement's own readiness, so
+  // a placement that differs is never hidden in the average.
+  const v3 = detail.v3?.assessment ?? null;
+  const bars = v3
+    ? [
+        ...(v3.platformScore !== null ? [{ label: "Platform suitability", score: v3.platformScore, note: v3.placements.length > 1 ? `Average of ${v3.placements.length} placements` : "40% of readiness" }] : []),
+        ...(v3.strategyScore !== null ? [{ label: "Creative strategy", score: v3.strategyScore, note: "60% of readiness" }] : []),
+        ...v3.placements.filter((pl) => pl.readiness !== null).slice(0, 2).map((pl) => ({ label: PLATFORM_LABEL[pl.placement], score: pl.readiness as number, note: pl.technicalStatus === "not_ready" ? "Not technically ready" : pl.technicalStatus === "ready" ? "Technically ready" : "Not verified" })),
+      ]
+    : isVideo && detail.beats.length > 0
       ? detail.beats.map((b) => ({ label: b.name, score: b.score, note: formatClock(b.start) }))
       : categoryScores(primary).map((c) => ({ label: c.label, score: c.score, note: `${c.strong}/${c.total} strong` }));
 

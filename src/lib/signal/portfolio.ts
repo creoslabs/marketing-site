@@ -324,7 +324,10 @@ export function summarisePortfolio(input: PortfolioInput): Portfolio {
     .slice(0, 8);
   const criteriaAssets = new Set(input.criteria.map((c) => c.assetId));
   const basisAssets = periodAssets.filter((a) => criteriaAssets.has(a.id));
-  const earlierMethod = basisAssets.filter((a) => (a.methodologyVersion ?? "1.0.0").split(".")[0] !== "2").length;
+  // Criteria from different methodology generations (1.x, 2.x, 3.x) are not the same checks: count those outside the newest one present.
+  const majorOf = (v: string | null | undefined) => parseInt((v ?? "1.0.0").split(".")[0], 10) || 1;
+  const newestMajor = basisAssets.reduce((m, a) => Math.max(m, majorOf(a.methodologyVersion)), 2);
+  const earlierMethod = basisAssets.filter((a) => majorOf(a.methodologyVersion) !== newestMajor).length;
 
   // ---- Series. Before the organisation's first record a bucket is unknown, not zero.
   const firstAsset = live.reduce<number | null>((m, a) => (m === null || new Date(a.createdAt).getTime() < m ? new Date(a.createdAt).getTime() : m), null);

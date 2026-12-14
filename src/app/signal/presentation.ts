@@ -371,6 +371,10 @@ export type Recommendation = {
   objective: string | null;
   // Things a person should check before relying on it. Empty when the recommendation validates cleanly.
   review: string[];
+  // Methodology 3.0.0: which of the four classes it belongs to, and the readiness points its category leaves on the table (an
+  // estimate from Signal's own scoring). Absent on earlier analyses.
+  findingClass?: "mandatory" | "strategic" | "execution" | "alternative";
+  impact?: number | null;
 };
 
 type RecommendationBase = Omit<Recommendation, "type" | "primaryTimestamps" | "supportingTimestamps" | "evidence" | "evidenceRefs" | "placements" | "objective" | "review" | "edit" | "summary"> & { review?: string[] };
@@ -785,6 +789,13 @@ export function topFixView<T extends { title: string; body: string; criteria: st
 // Estimated readiness if every open recommendation were done. Labelled as an
 // estimate wherever it is shown.
 export function estimateAfter(a: Assessment, recs: Recommendation[], currentScore: number): { estimate: number; delta: number } | null {
+  // 3.0.0: each finding carries the points its category leaves on the table under the 3.0.0 weights; each category counts once.
+  if (recs.some((r) => r.impact != null)) {
+    const byCategory = new Map<string, number>();
+    for (const r of recs) if (r.impact != null && r.findingClass !== "alternative" && r.criteriaRaw[0]) byCategory.set(r.criteriaRaw[0], Math.max(byCategory.get(r.criteriaRaw[0]) ?? 0, r.impact));
+    const delta = Math.round([...byCategory.values()].reduce((x, y) => x + y, 0));
+    return delta > 0 ? { estimate: Math.min(95, currentScore + delta), delta } : null;
+  }
   const names = recs.flatMap((r) => r.criteriaRaw);
   const r = estimateReadiness(a, names);
   if (!r || r.delta <= 0) return null;

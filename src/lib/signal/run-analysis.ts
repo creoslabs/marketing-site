@@ -9,6 +9,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sanitiseStored } from "@/lib/signal/context-correction";
 import { runVideoPipeline, runStaticPipeline, type JudgementCache } from "@/lib/signal/pipeline";
 import { AI_VERSION } from "@/lib/signal/claude";
+import { runV3Pipeline, type V3Cache } from "@/lib/signal/v3/pipeline";
+import { EVIDENCE_AI_VERSION } from "@/lib/signal/v3/evidence-prompt";
+import { ASSESS_AI_VERSION, type BrandContext } from "@/lib/signal/v3/assess-prompt";
+import { newAnalysisMethodology } from "@/lib/signal/v3/rollout";
+import { approvedProfile } from "@/lib/signal/brand-server";
+import { sanitiseFields } from "@/lib/signal/brand";
 import { errorClassOf, retryDecision, type ErrorClass } from "@/lib/signal/request-guards";
 import type { Objective } from "@/app/signal/methodology";
 import type { Platform, StaticFinding, VideoFinding } from "@/app/signal/data";
@@ -142,12 +148,21 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
     const pipelineOptions = { objective: objective ?? "general", cache, contextCorrection, ai: { distinctId: user.id, orgId: org?.id ?? null, sessionId: assetId } };
     // Every format is scored for exactly the placements chosen for it (a carousel: Meta's Feed, which the route has checked). A
     // carousel saved before 2.3.0 with no placement of its own is re-run for the combined Meta Feed it was made for.
+    const chosen: Platform[] = format === "carousel" && platforms.length === 0 ? ["Facebook & Instagram Feed"] : platforms;
+    // Methodology 3.0.0 runs only where the owner has switched it on (v3/rollout.ts); a revision is scored under the same switch.
+    const method = await newAnalysisMethodology(admin, org?.id ?? null);
     const result =
-      format === "carousel"
-        ? await runCarouselPipeline(slideTemps, platforms.length > 0 ? platforms : ["Facebook & Instagram Feed"], pipelineOptions)
-        : format === "video"
-          ? await runVideoPipeline(tempPath, platforms, pipelineOptions)
-          : await runStaticPipeline(tempPath, platforms, pipelineOptions);
+      method.version === "3.0.0"
+        ? await runV3Pipeline(
+            format === "carousel" ? { format, slidePaths: slideTemps } : { format, filePath: tempPath },
+            chosen,
+            { objective: objective ?? "general", cache: v3Cache(admin, scopeId), ai: pipelineOptions.ai, contextCorrection, brand: await brandFor(admin, assetId) }
+          )
+        : format === "carousel"
+          ? await runCarouselPipeline(slideTemps, chosen, pipelineOptions)
+          : format === "video"
+            ? await runVideoPipeline(tempPath, platforms, pipelineOptions)
+            : await runStaticPipeline(tempPath, platforms, pipelineOptions);
 
     await admin
       .from("signal_assets")
@@ -398,5 +413,36 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
   } finally {
     await unlink(tempPath).catch(() => {});
     for (const p of slideTemps) await unlink(p).catch(() => {});
+  }
+}
+
+// Methodology 3.0.0's two caches in the same table as 2.x's, told apart by their AI version: the asset's evidence, keyed by its content,
+// and the contextual assessment, keyed by everything it depends on (v3/pipeline.ts assessmentKey). Scoped to the workspace. Never fatal.
+function v3Cache(admin: Db, scopeId: string): V3Cache {
+  const get = async (hash: string, version: string) => {
+    const { data } = await admin.from("signal_analysis_cache").select("payload").eq("scope_id", scopeId).eq("content_hash", hash).eq("ai_version", version).maybeSingle();
+    return (data?.payload as never) ?? null;
+  };
+  const set = async (hash: string, version: string, payload: unknown) => {
+    await admin.from("signal_analysis_cache").upsert({ scope_id: scopeId, content_hash: hash, ai_version: version, payload }, { onConflict: "scope_id,content_hash,ai_version" });
+  };
+  return {
+    getEvidence: (hash) => get(hash, EVIDENCE_AI_VERSION),
+    setEvidence: (hash, evidence) => set(hash, EVIDENCE_AI_VERSION, evidence),
+    getAssessment: (key) => get(key, ASSESS_AI_VERSION),
+    setAssessment: (key, judgements, context) => set(key, ASSESS_AI_VERSION, { ...judgements, context }),
+  };
+}
+
+// The workspace's approved brand profile, when there is one: verified context for the assessment. Never fatal.
+async function brandFor(admin: Db, assetId: string): Promise<BrandContext> {
+  try {
+    const { data } = await admin.from("signal_assets").select("client_id").eq("id", assetId).maybeSingle();
+    const clientId = (data as { client_id?: string | null } | null)?.client_id;
+    if (!clientId) return null;
+    const profile = await approvedProfile(admin, clientId);
+    return profile ? { version: profile.version, fields: sanitiseFields(profile.fields) } : null;
+  } catch {
+    return null;
   }
 }

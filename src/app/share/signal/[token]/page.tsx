@@ -106,6 +106,7 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
 
   return (
     <FigmaReport
+      v3={detail.v3 ?? null}
       asset={{ ...detail.asset, filename: shownName, displayName: shownName, clientId: null, campaign: null }}
       assessments={clean(detail.assessments)}
       exec={clean(detail.exec)}

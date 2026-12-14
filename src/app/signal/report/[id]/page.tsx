@@ -56,6 +56,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
 
   return (
     <FigmaReport
+      v3={live.v3 ?? null}
       asset={live.asset}
       assessments={live.assessments}
       exec={live.exec}

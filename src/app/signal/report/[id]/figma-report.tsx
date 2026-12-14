@@ -1,9 +1,11 @@
 "use client";
 
+import type { V3Detail } from "@/lib/signal/v3/view";
+import { FINDING_CLASS_LABEL } from "@/lib/signal/v3/config";
 import NextImage from "next/image";
 import { UPLOAD_ACCEPT } from "@/lib/signal/upload-types";
 import Link from "next/link";
-import { useRef, useState, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ws-toast";
 import { AppMain } from "@/components/app/ui";
@@ -39,6 +41,8 @@ type Tab = ReportTab;
 const ICON = "/brand/signal/report";
 
 export type FigmaReportProps = {
+  // Methodology 3.0.0's canonical assessment, when the analysis was made under it (v3/view.ts). The rest of the props are projected from it.
+  v3?: V3Detail | null;
   asset: Asset;
   assessments: Assessment[];
   exec: ExecSummary;
@@ -142,6 +146,12 @@ function Finding({ index, rec, passed, where, selected }: { index: number; rec?:
       </summary>
       <div className={r.findDetail}>
         <p className={r.findBody}>{detail}</p>
+        {rec?.findingClass && rec.edit && rec.edit !== detail && <p className={r.findBody}><b>Edit:</b> {rec.edit}</p>}
+        {rec?.findingClass && rec.evidenceRefs.length > 0 && (
+          <ul className={r.v3Evidence} aria-label="Evidence">
+            {rec.evidenceRefs.slice(0, 3).map((e) => <li key={e.evidence}>{e.evidence}</li>)}
+          </ul>
+        )}
       </div>
     </details>
   );
@@ -152,6 +162,21 @@ const STATE_CLASS: Record<PlacementTone, string> = { good: r.stateReady, review:
 function stateOf(a: Assessment): { label: string; cls: string; reason: string } {
   const s = placementStatus(a);
   return { label: s.word, cls: STATE_CLASS[s.tone], reason: s.reason };
+}
+
+// 3.0.0: a placement's technical gate in words, beside its readiness (the two are reported apart: a ready score never hides a failure).
+function v3TechnicalNote(a: Assessment): string {
+  const failed = a.technical.filter((t) => t.status === "fail").length;
+  const met = a.technical.filter((t) => t.status === "pass").length;
+  if (failed > 0) return `not technically ready: ${failed} requirement${failed === 1 ? "" : "s"} not met`;
+  return met > 0 ? `technically ready (${met} verified requirement${met === 1 ? "" : "s"} met)` : "technical requirements not verified";
+}
+
+// 3.0.0: the findings by class, in the order they are listed.
+function v3CountsText(recs: Recommendation[]): string {
+  const n = (c: string) => recs.filter((x) => x.findingClass === c).length;
+  const parts = [[n("mandatory"), "mandatory publishing issue", "mandatory publishing issues"], [n("strategic"), "strategic improvement", "strategic improvements"], [n("execution"), "execution refinement", "execution refinements"]] as const;
+  return parts.filter(([k]) => k > 0).map(([k, one, many]) => `${k} ${k === 1 ? one : many}`).join(" · ") || "Nothing to change";
 }
 
 export function FigmaReport(p: FigmaReportProps) {
@@ -186,6 +211,11 @@ export function FigmaReport(p: FigmaReportProps) {
   const band = bandOf(overall.readiness);
   // The same numbers the library and the dashboard show: the scores stored with the analysis, and counts in one set of words.
   const scores = subScores({ strategic: asset.strategicScore, technical: asset.technicalScore }, state);
+  const v3 = p.v3?.assessment ?? null;
+  const v3Scored = (component: "platform" | "strategy") => {
+    const cats = component === "strategy" ? (v3?.strategy ?? []) : (v3?.placements[0]?.platform ?? []);
+    return `${cats.filter((k) => k.status === "assessed").length} of ${cats.filter((k) => k.status !== "not_applicable").length} categories scored`;
+  };
   const counts = headlineCounts(primary, p.recommendations, status);
 
   const open = p.recommendations.filter((x) => !["resolved", "dismissed"].includes(status[x.id] ?? "outstanding")).sort((a, b) => ORDER[a.priority] - ORDER[b.priority]);
@@ -290,7 +320,8 @@ export function FigmaReport(p: FigmaReportProps) {
         {items.map((rec, i) => {
           // A carousel's finding says which slides it is about; the one about the slide on screen is outlined.
           const on = isCarousel ? slidesOf(rec, slideFindings) : null;
-          return <Finding key={rec.id} index={i + 1} rec={rec} where={on ? slideWhere(on) : undefined} selected={!!on && !!slide && on.includes(slide.position)} />;
+          const cls = rec.findingClass ? FINDING_CLASS_LABEL[rec.findingClass] : undefined;
+          return <Finding key={rec.id} index={i + 1} rec={rec} where={on ? slideWhere(on) : cls} selected={!!on && !!slide && on.includes(slide.position)} />;
         })}
         {passed && <Finding index={0} passed={passed} />}
       </div>
@@ -314,7 +345,7 @@ export function FigmaReport(p: FigmaReportProps) {
             <span className={r.plText}>
               <span className={r.plName}>{PLATFORM_LABEL[a.platform]}</span>
               <span className={r.plNote}>
-                {s.reason}
+                {v3 ? `Readiness ${Math.round(a.readiness)} · ${v3TechnicalNote(a)}` : s.reason}
               </span>
             </span>
             <span className={`${r.state} ${s.cls}`}>{s.label}</span>
@@ -358,6 +389,19 @@ export function FigmaReport(p: FigmaReportProps) {
           <b aria-hidden="true">✦</b>
           Strongest visual moment at {formatClock(peak.t)}
         </div>
+      )}
+      {v3 && v3.timeline.length > 0 && (
+        <ul className={r.v3Timeline} aria-label="When each part of the message first appears">
+          {v3.timeline.map((m) => (
+            <li key={m.key}>
+              <span className={r.v3TimelineAt}>{m.at === null ? "—" : formatClock(m.at)}</span>
+              <span>
+                {m.label}
+                <span className={r.v3TimelineBasis}>{m.at === null ? "not observed" : m.basis === "speech" ? "heard in the transcript" : "first seen in a sampled frame"}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
     </aside>
   );
@@ -413,7 +457,7 @@ export function FigmaReport(p: FigmaReportProps) {
               <span className={r.ovOf}>/ 100</span>
             </div>
             <div className={r.ovText}>
-              <p className={r.ovEyebrow}>OVERALL READINESS</p>
+              <p className={r.ovEyebrow}>{v3 ? "CREATIVE READINESS" : "OVERALL READINESS"}</p>
               <p className={r.ovBand}>{exec.tier}</p>
               {/* One placement: the counts of its assessment. Several: how the headline was made, since the counts below are the first placement's. */}
               <p className={r.ovLine}>{averaged && overall.note ? `${overall.note}.` : overviewSummary(counts)}</p>
@@ -422,6 +466,25 @@ export function FigmaReport(p: FigmaReportProps) {
           </div>
 
           <div className={r.ovRule} />
+          {v3 ? (
+            <div className={r.ovSubs}>
+              {([
+                ["Platform suitability", v3.platformScore, averaged ? `Average of ${v3.placements.length} placements` : v3Scored("platform")],
+                ["Creative strategy", v3.strategyScore, v3Scored("strategy")],
+              ] as const).map(([name, value, note]) => (
+                <Fragment key={name}>
+            <div className={r.ovSub}>
+              <span className={r.ovSubName}>{name}</span>
+              <span className={r.ovSubValue}>{value === null ? "—" : Math.round(value)}</span>
+              <span className={r.ovBar}>
+                <i style={{ width: `${value === null ? 0 : Math.max(0, Math.min(100, value))}%`, background: value === null ? undefined : BAND_COLOUR[bandOf(value).tone as keyof typeof BAND_COLOUR] }} />
+              </span>
+              <span className={r.ovSubNote}>{note}</span>
+            </div>
+                </Fragment>
+              ))}
+            </div>
+          ) : (
           <div className={r.ovSubs}>
             <div className={r.ovSub}>
               <span className={r.ovSubName}>Best practice</span>
@@ -440,15 +503,14 @@ export function FigmaReport(p: FigmaReportProps) {
 <span className={r.ovSubNote}>{averaged ? (scores.technical === null ? "Not verified" : "Average of placements with a verified requirement") : state.technical.failed > 0 ? sevenNote(state.technical.failed, "requirement not met", "requirements not met") : state.technical.verified > 0 ? "All verified requirements met" : "Not verified"}</span>
             </div>
           </div>
-
+          )}
           <div className={r.ovRule} />
           <div className={r.ovFacts}>
             <div className={r.ovFact}>
               <p className={r.ovLabel}>FIX FIRST</p>
               <p className={r.ovFactTitle}>{exec.highestImpact || "Nothing to fix first"}</p>
               <p className={r.ovMuted}>
-                {counts.technicalText ? `${counts.technicalText} · ` : ""}
-                {counts.findingsText}
+                {v3 ? v3CountsText(p.recommendations) : `${counts.technicalText ? `${counts.technicalText} · ` : ""}${counts.findingsText}`}
               </p>
             </div>
             <div className={r.ovFact}>

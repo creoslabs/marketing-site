@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { FigmaReport } from "@/app/signal/report/[id]/figma-report";
 import type { StaticFinding, VideoFinding } from "@/app/signal/data";
 import { WsUIProvider } from "@/components/ws-ui-provider";
-import { carouselFixture, videoFixture } from "./fixture";
+import { carouselFixture, v3VideoFixture, videoFixture } from "./fixture";
 
 export const metadata: Metadata = { title: "Report fixture", robots: { index: false, follow: false } };
 
@@ -22,14 +22,17 @@ const RATIOS: Record<string, [number, number]> = { "1x1": [1080, 1080], "4x5": [
 
 // `?placements=shorts` assesses the 16:9 testimonial for Shorts as well (a placement it may need adapting for); `?placements=reels`
 // assesses it for Meta Reels and Meta Stories, whose side margins (2.4.0) the placement preview shades.
-export function ReportFixtureBody({ versions = 1, ratio, complete = false, carousel = false, placements }: { versions?: number; ratio?: string; complete?: boolean; carousel?: boolean; placements?: string }) {
+// `?method=3` shows a methodology 3.0.0 analysis (synthetic evidence through the real 3.0.0 scorer); with `&placements=feed` it adds Meta Feed,
+// which the 9:16 fixture fails technically, so the technical gate can be seen.
+export function ReportFixtureBody({ versions = 1, ratio, complete = false, carousel = false, placements, method }: { versions?: number; ratio?: string; complete?: boolean; carousel?: boolean; placements?: string; method?: string }) {
   void versions;
-  const live = carousel ? carouselFixture() : videoFixture(placements === "shorts" ? { placements: ["YouTube In-Stream", "YouTube In-Feed", "YouTube Shorts"] } : placements === "reels" ? { placements: ["Facebook & Instagram Reels", "Facebook & Instagram Stories"] } : {});
+  const live = method === "3" ? v3VideoFixture(placements === "feed" ? { placements: ["Facebook & Instagram Reels", "TikTok", "Facebook & Instagram Feed"] } : {}) : carousel ? carouselFixture() : videoFixture(placements === "shorts" ? { placements: ["YouTube In-Stream", "YouTube In-Feed", "YouTube Shorts"] } : placements === "reels" ? { placements: ["Facebook & Instagram Reels", "Facebook & Instagram Stories"] } : {});
   const size = ratio ? RATIOS[ratio] : undefined;
   const asset = size ? { ...live.asset, width: size[0], height: size[1] } : live.asset;
   return (
     <Suspense>
       <FigmaReport
+        v3={live.v3 ?? null}
         asset={asset}
         assessments={live.assessments}
         exec={live.exec}
@@ -57,12 +60,12 @@ export function ReportFixtureBody({ versions = 1, ratio, complete = false, carou
 
 export default async function ReportFixture({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const { versions, ratio, status, format, placements } = await searchParams;
+  const { versions, ratio, status, format, placements, method } = await searchParams;
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
     <div className="ws ws-signal" data-theme={theme} style={{ minHeight: "100vh" }}>
       <WsUIProvider>
-        <ReportFixtureBody versions={fixtureVersions(versions)} ratio={typeof ratio === "string" ? ratio : undefined} complete={status === "complete"} carousel={format === "carousel"} placements={typeof placements === "string" ? placements : undefined} />
+        <ReportFixtureBody versions={fixtureVersions(versions)} ratio={typeof ratio === "string" ? ratio : undefined} complete={status === "complete"} carousel={format === "carousel"} placements={typeof placements === "string" ? placements : undefined} method={typeof method === "string" ? method : undefined} />
       </WsUIProvider>
     </div>
   );

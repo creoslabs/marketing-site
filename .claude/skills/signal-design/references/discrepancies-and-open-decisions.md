@@ -261,3 +261,12 @@ The review workflow (eight statuses, reviewers, approval for testing) is replace
 - TikTok's mark is drawn inline so its white stroke takes the ink colour (the file's SVG is white-only and disappears on light tiles); its red and cyan are marked `sg-literal`.
 - **Open:** the count badge (9px bold) is fine print by the type floor; the owner may prefer the tint alone with the count only in the name.
 - Fixture: `/qa/analyze?files=vertical|landscape|stills|carousel&platforms=meta,tiktok,youtube` (`platforms` = where suggestions are made). Checked dark and light at 1280 and 390.
+
+## Report: methodology 3.0.0 results in the existing overview (2026-12-14)
+
+- **No new screen or panel** (the brief: preserve the report structure). A 3.0.0 analysis reuses the Analysis overview card: the overline reads "Creative readiness"; the two score tiles become **Platform suitability** and **Creative strategy** (same tile, bar and band colour); "Fix first" names the first finding and its caption counts findings by class (mandatory publishing issues, strategic improvements, execution refinements). 2.x analyses render exactly as before (checked on `/qa/report`).
+- **Placement readiness card** adds each placement's own readiness and its technical gate in words ("Readiness 79 · not technically ready: 1 requirement not met"), so a placement is never hidden in the average.
+- **Finding rows** show the class as the row's "where" label, and when opened add the edit and up to three evidence lines (11px, `--sg-ink-muted`).
+- **Attention timeline card** adds the evidence timeline under the strip: when the hook, product, brand, message, value proposition, offer and CTA first appear, each with how it was established ("heard in the transcript" / "first seen in a sampled frame" / "not observed"). New work, so 10px rather than the card's drawn 7 to 8px (`.v3Timeline*`).
+- **Open (owner's call):** the Creative, Technical and Platform tabs still group 3.0.0 categories under the 2.x display groups (Hook, Message, Platform fit...) via `v3/view.ts` DISPLAY_GROUP. A component-led breakdown (Platform suitability / Creative strategy / Technical compliance, with the rubric level and evidence per category) would need a layout decision for those tabs. Not built, so as not to invent one.
+- Fixture: `/qa/report?method=3` (Meta Reels + TikTok) and `&placements=feed` (adds Meta Feed, which the 9:16 fixture fails technically). Synthetic evidence through the real 3.0.0 scorer. Checked dark and light at 1280 and 375.
