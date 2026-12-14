@@ -125,14 +125,39 @@
   outline-offset: 2px;
 }
 
-/* The fill grows with the count; yellow is kept for the selected cell only. */
-.many {
-  background: var(--sg-count-fill-high);
-  border-color: var(--sg-count-fill-high);
+/* A heat map: five steps from fewest to most creatives, scaled to this map's largest count. The number is always shown, so the
+   shade never carries the count alone. */
+.h1,
+.h2,
+.h3,
+.h4,
+.h5 {
+  border-color: transparent;
 }
 
-.few {
-  background: var(--sg-count-fill-low);
+.h1 {
+  background: var(--sg-heat-1);
+  color: var(--sg-heat-ink-low);
+}
+
+.h2 {
+  background: var(--sg-heat-2);
+  color: var(--sg-heat-ink-low);
+}
+
+.h3 {
+  background: var(--sg-heat-3);
+  color: var(--sg-heat-ink-high);
+}
+
+.h4 {
+  background: var(--sg-heat-4);
+  color: var(--sg-heat-ink-high);
+}
+
+.h5 {
+  background: var(--sg-heat-5);
+  color: var(--sg-heat-ink-high);
 }
 
 /* Never made together: said in words, with a dashed edge. */
@@ -143,19 +168,16 @@
   color: var(--sg-ink-muted);
 }
 
-/* Too little labelled creative to call anything common or untried: plain counts. */
-.counted {
+/* Below the minimum, an empty cell is a plain zero, not a gap. */
+.zero {
   color: var(--sg-ink-muted);
 }
 
-.counted.few {
-  color: var(--ws-ink);
-}
-
+/* The heat runs through the accent, so the selected cell takes an ink edge instead. */
 .cell.on {
   border-style: solid;
-  border-color: var(--ws-accent-text);
-  box-shadow: inset 0 0 0 1px var(--ws-accent-text);
+  border-color: var(--ws-ink);
+  box-shadow: inset 0 0 0 1px var(--ws-ink);
 }
 
 .legend {
@@ -176,6 +198,11 @@
   gap: 6px;
 }
 
+.scale {
+  display: inline-flex;
+  gap: 2px;
+}
+
 .swatch {
   display: inline-block;
   width: 16px;
@@ -183,6 +210,10 @@
   box-sizing: border-box;
   border: 1px solid var(--ws-hairline);
   border-radius: var(--sg-radius-xs);
+}
+
+.scale .swatch {
+  border-color: transparent;
 }
 
 .with {

@@ -4,15 +4,22 @@ import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { Callout, Field, ItemList, Panel, PanelHead, Pill, SelectInput } from "@/components/signal/signal-ui";
 import { labelFor } from "@/lib/signal/taxonomy";
-import { MIN_CLASSIFIED, opportunityMap, type CellState } from "@/lib/signal/opportunity";
+import { MIN_CLASSIFIED, opportunityMap } from "@/lib/signal/opportunity";
 import { assetTitle, readinessTone } from "../presentation";
 import { bandOf } from "../dashboard/overview-helpers";
 import type { Asset } from "../data";
 import o from "./opportunities.module.css";
 
-// The fill says how much has been made; a gap says so in words, so no state relies on colour alone.
-const STATE_CLASS: Record<CellState, string> = { frequent: o.many, infrequent: o.few, unobserved: o.gap, insufficient: o.counted };
+// A heat map: the shade says how much has been made, from fewest to most on this map; the number is always shown and a gap says so
+// in words, so nothing relies on colour alone.
+const HEAT = [o.h1, o.h2, o.h3, o.h4, o.h5];
 const GAPS_SHOWN = 5;
+
+// The step (0-4) for a count, scaled so the smallest non-zero count is the palest and the largest the strongest.
+function heatStep(count: number, max: number): number {
+  if (max <= 1) return 2;
+  return Math.round(((count - 1) / (max - 1)) * (HEAT.length - 1));
+}
 
 const creatives = (n: number) => `${n} creative${n === 1 ? "" : "s"}`;
 
@@ -31,6 +38,8 @@ export function OpportunityView({ assets }: { assets: Asset[] }) {
   const angleName = (v: string) => labelFor("messagingAngle", v);
   const formatName = (v: string) => labelFor("visualFormat", v);
   const hiddenGaps = Math.max(0, map.gaps.length - GAPS_SHOWN);
+  const maxCount = Math.max(0, ...map.cells.map((c) => c.count));
+  const shade = (count: number, gap: boolean) => (gap ? o.gap : count === 0 ? o.zero : HEAT[heatStep(count, maxCount)]);
 
   return (
     <div className={o.page}>
@@ -130,7 +139,7 @@ export function OpportunityView({ assets }: { assets: Asset[] }) {
                         <td key={f.value}>
                           <button
                             type="button"
-                            className={`${o.cell} ${STATE_CLASS[c.state]} ${c.state === "insufficient" && c.count > 0 ? o.few : ""} ${on ? o.on : ""}`}
+                            className={`${o.cell} ${shade(c.count, gap)} ${on ? o.on : ""}`}
                             onClick={() => setPicked(on ? null : { angle: a.value, format: f.value })}
                             aria-pressed={on}
                             aria-label={`${a.label} with ${f.label}: ${gap ? "not tried" : creatives(c.count)}${c.state === "frequent" ? ", made often" : ""}`}
@@ -145,24 +154,27 @@ export function OpportunityView({ assets }: { assets: Asset[] }) {
               </tbody>
             </table>
           </div>
-          {map.enough ? (
-            <ul className={o.legend} aria-label="Key">
+          <ul className={o.legend} aria-label="Key">
+            {maxCount > 0 && (
               <li>
-                <span className={`${o.swatch} ${o.many}`} aria-hidden="true" />
-                {`Made often (${map.frequentAt} or more)`}
+                {creatives(1)}
+                <span className={o.scale} aria-hidden="true">
+                  {HEAT.map((h, i) => (
+                    <span key={i} className={`${o.swatch} ${h}`} />
+                  ))}
+                </span>
+                {creatives(maxCount)}
               </li>
-              <li>
-                <span className={`${o.swatch} ${o.few}`} aria-hidden="true" />
-                Made less often
-              </li>
+            )}
+            {map.enough ? (
               <li>
                 <span className={`${o.swatch} ${o.gap}`} aria-hidden="true" />
                 Not tried
               </li>
-            </ul>
-          ) : (
-            <p className={o.legend}>Counts only, until {MIN_CLASSIFIED} creatives are labelled.</p>
-          )}
+            ) : (
+              <li>{`Counts only, until ${MIN_CLASSIFIED} creatives are labelled`}</li>
+            )}
+          </ul>
         </Panel>
       )}
 

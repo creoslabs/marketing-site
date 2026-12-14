@@ -40,8 +40,8 @@ Values are dark / light. "derived" = not drawn in the file (a hover step); logge
 | `--sg-surface-feature-accent` | `#e9dfb9` | `#e9dfb9` | Icon tile on the feature card |
 | `--sg-surface-inverse` | `#0b0b0a` | `#0b0b0a` | The black pill button and dark stages, black in both themes |
 | `--sg-track` | `#3a3934` | `#dedbd2` | Empty part of a bar, meter or the score arc |
-| `--sg-count-fill-low` | `#242320` | `#eeece5` | Derived. A count cell holding a few items (Opportunities map) |
-| `--sg-count-fill-high` | `#3a3934` | `#d5d0c5` | Derived. A count cell holding many items; ink stays AA on it |
+| `--sg-heat-1` … `--sg-heat-5` | `#3a3412` `#605310` `#967f0e` `#c4a60c` `#ffd60a` | `#fff6cc` `#ffe98a` `#ffd500` `#e8b900` `#c99a00` | Derived. Heat-map steps, fewest to most (Opportunities map) |
+| `--sg-heat-ink-low` / `--sg-heat-ink-high` | `#f2f0ea` / `#0b0b0a` | `#141412` / `#141412` | Derived. Count text on heat steps 1-2 / 3-5 (AA on every step) |
 | `--sg-header-bg` | `rgba(11,11,10,.88)` | `rgba(255,255,255,.88)` | Top bar, with `blur(18px)` |
 | `--sg-hover-wash` | `rgba(255,255,255,.025)` | `rgba(20,20,18,.03)` | Row hover |
 | `--sg-scrim` | `rgba(0,0,0,.6)` | `rgba(20,20,18,.4)` | Behind a dialog |

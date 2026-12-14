@@ -586,8 +586,15 @@ button:hover .cta-arrow {
   --sg-panel-start: #151513; /* gradient stops of --ws-card-bg, for panels that set their own angle (flat now) */
   --sg-panel-end: #151513;
   --sg-track: #3a3934; /* empty part of a meter, a bar or the score arc */
-  --sg-count-fill-low: #242320; /* derived: a count cell with a few items (Opportunities map); the hover surface, one step above the panel */
-  --sg-count-fill-high: #3a3934; /* derived: a count cell with many items; one step stronger, ink stays AA */
+  /* Heat map (Opportunities): five steps from the panel to the accent, fewest to most. Derived. Steps 1-2 take --sg-heat-ink-low,
+     steps 3-5 --sg-heat-ink-high; every step keeps its count AA. */
+  --sg-heat-1: #3a3412;
+  --sg-heat-2: #605310;
+  --sg-heat-3: #967f0e;
+  --sg-heat-4: #c4a60c;
+  --sg-heat-5: #ffd60a;
+  --sg-heat-ink-low: #f2f0ea;
+  --sg-heat-ink-high: #0b0b0a;
 
   /* Lines. --ws-hairline is the standard panel border; --ws-rule and --ws-rule-soft are the inner dividers. */
   --sg-line-soft: #3a3934;
@@ -697,8 +704,14 @@ button:hover .cta-arrow {
   --sg-panel-start: #ffffff;
   --sg-panel-end: #ffffff;
   --sg-track: #dedbd2;
-  --sg-count-fill-low: #eeece5; /* derived: a count cell with a few items (Opportunities map); the raised surface */
-  --sg-count-fill-high: #d5d0c5; /* derived: a count cell with many items; one step stronger, ink stays AA */
+  /* Heat map (Opportunities): pale yellow to deep gold, fewest to most, so the top steps still read on white. Derived. */
+  --sg-heat-1: #fff6cc;
+  --sg-heat-2: #ffe98a;
+  --sg-heat-3: #ffd500;
+  --sg-heat-4: #e8b900;
+  --sg-heat-5: #c99a00;
+  --sg-heat-ink-low: #141412;
+  --sg-heat-ink-high: #141412;
 
   --sg-line-soft: #d5d0c5;
   --sg-line-strong: #d5d0c5;
