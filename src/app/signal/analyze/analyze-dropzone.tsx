@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition, type DragEvent } from "react";
 import { SUPPORTED_TYPES_TEXT, UPLOAD_ACCEPT, uploadKind } from "@/lib/signal/upload-types";
 import { explainRequestError, fetchWithTimeout, readJson, serverMessage } from "@/lib/request";
 import { useRouter } from "next/navigation";
@@ -17,6 +17,7 @@ import a from "./analyze.module.css";
 import { Icon } from "@/components/app/icons";
 import { Segmented, Switch } from "@/components/app/controls";
 import { MAX_SLIDES, MIN_SLIDES, carouselBlocker, isSlideFile, slideCountProblem, swapSlides } from "@/lib/signal/carousel";
+import { savedWorkspaceOf, uploadWorkspace } from "@/lib/signal/scope-cookie";
 
 const MAX_BYTES = 500 * 1024 * 1024;
 
@@ -397,6 +398,39 @@ export function AnalyzeDropzone({
   // Applied after load so the server-rendered page and the browser agree. It is
   // remembered in this browser, per workspace.
   const settingsKey = `signal:defaults:${workspaceId ?? "none"}`;
+
+  // Uploads go to the workspace selected in the header now, not the one selected when this page was drawn (scope-cookie uploadWorkspace).
+  // When the two differ the page is drawn again for the selection: on arrival (the back button reuses an old page), and on returning to
+  // the tab (the workspace may have been switched in another). `syncedFor` is the selection last asked for, so it is asked for once.
+  const [syncing, startSync] = useTransition();
+  const syncedFor = useRef<string | null>(null);
+  const savedNow = () => (fixture ? null : savedWorkspaceOf(document.cookie));
+  const inAddress = () => new URLSearchParams(window.location.search).has("client");
+  const destination = () => {
+    const saved = savedNow();
+    return uploadWorkspace({ shown: clientId, saved, inAddress: inAddress(), savedRejected: saved !== null && syncedFor.current === saved && !syncing });
+  };
+  useEffect(() => {
+    if (fixture) return;
+    syncedFor.current = null;
+    const sync = () => {
+      const saved = savedNow();
+      if (!saved || saved === clientId || inAddress() || syncedFor.current === saved) return;
+      syncedFor.current = saved;
+      startSync(() => router.refresh());
+    };
+    sync();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") sync();
+    };
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs again only when the page names another workspace
+  }, [clientId]);
   useEffect(() => {
     if (fixture) return;
     try {
@@ -531,8 +565,9 @@ export function AnalyzeDropzone({
     setRunning(true);
     const mark = (r: Run) => setRuns((prev) => ({ ...prev, ...Object.fromEntries(items.map((i) => [i.id, r])) }));
     mark({ stage: "uploading" });
+    const target = destination();
     try {
-      const { assetId, score, counts } = await analyzeCarousel(items.map((i) => ({ file: i.file, width: i.meta?.width ?? null, height: i.meta?.height ?? null })), placementsFor(items[0]), { clientId, campaign, objective }, (stage) => mark({ stage }));
+      const { assetId, score, counts } = await analyzeCarousel(items.map((i) => ({ file: i.file, width: i.meta?.width ?? null, height: i.meta?.height ?? null })), placementsFor(items[0]), { clientId: target, campaign, objective }, (stage) => mark({ stage }));
       mark({ stage: "done", assetId, score, counts });
       router.push(`/signal/report/${assetId}`);
     } catch (err) {
@@ -544,11 +579,13 @@ export function AnalyzeDropzone({
   async function runItems(items: Staged[]) {
     if (carousel) return runCarousel(items);
     setRunning(true);
+    // One batch, one workspace: the one selected when it started.
+    const target = destination();
     let lastDone: string | null = null;
     for (const item of items) {
       setRuns((prev) => ({ ...prev, [item.id]: { stage: "uploading" } }));
       try {
-        const { assetId, score, counts } = await analyzeOne(item.file, undefined, placementsFor(item), { clientId, campaign, objective }, (stage) => setRuns((prev) => ({ ...prev, [item.id]: { stage } })));
+        const { assetId, score, counts } = await analyzeOne(item.file, undefined, placementsFor(item), { clientId: target, campaign, objective }, (stage) => setRuns((prev) => ({ ...prev, [item.id]: { stage } })));
         lastDone = assetId;
         setRuns((prev) => ({ ...prev, [item.id]: { stage: "done", assetId, score, counts } }));
       } catch (err) {
