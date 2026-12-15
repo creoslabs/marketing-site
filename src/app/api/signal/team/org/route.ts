@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOrg } from "@/lib/signal/org";
 import { cleanName } from "@/app/signal/data";
 import { parsePrefs } from "@/app/signal/report-branding";
+import { publicError } from "@/lib/signal/public-error";
 
 const MAX_WORKSPACE_NAME = 60;
 // The logo sits in the uploader's own storage folder (the only place the
@@ -40,7 +41,7 @@ export async function PATCH(request: Request) {
   const admin = createAdminClient();
   const { data: before } = await admin.from("organisations").select("logo_path").eq("id", auth.org.id).maybeSingle();
   const { error } = await admin.from("organisations").update(updates).eq("id", auth.org.id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: publicError(error, "Couldn't save the workspace settings. Try again in a moment.", "team/org") }, { status: 500 });
 
   // The replaced or removed logo is no longer referenced — don't leave it behind.
   if ("logo_path" in updates && before?.logo_path && before.logo_path !== updates.logo_path) {

@@ -23,6 +23,11 @@ describe("specific measured instructions", () => {
     expect(specificMeasured({ ...base, id: "m-pacing_duration-duration", evidence: [], timestamps: [], placements: ["Instagram Stories", "Facebook Stories"] })?.title).toBe("Cut a shorter version");
   });
 
+  it("reads the measurement from the finding's problem as well as its evidence (live, second check)", () => {
+    expect(specificMeasured({ ...base, id: "m-pacing_duration-duration", problem: "1:18; Signal's guideline for Meta Stories is 15s or less, and up to 60s is workable.", evidence: ["the file measurements"], timestamps: [], placements: ["Meta Stories"] })?.title).toBe("Cut a version of 60 seconds or less");
+    expect(specificMeasured({ ...base, id: "m-framing_safe_zones-safe_zone", problem: "Closest key content is 3% from the bottom (frame at 0:00), 32 points inside the 35% margin.", evidence: ["Frame at 0:00: Close-up of an older woman holding a purple product."], timestamps: [0], placements: ["Meta Stories"] })?.title).toBe("Move content clear of the bottom interface margin");
+  });
+
   // From the live 984539801068114 and 809976442137003 reports.
   it("cuts to the length the evidence names, and names the on-screen words or the edge a frame recorded", () => {
     expect(specificMeasured({ ...base, id: "m-pacing_duration-duration", evidence: ["1:18; Signal's guideline for Meta Stories is 15s or less, and up to 60s is workable."], timestamps: [], placements: ["Meta Stories", "Meta", "TikTok"] })).toEqual({

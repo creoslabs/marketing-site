@@ -10,6 +10,7 @@ import { cleanName, isPlatform, MAX_CAMPAIGN_NAME, type Platform } from "@/app/s
 import { flushLogs } from "@/lib/posthog-logs";
 import { currentPlacements, placementsProblem } from "@/app/signal/placements";
 import { runAnalysis } from "@/lib/signal/run-analysis";
+import { publicError } from "@/lib/signal/public-error";
 
 // Video analysis (ffmpeg + a Claude vision call per frame batch) can run
 // well past Vercel's default 10s function timeout — this needs at least a
@@ -82,7 +83,7 @@ export async function POST(request: Request) {
   try {
     admin = createAdminClient();
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Not configured." }, { status: 503 });
+    return NextResponse.json({ error: publicError(err, "Analysis isn't available right now. Nothing was charged; try again shortly.", "analyze/config") }, { status: 503 });
   }
 
   if (revisionOf) {

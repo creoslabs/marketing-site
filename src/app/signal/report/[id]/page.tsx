@@ -80,7 +80,8 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
       analysisStatus={analysisStatus}
       clientName={clientName}
       placementInfo={live.placementInfo}
-      labels={labels}
+      // Labels are inferred from the frames: none when the frames could not be read (lib/signal/completeness.ts reasons).
+      labels={live?.completeness?.reasons.some((r) => r.code === "no_frames" || r.code === "evidence_unreadable") ? null : labels}
     />
   );
 }

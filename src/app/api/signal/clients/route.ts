@@ -5,6 +5,7 @@ import { getWorkspaceAllowance } from "@/lib/signal/usage";
 import { requireOrg } from "@/lib/signal/org";
 import { can } from "@/lib/signal/roles";
 import { cleanName, MAX_CLIENT_NAME } from "@/app/signal/data";
+import { publicError } from "@/lib/signal/public-error";
 
 // Adds a client (brand) to the workspace.
 export async function POST(request: Request) {
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
       const { data: existing } = await admin.from("signal_clients").select("id, name").eq("org_id", ctx.org.id).ilike("name", name).maybeSingle();
       if (existing) return NextResponse.json({ client: { id: existing.id, name: existing.name, assetCount: 0 }, existed: true });
     }
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: publicError(error, "Couldn't create the client. Try again in a moment.", "clients/create") }, { status: 500 });
   }
   track({ event: "workspace_created", userId: ctx.user.id, orgId: ctx.org.id, email: ctx.user.email ?? null, properties: { workspaces: room.used + 1 }, dedupe: [data.id] });
   return NextResponse.json({ client: { id: data.id, name: data.name, assetCount: 0 } });

@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOrg } from "@/lib/signal/org";
 import { can } from "@/lib/signal/roles";
 import { cleanName, MAX_CLIENT_NAME } from "@/app/signal/data";
+import { publicError } from "@/lib/signal/public-error";
 
 // Renames a client, or archives or restores it. Archiving keeps everything in the
 // workspace and takes it out of the switcher and off the plan's count.
@@ -45,7 +46,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/signal/cli
   // Scoped to the caller's workspace, so another workspace's id is just "not found".
   const { data, error } = await admin.from("signal_clients").update({ name }).eq("id", id).eq("org_id", auth.org.id).select("id, name").maybeSingle();
   if (error) {
-    return NextResponse.json({ error: error.code === "23505" ? "A client with that name already exists." : error.message }, { status: error.code === "23505" ? 409 : 500 });
+    return NextResponse.json({ error: error.code === "23505" ? "A client with that name already exists." : publicError(error, "Couldn't save the client. Try again in a moment.", "clients/update") }, { status: error.code === "23505" ? 409 : 500 });
   }
   if (!data) return NextResponse.json({ error: "Client not found." }, { status: 404 });
   return NextResponse.json({ client: data });
@@ -63,7 +64,7 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/signal/c
   const { count: assets } = await admin.from("signal_assets").select("id", { count: "exact", head: true }).eq("client_id", id).eq("org_id", auth.org.id);
   if ((assets ?? 0) > 0) return NextResponse.json({ error: "This workspace still has creative in it. Delete that first." }, { status: 409 });
   const { data, error } = await admin.from("signal_clients").delete().eq("id", id).eq("org_id", auth.org.id).select("id").maybeSingle();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: publicError(error, "Couldn't remove the client. Try again in a moment.", "clients/delete") }, { status: 500 });
   if (!data) return NextResponse.json({ error: "Client not found." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

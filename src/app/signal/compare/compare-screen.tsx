@@ -104,8 +104,8 @@ export function CompareScreen(props: CompareScreenProps) {
         <PageHeader eyebrow={props.workspaceName ?? "Workspace"} line1="Compare" line2="creatives" sub={props.workspaceName ? `Two creatives from ${props.workspaceName}, side by side, or an original against its revision.` : "Two creatives side by side, or an original against its revision."} />
         <Panel>
           <EmptyState
-            title={props.state === "empty" ? "You need two creatives of the same format" : "Couldn’t load those creatives"}
-            description={props.state === "empty" ? `Analyse at least two videos or two statics${props.workspaceName ? ` in ${props.workspaceName}` : ""}, then pick them here. Each client workspace is compared on its own.` : "One of them may have been deleted. Pick two from the library."}
+            title={props.state === "empty" ? "You need two scored creatives of the same format" : "Couldn’t load those creatives"}
+            description={props.state === "empty" ? `Compare needs two analyses with a readiness score: two videos or two statics${props.workspaceName ? ` in ${props.workspaceName}` : ""}. Analyse another, or retry an incomplete one from its report. Each client workspace is compared on its own.` : "One of them may have been deleted. Pick two from the library."}
             action={
               <Button variant="primary" href="/signal">
                 Open the library

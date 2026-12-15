@@ -83,7 +83,7 @@ describe("claim safeguards", () => {
     expect(unsupportedClaim("Add 'tested in our in-house lab' under the product shot.")).toBe("tested in our in-house lab");
     const { recs, notes } = refineRecommendations([rec({ text: "Add a line saying it was tested in our in-house lab." })], ctx());
     // Conditional on the evidence, and with no claim wording an editor could publish as it stands.
-    expect(recs[0].actions[0].text).toBe("Where verified testing information is available, add a short caption identifying what was tested and how.");
+    expect(recs[0].actions[0].text).toBe("If verified testing information is available, state what was tested and how, alongside the demonstration. Otherwise, let the demonstration show what the product does, without a testing claim.");
     expect(recs[0].edit).not.toMatch(/in-house lab/);
     expect(recs[0].actions[0].conditional).toBe(true);
     expect(notes[0].code).toBe("CLAIM_CONDITIONAL");
@@ -294,13 +294,13 @@ describe("evidence-aware claim policy (third pass)", () => {
     const { recs } = refineRecommendations([rec({ title: "Add 2 shades whiter in X days", text: "Add '2 shades whiter in X days' beside the ingredient callout at 0:12." })], ctx({ corpus: "On-screen text: PAP+ formula. Enamel safe." }));
     const out = JSON.stringify(recs[0]);
     expect(out).not.toMatch(/shades whiter|X days/);
-    expect(recs[0].actions[0].text).toBe("Where an approved and substantiated product benefit is available, communicate it in its approved wording alongside the product information.");
+    expect(recs[0].actions[0].text).toBe("If verified product results are available, communicate the documented outcome and timeframe in their approved wording. Otherwise, let the product demonstration show the result without a stated figure or timeframe.");
     expect(recs[0].title).toBe("Support the product benefit with approved evidence");
   });
   it("sources an existing research reference instead of adding to it", () => {
     const corpus = "On-screen text: Clinically tested formula.";
     const { recs } = refineRecommendations([rec({ title: "Add 'tested in our in-house lab' to the research claim", text: "Add a caption saying tested in our in-house lab under the clinically tested line." })], ctx({ corpus }));
-    expect(recs[0].actions[0].text).toBe("If supporting research is available, identify the test method or source alongside the existing research reference.");
+    expect(recs[0].actions[0].text).toBe("If supporting research is available, identify the test method or source alongside the existing research reference. Otherwise, keep the reference as it is and add no new claim to it.");
     expect(recs[0].title).toBe("Source the existing research reference");
     expect(JSON.stringify(recs[0])).not.toMatch(/in-house lab/);
   });
@@ -388,7 +388,7 @@ describe("live regressions", () => {
     // The corpus is only what the creative showed or said: here it mentions "hismile research", never a lab.
     const corpus = "Backed by hismile research \n PAP+ for deep stain removal";
     const { recs } = refineRecommendations([rec({ id: "lab", text: "At 0:17, add a short caption naming what 'hismile research' tested (e.g. 'tested in our in-house lab') to substantiate the authority cue." })], ctx({ corpus }));
-    expect(recs[0].edit).toBe("If supporting research is available, identify the test method or source alongside the existing research reference.");
+    expect(recs[0].edit).toBe("If supporting research is available, identify the test method or source alongside the existing research reference. Otherwise, keep the reference as it is and add no new claim to it.");
     expect(recs[0].title).toBe("Source the existing research reference");
     expect(`${recs[0].title} ${recs[0].edit}`).not.toMatch(/in-house lab/i);
   });
@@ -396,7 +396,7 @@ describe("live regressions", () => {
   it("never suggests inventing study details such as how many patients were tested (809976442137003)", () => {
     const corpus = "These are the only purple strips I've tried and tested in clinic.";
     const { recs } = refineRecommendations([rec({ id: "n", text: "At 0:48 where the dentist holds the product, add a brief on-screen reference to what 'tested in clinic' involved (e.g. number of patients or a simple before/after split-screen) to back the spoken claim." })], ctx({ corpus }));
-    expect(recs[0].edit).toBe("If supporting research is available, identify the test method or source alongside the existing research reference.");
+    expect(recs[0].edit).toBe("If supporting research is available, identify the test method or source alongside the existing research reference. Otherwise, keep the reference as it is and add no new claim to it.");
     expect(recs[0].edit).not.toMatch(/number of patients/);
   });
 
@@ -423,6 +423,47 @@ describe("live regressions", () => {
     const { recs } = refineRecommendations([rec({ title: "Improve platform-native execution", text: "For a Stories cut, trim or compress the 0:00-0:30 setup to reach the first visible whitening result faster.", criteria: ["Platform-native execution"], criteriaRaw: ["Platform-native execution"] })], ctx());
     expect(recs[0].title).not.toBe("Improve platform-native execution");
     expect(isGoodTitle(recs[0].title)).toBe(true);
+  });
+
+  it("keeps an on-screen text line apart from a visual cutaway at the same moment, and joins the cutaway to its twin (809976442137003, second check)", () => {
+    const { recs } = refineRecommendations(
+      [
+        rec({ id: "txt", type: "refinement", placements: ["Meta Stories"], timestamps: [10, 16], title: "Add on-screen text", text: "At 0:10, add a short on-screen text line summarising 'Fake strips ≠ Hismile V34' alongside the existing 'from Hismile' / 'from Temu' captions so the contrast is explicit the moment it appears." }),
+        rec({ id: "reels", type: "refinement", placements: ["Meta"], timestamps: [10, 16], title: "Add a sequence", text: "Within 0:10-0:21, insert a brief cutaway (e.g. a close-up of the fake vs real packaging side by side) partway through the explanation to match the quicker visual rhythm Reels viewers expect." }),
+        rec({ id: "stories", type: "refinement", placements: ["Meta Stories"], timestamps: [10, 16], title: "Improve platform-native execution", text: "Within 0:10-0:21, add a quick visual insert (e.g. side-by-side fake vs real packaging graphic) to break up the single static shot for Stories' faster tapping behaviour." }),
+      ],
+      ctx()
+    );
+    expect(recs).toHaveLength(2);
+    const text = recs.find((r) => r.edit.includes("on-screen text line"))!;
+    const cut = recs.find((r) => r.edit.includes("cutaway"))!;
+    expect(text.edit).not.toMatch(/visual insert/);
+    expect(cut.placements).toEqual(expect.arrayContaining(["Meta", "Meta Stories"]));
+    expect(isGoodTitle(text.title) && !/^Add on-screen text$/.test(text.title)).toBe(true);
+  });
+
+  it("folds a disclaimer-contrast edit into the legible-disclosure recommendation (809976442137003, 1367462695462883)", () => {
+    const { recs } = refineRecommendations(
+      [
+        rec({ id: "keep", type: "refinement", text: "Reduce the size of the 'Temporary results, results may vary, staff results' disclaimer so it does not undercut the proof." }),
+        rec({ id: "contrast", type: "refinement", text: "At 0:37 (and its repeats at 0:48, 0:53), increase the contrast (e.g. white text with a solid dark background bar) of the disclaimer text so it is as legible as the primary subtitles." }),
+      ],
+      ctx()
+    );
+    expect(recs).toHaveLength(1);
+    expect(recs[0].title).toBe("Keep the disclosure fully legible");
+  });
+
+  it("reads 'consider a shorter cut' and 'vary the line' as instructions, and never ends a heading on 'during' or 'such' (1508351223712889, 984539801068114)", () => {
+    const t = (text: string, title: string) => refineRecommendations([rec({ title, text })], ctx()).recs[0].title;
+    expect(t("For Stories, consider a shorter cut leading faster to the 0:41 offer card to suit tap-through behavior.", "Shorten the offer")).not.toBe("Shorten the offer");
+    expect(t("Add a brief on-screen summary line (e.g. 'PAP = deep stain removal, V34 = instant color correction') during 0:06-0:23 so muted viewers get the same explanation as listeners.", "Add a brief on-screen summary line during")).not.toMatch(/\bduring$/);
+    expect(t("Add a text overlay at 0:00 such as 'Fruit stands in for teeth — whitening strip test' to anchor the curiosity-gap immediately.", "Add a text overlay")).not.toMatch(/\bsuch$/);
+    expect(t("At 1:05 vary the reaction line from 'Oh my god, look at the difference!' to reinforce a new piece of information rather than repeating the earlier reveal phrasing.", "Improve sound-on and sound-off experience")).toMatch(/^Vary the reaction line/);
+  });
+
+  it("reads bracketed moment lists as plain moments (1367462695462883)", () => {
+    expect(humaniseRefs("No call to action appears in the final seconds ( (at 0:57), (at 1:00)).")).toBe("No call to action appears in the final seconds (at 0:57 and 1:00).");
   });
 
   it("merges the Reels and Stories cutaway into one recommendation (809976442137003)", () => {

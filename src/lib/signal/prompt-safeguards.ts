@@ -8,8 +8,9 @@ export const RECOMMENDATION_SAFEGUARDS =
   "such a label with wording that drops the relationship. If a disclosure competes visually, recommend better position, contrast, spacing " +
   "or hierarchy while keeping its full wording and time on screen; never reduce its size or contrast, and if it is hard to read, " +
   "recommend making it larger or higher in contrast. " +
-  "(2) Never introduce a claim the creative does not already make: no clinical, scientific, laboratory or research claims, no expert or " +
-  "professional endorsements, certifications, awards, rankings or statistics, no guarantees, no measurable results or timeframes " +
+  "(2) Never introduce a claim the creative does not already make: no clinical, scientific, laboratory, in-house, independent or " +
+  "third-party testing or research claims, no test references or measurements, no expert or professional endorsements or credentials, " +
+  "no customer numbers or testimonials, no scarcity or urgency, certifications, awards, rankings or statistics, no guarantees, no measurable results or timeframes " +
   "(for example a number of shades or days), no comparisons with other products, no reviews or ratings, no prices, discounts or offers, " +
   "and no ingredients or product properties. Never leave a figure to be filled in ('X days', 'N%'). A claim the creative makes shows " +
   "only that it was made, not that it is true. If substantiation would help, describe the kind of evidence needed conditionally " +
@@ -18,4 +19,7 @@ export const RECOMMENDATION_SAFEGUARDS =
   "(3) Never present an assumption as verified, and never describe anything as legally approved or compliant. " +
   "(4) Do not recommend opposite changes to the same element (larger and smaller, add and remove, earlier and later); if placements need " +
   "different treatment, say so in one recommendation. Do not suggest improving something you rated strong unless you say why. " +
-  "(5) Every call to action you suggest must suit the campaign objective; on an awareness objective a hard-sell action is optional.";
+  "(5) Every call to action you suggest must suit the campaign objective; on an awareness objective a hard-sell action is optional. " +
+  "(6) Never promise campaign results (conversions, CTR, ROAS, CPA, retention): say what the edit changes for a viewer. " +
+  "(7) Only state what the evidence shows: if a frame or the transcript was not available, do not say something never appears; say it " +
+  "was not seen in the sampled frames.";

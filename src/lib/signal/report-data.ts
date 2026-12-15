@@ -238,7 +238,8 @@ export async function buildReportModel(args: {
     ? [
         ...(v3.platformScore !== null ? [{ label: "Platform suitability", score: v3.platformScore, note: v3.placements.length > 1 ? `Average of ${v3.placements.length} placements` : "40% of readiness" }] : []),
         ...(v3.strategyScore !== null ? [{ label: "Creative strategy", score: v3.strategyScore, note: "60% of readiness" }] : []),
-        ...v3.placements.filter((pl) => pl.readiness !== null).slice(0, 2).map((pl) => ({ label: PLATFORM_LABEL[pl.placement], score: pl.readiness as number, note: pl.technicalStatus === "not_ready" ? "Not technically ready" : pl.technicalStatus === "ready" ? "Technically ready" : "Not verified" })),
+        // Every placement that counts towards the readiness, however many were chosen.
+        ...v3.placements.filter((pl) => pl.readiness !== null).map((pl) => ({ label: PLATFORM_LABEL[pl.placement], score: pl.readiness as number, note: pl.technicalStatus === "not_ready" ? "Not technically ready" : pl.technicalStatus === "ready" ? "Technically ready" : "Not verified" })),
       ]
     : isVideo && detail.beats.length > 0
       ? detail.beats.map((b) => ({ label: b.name, score: b.score, note: formatClock(b.start) }))

@@ -477,7 +477,8 @@ export const GENERIC_ADVICE = /^(?:make (?:it|the (?:ad|creative|video)) (?:more
 export const EVIDENCE_VERSION = "2";
 // Bump when the assessment prompt or schema changes in a way that alters judgements.
 // 2: recommendation safeguards and plain-language references (prompt-safeguards.ts).
-export const ASSESS_PROMPT_VERSION = "2";
+// 3: wider claim families, no performance promises, absence said as what the sampled evidence covers (prompt-safeguards.ts).
+export const ASSESS_PROMPT_VERSION = "3";
 
 export function formatRubricKey(format: Format | "carousel"): "video" | "static" | "carousel" {
   return format;

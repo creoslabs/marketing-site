@@ -37,7 +37,8 @@ const ANGLES = DIMENSIONS.find((d) => d.key === "messagingAngle")!.values;
 const FORMATS = DIMENSIONS.find((d) => d.key === "visualFormat")!.values;
 
 export function opportunityMap(all: Asset[], filter: { format?: "video" | "static" | "all"; sinceDays?: number | null } = {}, now = Date.now()): OpportunityMap {
-  const pool = uniqueCreatives(all.filter((a) => !a.archivedAt)).filter((a) => (filter.format && filter.format !== "all" ? a.format === filter.format : true)).filter((a) => !filter.sinceDays || now - new Date(a.createdAtIso).getTime() <= filter.sinceDays * 86_400_000);
+  // An analysis whose frames could not be read has labels nothing visual supports: it is not placed on the map (completeness.ts).
+  const pool = uniqueCreatives(all.filter((a) => !a.archivedAt && a.completeness?.state !== "failed")).filter((a) => (filter.format && filter.format !== "all" ? a.format === filter.format : true)).filter((a) => !filter.sinceDays || now - new Date(a.createdAtIso).getTime() <= filter.sinceDays * 86_400_000);
   // The shared definition (library-filter.ts classificationState): only fully classified creatives are placed on the map.
   const both = pool.filter((a) => classificationState(a) === "full");
   const enough = both.length >= MIN_CLASSIFIED;
@@ -177,7 +178,7 @@ export function testBrief(angle: string, format: string, assets: Asset[]): TestB
   const angleLabel = DIMENSIONS.find((d) => d.key === "messagingAngle")!.values.find((v) => v.value === angle)?.label ?? angle;
   const formatLabel = DIMENSIONS.find((d) => d.key === "visualFormat")!.values.find((v) => v.value === format)?.label ?? format;
   const b = ANGLE_BRIEF[angle] ?? { title: `${angleLabel} in a new format`, tension: "what the creative is for", hook: "Open on the idea in its clearest form.", structure: "Hook → message → proof → call to action." };
-  const live = uniqueCreatives(assets.filter((a) => !a.archivedAt));
+  const live = uniqueCreatives(assets.filter((a) => !a.archivedAt && a.completeness?.state !== "failed"));
   const full = live.filter((a) => classificationState(a) === "full");
   const top = (xs: Asset[]) => scoredOnly(xs).sort((x, y) => y.score - x.score).slice(0, 2).map((a) => a.id);
   const sameFormatAssets = full.filter((a) => a.classification?.visualFormat?.value === format && a.classification?.messagingAngle?.value !== angle);

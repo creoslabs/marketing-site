@@ -87,7 +87,8 @@ const STATIC_TIER: Record<string, 1 | 2> = {
 // it invalidates cached analyses so a changed prompt is never served stale.
 // 9: video frames are decoded at the shape the video is shown (non-square pixels, media.ts), so judgements of squashed frames are not reused.
 // 10: recommendation safeguards (disclosures, unobserved claims, opposite changes, objective-fit CTAs; prompt-safeguards.ts).
-export const PROMPT_VERSION = "10";
+// 11: wider claim families, no performance promises, absence said as what the sampled evidence covers (prompt-safeguards.ts).
+export const PROMPT_VERSION = "11";
 export const AI_VERSION = `${MODEL}/p${PROMPT_VERSION}`;
 
 export type TopFixResult = {
@@ -795,7 +796,8 @@ export async function judgeStaticCriteria({
 
 // Bump when the carousel prompt or schema changes in a way that alters results; it is part of the carousel's cache key.
 // 2: recommendation safeguards (prompt-safeguards.ts).
-export const CAROUSEL_PROMPT_VERSION = "2";
+// 3: wider claim families, no performance promises, absence said as what the sampled evidence covers.
+export const CAROUSEL_PROMPT_VERSION = "3";
 
 // Judged across the slides in order.
 export const CAROUSEL_SEQUENCE_CRITERIA = ["Opening slide", "Sequence flow", "Closing action", "Visual consistency"] as const;

@@ -5,6 +5,7 @@ import { getDisplayName } from "@/lib/supabase/data";
 import { requireOrg } from "@/lib/signal/org";
 import { invitableRoles, isRole } from "@/lib/signal/roles";
 import { inviteLink, newInviteToken, normaliseEmail, sendInviteEmail } from "@/lib/signal/team";
+import { publicError } from "@/lib/signal/public-error";
 
 // Invites someone to the workspace by email. Admins can invite members and
 // viewers; only an owner can invite another admin. The link is returned too,
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
   let id: string;
   if (existing) {
     const { error } = await admin.from("organisation_invites").update({ role, expires_at: expiresAt, invited_by: auth.user.id }).eq("id", existing.id);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: publicError(error, "Couldn't send the invitation. Try again in a moment.", "team/invites") }, { status: 500 });
     token = existing.token;
     id = existing.id;
   } else {

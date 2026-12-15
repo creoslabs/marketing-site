@@ -1,0 +1,156 @@
+import { describe, expect, it, vi } from "vitest";
+import type { Recommendation } from "@/app/signal/presentation";
+import type { Asset } from "@/app/signal/data";
+import { cutMidPhrase, formatTitle, isGoodTitle, refineRecommendations, withoutPerformancePromises } from "./rec-refine";
+import { restsOnUnreadVisuals } from "@/app/signal/live-data";
+import { opportunityMap } from "./opportunity";
+
+// Regressions from the independent audit of 2026-12-16. The strings are the audit's own; no analysis, report id or workspace is
+// referenced by the code under test.
+let n = 0;
+function rec(title: string, text: string, over: Partial<Recommendation> = {}): Recommendation {
+  n++;
+  return {
+    id: `r${n}`, type: "scored", kind: "edit", title, priority: "medium", timestamps: [], frameT: null, primaryTimestamps: [], supportingTimestamps: [],
+    summary: "", issue: "", actions: [{ id: `a${n}`, text, timestamps: [], criteria: [], source: "model" }], edit: text, benefit: "",
+    criteria: ["Message clarity"], criteriaRaw: ["Message clarity"], evidence: ["ai"], evidenceRefs: [], placements: [], objective: null, review: [], ...over,
+  };
+}
+const ctx = (corpus = "") => ({ assessment: { platform: "x", objective: "general", technical: [], strategic: [], evidence: {} } as never, corpus });
+const refineOne = (r: Recommendation, corpus = "") => refineRecommendations([r], ctx(corpus)).recs[0];
+
+describe("unsupported claims (audit P0)", () => {
+  it("never suggests an in-house or lab test reference, or a measurement, the creative does not make", () => {
+    const out = refineOne(rec("Add a brief independent/lab test reference callout", "Add a brief independent/lab test reference callout, e.g. tested in-house or a specific stain-removal measurement."), "Hismile V34 whitening strips. Shop now.");
+    expect(out.edit).toMatch(/^If verified testing information is available/);
+    expect(out.edit).toMatch(/Otherwise, /);
+    expect(`${out.title} ${out.edit}`).not.toMatch(/in-house|stain-removal measurement/i);
+  });
+  it("covers credentials, scarcity, rankings and testimonials, each with an alternative that needs no new claim", () => {
+    for (const t of ["Add an on-screen callout of the dentist's credentials (e.g. 'Dr Smith, BDS').", "Add a 'Limited stock' urgency line next to the offer.", "Mention that it is the #1 rated whitening strip in Australia.", "Add a short testimonial quote from a satisfied customer.", "Add a 'clinically proven' badge."]) {
+      const out = refineOne(rec(t, t), "Hismile V34 whitening strips. Shop now.");
+      expect(out.edit, t).toMatch(/^If /);
+      expect(out.edit, t).toMatch(/Otherwise, /);
+    }
+  });
+  it("keeps a claim the creative already makes available to discuss", () => {
+    const t = "Hold the 'Limited stock' line on screen a beat longer.";
+    expect(refineOne(rec(t, t), "LIMITED STOCK – shop now").edit).toBe(t);
+  });
+  it("never promises campaign results", () => {
+    expect(withoutPerformancePromises("Add a clearer spoken call to action at 0:53 to boost conversions, which will increase CTR.")).toBe("Add a clearer spoken call to action at 0:53 to make the next step clearer.");
+    expect(withoutPerformancePromises("This edit will increase ROAS.")).toBe("This edit may make the creative easier to act on.");
+  });
+});
+
+describe("recommendation headings (audit P0)", () => {
+  const cases: [string, string][] = [
+    ["Add a small persistent brand wordmark or logo overlay onward r", "From 0:02, add a small persistent brand wordmark or logo overlay onward rather than relying on the closing pack shot alone."],
+    ["Add on-screen text reinforcing", "At 0:53, add on-screen text reinforcing the spoken call to action so sound-off viewers see it."],
+    ["Shorten the offer", "Bring the offer card forward from 0:41 so it appears earlier, before the repeated application shots."],
+    ["Add a brief on-screen summary line during", "Add a brief on-screen summary line (e.g. 'PAP = deep stain removal') during 0:06-0:23 so muted viewers get the same explanation as listeners."],
+    ["Increase the disclaimer text size and contrast so it is", "Increase the disclaimer text size and contrast so it is legible on a phone screen at 0:37."],
+    ["Increase the disclaimer's size and contrast at every f", "Increase the disclaimer's size and contrast at every frame where it appears (0:37, 0:48, 0:53)."],
+    ["Add a CTA", "Move the existing 'Shop now' call to action up from the bottom edge at 0:55 into the safe area."],
+  ];
+  it("are complete instructions with no cut word or dangling fragment", () => {
+    for (const [title, edit] of cases) {
+      const t = refineOne(rec(title, edit)).title;
+      expect(isGoodTitle(t), `${title} -> ${t}`).toBe(true);
+      expect(t, title).not.toMatch(/\b(?:r|f|reinforcing|during|so it is|call)$/);
+    }
+  });
+  it("say the same action as the instruction", () => {
+    expect(refineOne(rec("Shorten the offer", cases[2][1])).title).not.toMatch(/^Shorten/);
+    expect(refineOne(rec("Add a CTA", cases[6][1])).title).toMatch(/^Move the existing/);
+    expect(refineOne(rec("Add a CTA", cases[6][1])).title).toMatch(/call to action\b/);
+  });
+  it("write acronyms and platforms as they are written", () => {
+    expect(refineOne(rec("Improve cTA and objective alignment", "Improve cTA and objective alignment", { criteria: ["CTA and objective alignment"], criteriaRaw: ["CTA and objective alignment"] })).title).toBe("Improve CTA and objective alignment");
+    expect(formatTitle("shorten the opening for meta stories and tiktok, and fix the cta")).toBe("Shorten the opening for Meta Stories and TikTok, and fix the CTA");
+  });
+  it("recognises a title that stops mid-phrase, but not one that stops at a clause boundary", () => {
+    expect(cutMidPhrase("Add on-screen text reinforcing", "At 0:53, add on-screen text reinforcing the spoken call to action.")).toBe(true);
+    expect(cutMidPhrase("Insert a brief cutaway partway through the explanation", "Insert a brief cutaway partway through the explanation to match the rhythm.")).toBe(false);
+  });
+});
+
+describe("evidence integrity (audit P0)", () => {
+  it("withholds an edit that rests on frames that could not be read, and keeps file, technical and spoken ones", () => {
+    const visual = rec("Add a text overlay", "Add a text overlay at 0:00 naming the product category.", { evidenceRefs: [{ criterion: "Hook", label: "Hook", evidence: "Frame at 0:00: a fruit on a table." }] });
+    const absence = rec("Add a logo", "Add a small persistent logo from 0:00.", { summary: "No brand name or logo appears in any sampled frame." });
+    const spoken = rec("Vary the reaction line", "At 1:05 vary the reaction line so it adds a new piece of information.", { evidenceRefs: [{ criterion: "Sound", label: "Sound", evidence: "Said at 65.1s: “Oh my god, look at the difference!”" }] });
+    const length = rec("Cut a version of 60 seconds or less", "Cut a version of 60 seconds or less.", { id: "v3-m-pacing_duration-duration" });
+    const technical = rec("Re-export at a higher resolution", "Re-export at 1080 × 1920.", { kind: "technical" });
+    expect(restsOnUnreadVisuals(visual)).toBe(true);
+    expect(restsOnUnreadVisuals(absence)).toBe(true);
+    expect(restsOnUnreadVisuals(spoken)).toBe(false);
+    expect(restsOnUnreadVisuals(length)).toBe(false);
+    expect(restsOnUnreadVisuals(technical)).toBe(false);
+  });
+  it("leaves an analysis whose frames could not be read off the opportunity map", () => {
+    const a = (id: string, angle: string, format: string, state?: "failed" | "complete") => ({ id, filename: `${id}.mp4`, format: "video", platforms: ["TikTok"], score: state === "failed" ? null : 70, createdAtIso: new Date().toISOString(), classification: { messagingAngle: { value: angle }, visualFormat: { value: format } }, completeness: state ? { state, scored: state !== "failed" } : undefined }) as unknown as Asset;
+    const pool = [a("1", "product_benefits", "ugc"), a("2", "product_benefits", "ugc"), a("3", "trust_credibility", "ugc"), a("4", "product_benefits", "product_demo"), a("5", "trust_credibility", "expert", "failed")];
+    const map = opportunityMap(pool);
+    const all = JSON.stringify(map);
+    expect(all).not.toMatch(/"5"/);
+  });
+});
+
+describe("white-label wording (audit P0)", () => {
+  it("keeps sentences whole and capitalised when the product name is removed", async () => {
+    const { neutraliseText } = await import("./report-html-figma");
+    expect(neutraliseText("Signal's guideline for Meta Stories is 15s or less.")).toBe("The assessment's guideline for Meta Stories is 15s or less.");
+    expect(neutraliseText("1:18; Signal's guideline for TikTok is 15s or less.")).toBe("1:18; the assessment's guideline for TikTok is 15s or less.");
+    expect(neutraliseText("Readiness rated by Signal. Signal does not verify claims.")).toBe("Readiness rated by the assessment. The assessment does not verify claims.");
+    expect(neutraliseText("Report prepared by Creos Labs · 2026")).toBe("Report prepared · 2026");
+    expect(neutraliseText("Signal by Creos Labs")).toBe("");
+  });
+});
+
+describe("context-appropriate recommendations (audit P1)", () => {
+  it("never makes spoken audio a correction for a silent file", () => {
+    const r = refineRecommendations([rec("Add a voiceover", "Add a voiceover in the first two seconds naming the product.")], { ...ctx(), silent: true }).recs[0];
+    expect(r.edit).toMatch(/^If a version meant to play with sound is wanted, add a voiceover/);
+  });
+  it("never makes a presenter a correction for a deliberately produced animation", () => {
+    const r = refineRecommendations([rec("Open on a creator", "Open with a creator holding the product to camera.")], { ...ctx(), deliberateStyle: true }).recs[0];
+    expect(r.edit).toMatch(/^As a separate version to test, open with a creator/);
+  });
+  it("leaves the same edits alone where they fit", () => {
+    const t = "Add a voiceover in the first two seconds naming the product.";
+    expect(refineRecommendations([rec("Add a voiceover", t)], ctx()).recs[0].edit).toBe(t);
+  });
+});
+
+describe("white-label output leaves styles and scripts alone", () => {
+  it("rewrites only visible text", async () => {
+    const { renderFigmaReportHtml } = await import("./report-html-figma");
+    const { variant, BRANDS } = await import("@/app/qa/pdf-file/variants");
+    const { buildReportModel } = await import("./report-data");
+    const model = await buildReportModel({ detail: variant("video"), brand: BRANDS.white, notes: null, comparison: null, options: { reportType: "client", theme: "light", includeEvidence: true } });
+    const white = renderFigmaReportHtml(model);
+    const signal = renderFigmaReportHtml({ ...model, brand: BRANDS.signal });
+    const css = (h: string) => h.match(/<style>[\s\S]*?<\/style>/)?.[0];
+    const js = (h: string) => h.match(/<script>[\s\S]*?<\/script>/)?.[0];
+    expect(css(white)).toBe(css(signal));
+    expect(js(white)).toBe(js(signal));
+    expect(white.replace(/<style>[\s\S]*?<\/style>|<script>[\s\S]*?<\/script>/g, "")).not.toMatch(/Signal|Creos/);
+  });
+});
+
+describe("a report whose frames could not be read claims nothing visual (audit P0, 8ff319c3 shape)", () => {
+  it("keeps technical, file and spoken findings, and drops visual verdicts, peaks and observations", async () => {
+    vi.mock("server-only", () => ({}));
+    const { v3VideoFixture } = await import("@/app/qa/report/fixture");
+    const read = v3VideoFixture();
+    const unread = v3VideoFixture({ visualsRead: false });
+    expect(unread.recommendations.length).toBeLessThan(read.recommendations.length);
+    expect(unread.recommendations.every((r) => !restsOnUnreadVisuals(r))).toBe(true);
+    expect(unread.exec.strengths).toEqual([]);
+    expect(unread.momentum ?? []).toEqual([]);
+    expect(unread.assessments.flatMap((a) => a.strategic).every((x) => /^Said at|^Not assessed/.test(x.evidence))).toBe(true);
+    // Nothing about the score changes.
+    expect(unread.asset.score).toBe(read.asset.score);
+  });
+});

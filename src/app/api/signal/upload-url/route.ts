@@ -4,6 +4,7 @@ import { requireOrg } from "@/lib/signal/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MAX_UPLOAD_BYTES, SUPPORTED_TYPES_TEXT, uploadKind } from "@/lib/signal/upload-types";
 import { MAX_SLIDE_BYTES, SLIDE_TYPES_TEXT, carouselsEnabled, isSlideFile } from "@/lib/signal/carousel";
+import { publicError } from "@/lib/signal/public-error";
 
 // Returns a signed Storage upload URL scoped to this user's own folder.
 // The browser uploads the file bytes directly to Supabase from here —
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
   try {
     admin = createAdminClient();
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Not configured." }, { status: 503 });
+    return NextResponse.json({ error: publicError(err, "Uploads aren't available right now. Try again shortly.", "upload-url") }, { status: 503 });
   }
 
   // Only the file's own name goes into the storage key: a path, "../" or control characters from the browser are dropped, so the

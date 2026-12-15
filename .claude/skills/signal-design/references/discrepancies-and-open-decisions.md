@@ -352,3 +352,15 @@ The review workflow (eight statuses, reviewers, approval for testing) is replace
   with its reason as the title and accessible name. Selects use `color-scheme: light` on the cream card so native lists are light.
 - **Transcript:** a line whose brand name was corrected keeps what was heard as its title ("Transcribed as: …"). Open: whether to show
   it inline instead.
+
+## Final pre-commercial pass (2026-12-16)
+
+- **Report overview at short or narrow desktop sizes (derived, owner to confirm).** From 761 to 1100px wide, or up to 820px tall above
+  phone width (1024 x 768, 1280 x 720, 1366 x 768), the overview card uses the phone order: score and verdict, then Fix first and
+  Working well, then the two component bars. The card's padding is 22px and the ring 132px there. Reason: an audit found the first change
+  below the fold at 1024 x 768. The 1440 x 900 reference and the Figma frame are unchanged. If the owner prefers the Figma order at these
+  sizes, remove the media block at the end of `figma-report.module.css`.
+- **PDF summary placements.** Every placement that counts towards the readiness gets a card on page 1 (the row wraps); category-only
+  rows on earlier methods keep the four-card limit.
+- **PDF priority steps.** Page 1's "What to change first" gives one sentence per change and points to its number ("See change 01"); the
+  full text is given once, under Recommended changes.

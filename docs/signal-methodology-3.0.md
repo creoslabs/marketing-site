@@ -328,3 +328,33 @@ videos / 2 statics / 1 legacy, video median 65) and found these, fixed here:
 - **Incomplete reports.** The Creative tab shows no category numbers or bands for an analysis without a readiness score.
 - **Compare.** The picker's light fill is set with a doubled class: in the production build the shared field style loaded later and
   overrode it.
+
+Second live check (same day, after deploying the above): eligibility, Compare (16:1 picker, incomplete side, disabled export), the
+claim rewrites, Insights, Benchmarks and Opportunities were confirmed live. Fixed afterwards: bracketed moment lists are tidied where ids
+are resolved (`humaniseRefs`), not only in stored text; measured findings read their measurement from the finding's problem as well as
+its evidence; a recommendation joins its closest match, and adding different things (a text line, a visual cutaway) is never one edit;
+a disclaimer-contrast edit is recognised by its wording and joins "Keep the disclosure fully legible"; a saved heading of three words or
+fewer gives way to the instruction's own words.
+
+## Final pre-commercial pass (2026-12-16)
+
+- **Claims (`rec-refine.ts`, `prompt-safeguards.ts`).** Claim families now cover independent, third-party, in-house and lab testing and
+  test references, efficacy measurements, professional credentials, scarcity and urgency, rankings (including "#1") and testimonials.
+  Every conditional rewrite ends with an alternative that needs no new claim ("Otherwise, let the demonstration show..."). Promises of
+  campaign results ("to boost conversions", "will increase CTR") are rewritten as what the edit does. The prompt rule says the same;
+  `PROMPT_VERSION` 11, `ASSESS_PROMPT_VERSION` 3 and `CAROUSEL_PROMPT_VERSION` 3 (cache keys only).
+- **Evidence integrity (`live-data.ts`).** When the completeness reasons say the sampled frames were not read, recommendations that rest
+  on what is on screen are withheld (`restsOnUnreadVisuals`); technical, file-measured and transcript-only ones stay. No "seen" moment,
+  "working well" verdict, visual-momentum peak, frame-inferred label or creative experiment is shown, and category observations say they
+  were not assessed. Such analyses are left off the opportunity map. Absence is said as what the sampled evidence covers
+  (`editorial.ts sampledAbsence`). The incomplete reason now says the transcript and file measurements are what remain.
+- **Headings.** Stored titles that stop mid-word or mid-phrase, or name a different action than their instruction (`contradictsInstruction`)
+  are replaced from the instruction; fixed phrases ("call to action") are never split; acronyms and platforms are formatted
+  (`formatTitle`).
+- **PDF (`report-html-figma.ts`, `report-data.ts`).** "Include frames and findings" now changes the document (off: no frame pictures,
+  safe-zone diagram, findings or evidence lines). Page 1 has a card for every scoring placement. Priority steps are one sentence pointing
+  to the numbered change. White-label rewording keeps sentence capitals and never touches the stylesheet or script.
+- **Compare (`compare-select.ts`).** With nothing chosen, Compare opens on two scored analyses of one format, most alike by method,
+  placements and objective; an incomplete one is never the default.
+- **Sharing and errors.** The share route refuses an incomplete analysis on the server too. API routes return plain messages and log
+  the underlying error (`public-error.ts`).

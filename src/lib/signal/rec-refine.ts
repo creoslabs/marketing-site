@@ -30,6 +30,7 @@ import { formatClock } from "@/app/signal/format";
 import type { Assessment, StrategicStatus } from "@/app/signal/methodology";
 import type { Recommendation, RecommendationAction } from "@/app/signal/presentation";
 import { CATEGORIES } from "@/lib/signal/v3/config";
+import { tidyRefs } from "@/lib/signal/editorial";
 import { CRITERION_REGISTRY } from "@/lib/signal/criterion-registry";
 
 // ---------------------------------------------------------------------
@@ -58,9 +59,17 @@ export type RefineContext = {
   transcript?: { start: number; end: number; text: string }[];
   // A still image or a carousel has no timeline, sound or edit: no timestamps, and no advice that only a video can take.
   format?: "video" | "static" | "carousel";
+  // The file has no audio track or is silent: spoken audio is a choice to test, never a required correction.
+  silent?: boolean;
+  // The creative is deliberately produced (animation, motion graphics, product-only): adding a presenter is a different concept to test.
+  deliberateStyle?: boolean;
 };
 
-export type RefineNote = { code: "DISCLOSURE_PROTECTED" | "CLAIM_CONDITIONAL" | "ABSOLUTE_CLAIM" | "OBJECTIVE_CTA" | "MERGED" | "CONTRADICTION" | "STRONG_ALREADY" | "FORMAT" | "SPATIAL"; message: string; recId: string };
+// Instructions that only fit a different creative than the one analysed. They become optional and conditional, never corrections.
+const ADDS_SPOKEN = /\b(?:add|introduce|include|record|layer)\b[^.]{0,30}?\b(?:voice\s?-?over|vo|narration|spoken (?:line|audio|intro|hook)|dialogue|a (?:presenter|creator) (?:saying|speaking))\b/i;
+const ADDS_PERSON = /\b(?:add|introduce|include|cut to|feature|open (?:on|with))\b[^.]{0,30}?\b(?:a (?:face|person|presenter|creator|founder|talking head|host)|(?:real )?people|ugc|talking[- ]head|on-camera (?:presenter|talent))\b/i;
+
+export type RefineNote = { code: "DISCLOSURE_PROTECTED" | "CLAIM_CONDITIONAL" | "ABSOLUTE_CLAIM" | "OBJECTIVE_CTA" | "MERGED" | "CONTRADICTION" | "STRONG_ALREADY" | "FORMAT" | "SPATIAL" | "CONTEXT"; message: string; recId: string };
 
 // ---------------------------------------------------------------------
 // 1. Readable text
@@ -122,7 +131,8 @@ export function humaniseRefs(text: string, transcript?: RefineContext["transcrip
   s = s.replace(BARE, (id) => phraseOfId(id, transcript));
   // Unresolved template variables and stray internals.
   s = s.replace(/\{\{[^}]*\}\}|\$\{[^}]*\}|<%[^%]*%>/g, "").replace(/\b(?:undefined|NaN)\b/g, "").replace(/\[object Object\]/g, "");
-  return s.replace(/\(\s*\)|\[\s*\]/g, "").replace(/\s+([,.;:!?])/g, "$1").replace(/\s{2,}/g, " ").trim();
+  // Ids resolved one by one inside a bracket leave "( (at 0:57), (at 1:00))": read as one plain moment list.
+  return tidyRefs(s.replace(/\(\s*\)|\[\s*\]/g, "").replace(/\s+([,.;:!?])/g, "$1").replace(/\s{2,}/g, " ").trim());
 }
 
 // ---------------------------------------------------------------------
@@ -210,6 +220,18 @@ type ClaimKind = "testing" | "clinical" | "expert" | "credential" | "statistic" 
 type ClaimRule = { kind: ClaimKind; re: RegExp; inCorpus: (match: string, corpus: string) => boolean };
 const sameClaim = (re: RegExp) => (_m: string, corpus: string) => re.test(corpus);
 const CLAIMS: ClaimRule[] = [
+  // Testing of any kind the creative does not already state: independent, third-party, in-house or lab testing, a test reference.
+  { kind: "testing", re: /\b(?:independent(?:ly)?|third[- ]party|in[- ]house|lab(?:oratory)?)\b[^.]{0,24}?\b(?:test(?:ed|ing|s)?|stud(?:y|ies)|trials?|verified|research|results?)\b|\btested in[- ]house\b|\b(?:test|lab|study|trial)\s+(?:reference|result|data|callout|badge|claim|finding)s?\b/i, inCorpus: sameClaim(/\b(?:independent(?:ly)?|third[- ]party|in[- ]house|lab(?:oratory)?)\b[^.]{0,24}?\btest(?:ed|ing|s)?\b|\btested in[- ]house\b/i) },
+  // A measured result the analysis never recorded: a stain-removal measurement, an efficacy figure, a result percentage.
+  { kind: "outcome", re: /\b(?:stain[- ]removal|whitening|efficacy|effectiveness|results?|shade|before[- ]and[- ]after)\s+(?:measurement|figure|percentage|data|score|rate|metric)s?\b|\b(?:specific|measured|quantified)\s+(?:result|outcome|improvement|measurement)s?\b/i, inCorpus: () => false },
+  // A professional's qualifications or credentials added to the creative.
+  { kind: "expert", re: /\b(?:credentials?|qualifications?|BDS|DDS|DMD|board[- ]certified|registered (?:dentist|pharmacist|dietitian|nurse)|years of (?:experience|practice))\b/i, inCorpus: sameClaim(/\b(?:BDS|DDS|DMD|board[- ]certified|registered (?:dentist|pharmacist|dietitian|nurse)|years of (?:experience|practice)|qualifications?)\b/i) },
+  // Scarcity and urgency are promotional conditions: only the ones the brand is actually running.
+  { kind: "offer", re: /\b(?:limited (?:stock|edition|supply|time)|selling (?:out )?fast|only \d+ left|while (?:stocks?|supplies) last|last chance|ends (?:today|tonight|soon|midnight)|urgency|scarcity|countdown)\b/i, inCorpus: sameClaim(/\b(?:limited (?:stock|edition|supply|time)|selling (?:out )?fast|only \d+ left|while (?:stocks?|supplies) last|last chance|ends (?:today|tonight|soon|midnight)|countdown)\b/i) },
+  // Rankings and superlatives about the brand or product.
+  { kind: "credential", re: /(?:#\s?1\b|\bno\.\s?1\b|\bnumber one\b|\b(?:best|top)[- ](?:selling|rated|reviewed)\b|\bmost (?:popular|trusted|recommended)\b|\bleading brand\b|\bamerica'?s|australia'?s (?:favourite|favorite|#1)\b)/i, inCorpus: (m, corpus) => corpus.toLowerCase().includes(m.toLowerCase().replace(/\s+/g, " ")) },
+  // A quoted review or testimonial the creative does not contain.
+  { kind: "testimonial", re: /\b(?:testimonial|customer (?:quote|review|story)|review (?:quote|snippet|card)|quote from a (?:\w+ )?(?:customer|user|buyer|reviewer)|star rating|ratings? badge)\b/i, inCorpus: sameClaim(/\b(?:testimonial|review|rated|stars?)\b/i) },
   // A suggestion to add "a stat" or "a data point" asks for a figure the analysis does not have.
   { kind: "statistic", re: /\b(?:add|show|include|insert|overlay|display|put)\b[^.]{0,30}?\b(?:on-screen\s+)?(?:stat|statistic|data point|percentage)s?\b/i, inCorpus: () => false },
   // Study details a recommendation would have to invent: how many were tested, the sample, the trial's data.
@@ -218,7 +240,7 @@ const CLAIMS: ClaimRule[] = [
   { kind: "clinical", re: /\bscientific(?:ally)?\W+(?:proven|backed|tested)\b|\b(?:studies|research|science) (?:show|shows|prove|proves|backs?)\b|\bpeer[- ]reviewed\b/i, inCorpus: sameClaim(/\bscientific(?:ally)?\W+(?:proven|backed|tested)\b|\b(?:studies|research|science) (?:show|shows|prove|proves|backs?)\b|\bpeer[- ]reviewed\b/i) },
   { kind: "testing", re: /\b(?:lab|laboratory)[- ]tested\b|\btested in (?:our |an |a |the )?(?:in[- ]house )?(?:lab|laboratory)\b|\bin[- ]house (?:lab|laboratory|testing)\b|\b(?:independently|third[- ]party) tested\b/i, inCorpus: sameClaim(/\b(?:lab|laboratory)[- ]tested\b|\btested in (?:our |an |a |the )?(?:in[- ]house )?(?:lab|laboratory)\b|\b(?:independently|third[- ]party) tested\b/i) },
   { kind: "expert", re: /\b(dentist|doctor|dermatologist|expert|vet|pharmacist|physician|nutritionist|surgeon)s?[- ](?:recommended|approved|endorsed|backed|tested|formulated)\b|\b(?:recommended|approved|endorsed|trusted) by (dentists?|doctors?|dermatologists?|experts?|vets?|pharmacists?|physicians?)\b/i, inCorpus: sameClaim(/\b(?:dentist|doctor|dermatologist|expert|vet|pharmacist|physician|nutritionist|surgeon)s?[- ](?:recommended|approved|endorsed|backed|tested|formulated)\b|\b(?:recommended|approved|endorsed|trusted) by (?:dentists?|doctors?|dermatologists?|experts?|vets?|pharmacists?|physicians?)\b/i) },
-  { kind: "credential", re: /\b(?:certified|accredited|fda[- ](?:approved|cleared)|tga[- ](?:approved|listed)|iso \d{3,5}|award[- ]winning|best[- ]selling|bestseller|top[- ]rated|#1|no\.\s?1|number one)\b/i, inCorpus: (m, corpus) => new RegExp(`\\b${m.replace(/[.*+?^${}()|[\]\\#]/g, "\\$&")}`, "i").test(corpus) },
+  { kind: "credential", re: /\b(?:certified|accredited|fda[- ](?:approved|cleared)|tga[- ](?:approved|listed)|iso \d{3,5}|award[- ]winning|best[- ]selling|bestseller|top[- ]rated|no\.\s?1|number one)\b|#\s?1\b/i, inCorpus: (m, corpus) => new RegExp(`\\b${m.replace(/[.*+?^${}()|[\]\\#]/g, "\\$&")}`, "i").test(corpus) },
   { kind: "statistic", re: /\b\d+(?:\.\d+)?\s?%\s?(?:whiter|brighter|more|fewer|less|faster|better|stronger|of (?:users|customers|people|participants|dentists|experts)|reduction|improvement|increase|satisfaction|saw|reported|agree|recommend)\b|\b\d{1,3}(?:,\d{3})+\+?\s(?:customers|users|reviews|people|sold|happy)\b|\b\d+(?:\.\d+)?x (?:whiter|brighter|faster|stronger|more)\b/i, inCorpus: (m, corpus) => new RegExp(`(?<![\\d.])${(m.match(/\d[\d.,]*/)?.[0] ?? "\\d").replace(/[.,]/g, "\\$&")}(?![\\d])`).test(corpus) },
   { kind: "guarantee", re: /\b(?:guarantee[sd]?|permanent(?:ly)?|100% (?:safe|natural|effective|guaranteed)|risk[- ]free|miracle|instant (?:results|whitening)|cures?)\b/i, inCorpus: (m, corpus) => new RegExp(`\\b${m.toLowerCase().split(/\s/)[0].replace(/[^a-z0-9%]/g, "")}`, "i").test(corpus) },
   // A number left for someone to fill in ("X days", "[number]%", "N shades") is an invented claim awaiting its figure: never in the creative.
@@ -250,28 +272,29 @@ function claimIn(text: string, corpus: string): { phrase: string; kind: ClaimKin
 
 export function unsupportedClaim(text: string, corpus = ""): string | null {
   if (POSITIONAL_ONLY.test(text) || !INTRODUCES.test(text)) return null;
-  if (/^\s*(?:if you can substantiate|where verified|only (?:state|show|use) )/i.test(text)) return null;
+  // Already conditional on evidence (this module's own wording, or the model's): nothing is introduced.
+  if (/^\s*(?:if (?:you can substantiate|verified|supporting|a professional|the certification|a verified|the brand|genuine|an ingredient|a comparison|an approved)|where (?:verified|an approved|a verified)|only (?:state|show|use) )/i.test(text)) return null;
   return claimIn(text, corpus)?.phrase ?? null;
 }
 
 // The instruction that replaces one introducing an unobserved claim: what to do once the evidence exists, with no claim wording an
 // editor could publish as it stands.
 const CONDITIONAL_BY_KIND: Record<ClaimKind, string> = {
-  testing: "Where verified testing information is available, add a short caption identifying what was tested and how.",
-  clinical: "Where verified clinical or research evidence is available, cite it briefly and accurately on screen, with its source.",
-  expert: "Where a professional genuinely endorses the product, name them and the relationship accurately, with any required disclosure.",
-  credential: "Where the certification, award or ranking is verified, show it exactly as it was issued.",
-  statistic: "Where a verified statistic is available, state it exactly, with its source and what it measured.",
-  guarantee: "Only state a guarantee the brand actually offers, in its exact terms.",
-  outcome: "Where an approved and substantiated product benefit is available, communicate it in its approved wording alongside the product information.",
-  comparative: "Where a comparison with another product is substantiated, state it exactly as approved; otherwise show the product's own benefit without a comparison.",
-  testimonial: "Where genuine customer reviews or ratings are available, show them exactly as published, with their source.",
-  offer: "Where the brand is running an offer, show its exact current terms.",
-  ingredient: "Where an ingredient or product property is confirmed by the brand, name it accurately alongside the product.",
-  placeholder: "Where an approved and substantiated product benefit is available, communicate it in its approved wording alongside the product information.",
+  testing: "If verified testing information is available, state what was tested and how, alongside the demonstration. Otherwise, let the demonstration show what the product does, without a testing claim.",
+  clinical: "If supporting clinical research is available, reference the relevant finding and its source alongside the product demonstration. Otherwise, let the demonstration carry the benefit without a research claim.",
+  expert: "If a professional genuinely endorses the product, name them and their relationship to the brand accurately, with any required disclosure. Otherwise, keep the expert's own words as they are, without added credentials.",
+  credential: "If the certification, award or ranking is verified, show it exactly as it was issued. Otherwise, leave it out and let the product demonstration make the case.",
+  statistic: "If a verified statistic is available, state it exactly, with its source and what it measured. Otherwise, show the result on screen rather than describing it with a figure.",
+  guarantee: "If the brand offers a guarantee, state it in its exact terms. Otherwise, leave it out.",
+  outcome: "If verified product results are available, communicate the documented outcome and timeframe in their approved wording. Otherwise, let the product demonstration show the result without a stated figure or timeframe.",
+  comparative: "If a comparison with another product is substantiated, state it exactly as approved. Otherwise, show the product's own benefit without a comparison.",
+  testimonial: "If genuine customer reviews or ratings are available, show them exactly as published, with their source. Otherwise, keep the creative's own voice without a quoted review.",
+  offer: "If the brand is running an offer or a time limit, show its exact current terms. Otherwise, leave pricing and urgency out and keep the call to action plain.",
+  ingredient: "If an ingredient or product property is confirmed by the brand, name it accurately alongside the product. Otherwise, describe what the product does without naming an ingredient.",
+  placeholder: "If verified product results are available, communicate the documented outcome and timeframe in their approved wording. Otherwise, let the product demonstration show the result without a stated figure or timeframe.",
 };
 // When the creative already makes a research or testing reference, the useful edit is to source it, never to add a new claim to it.
-const SOURCE_EXISTING = "If supporting research is available, identify the test method or source alongside the existing research reference.";
+const SOURCE_EXISTING = "If supporting research is available, identify the test method or source alongside the existing research reference. Otherwise, keep the reference as it is and add no new claim to it.";
 const SOURCE_TITLE = "Source the existing research reference";
 const hasResearchReference = (corpus: string) => /\b(?:clinical(?:ly)?|scientific(?:ally)?|lab(?:oratory)?[- ]tested|tested|studies|study|research|trials?|proven|dermatologist|dentist)\b/i.test(corpus);
 export function conditionalOnEvidence(text: string, corpus = ""): string {
@@ -281,6 +304,17 @@ export function conditionalOnEvidence(text: string, corpus = ""): string {
 }
 const CLAIM_NOUN: Record<ClaimKind, string> = { testing: "testing claim", clinical: "clinical or research claim", expert: "professional endorsement", credential: "certification, award or ranking", statistic: "statistic", guarantee: "guarantee", outcome: "measurable product result", comparative: "comparison with another product", testimonial: "customer review or rating", offer: "price or promotional offer", ingredient: "ingredient or product-property claim", placeholder: "figure left to be filled in" };
 const CLAIM_TITLE: Record<ClaimKind, string> = { testing: "Add verified testing details", clinical: "Cite verified research", expert: "Name a verified endorsement", credential: "Show a verified credential", statistic: "Support the statistic with its source", guarantee: "State only the guarantee offered", outcome: "Support the product benefit with approved evidence", comparative: "Substantiate any product comparison", testimonial: "Show genuine reviews with their source", offer: "Show the current offer's exact terms", ingredient: "Name confirmed ingredients accurately", placeholder: "Support the product benefit with approved evidence" };
+// Signal rates creative readiness; it has no campaign results. A promise of performance ("to boost conversions", "will increase CTR")
+// becomes what the edit actually does for a viewer.
+const METRIC = String.raw`(?:your\s+)?(?:conversions?|conversion rates?|ctr|click[- ]through(?: rates?)?|roas|return on ad spend|sales|purchases|cpa|cpc|cpm|cost per \w+|retention|watch[- ]time|completion rates?|performance|engagement rates?)`;
+export function withoutPerformancePromises(text: string): string {
+  return text
+    .replace(new RegExp(String.raw`\s*,?\s*(?:which|that)\s+(?:will|should|could|can|is likely to|would)\s+(?:boost|increase|improve|drive|lift|raise|lower|reduce|maximi[sz]e)\s+${METRIC}\b[^.;]*`, "gi"), "")
+    .replace(new RegExp(String.raw`\b(?:to|and)\s+(?:boost|increase|improve|drive|lift|raise|maximi[sz]e)\s+${METRIC}\b`, "gi"), "to make the next step clearer")
+    .replace(new RegExp(String.raw`\b(?:will|is guaranteed to|guarantees? to)\s+(?:boost|increase|improve|drive|lift|raise)\s+${METRIC}\b`, "gi"), "may make the creative easier to act on")
+    .replace(/\s+([,.;])/g, "$1");
+}
+
 // An unobserved claim inside descriptive text (a summary, an issue, a benefit) is described, never quoted as copy to publish.
 export function withoutUnsupportedClaims(text: string, corpus = ""): string {
   let out = text;
@@ -341,7 +375,7 @@ const ELEMENTS: Record<string, RegExp> = {
   offer: /\b(?:offer|discount|price|promo(?: code)?)\b/i,
   opening: /\b(?:opening|hook|intro|first (?:frame|shot|seconds?))\b/i,
   length: /\b(?:overall length|running time|runtime|duration|the (?:ad|video|creative|cut))\b/i,
-  scene: /\b(?:scenes?|shots?|segments?|sections?|clips?|sequences?|cutaways?|b-roll|demo(?:nstration)?|comparisons?|reactions?|clusters?|montages?|testimonials?|explanations?)\b/i,
+  scene: /\b(?:scenes?|shots?|segments?|sections?|clips?|sequences?|cutaways?|visual inserts?|inserts?|b-roll|demo(?:nstration)?|comparisons?|reactions?|clusters?|montages?|testimonials?|explanations?)\b/i,
 };
 const VERB_DIRECTIONS: [Direction, RegExp][] = [
   ["increase", /\b(?:increase|enlarge|boost|emphasi[sz]e|amplify|strengthen|raise|scale up|make)\b/i],
@@ -512,6 +546,10 @@ export function sameEdit(m: Recommendation, r: Recommendation): boolean {
   const differentFamily = fm.size > 0 && fr.size > 0 && !sameFamily;
   if (differentFamily && sim < 0.7) return false;
   const sameIntent = mi.some((x) => ri.some((y) => x.element === y.element && x.dir === y.dir));
+  // Adding different things is different work: a line of on-screen text is not a visual cutaway, whatever they share in subject.
+  const addedM = new Set(mi.filter((x) => x.dir === "add").map((x) => x.element));
+  const addedR = new Set(ri.filter((x) => x.dir === "add").map((x) => x.element));
+  if (addedM.size > 0 && addedR.size > 0 && ![...addedM].some((e) => addedR.has(e)) && sim < 0.7) return false;
   const sameCriterion = m.criteriaRaw.some((n) => r.criteriaRaw.includes(n));
   const objects = sharedObjects(recText(m), recText(r));
   const overlap = timeOverlap(m.timestamps, r.timestamps);
@@ -535,9 +573,9 @@ export function sameEdit(m: Recommendation, r: Recommendation): boolean {
 
 const MAX_TITLE = 70;
 const BREAKS = [/\s+(?:so that|so|because|which|to make|to keep|to give|to help|in order to)\s+/i, /,\s+(?!(?:\w+\s+){0,2}or\b)/, /\s+(?:and|while|before|after|until|by|with|for|of)\s+/i];
-const TITLE_TRAIL = /(?:[,;:–—(-]|\b(?:and|or|but|then|so|to|of|for|with|in|on|at|by|the|a|an|than|into|its|their|your|this|that|so it|it|before|after|until|while|when|where|from|over|under|e\.?g|i\.?e|such as|like|including|showing|naming|stating|explaining|introducing|highlighting|featuring|using|making|giving|supporting|saying|reading)\b)\.?\s*$/i;
+const TITLE_TRAIL = /(?:[,;:–—(-]|\b(?:and|or|but|then|so|to|of|for|with|in|on|at|by|the|a|an|than|into|its|their|your|this|that|so it|it|before|after|until|while|when|where|from|over|under|e\.?g|i\.?e|such as|like|including|showing|naming|stating|explaining|introducing|highlighting|featuring|using|making|giving|supporting|saying|reading|such|during|within|alongside|leading)\b)\.?\s*$/i;
 const SUBORDINATE = /^(?:where|if|when|while|although|though|because|since|unless|once|as)\b/i;
-const OBJECT_END = /^(?:during|while|when|so|that|which|to|in|on|at|over|under|after|before|between|from|by|with|across|until|throughout|alongside|instead|rather)$/i;
+const OBJECT_END = /^(?:during|while|when|so|that|which|to|in|on|at|over|under|after|before|between|from|by|with|across|until|throughout|alongside|instead|rather|leading)$/i;
 // A quotation left open (a title cut inside a quote) loses the quoted fragment and the words that introduced it.
 function withoutBrokenQuote(t: string): string {
   const opens = (t.match(/["“]/g) ?? []).length + (t.match(/(?:^|\s)['‘]/g) ?? []).length;
@@ -557,8 +595,15 @@ function baseVerb(stem: string): string {
 }
 
 // A short editorial title: the action and its object, no placement list, no leading moment, never cut mid-phrase.
+// Phrases that are one noun: a title is never cut inside them ("call to action" is not "call" + "to action").
+const FIXED_PHRASES: [RegExp, string][] = [[/\bcalls? to action\b/gi, "call\u2060to\u2060action"], [/\bbefore[- ]and[- ]after\b/gi, "before\u2060and\u2060after"], [/\bside[- ]by[- ]side\b/gi, "side\u2060by\u2060side"], [/\bpoint of sale\b/gi, "point\u2060of\u2060sale"], [/\bvoice[- ]over\b/gi, "voiceover"]];
 export function shortTitle(raw: string): string {
   let s = (raw ?? "").replace(/\s+/g, " ").trim();
+  for (const [re, to] of FIXED_PHRASES) s = s.replace(re, to);
+  return shortTitleInner(s).replace(/\u2060/g, " ");
+}
+function shortTitleInner(raw: string): string {
+  let s = raw;
   // Leading punctuation is what is left of a cut sentence; an ellipsis or an unclosed quotation is what is left of a cut title.
   s = s.replace(/^[\s,;:.–—-]+/, "");
   s = s.replace(/\s*(?:…|\.\.\.)\s*$/, "");
@@ -574,10 +619,12 @@ export function shortTitle(raw: string): string {
     const comma = s.indexOf(", ");
     s = comma > 0 ? s.slice(comma + 2) : "";
   }
+  // "Consider adding a reveal" is "Add a reveal"; "consider a shorter cut" is "Make a shorter cut".
+  s = s.replace(/^(?:consider|try)\s+(\w+?)ing\b/i, (_m, stem: string) => baseVerb(stem)).replace(/^consider\s+(?=(?:a|an)\b)/i, "make ");
   // Placement lists live in their own field.
   s = s.replace(/\s+(?:for|on|of|in|across)\s+(?:(?:Meta|TikTok|YouTube|Snapchat|Pinterest|LinkedIn|Instagram|Facebook)[^.;,]*?)(?:(?:,\s*|\s+and\s+)(?:Meta|TikTok|YouTube|Snapchat|Pinterest|LinkedIn|Instagram|Facebook)[^.;,]*?)*(?=[.;,]|$)/g, "");
   // Moments mid-sentence ("from 0:00") are shown beside the title.
-  s = s.replace(/\s+(?:at|from|between|by|around|after|before|until)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to|and)\s*\d{1,2}:\d{2})?/gi, "");
+  s = s.replace(/\s+(?:at|from|between|by|around|after|before|until|during|within)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to|and)\s*\d{1,2}:\d{2})?/gi, "");
   // A bare range naming which part ("compress the 0:00-0:30 setup") is shown beside the title too.
   s = s.replace(/\s+\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?(?=\s+[a-z])/gi, "");
   // First sentence or clause, and nothing bracketed or given as an example.
@@ -608,9 +655,9 @@ export function shortTitle(raw: string): string {
 
 // Whether a title can be shown: an instruction of 3 to 12 words, under 70 characters, beginning with an action, naming what it acts
 // on, with nothing left open (no trailing connective, unclosed bracket, example or conditional fragment).
-const TITLE_VERB = /^(?:insert|compress|condense|break up|overlay|layer|put|caption|subtitle|support|source|clear|lift|add|adjust|align|bring|build|change|clarify|crop|cut|delay|enlarge|extend|feature|give|hold|improve|include|increase|introduce|keep|lead|lengthen|lift|lower|make|move|name|open|place|position|raise|re-?\w+|reduce|remove|replace|reposition|resize|rework|separate|set|shorten|show|simplify|slow|speed|split|start|state|strengthen|swap|test|tighten|trim|use|cite|close|end|frame|highlight|lighten|darken|brighten|soften|sharpen|space|stack|centre|center|anchor|pair|cap|land|front-load|declutter|balance|export|cut down|try|film|shoot|record|hold|drop|delete|apply|limit|match|fix|ensure)\b/i;
+const TITLE_VERB = /^(?:vary|diversify|rephrase|insert|compress|condense|break up|overlay|layer|put|caption|subtitle|support|source|clear|lift|add|adjust|align|bring|build|change|clarify|crop|cut|delay|enlarge|extend|feature|give|hold|improve|include|increase|introduce|keep|lead|lengthen|lift|lower|make|move|name|open|place|position|raise|re-?\w+|reduce|remove|replace|reposition|resize|rework|separate|set|shorten|show|simplify|slow|speed|split|start|state|strengthen|swap|test|tighten|trim|use|cite|close|end|frame|highlight|lighten|darken|brighten|soften|sharpen|space|stack|centre|center|anchor|pair|cap|land|front-load|declutter|balance|export|cut down|try|film|shoot|record|hold|drop|delete|apply|limit|match|fix|ensure)\b/i;
 const VAGUE_END = /\b(?:shot|moment|element|thing|things|section|part|bit|piece|content|it|this|that|one)$/i;
-const GENERIC_OBJECT = /^(?:add|include|introduce|insert|show|use|improve|change|fix|move|put|place|cut|make)\s+(?:(?:a|an|the|some|more|key|new|brief|short|small|quick|simple|clear|on-screen|onscreen|text|condensed|shorter|second|single)\s+)*(?:text|texts|sequence|shot|scene|element|visual|graphic|overlay|text overlay|caption|captions|moment|section|part|content|on-screen text|copy|logo|stat|statistic|reference|line|summary|summary line|version|cutaway|insert|tag|wordmark|cta|call to action|card|edit|change)$/i;
+const GENERIC_OBJECT = /^(?:add|include|introduce|insert|show|use|improve|change|fix|move|put|place|cut|make)\s+(?:(?:a|an|the|some|more|key|new|brief|short|small|quick|simple|clear|on-screen|onscreen|text|condensed|shorter|second|single)\s+)*(?:text|texts|sequence|shot|scene|element|visual|graphic|overlay|text overlay|caption|captions|moment|section|part|content|on-screen text|copy|logo|stat|statistic|reference|version|cutaway|insert|tag|wordmark|cta|call to action|card|edit|change)$/i;
 export function isGoodTitle(t: string): boolean {
   const s = t.trim();
   const words = s.split(/\s+/);
@@ -679,7 +726,8 @@ export function fallbackTitle(r: Pick<Recommendation, "actions" | "edit" | "titl
     return DIRECTION_TITLE[intent.dir](ELEMENT_NOUN[intent.element]);
   }
   const c = r.criteria[0];
-  return c ? `Improve ${c.charAt(0).toLowerCase()}${c.slice(1)}` : "Refine this part of the creative";
+  // The check's own name, as a last resort, in its own capitals ("Improve CTA and objective alignment", never "cTA").
+  return c ? `Improve ${keepCase(c.split(" ")[0])}${c.slice(c.split(" ")[0].length)}` : "Refine this part of the creative";
 }
 
 // Titles Signal writes for its own measured findings and requirements, where the instruction text is a template.
@@ -716,38 +764,87 @@ function titleFor(r: Recommendation): string {
   // effectiveness") is passed over for the instruction's own words.
   const full = [...r.actions.map((a) => a.text), r.edit, r.summary].join(" ");
   const namesOnlyCheck = (t: string) => CHECK_NAMES.has(t.toLowerCase().replace(/^improve\s+(?:the\s+)?/, "")) && /^improve\b/i.test(t) || [...r.criteria, ...r.criteriaRaw].some((c) => t.toLowerCase() === `improve ${c.toLowerCase()}`);
+  if (makesDisclosureLegible(r)) return "Make the disclosure text easier to read";
+  // A stored title of three words or fewer ("Shorten the offer") is often a label, not the instruction: the instruction's own words win
+  // when they make a good title.
+  const fromAction = shortTitle(r.actions[0]?.text ?? "");
+  if ((r.title ?? "").trim().split(/\s+/).length <= 3 && isGoodTitle(fromAction) && !namesOnlyCheck(fromAction) && !GENERIC_OBJECT.test(fromAction)) return fromAction;
   for (const [i, source] of [r.title, r.actions[0]?.text, r.edit].entries()) {
     const t = shortTitle(source ?? "");
-    if (i === 0 && cutShort(source ?? "", full)) continue;
+    if (i === 0 && (cutShort(source ?? "", full) || cutMidPhrase(source ?? "", full) || contradictsInstruction(source ?? "", full))) continue;
     if (isGoodTitle(t) && !namesOnlyCheck(t)) return t;
   }
   // An edit that only makes a disclosure or qualifier easier to read says so.
-  const intents = r.actions.flatMap((a) => intentsOf(a.text));
-  if (intents.length > 0 && intents.every((x) => x.element === "disclosure" && x.dir === "increase")) return "Make the disclosure text easier to read";
   // The instruction's first clause, without a long compound modifier ("the hydrogen-peroxide-free/PAP claim" is "the claim").
   {
-    const clause = (r.actions[0]?.text || r.edit || "").replace(/\([^)]*\)/g, "").split(/[,;.]\s|\s[–—]\s/)[0];
+    const lead = /^\s*(?:(?:at|from|within|between|around|during|by|until)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to)\s*\d{1,2}:\d{2})?|(?:if|where|when|for)\b[^,]{0,60}),\s*/i;
+    const clause = (r.actions[0]?.text || r.edit || "").replace(/\([^)]*\)/g, "").replace(lead, "").split(/[,;.]\s|\s[–—]\s/)[0];
     const t = shortTitle(clause.replace(/\s+[\w-]+\/[\w/+-]+|\s+\w+(?:-\w+){2,}/g, "").replace(/\s{2,}/g, " "));
     if (isGoodTitle(t) && !namesOnlyCheck(t) && !GENERIC_OBJECT.test(t)) return t;
   }
   // A generic action ("Add a text overlay") is completed with what the instruction says it is for ("to anchor the curiosity gap").
+  const instruction = r.actions.map((a) => a.text).join(" ") || r.edit || "";
   for (const source of [r.actions[0]?.text, r.edit, r.title]) {
     const generic = shortTitle(source ?? "");
     if (!GENERIC_OBJECT.test(generic)) continue;
     // "to anchor the hook", "so the brand is seen": a purpose, not "soften to a first-person observation".
-    let purpose = (source ?? "").replace(/\([^)]*\)/g, "").match(/\b(?:(?<!\b(?:soften|change|switch|reduce|cut|trim|shorten|move|swap|add|up|down|close|next|due|according|compared|similar|equivalent|prior|thanks|relative)\s)to\s+(?!(?:a|an|the|this|that|its|their|one|first|second|\d)\b)[a-z]+|so (?:that )?(?:the |viewers?|muted|it|they)\b)[^.,;:–—]{2,60}/i)?.[0] ?? "";
+    let purpose = instruction.replace(/\([^)]*\)/g, "").match(/\b(?:(?<!\b(?:soften|change|switch|reduce|cut|trim|shorten|move|swap|add|up|down|close|next|due|according|compared|similar|equivalent|prior|thanks|relative)\s)to\s+(?!(?:a|an|the|this|that|its|their|one|first|second|\d)\b)[a-z]+|so (?:that )?(?:the |viewers?|muted|it|they)\b)[^.,;:–—]{2,60}/i)?.[0] ?? "";
     for (let i = 0; i < 4 && TITLE_TRAIL.test(purpose); i++) purpose = purpose.replace(TITLE_TRAIL, "").trim();
-    const words = purpose.split(/\s+/).slice(0, 7).join(" ");
-    const t = `${generic} ${words}`.replace(/\s+(?:immediately|instead|here|there)$/i, "");
-    if (words && isGoodTitle(t)) return t;
+    // The whole purpose clause when it fits; never a clause cut at a word count.
+    const t = `${generic} ${purpose}`.replace(/\s+(?:immediately|instead|here|there)$/i, "");
+    if (purpose && isGoodTitle(t)) return t;
   }
   return fallbackTitle(r);
+}
+
+// An edit whose only work is to make a disclosure or qualifier easier to read (larger, more contrast), never to reduce it.
+function makesDisclosureLegible(r: Recommendation): boolean {
+  return r.actions.length > 0 && r.actions.every((a) => DISCLOSURE.test(a.text) && IMPROVE.test(a.text) && !weakensDisclosure(a.text) && !/\b(?:add|insert|introduce)\b/i.test(a.text));
+}
+
+// Whether a stored title stops mid-phrase: it is the start of the instruction and the instruction carries on with words that still
+// belong to the same phrase ("Add on-screen text reinforcing" + "the spoken CTA"). Stopping at a clause boundary is fine.
+const CLAUSE_BOUNDARY = new Set(["|", "to", "so", "because", "which", "that", "during", "while", "when", "before", "after", "between", "from", "by", "with", "across", "until", "throughout", "alongside", "instead", "rather", "for", "at", "in", "on", "and", "or", "as", "e", "eg", "such", "if", "where", "then", "around", "within", "without", "into", "onto", "over", "under", "near"]);
+export function cutMidPhrase(title: string, full: string): boolean {
+  const norm = (t: string) => t.toLowerCase().replace(/[,;:.()\[\]—–!?]+/g, " | ").replace(/[^a-z0-9|'’\s-]/g, " ").replace(/\s+/g, " ").trim();
+  const T = norm(title).replace(/(?:\s\|)+$/, "");
+  const F = norm(full);
+  if (!T || T.split(" ").length < 2) return false;
+  const i = F.indexOf(T);
+  if (i < 0) return false;
+  const after = F.slice(i + T.length);
+  if (!after.trim()) return false;
+  if (!after.startsWith(" ")) return true;
+  return !CLAUSE_BOUNDARY.has(after.trim().split(" ")[0]);
+}
+
+// A title that names a different action on the same thing than the instruction does ("Add a CTA" over "move the existing CTA up",
+// "Shorten the offer" over "show the offer sooner") misstates the edit.
+export function contradictsInstruction(title: string, full: string): boolean {
+  const ti = intentsOf(title);
+  const fi = intentsOf(full);
+  if (ti.length === 0 || fi.length === 0) return false;
+  return ti.some((t) => {
+    const same = fi.filter((f) => f.element === t.element);
+    return same.length > 0 && !same.some((f) => f.dir === t.dir);
+  });
+}
+
+// Acronyms and platform names as they are written, wherever a title came from.
+const PLATFORM_NAMES: [RegExp, string][] = [[/\btiktok\b/gi, "TikTok"], [/\byoutube\b/gi, "YouTube"], [/\binstagram\b/gi, "Instagram"], [/\bfacebook\b/gi, "Facebook"]];
+export function formatTitle(t: string): string {
+  let s = t.replace(/\s+/g, " ").trim();
+  s = s.replace(/\b(cta|ugc|roi|roas|cpc|cpm|ctr|cvr|cpa)(s?)\b/gi, (_m, a: string, pl: string) => `${a.toUpperCase()}${pl}`);
+  for (const [re, to] of PLATFORM_NAMES) s = s.replace(re, to);
+  s = s.replace(/\bmeta (reels|stories|feed)\b/gi, (_m, p: string) => `Meta ${p.charAt(0).toUpperCase()}${p.slice(1).toLowerCase()}`);
+  s = s.replace(/\b(Instagram|Facebook|YouTube) (reels|stories|feed|shorts)\b/g, (_m, b: string, p: string) => `${b} ${p.charAt(0).toUpperCase()}${p.slice(1).toLowerCase()}`);
+  return s ? `${s.charAt(0).toUpperCase()}${s.slice(1)}` : s;
 }
 
 // Whether a stored title was cut off mid-word: its last word appears in the instruction only as the start of a longer word.
 export function cutShort(title: string, full: string): boolean {
   const last = (title.trim().split(/\s+/).pop() ?? "").replace(/[^\w'’-]/g, "");
-  if (last.length < 2 || !full) return false;
+  if (last.length < 1 || !full) return false;
   const esc = last.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`\\b${esc}[a-z]`, "i").test(full) && !new RegExp(`\\b${esc}\\b`, "i").test(full);
 }
@@ -847,7 +944,7 @@ function merge(keep: Recommendation, other: Recommendation, labelled: boolean, m
     priority: PRIORITY_RANK[other.priority] < PRIORITY_RANK[keep.priority] ? other.priority : keep.priority,
     type: keep.type === "scored" || other.type === "scored" ? "scored" : "refinement",
     review: [...new Set([...keep.review, ...other.review])],
-    notes: [...(keep.notes ?? []), ...(other.notes ?? [])],
+    notes: [...new Set([...(keep.notes ?? []), ...(other.notes ?? [])])],
   };
 }
 
@@ -891,6 +988,14 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
         note(r, "CLAIM_CONDITIONAL", `The original suggestion introduced a ${CLAIM_NOUN[claim.kind]} that this creative does not make. It is shown only as something to add once verified evidence exists; this assessment does not verify or approve claims.`);
         return { ...a, text: conditionalOnEvidence(a.text, corpus), conditional: true };
       }
+      if (ctx.silent && ADDS_SPOKEN.test(a.text) && !a.conditional) {
+        note(r, "CONTEXT", "The file is silent, so spoken audio is offered as something to try, not a correction.");
+        return { ...a, text: `If a version meant to play with sound is wanted, ${lowerFirst(a.text)}`, conditional: true };
+      }
+      if (ctx.deliberateStyle && ADDS_PERSON.test(a.text) && !a.conditional) {
+        note(r, "CONTEXT", "The creative is deliberately produced without a presenter, so adding one is a separate concept to test, not a correction.");
+        return { ...a, text: `As a separate version to test, ${lowerFirst(a.text)}`, conditional: true };
+      }
       if (isUpperFunnel(ctx.objective) && HARD_CTA.test(a.text) && !a.conditional) {
         note(r, "OBJECTIVE_CTA", `This campaign's objective is ${ctx.objective}; a direct-response call to action is optional here.`);
         return { ...a, text: `If this creative should also prompt a direct response, ${lowerFirst(a.text)}`, conditional: true };
@@ -905,8 +1010,9 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
     const titleClaim = claimIn(r.title, corpus) ?? (claimOnly ? { phrase: "", kind: claimOnly } : null);
     if (titleClaim) r.title = (titleClaim.kind === "testing" || titleClaim.kind === "clinical") && hasResearchReference(corpus) ? SOURCE_TITLE : CLAIM_TITLE[titleClaim.kind];
     // Descriptive text never carries a claim the creative does not make as though it were publishable copy.
-    r.summary = withoutUnsupportedClaims(r.summary, corpus);
-    r.benefit = withoutUnsupportedClaims(r.benefit, corpus);
+    r.actions = r.actions.map((a) => ({ ...a, text: withoutPerformancePromises(a.text) }));
+    r.summary = withoutPerformancePromises(withoutUnsupportedClaims(r.summary, corpus));
+    r.benefit = withoutPerformancePromises(withoutUnsupportedClaims(r.benefit, corpus));
     r.edit = r.actions.map((a) => a.text).join(" ") || humaniseRefs(orig.edit, tx);
     if (r.actions.some((a) => a.conditional) && r.actions.every((a) => a.conditional || a.source === "standard") && r.type === "refinement") r.optional = true;
     return r;
@@ -936,12 +1042,14 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
   // 4: duplicates. Same element and kind of change, compatible moments, the same work in substance.
   const merged: Recommendation[] = [];
   for (const r of [...recs].sort(compare)) {
-    const hit = merged.findIndex((m) => {
+    // The closest match, not the first: a recommendation joins the one it most resembles.
+    const matches = merged.map((m, i) => ({ m, i })).filter(({ m }) => {
       if ((m.kind === "technical") !== (r.kind === "technical")) return false;
       if (m.kind === "technical") return m.criteriaRaw[0] === r.criteriaRaw[0];
       if (!timesCompatible(m.timestamps, r.timestamps)) return false;
       return sameEdit(m, r);
     });
+    const hit = matches.length === 0 ? -1 : matches.reduce((best, x) => (textSimilarity(recText(x.m), recText(r)) + sharedObjects(recText(x.m), recText(r)) / 10 > textSimilarity(recText(best.m), recText(r)) + sharedObjects(recText(best.m), recText(r)) / 10 ? x : best)).i;
     if (hit < 0) { merged.push(r); continue; }
     const m = merged[hit];
     const differentPlacements = r.placements.some((p) => !m.placements.includes(p));
@@ -1026,11 +1134,7 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
   // One disclosure task: "make the disclaimer easier to read" beside "keep the disclosure fully legible" is the same work twice.
   const keepLegible = recs.find((r) => r.title === "Keep the disclosure fully legible");
   if (keepLegible) {
-    const sameTask = recs.filter((r) => {
-      if (r === keepLegible || r.kind === "technical") return false;
-      const i = r.actions.flatMap((a) => intentsOf(a.text));
-      return i.length > 0 && i.every((x) => x.element === "disclosure" && (x.dir === "increase" || x.dir === "maintain"));
-    });
+    const sameTask = recs.filter((r) => r !== keepLegible && r.kind !== "technical" && makesDisclosureLegible(r));
     if (sameTask.length > 0) {
       let lead = keepLegible;
       for (const other of sameTask) lead = merge(lead, other, false, "duplicate");
@@ -1045,7 +1149,7 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
   recs = recs.filter((r) => r.kind === "technical" || r.actions.length > 0);
 
   // 7: titles, after merging so a merged recommendation keeps the stronger title.
-  recs = recs.map((r) => ({ ...r, title: r.title === "Keep the disclosure fully legible" || r.title === LAYOUT_TITLE_CTA || r.title === LAYOUT_TITLE || Object.values(CLAIM_TITLE).includes(r.title) || r.title === SOURCE_TITLE ? r.title : titleFor(r) }));
+  recs = recs.map((r) => ({ ...r, title: formatTitle(r.title === "Keep the disclosure fully legible" || r.title === LAYOUT_TITLE_CTA || r.title === LAYOUT_TITLE || Object.values(CLAIM_TITLE).includes(r.title) || r.title === SOURCE_TITLE ? r.title : titleFor(r)) }));
 
   // 6: order. Technical blockers first, then the tiers; within a tier, priority and strength of evidence.
   recs.sort(compare);

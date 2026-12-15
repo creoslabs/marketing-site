@@ -228,7 +228,7 @@ export function carouselFixture(): AssetDetail {
 
 // ----- Methodology 3.0.0 on synthetic evidence (dev only). No model produced it; it exercises the real 3.0.0 scorer, findings and the
 // projection every surface reads (v3/view.ts). `placements` defaults to Meta Reels and TikTok; a Feed placement shows a technical gate. -----
-export function v3VideoFixture(opts: { placements?: Platform[] } = {}): AssetDetail {
+export function v3VideoFixture(opts: { placements?: Platform[]; visualsRead?: boolean } = {}): AssetDetail {
   const placements: Platform[] = opts.placements ?? ["Facebook & Instagram Reels", "TikTok"];
   const evidence = fixtureEvidence();
   const judgements = fixtureJudgements(placements);
@@ -280,6 +280,8 @@ export function v3VideoFixture(opts: { placements?: Platform[] } = {}): AssetDet
     silentFile: false,
     placementInfo: { record: placementRecord(placements, { format: "video", width: evidence.file.width, height: evidence.file.height, durationSeconds: evidence.file.durationSeconds }), overallBasis: placements.length > 1 ? ("average" as const) : ("primary" as const) },
     v3: { assessment: v3, transcript: evidence.speech.status === "transcribed" ? evidence.speech.segments : [], speechNote: null, derivedReadiness: null },
+    // false: the sampled frames could not be read (the brief then claims nothing visual).
+    visualsRead: opts.visualsRead ?? true,
   };
   return gateAssetDetail(withRecommendations(raw as unknown as Parameters<typeof withRecommendations>[0]), FULL_ACCESS);
 }

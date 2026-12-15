@@ -281,7 +281,10 @@ function placementsPhrase(ps: Platform[]): string {
   const names = [...new Set(ps.map((p) => PLATFORM_LABEL[p]))];
   return names.length === 0 ? "" : names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
-export function specificMeasured(f: Pick<FindingV3, "id" | "edit" | "title" | "evidence" | "timestamps" | "placements">): { title: string; edit: string } | null {
+export function specificMeasured(f: Pick<FindingV3, "id" | "edit" | "title" | "evidence" | "timestamps" | "placements"> & { problem?: string | null }): { title: string; edit: string } | null {
+  // The measurement is recorded in the finding's problem ("Closest key content is 3% from the bottom", "1:18; Signal's guideline...")
+  // and the frames in its evidence; both are read.
+  const lines = [f.problem ?? "", ...f.evidence].filter(Boolean);
   const where = placementsPhrase(f.placements);
   const at = f.timestamps.length ? f.timestamps[0] : null;
   // The words on screen at the moment: recorded as on-screen text, or named in the sampled frame's description ("text overlay reads
@@ -295,7 +298,7 @@ export function specificMeasured(f: Pick<FindingV3, "id" | "edit" | "title" | "e
     return null;
   })();
   const onScreen = f.evidence.map((ev) => ev.match(/^On-screen text(?: at (\d{1,2}:\d{2}))?: [“"](.+?)[”"]$/)).find(Boolean) ?? frameText;
-  const side = f.evidence.map((ev) => ev.match(/\b\d+% from the (top|bottom|left|right)\b/i)?.[1]?.toLowerCase()).find(Boolean);
+  const side = lines.map((ev) => ev.match(/\b\d+% from the (top|bottom|left|right)\b/i)?.[1]?.toLowerCase()).find(Boolean);
   if (/-safe_zone$/.test(f.id)) {
     if (onScreen) {
       const words = onScreen[2].trim();
@@ -319,7 +322,7 @@ export function specificMeasured(f: Pick<FindingV3, "id" | "edit" | "title" | "e
   if (/-message_timing$/.test(f.id) && at != null && at > 0) return { title: "State the main message in the opening seconds", edit: `The main message first appears at ${clock(at)}. State it in the opening seconds, on screen or in the first spoken line.` };
   if (/-duration$/.test(f.id)) {
     // "1:18; Signal's guideline for Meta Stories is 15s or less, and up to 60s is workable."
-    const g = f.evidence.map((ev) => ev.match(/^(\d{1,2}:\d{2});.*?guideline for (.+?) is (\d+)s or less(?:, and up to (\d+)s is workable)?/i)).find(Boolean);
+    const g = lines.map((ev) => ev.match(/^(\d{1,2}:\d{2});.*?guideline for (.+?) is (\d+)s or less(?:, and up to (\d+)s is workable)?/i)).find(Boolean);
     if (g) {
       const [, length, placement, ideal, workable] = g;
       const target = workable ? Number(workable) : Number(ideal);

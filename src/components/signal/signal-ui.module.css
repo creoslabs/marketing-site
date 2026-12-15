@@ -617,8 +617,11 @@ a.tr:hover,
   border-top: 0;
 }
 
+/* The detail on the right keeps its line when it fits and wraps, right-aligned, when it does not (a 375px phone). */
 .list small {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  text-align: right;
   font: var(--sg-type-caption);
   color: var(--sg-ink-muted);
 }

@@ -1,4 +1,4 @@
-import { boundWords } from "./editorial";
+import { boundWords, sentencesOf } from "./editorial";
 import { isV3 } from "./v3/config";
 import fs from "node:fs";
 import path from "node:path";
@@ -58,7 +58,19 @@ const badgeOf = (r: ReportModel["recs"][number]): readonly [string, string, stri
 // The creative's full name, never clamped or cut: a longer name is set smaller instead.
 const titleSize = (t: string) => (t.length <= 26 ? 37 : t.length <= 40 ? 30 : t.length <= 60 ? 24 : t.length <= 100 ? 20 : 17);
 // White-label: no product name in any sentence the analysis wrote (evidence lines can mention it), applied to text only.
-const neutralise = (html: string) => html.replace(/>([^<]+)</g, (_m, txt: string) => `>${txt.replace(/\bSignal(?:'s|’s)\b/g, "the assessment's").replace(/\bCreos Labs\b/g, "").replace(/\bSignal\b/g, "the assessment")}<`);
+// White label: Signal and Creos Labs are named nowhere. A phrase that credits them goes with them ("by Creos Labs"); a sentence that
+// began with the name begins with a capital ("The assessment's guideline"), and no double space or empty separator is left.
+export function neutraliseText(txt: string): string {
+  const at = (s: string, i: number) => i === 0 ? /^\s*$/.test(s.slice(0, i)) : /(?:^|[.!?:]\s+|^\s+)$/.test(s.slice(0, i));
+  let s = txt.replace(/\s*(?:\b(?:by|from|with|powered by|made by|built by)\s+)?(?:Signal by\s+)?Creos Labs\b/g, "");
+  s = s.replace(/\bSignal(?:'s|’s)\b/g, (m, i: number, all: string) => (at(all, i) ? "The assessment's" : "the assessment's"));
+  s = s.replace(/\bSignal\b/g, (m, i: number, all: string) => (at(all, i) ? "The assessment" : "the assessment"));
+  return s.replace(/\s*·\s*(?=·|$)/g, "").replace(/ {2,}/g, " ").replace(/\s+([,.;:])/g, "$1");
+}
+// Only the words a reader sees are rewritten: the stylesheet and the pagination script are left exactly as written (their spacing is
+// syntax, e.g. ".card .timeLink" is not ".card.timeLink").
+const neutralise = (html: string) =>
+  html.split(/(<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>)/).map((part) => (/^<(?:style|script)/.test(part) ? part : part.replace(/>([^<]+)</g, (_m, txt: string) => `>${neutraliseText(txt)}<`))).join("");
 
 function arc(value: number): string {
   const v = Math.max(0, Math.min(100, Math.round(value)));
@@ -189,6 +201,9 @@ function statusOf(a: ReportModel["platforms"][number]): { word: string; bg: stri
   return { word: s.word, ...TONE[s.tone], reason: s.reason };
 }
 
+// One whole sentence, for the summary's short form of a change.
+const firstSentenceOf = (t: string) => sentencesOf(t)[0] ?? t;
+
 export function renderFigmaReportHtml(m: ReportModel): string {
   const readiness = Math.round(m.exec.readiness);
   const limited = m.completeness?.state === "limited";
@@ -205,7 +220,11 @@ export function renderFigmaReportHtml(m: ReportModel): string {
 
   // ---- 1. Executive summary ----
   // Scores are never drawn from a missing value: a bar whose score was not assessed is left out (report-data filters them).
-  const bars = m.bars.filter((b) => Number.isFinite(b.score)).slice(0, 4);
+  // Every bar: the two components and each placement that counts towards the score (the row wraps beyond five).
+  const placementBars = isV3(m.exec.methodologyVersion ?? m.file.methodologyVersion);
+  const bars = m.bars.filter((b) => Number.isFinite(b.score)).slice(0, placementBars ? undefined : 4);
+  // "Include frames and findings" off: the summary, the changes and the checks stay; frame pictures, findings and evidence go.
+  const evidence = m.options?.includeEvidence !== false;
   // Up to three priority changes, never an optional one.
   const fixes = m.recs.filter((r) => !r.optional);
   const steps = fixes.slice(0, 3);
@@ -213,6 +232,9 @@ export function renderFigmaReportHtml(m: ReportModel): string {
     const what = (r.criteria[0] ?? "Full creative").toUpperCase();
     return m.file.kind === "video" && r.timestamps.length ? `${what} · ${timestampLabel(r.timestamps)}` : what;
   };
+  // The changes are numbered once, in the Recommended changes list; the summary's steps point to them instead of repeating them.
+  const corrList = creative.filter((r) => !r.optional);
+  const corrNo = (r: ReportModel["recs"][number]) => { const i = corrList.indexOf(r); return i < 0 ? null : String(i + 1).padStart(2, "0"); };
   const p1 = page(
     m,
     1,
@@ -232,7 +254,7 @@ export function renderFigmaReportHtml(m: ReportModel): string {
     ${bars.length ? `<div class="cats"><p class="kick">CATEGORY SCORES</p><div class="catRow">${bars.map((b) => `<div class="cat"><b>${esc(b.label)}</b><strong>${Math.round(b.score)}</strong><span>${esc(b.note)}</span></div>`).join("")}</div></div>` : ""}
     <div class="steps" id="steps1" data-split><div data-keep><p class="kick">NEXT STEPS</p><h2>What to change first</h2></div>${
       steps.length
-        ? steps.map((r, i) => `<div class="step"${i > 0 ? " data-drop" : ""}><span class="stepNum">0${i + 1}</span><div><p class="kick small">${esc(label(r))}</p><p class="stepTitle">${esc(r.title)}</p><p class="stepBody">${esc(r.summary || r.edit)}</p></div></div>`).join("")
+        ? steps.map((r, i) => `<div class="step"${i > 0 ? " data-drop" : ""}><span class="stepNum">0${i + 1}</span><div><p class="kick small">${esc(label(r))}</p><p class="stepTitle">${esc(r.title)}</p><p class="stepBody">${esc(firstSentenceOf(r.summary || r.edit))}${corrNo(r) ? ` See change ${corrNo(r)}.` : ""}</p></div></div>`).join("")
         : `<p class="lede">No scored weakness needs changing before launch.</p>`
     }</div>`,
     "01 / EXECUTIVE SUMMARY",
@@ -250,7 +272,7 @@ export function renderFigmaReportHtml(m: ReportModel): string {
       : "";
   // A carousel has no timeline: its slides, in order, take that place, each labelled with its number and the findings that name it.
   const slideStrip =
-    m.file.kind === "carousel" && m.slides.length > 0
+    evidence && m.file.kind === "carousel" && m.slides.length > 0
       ? `<div class="slideStrip"><div class="tlHead"><b>Slides in order</b><span>${m.slides.length} SLIDES</span></div><div class="slideRow">${m.slides
           .map((s) => {
             const n = m.findings.filter((f) => f.failure && f.timestamp === `Slide ${s.position}`).length;
@@ -259,13 +281,15 @@ export function renderFigmaReportHtml(m: ReportModel): string {
           .join("")}</div></div>`
       : "";
   const strengths = m.exec.strengths.slice(0, 2);
-  const corrections = creative.filter((r) => !r.optional);
+  const corrections = corrList;
   const optional = creative.filter((r) => r.optional);
   const recRow = (r: ReportModel["recs"][number]) => {
     const [w, bg, ink] = badgeOf(r);
     const when = m.file.kind === "video" && r.timestamps.length ? ` · ${timestampLabel(r.timestamps)}` : "";
-    const evidence = r.evidenceRefs.find((e) => e.evidence && e.evidence !== r.summary)?.evidence;
-    return `<div class="rec"><span class="badge" style="background:${bg};color:${ink}">${w}</span><div class="recText"><p class="recTitle">${esc(r.title)}<span class="recWhen">${esc(when)}</span></p>${r.summary ? `<p class="recBody">${esc(r.summary)}</p>` : ""}${r.edit && r.edit !== r.summary ? `<p class="recBody"><b>Edit:</b> ${esc(r.edit)}</p>` : ""}${evidence ? `<p class="recEvidence">Evidence: ${esc(evidence)}</p>` : ""}</div></div>`;
+    const proof = evidence ? r.evidenceRefs.find((e) => e.evidence && e.evidence !== r.summary)?.evidence : undefined;
+    const no = corrNo(r);
+    // With findings: what was found, the edit and its evidence. Without: the edit alone.
+    return `<div class="rec"><span class="badge" style="background:${bg};color:${ink}">${w}</span><div class="recText"><p class="recTitle">${no ? `<span class="recNo">${no}</span> ` : ""}${esc(r.title)}<span class="recWhen">${esc(when)}</span></p>${evidence && r.summary ? `<p class="recBody">${esc(r.summary)}</p>` : ""}${r.edit && (!evidence || r.edit !== r.summary) ? `<p class="recBody"><b>Edit:</b> ${esc(r.edit)}</p>` : ""}${proof ? `<p class="recEvidence">Evidence: ${esc(proof)}</p>` : ""}</div></div>`;
   };
   const p2 = page(
     m,
@@ -275,7 +299,7 @@ export function renderFigmaReportHtml(m: ReportModel): string {
     <div class="recs" id="recs2" data-split><h2 class="h2b" data-keep>Recommended changes</h2>${
       corrections.length ? corrections.map(recRow).join("") : `<p class="lede">No creative change addresses a scored weakness.</p>`
     }</div>
-    ${strengths.length ? `<div class="recs" id="keep2" data-split><h2 class="h2b" data-keep>Working well</h2>${strengths.map((x, i) => `<div class="rec"${i > 0 ? " data-drop" : ""}><span class="badge" style="background:#e6f4ec;color:#17614a">KEEP</span><div class="recText"><p class="recTitle">${esc(x.name)}</p><p class="recBody">${esc(x.detail)}</p></div></div>`).join("")}</div>` : ""}
+    ${strengths.length ? `<div class="recs" id="keep2" data-split><h2 class="h2b" data-keep>Working well</h2>${strengths.map((x, i) => `<div class="rec"${i > 0 ? " data-drop" : ""}><span class="badge" style="background:#e6f4ec;color:#17614a">KEEP</span><div class="recText"><p class="recTitle">${esc(x.name)}</p>${evidence ? `<p class="recBody">${esc(x.detail)}</p>` : ""}</div></div>`).join("")}</div>` : ""}
     ${optional.length ? `<div class="recs" id="opt2" data-split><h2 class="h2b" data-keep>Optional refinements <span class="h2note">Not tied to a scored weakness</span></h2>${optional.map(recRow).join("")}</div>` : ""}
     ${(m.testIdeas ?? []).length ? `<div class="test" id="tests2" data-split data-drop><p class="kick" style="color:#675509" data-keep>CREATIVE EXPERIMENTS TO TEST</p>${(m.testIdeas ?? []).slice(0, 3).map((t) => `<p class="recBody testIdea">${esc(t)}</p>`).join("")}<p class="recEvidence" data-keep>Separate versions to test. Not corrections, and never counted in the score.</p></div>` : ""}`,
     "02 / CREATIVE REVIEW",
@@ -293,7 +317,7 @@ export function renderFigmaReportHtml(m: ReportModel): string {
     const issue = a.technical.find((t) => t.status === "fail") ?? fit ?? a.technical.find((t) => t.status === "unverified");
     // The first sentence of the finding (its rating and what was seen); the full evidence is in the report.
     const said = issue ? (issue.evidence.match(/^.*?[.!?](?:\s|$)(?:.*?[.!?](?:\s|$))?/)?.[0] ?? issue.evidence).trim() : "Meets the requirements that could be checked.";
-    return `<div class="trow"><b class="tname">${esc(p.label)}</b><div class="tguide"><b>${esc(issue ? displayName(issue.name) : "Requirements met")}</b><span>${esc(said)}</span></div><span class="status" style="background:${st.bg};color:${st.ink}">${st.word}</span></div>`;
+    return `<div class="trow"><b class="tname">${esc(p.label)}</b><div class="tguide"><b>${esc(issue ? displayName(issue.name) : "Requirements met")}</b>${evidence ? `<span>${esc(said)}</span>` : ""}</div><span class="status" style="background:${st.bg};color:${st.ink}">${st.word}</span></div>`;
   });
   // The placement preview shows this creative itself (a carousel's first slide), never a stock picture. With no picture there is a plain dark screen.
   // The safe-zone picture is the evidence frame: the sampled frame nearest the safe-zone finding's own moment, with its time, never the
@@ -308,7 +332,7 @@ export function renderFigmaReportHtml(m: ReportModel): string {
   // the same geometry as the report's placement preview.
   const firstPlatform = (safeRec?.placements[0] && m.platforms.some((p) => p.assessment.platform === safeRec.placements[0]) ? safeRec.placements[0] : null) ?? m.platforms[0]?.assessment.platform;
   const diagram = (() => {
-    if (!firstPlatform) return "";
+    if (!firstPlatform || !evidence) return "";
     const fit = m.size ? fitInPlacement(firstPlatform, m.size.width, m.size.height) : null;
     const frameRatio = fit?.frameRatio ?? 9 / 16;
     const [bw, bh] = [91, 162];
@@ -378,6 +402,7 @@ p, h1, h2 { margin: 0; }
 .limit span { font-size: 11px; line-height: 15px; color: #384550; }
 .recText { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .recWhen { font-weight: 500; color: #53616c; }
+.recNo { font-weight: 700; color: #675509; margin-right: 2px; }
 .recEvidence { font-size: 10px; line-height: 14px; color: #53616c; }
 .h2note { font-size: 11px; line-height: 14px; font-weight: 500; color: #53616c; margin-left: 6px; }
 .testIdea { padding-top: 2px; }
@@ -426,8 +451,8 @@ h1 { font-weight: 700; color: #171a1e; overflow-wrap: anywhere; word-break: norm
 .top { background: #f2dd55; padding: 3px 8px; border-radius: 4px; font-size: 11px; line-height: 14px; font-weight: 700; }
 .bench p { font-size: 11px; line-height: 15px; color: #53616c; }
 .cats { display: flex; flex-direction: column; gap: 8px; }
-.catRow { display: flex; gap: 8px; }
-.cat { flex: 1; min-width: 0; background: #f6f7f9; border: 1px solid #dde2e7; border-radius: 5px; padding: 10px; display: flex; flex-direction: column; gap: 3px; }
+.catRow { display: flex; flex-wrap: wrap; gap: 8px; }
+.cat { flex: 1 1 88px; min-width: 0; background: #f6f7f9; border: 1px solid #dde2e7; border-radius: 5px; padding: 10px; display: flex; flex-direction: column; gap: 3px; }
 .cat b { font-size: 11px; line-height: 14px; color: #384550; }
 .cat strong { font-size: 23px; line-height: 24px; }
 .cat span { font-size: 10px; line-height: 13px; color: #53616c; }

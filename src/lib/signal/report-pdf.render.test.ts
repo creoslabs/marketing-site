@@ -12,15 +12,15 @@ vi.mock("server-only", () => ({}));
 const run = process.env.RENDER_PDFS === "1";
 const OUT = path.resolve(__dirname, "../../../docs/ui-qa/pdf");
 
-async function render(variantName: string, brandName: string) {
+async function render(variantName: string, brandName: string, includeEvidence = true) {
   const { buildReportModel } = await import("./report-data");
   const { renderFigmaReportHtml } = await import("./report-html-figma");
   const { htmlToPdf } = await import("./report-pdf-render");
   const { BRANDS, variant } = await import("@/app/qa/pdf-file/variants");
-  const model = await buildReportModel({ detail: variant(variantName), brand: BRANDS[brandName], notes: null, comparison: { median: 70, percentile: 74, peers: 6 }, options: { reportType: "client", theme: "light", includeEvidence: true } });
+  const model = await buildReportModel({ detail: variant(variantName), brand: BRANDS[brandName], notes: null, comparison: { median: 70, percentile: 74, peers: 6 }, options: { reportType: "client", theme: "light", includeEvidence } });
   const pdf = await htmlToPdf(renderFigmaReportHtml(model));
   mkdirSync(OUT, { recursive: true });
-  const file = path.join(OUT, `${variantName}-${brandName}.pdf`);
+  const file = path.join(OUT, `${variantName}-${brandName}${includeEvidence ? "" : "-noevidence"}.pdf`);
   writeFileSync(file, pdf);
   const pages = Number(/Pages:\s+(\d+)/.exec(execFileSync("pdfinfo", [file]).toString())?.[1] ?? 0);
   const text = (n: number) => execFileSync("pdftotext", ["-f", String(n), "-l", String(n), "-layout", file, "-"]).toString();
@@ -48,6 +48,18 @@ describe.skipIf(!run)("PDF export, rendered", () => {
       // Every paragraph the client reads finishes: no ellipsis, and the summary never ends mid-word.
       expect(all).not.toMatch(/…/);
       expect(model.exec.assessment).toMatch(/[.!?]$/);
+      // Every placement that counts towards the score is on the summary page, however many there are.
+      if (v === "v3") {
+        const { renderFigmaReportHtml } = await import("./report-html-figma");
+        const cats = renderFigmaReportHtml(model).match(/<div class="cat"><b>([^<]+)<\/b>/g) ?? [];
+        expect(cats.length).toBe(model.bars.length);
+        for (const p of ["Meta Reels", "TikTok", "Meta Feed"]) expect(cats.join(" ")).toContain(p);
+      }
+      // A priority change is given in full once: the summary points to it instead of repeating its edit.
+      for (const r of model.recs.filter((x) => !x.optional).slice(0, 3)) {
+        const edit = r.edit.replace(/\s+/g, " ").slice(0, 60);
+        if (edit.length > 30 && v !== "long") expect(all.replace(/\s+/g, " ").split(edit).length - 1, r.title).toBeLessThanOrEqual(1);
+      }
       if (v === "cut") {
         expect(all.replace(/\s+/g, " ")).not.toMatch(/purchase d\b/);
         expect(model.exec.assessment).toMatch(/^The creator's reactions are genuine and the product is shown early\./);
@@ -55,5 +67,24 @@ describe.skipIf(!run)("PDF export, rendered", () => {
         expect(all.replace(/\s+/g, " ")).toContain("Final master v14 809976442137003");
       }
     }, 120_000);
+  }
+
+  // "Include frames and findings" changes the document: off, there are no frame pictures, findings or evidence lines, and the
+  // summary, the changes and the checks remain.
+  for (const v of ["v3", "video", "static"] as const) {
+    it(`${v}: frames and findings on and off produce different documents`, async () => {
+      const on = await render(v, "signal", true);
+      const off = await render(v, "signal", false);
+      const onText = on.texts.join("\n");
+      const offText = off.texts.join("\n");
+      expect(offText).not.toBe(onText);
+      expect(onText).toMatch(/Evidence:/);
+      expect(offText).not.toMatch(/Evidence:/);
+      expect(offText).not.toMatch(/Sampled frame at|Opening frame\./);
+      expect(offText).toMatch(/What to change first/);
+      expect(offText).toMatch(/Recommended changes/);
+      expect(offText).toMatch(/Placement readiness/);
+      expect(off.pages).toBeLessThanOrEqual(on.pages);
+    }, 180_000);
   }
 });

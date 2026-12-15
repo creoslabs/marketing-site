@@ -100,15 +100,34 @@ export function tidyRefs(text: string): string {
     })
     // Internal transcript segment ids ("at S5", "S2/S3") mean nothing to a reader.
     .replace(/\s*\(S\d{1,2}(?:\s*[/,–-]\s*S\d{1,2})*\)/g, "")
-    .replace(/\s+(?:at\s+)?\bS\d{1,2}(?:\s*[/,–-]\s*S\d{1,2})*\b/g, "")
+    // Only where it is plainly an id: "at S5", a list "S2/S3", or one standing before punctuation. "Samsung S24 Ultra" is a name.
+    .replace(/\s+at\s+S\d{1,2}(?:\s*\/\s*S\d{1,2})*\b/g, "")
+    .replace(/\s+S\d{1,2}(?:\s*\/\s*S\d{1,2})+\b/g, "")
+    .replace(/\s+S\d{1,2}(?=[),.;])/g, "")
     // A moment whose id was removed leaves "at" with nothing after it ("the closing comment at arrives sooner").
     .replace(/\s+(?:at|from)\s+(?=(?:arrives?|appears?|lands?|is|are|was|comes?|plays?|starts?|ends?)\b)/gi, " ")
     // "0:60" is "1:00".
     .replace(/\b(\d{1,2}):([6-9]\d)\b/g, (_m, mm: string, ss: string) => `${Number(mm) + 1}:${String(Number(ss) - 60).padStart(2, "0")}`)
     .replace(/\(\s*\)/g, "")
+    // Generation artefacts: markdown emphasis or code marks, a heading mark, doubled punctuation (never an intended ellipsis).
+    .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, (_m, a?: string, b?: string) => a ?? b ?? "")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^#{1,6}\s+/, "")
+    .replace(/([,;:])\s*(?=[.!?])/g, "")
+    .replace(/([,;:!?])\1+/g, "$1")
+    .replace(/(?<!\.)\.\.(?!\.)/g, ".")
     .replace(/\s+([,.;:)])/g, "$1")
     .replace(/\s{2,}/g, " ");
-  return s.trim();
+  return sampledAbsence(s.trim());
+}
+
+// Sampled frames and a transcript can show that something was not seen; they cannot show it is never there. "Appears anywhere in the
+// creative" and "never appears" are said as what the evidence covers.
+export function sampledAbsence(text: string): string {
+  return text
+    .replace(/\b(appears?|is shown|is visible|is present|is mentioned|is said|is heard)\s+anywhere in the (?:creative|video|ad|advert|asset)\b/gi, "was found in the sampled frames or transcript")
+    .replace(/\bnever (?:appears|is shown|is visible|is mentioned|shows up)\b/gi, "was not found in the sampled frames or transcript")
+    .replace(/\bat no point (?:in the (?:creative|video|ad) )?(?:does|is) /gi, "in none of the sampled frames or transcript does ");
 }
 
 export function repairedText(text: string | null | undefined): string {

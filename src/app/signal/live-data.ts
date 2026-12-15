@@ -13,7 +13,7 @@ import { normaliseStatus } from "@/lib/signal/review";
 import { readStoredClassification, resolveClassification } from "@/lib/signal/taxonomy";
 import { validateRecommendations, validateReportConsistency, type IntegrityReport } from "@/lib/signal/integrity";
 import { brandEntities, normaliseBrandMentions } from "@/lib/signal/v3/brand-names";
-import { corpusOf, refineRecommendations, safeCopyLines, safeTestIdeas, withoutUnsupportedClaims } from "@/lib/signal/rec-refine";
+import { corpusOf, humaniseRefs, refineRecommendations, safeCopyLines, safeTestIdeas, withoutPerformancePromises, withoutUnsupportedClaims } from "@/lib/signal/rec-refine";
 import { completenessOfV2, completenessOfV3, ELIGIBILITY_COLUMNS, ELIGIBILITY_META_COLUMNS, eligibilityFactsFromMeta, eligibilityFactsFromRow, resolveEligibility, type Completeness, type EligibilityRow } from "@/lib/signal/completeness";
 import { buildRecommendations, reportCounts, styleIsDeliberate, testIdeasOf, topFixView, type Recommendation } from "./presentation";
 import { FULL_ACCESS, gateAssetDetail, type AccessFlags } from "@/lib/signal/entitlements";
@@ -486,11 +486,40 @@ async function loadAssetDetail(supabase: DbClient, id: string, options: { histor
 // A loaded analysis before its brief is built. `claimCorpus` is what the analysis observed the creative saying or showing, used only to
 // tell a claim the creative already makes from one a recommendation would introduce; it never leaves the server.
 // `boxOf` finds the recorded box behind an evidence id on a still creative (never sent to the browser as a function: it is used here).
-type RawAssetDetail = Omit<AssetDetail, "access" | "recommendations" | "integrity" | "testIdeas"> & { claimCorpus?: string; boxOf?: BoxLookup; brandNames?: string[] };
+type RawAssetDetail = Omit<AssetDetail, "access" | "recommendations" | "integrity" | "testIdeas"> & { claimCorpus?: string; boxOf?: BoxLookup; brandNames?: string[]; visualsRead?: boolean };
 
-// Builds and validates the revision brief from a loaded analysis. Pure: no model call, no query.
+// When the sampled frames could not be read, a recommendation that rests on what is on screen has nothing behind it. What stays: the
+// technical requirements and file measurements, and edits whose only evidence is what was said.
+const VISUAL_EVIDENCE = /^(?:Frame at|On-screen text|Brand first|Product first|Logo first|Text first)|\(sampled frame\)|\bfirst observed in the frame\b|\bframe at \d/i;
+const VISUAL_EDIT = /\b(?:on-?screen|overlay|caption|subtitle|logo|wordmark|frame|shot|visual|cutaway|insert|graphic|text card|end card|safe zone|layout|composition|crop|close-up|packshot|b-roll|lighting|colou?r)\b/i;
+export function restsOnUnreadVisuals(r: Recommendation): boolean {
+  if (r.kind === "technical" || /pacing_duration-duration/.test(r.id)) return false;
+  const lines = [...r.evidenceRefs.map((e) => e.evidence), r.summary, r.issue];
+  if (lines.some((l) => VISUAL_EVIDENCE.test(l ?? ""))) return true;
+  return r.actions.some((a) => VISUAL_EDIT.test(a.text)) || VISUAL_EDIT.test(r.title);
+}
+
+// Builds and validates the revision brief from a loaded analysis. Pure: no model call, no query. When the sampled frames could not be
+// read, nothing visual is presented as observed: no "working well" verdicts, no visual-momentum peak, and each category's observation
+// says why it is missing (the recommendations are filtered the same way, below).
 export function withRecommendations(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
-  const { claimCorpus = "", boxOf, brandNames = [], ...detail } = raw;
+  const out = briefOf(raw);
+  if (raw.visualsRead !== false) return out;
+  const unread = "Not assessed: the sampled frames could not be read.";
+  return {
+    ...out,
+    exec: { ...out.exec, strengths: [] },
+    momentum: [],
+    assessments: out.assessments.map((a) => ({ ...a, strategic: a.strategic.map((x) => ({ ...x, evidence: /^Said at/i.test(x.evidence ?? "") ? x.evidence : unread })) })),
+  };
+}
+function briefOf(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
+  const { claimCorpus = "", boxOf, brandNames = [], visualsRead = true, ...detail } = raw;
+  // Every summary passes the same output checks as the recommendations: internal references resolved, no claim the creative does not
+  // make, no promise of campaign results (lib/signal/rec-refine.ts).
+  const summaryText = (t: string) => spell(withoutPerformancePromises(withoutUnsupportedClaims(humaniseRefs(t, detail.v3?.transcript), claimCorpus)));
+  // Only edits the evidence can support (above).
+  const supported = (recs: Recommendation[]) => (visualsRead ? recs : recs.filter((r) => !restsOnUnreadVisuals(r)));
   // Every sentence the report shows spells a recognised brand as the creative does (lib/signal/v3/brand-names.ts).
   const spell = (t: string) => (brandNames.length && t ? normaliseBrandMentions(t, brandNames).text : t);
   const spellRec = (r: Recommendation): Recommendation => (brandNames.length ? { ...r, title: spell(r.title), summary: spell(r.summary), issue: spell(r.issue), edit: spell(r.edit), benefit: spell(r.benefit), actions: r.actions.map((a) => ({ ...a, text: spell(a.text) })), evidenceRefs: r.evidenceRefs.map((e) => ({ ...e, evidence: spell(e.evidence) })) } : r);
@@ -499,8 +528,8 @@ export function withRecommendations(raw: RawAssetDetail): Omit<AssetDetail, "acc
   // The last step before anything is shown: safeguards, duplicates, contradictions and ordering (lib/signal/rec-refine.ts).
   const refine = (recs: Recommendation[]) => refineSpelled(recs);
   const refineSpelled = (recs: Recommendation[]) => {
-    const out = refineRecommendations(recs, { assessment: primary, assessments: detail.assessments, objective, durationSeconds: detail.durationSeconds, corpus: claimCorpus, transcript: detail.v3?.transcript, format: detail.asset.format });
-    return { recs: out.recs.map(spellRec), notes: out.notes };
+    const out = refineRecommendations(recs, { assessment: primary, assessments: detail.assessments, objective, durationSeconds: detail.durationSeconds, corpus: claimCorpus, transcript: detail.v3?.transcript, format: detail.asset.format, silent: detail.silentFile, deliberateStyle: styleIsDeliberate(detail.creativeContext) });
+    return { recs: supported(out.recs).map(spellRec), notes: out.notes };
   };
   // Alternative lines and concepts pass the same claim and disclosure safeguards.
   const fixPlan = detail.fixPlan ? { ...detail.fixPlan, hookLines: safeCopyLines(detail.fixPlan.hookLines, claimCorpus), ctaLines: safeCopyLines(detail.fixPlan.ctaLines, claimCorpus) } : null;
@@ -513,9 +542,9 @@ export function withRecommendations(raw: RawAssetDetail): Omit<AssetDetail, "acc
       ...detail,
       fixPlan,
       topFix: top ? { ...detail.topFix, title: top.title, body: top.summary, criteria: top.criteriaRaw, clears: top.criteriaRaw.length, timestamps: top.timestamps, priority: top.priority } : detail.topFix,
-      exec: { ...detail.exec, assessment: spell(withoutUnsupportedClaims(detail.exec.assessment, claimCorpus)), highestImpact: top?.title ?? detail.exec.highestImpact, priorities: recs.filter((r) => !r.optional).slice(0, 3).map((r) => ({ name: r.title, detail: r.summary })) },
+      exec: { ...detail.exec, assessment: summaryText(detail.exec.assessment), highestImpact: top?.title ?? detail.exec.highestImpact, priorities: recs.filter((r) => !r.optional).slice(0, 3).map((r) => ({ name: r.title, detail: r.summary })) },
       recommendations: recs,
-      testIdeas: safeTestIdeas(v3TestIdeas(detail.v3.assessment), claimCorpus),
+      testIdeas: visualsRead ? safeTestIdeas(v3TestIdeas(detail.v3.assessment), claimCorpus).map(withoutPerformancePromises) : [],
       integrity: { issues: notes.map((n) => ({ severity: "warning" as const, code: "RECONCILED" as const, message: n.message, recId: n.recId })), errors: 0, warnings: notes.length },
     };
   }
@@ -545,14 +574,14 @@ export function withRecommendations(raw: RawAssetDetail): Omit<AssetDetail, "acc
     fixPlan,
     // The highest-impact card and the summary both say what the first recommendation says.
     topFix: topCard,
-    exec: { ...detail.exec, assessment: spell(withoutUnsupportedClaims(detail.exec.assessment, claimCorpus)), highestImpact: first?.title ?? detail.exec.highestImpact, priorities: recs.filter((r) => !r.optional).slice(0, 3).map((r) => ({ name: r.title, detail: r.summary })) },
+    exec: { ...detail.exec, assessment: summaryText(detail.exec.assessment), highestImpact: first?.title ?? detail.exec.highestImpact, priorities: recs.filter((r) => !r.optional).slice(0, 3).map((r) => ({ name: r.title, detail: r.summary })) },
     recommendations: recs,
     // Different concepts to try, kept apart from the revision brief and never scored.
     testIdeas: safeTestIdeas(testIdeasOf(detail.fixPlan, detail.creativeContext, [
       // Historic readings can still carry these as weak. For a silent or deliberately produced creative they are things to try, not corrections.
       ...(detail.silentFile && primary.strategic.some((r) => r.name === "Hook window audio onset" && (r.status === "weak" || r.status === "opportunity")) ? ["Test a version with music or a voiceover from the first second"] : []),
       ...(styleIsDeliberate(detail.creativeContext) && primary.strategic.some((r) => r.name === "Native feel vs polished ad" && (r.status === "weak" || r.status === "opportunity")) ? ["Test a version with real-world product footage alongside the animation"] : []),
-    ]), claimCorpus),
+    ]), claimCorpus).map(withoutPerformancePromises),
     integrity: { issues: [...report.issues, ...consistency, ...reconciled], errors: report.errors + consistency.filter((i) => i.severity === "error").length, warnings: report.warnings + consistency.filter((i) => i.severity === "warning").length + reconciled.length },
   };
 }
@@ -785,6 +814,9 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
   const described: Completeness = storedV3 ? completenessOfV3(storedV3, { evidenceProblem: (assetRow.analysis_meta?.v3Evidence?.problem as string | undefined) ?? null, framesRead }) : storedCompleteness && typeof storedCompleteness.state === "string" ? storedCompleteness : completenessOfV2(assessments[0]);
   const state = eligibility.state === "processing" || eligibility.state === "failed_run" ? "failed" : eligibility.state;
   const completeness: Completeness = { ...described, state, scored: eligibility.scored, recoverable: eligibility.scored ? false : described.recoverable || state === "failed" };
+  // Whether the sampled frames were read. If not, nothing visual is claimed: no "seen" moment, no visual recommendation, no labels.
+  const visualsRead = !completeness.reasons.some((r) => r.code === "no_frames" || r.code === "evidence_unreadable");
+  if (!visualsRead && v3?.moments) v3 = { ...v3, moments: v3.moments.map((m) => ({ ...m, seenAt: null })) };
   asset.completeness = { state: completeness.state, scored: completeness.scored };
 
   const findings =
@@ -880,6 +912,7 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
     completeness,
     ...(assetRow.format === "static" && storedV3 ? { boxOf: boxLookupOf(assetRow.analysis_meta?.v3Evidence) } : {}),
     brandNames,
+    visualsRead,
     // Only what was observed in the creative. Signal's own writing (the summary, recommendations, the top fix) never counts: a claim a
     // recommendation suggested would otherwise read as one the creative already makes, and pass. Before 3.0.0 no transcript or
     // on-screen text was kept, so the recorded evidence lines stand in for it.

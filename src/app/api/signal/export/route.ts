@@ -9,6 +9,7 @@ import { brandForOrg, logoDataUrl } from "@/lib/signal/branding";
 import { isReportMode } from "@/app/signal/report-branding";
 import { rankRound, roundCsv, roundHtml, type UnrankedRow } from "@/lib/signal/round-export";
 import { htmlToPdf } from "@/lib/signal/report-pdf-render";
+import { publicError } from "@/lib/signal/public-error";
 
 // Headless Chromium launch + page render can run past Vercel's default 10s.
 export const runtime = "nodejs";
@@ -123,6 +124,6 @@ export async function GET(request: Request) {
       headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${brand.showSignal ? "signal-" : ""}round-${today}.pdf"`, "Cache-Control": "no-store" },
     });
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Couldn't generate the PDF." }, { status: 500 });
+    return NextResponse.json({ error: publicError(err, "Couldn't generate the export. Try again in a moment.", "export") }, { status: 500 });
   }
 }

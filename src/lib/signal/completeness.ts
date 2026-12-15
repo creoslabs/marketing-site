@@ -51,7 +51,7 @@ function stateFrom(coverage: number | null, critical: boolean, failed: boolean, 
 function build(args: { coverage: number | null; strategyCoverage: number | null; platformCoverage: number | null; strategy: { assessed: number; applicable: number }; offeringKnown: boolean; evidenceProblem: string | null; missing: string[]; lowIsLimited?: boolean }): Completeness {
   const reasons: Completeness["reasons"] = [];
   const failed = !!args.evidenceProblem;
-  if (failed) reasons.push({ code: args.evidenceProblem === "no_frames" ? "no_frames" : "evidence_unreadable", text: "The creative's content could not be read from the frames, so it could not be assessed." });
+  if (failed) reasons.push({ code: args.evidenceProblem === "no_frames" ? "no_frames" : "evidence_unreadable", text: "The sampled frames could not be read, so nothing visual was assessed. Anything below rests on the transcript and the file's own measurements." });
   if (args.strategy.applicable > 0 && args.strategy.assessed === 0) reasons.push({ code: "no_strategy", text: "None of the creative-strategy categories could be assessed." });
   if (!args.offeringKnown) reasons.push({ code: "offering_unknown", text: "What the creative advertises could not be established." });
   if (args.coverage !== null && args.coverage < COMPLETENESS_THRESHOLDS.limited) reasons.push({ code: "low_coverage", text: `Only ${pct(args.coverage)} of the readiness weight that applies could be assessed.` });

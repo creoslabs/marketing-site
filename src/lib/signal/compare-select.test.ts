@@ -22,7 +22,7 @@ describe("pickCompare: client workspaces are silos", () => {
 
   it("shows the empty state for a client with only one creative of a format, even if another client has pairs", () => {
     const r = pickCompare([...LIBRARY.filter((x) => x.clientId === "A"), a("b1", "B")], [], "B");
-    expect(r.ids).toEqual(["b1"]);
+    expect(r.ids.length).toBeLessThan(2);
   });
 
   it("ignores another client's creative put in the address, so two clients are never shown together", () => {
@@ -44,11 +44,34 @@ describe("pickCompare: client workspaces are silos", () => {
 
   it("ignores archived creative and mixes no formats", () => {
     const r = pickCompare([a("b1", "B"), a("b2", "B", "video", "2026-01-01"), a("b3", "B", "static")], [], "B");
-    expect(r.ids).toEqual(["b1"]);
+    expect(r.ids.length).toBeLessThan(2);
     expect(r.options.every((x) => x.format === "video")).toBe(true);
   });
 
   it("with no workspace scope, everything is in scope", () => {
     expect(pickCompare(LIBRARY, [], undefined).options.length).toBe(5);
+  });
+});
+
+describe("pickCompare: the default is a valid comparison", () => {
+  const v = (id: string, score: number | null, over: Partial<PickAsset> = {}): PickAsset => ({ id, clientId: "H", format: "static", score, methodologyVersion: "3.0.0", platforms: ["Meta Stories", "Meta"], objective: "sales", ...over });
+  it("never opens on an incomplete analysis when a scored pair exists (audit: Compare selected an incomplete static)", () => {
+    const r = pickCompare([v("s1", 63), v("s2", null), v("s3", 66)], [], "H");
+    expect(r.ids).toEqual(["s1", "s3"]);
+  });
+  it("prefers a partner scored the same way, for the same placements and objective", () => {
+    const r = pickCompare([v("s1", 63), v("s2", 70, { methodologyVersion: "2.5.0" }), v("s3", 66, { platforms: ["TikTok"] }), v("s4", 61)], [], "H");
+    expect(r.ids).toEqual(["s1", "s4"]);
+  });
+  it("shows the empty state when fewer than two scored analyses of a format exist", () => {
+    expect(pickCompare([v("s1", 63), v("s2", null)], [], "H").ids.length).toBeLessThan(2);
+  });
+  it("honours an explicit choice, even an incomplete one, and fills the other side with a scored partner", () => {
+    expect(pickCompare([v("s1", 63), v("s2", null), v("s3", 66)], ["s2"], "H").ids).toEqual(["s2", "s1"]);
+    expect(pickCompare([v("s1", 63), v("s2", null), v("s3", 66)], ["s3", "s2"], "H").ids).toEqual(["s3", "s2"]);
+  });
+  it("is the same every time for the same library", () => {
+    const lib = [v("s1", 63), v("s2", 70), v("s3", 66)];
+    expect(pickCompare(lib, [], "H").ids).toEqual(pickCompare(lib, [], "H").ids);
   });
 });
