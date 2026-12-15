@@ -28,7 +28,7 @@ async function render(variantName: string, brandName: string) {
 }
 
 describe.skipIf(!run)("PDF export, rendered", () => {
-  for (const [v, b] of [["video", "signal"], ["v3", "signal"], ["static", "signal"], ["carousel", "signal"], ["long", "signal"], ["limited", "signal"], ["video", "co"], ["video", "white"]] as const) {
+  for (const [v, b] of [["video", "signal"], ["v3", "signal"], ["static", "signal"], ["carousel", "signal"], ["long", "signal"], ["limited", "signal"], ["video", "co"], ["video", "white"], ["cut", "signal"], ["static", "white"], ["static", "co"]] as const) {
     it(`${v} / ${b}: numbered from the real page count, no blank page, nothing cut`, async () => {
       const { pages, texts, model } = await render(v, b);
       expect(pages).toBeGreaterThanOrEqual(3);
@@ -45,6 +45,15 @@ describe.skipIf(!run)("PDF export, rendered", () => {
       if (b === "white") expect(all).not.toMatch(/Signal|Creos/);
       if (model.file.kind !== "video") expect(all).not.toMatch(/Attention timeline|midpoint edit/i);
       if (v === "limited") expect(all).toMatch(/Limited assessment/);
+      // Every paragraph the client reads finishes: no ellipsis, and the summary never ends mid-word.
+      expect(all).not.toMatch(/…/);
+      expect(model.exec.assessment).toMatch(/[.!?]$/);
+      if (v === "cut") {
+        expect(all.replace(/\s+/g, " ")).not.toMatch(/purchase d\b/);
+        expect(model.exec.assessment).toMatch(/^The creator's reactions are genuine and the product is shown early\./);
+        // The whole creative name is on the cover, across however many lines it needs.
+        expect(all.replace(/\s+/g, " ")).toContain("Final master v14 809976442137003");
+      }
     }, 120_000);
   }
 });

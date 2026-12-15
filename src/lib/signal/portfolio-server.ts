@@ -1,4 +1,4 @@
-import { completenessOfRow } from "./completeness";
+import { ELIGIBILITY_META_COLUMNS, eligibilityFactsFromRow, resolveEligibility, type EligibilityRow } from "./completeness";
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { assetTitle } from "@/app/signal/presentation";
@@ -53,7 +53,7 @@ export async function loadPortfolio(orgId: string, range: Range, now = new Date(
     admin.from("signal_clients").select("id, name, created_at, logo_path, archived_at").eq("org_id", orgId).is("archived_at", null).order("name"),
     admin
       .from("signal_assets")
-      .select("id, client_id, filename, display_name, created_at, score, review_status, archived_at, revision_of, recommendation_status, methodology_version, objective, platforms, user_id, completeness:analysis_meta->completeness, v3Coverage:analysis_meta->v3->coverage, v3StrategyScore:analysis_meta->v3->strategyScore, v3Offering:analysis_meta->v3->understanding->>offeringLabel")
+      .select(`id, client_id, filename, display_name, created_at, score, review_status, archived_at, revision_of, recommendation_status, methodology_version, objective, platforms, user_id, ${ELIGIBILITY_META_COLUMNS}`)
       .eq("org_id", orgId)
       .eq("status", "done")
       .order("created_at", { ascending: false })
@@ -85,7 +85,7 @@ export async function loadPortfolio(orgId: string, range: Range, now = new Date(
     title: assetTitle({ filename: str(r.filename) ?? "Untitled", displayName: str(r.display_name) }),
     createdAt: String(r.created_at),
     // An analysis that could not be scored has no score here (lib/signal/completeness.ts): every figure already skips a null one.
-    score: typeof r.score === "number" && completenessOfRow({ methodologyVersion: str(r.methodology_version), stored: r.completeness, v3Coverage: r.v3Coverage, v3StrategyScore: r.v3StrategyScore, v3Offering: r.v3Offering, v3Present: r.v3StrategyScore !== undefined }).scored ? r.score : null,
+    score: typeof r.score === "number" && resolveEligibility(eligibilityFactsFromRow(r as EligibilityRow)).scored ? r.score : null,
     reviewStatus: str(r.review_status) ?? "in_progress",
     archivedAt: str(r.archived_at),
     revisionOf: str(r.revision_of),

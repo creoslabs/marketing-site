@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Assessment, StrategicResult } from "@/app/signal/methodology";
 import type { Recommendation } from "@/app/signal/presentation";
 import {
-  fallbackTitle, humaniseRefs, intentsOf, isGoodTitle, makesClaimAbsolute, refineRecommendations, safeCopyLines, shortTitle, textSimilarity, unsupportedClaim, weakensDisclosure,
+  fallbackTitle, humaniseRefs, intentsOf, isGoodTitle, makesClaimAbsolute, refineRecommendations, safeCopyLines, shortTitle, textSimilarity, unsupportedClaim, weakensDisclosure, withoutUnsupportedClaims,
 } from "./rec-refine";
 
 // Synthetic recommendations shaped like the ones the 2.x builder and the 3.0.0 view produce. No real analysis.
@@ -62,7 +62,7 @@ describe("disclosure safeguards", () => {
   });
   it("replaces a weakening instruction and the recommendation keeps the disclosure", () => {
     const { recs, notes } = refineRecommendations([rec({ id: "d", text: "Make the legal disclaimer smaller and less prominent so the product stands out." })], ctx());
-    expect(recs[0].actions[0].text).toMatch(/^Keep the disclaimer at its current size/);
+    expect(recs[0].actions[0].text).toMatch(/^Retain the full disclaimer wording and its time on screen, and never reduce its size or contrast/);
     expect(recs[0].edit).not.toMatch(/smaller/);
     expect(recs[0].title).toBe("Keep the disclosure fully legible");
     expect(notes.some((x) => x.code === "DISCLOSURE_PROTECTED")).toBe(true);
@@ -98,10 +98,11 @@ describe("claim safeguards", () => {
   it("does not flag a claim the creative already makes", () => {
     expect(unsupportedClaim("Add 'clinically proven' as on-screen text at 0:03.", "The presenter says it is clinically proven to whiten.")).toBeNull();
   });
-  it("flags invented credentials and statistics but not offers", () => {
+  it("flags invented credentials, statistics and offers, but not an offer the creative already shows", () => {
     expect(unsupportedClaim("State that it is dentist-recommended in the opening.")).not.toBeNull();
     expect(unsupportedClaim("Add '93% saw whiter teeth' to the end card.")).not.toBeNull();
-    expect(unsupportedClaim("Add the 20% off offer to the end card.")).toBeNull();
+    expect(unsupportedClaim("Add the 20% off offer to the end card.")).not.toBeNull();
+    expect(unsupportedClaim("Add the 20% off offer to the end card.", "End card text: 20% OFF today with code SMILE.")).toBeNull();
     // Moving existing text introduces nothing.
     expect(unsupportedClaim("Move 'Clinically proven' text above the caption.")).toBeNull();
   });
@@ -266,5 +267,101 @@ describe("priority", () => {
   it("makes a hard-sell CTA conditional on an awareness campaign", () => {
     const { recs } = refineRecommendations([rec({ text: "Add a 'Shop now' end card." })], ctx({ objective: "awareness" }));
     expect(recs[0].actions[0].text).toMatch(/^If this creative should also prompt a direct response/);
+  });
+});
+
+describe("evidence-aware claim policy (third pass)", () => {
+  it("never offers a quantified result or a figure left to fill in", () => {
+    expect(unsupportedClaim("Add '2 shades whiter in X days' beside the ingredient callout.")).not.toBeNull();
+    expect(unsupportedClaim("Add a caption: whiter teeth in 7 days.")).not.toBeNull();
+    expect(unsupportedClaim("Add 'N% saw results' to the end card.")).not.toBeNull();
+    const { recs } = refineRecommendations([rec({ title: "Add 2 shades whiter in X days", text: "Add '2 shades whiter in X days' beside the ingredient callout at 0:12." })], ctx({ corpus: "On-screen text: PAP+ formula. Enamel safe." }));
+    const out = JSON.stringify(recs[0]);
+    expect(out).not.toMatch(/shades whiter|X days/);
+    expect(recs[0].actions[0].text).toBe("Where an approved and substantiated product benefit is available, communicate it in its approved wording alongside the product information.");
+    expect(recs[0].title).toBe("Support the product benefit with approved evidence");
+  });
+  it("sources an existing research reference instead of adding to it", () => {
+    const corpus = "On-screen text: Clinically tested formula.";
+    const { recs } = refineRecommendations([rec({ title: "Add 'tested in our in-house lab' to the research claim", text: "Add a caption saying tested in our in-house lab under the clinically tested line." })], ctx({ corpus }));
+    expect(recs[0].actions[0].text).toBe("If supporting research is available, identify the test method or source alongside the existing research reference.");
+    expect(recs[0].title).toBe("Source the existing research reference");
+    expect(JSON.stringify(recs[0])).not.toMatch(/in-house lab/);
+  });
+  it("covers comparisons, reviews, offers and ingredients, and accepts those the creative already makes", () => {
+    expect(unsupportedClaim("Add 'whiter than the leading brand' to the hook.")).not.toBeNull();
+    expect(unsupportedClaim("Add '4.8 out of 5 stars' to the end card.")).not.toBeNull();
+    expect(unsupportedClaim("Add 'Free shipping today only' to the end card.")).not.toBeNull();
+    expect(unsupportedClaim("Add 'peroxide-free' to the product shot.")).not.toBeNull();
+    expect(unsupportedClaim("Add 'peroxide-free' to the product shot.", "Packaging reads: Peroxide-free whitening.")).toBeNull();
+    // An ordinary edit that happens to use "contains" or "with" introduces no claim.
+    expect(unsupportedClaim("Trim the section that contains the second reaction.")).toBeNull();
+    expect(unsupportedClaim("Open with the product in hand.")).toBeNull();
+  });
+  it("describes, never quotes, an unobserved claim in summaries and benefits", () => {
+    expect(withoutUnsupportedClaims("A line such as 'dentist recommended' would add authority.")).not.toMatch(/dentist recommended/);
+    expect(withoutUnsupportedClaims("The creator says it is dentist recommended.", "The creator says it is dentist recommended.")).toMatch(/dentist recommended/);
+  });
+});
+
+describe("semantic consolidation, conflicts and headings (third pass)", () => {
+  it("merges two wordings of the same reaction-cluster edit into one recommendation with one instruction", () => {
+    const a = rec({ text: "Cut the second reaction cluster at 0:16–0:24 down to a single reaction.", timestamps: [16, 24], criteriaRaw: ["Pacing"], criteria: ["Pacing"] });
+    const b = rec({ text: "Trim one of the two near-identical reaction clusters at 0:16–0:24.", timestamps: [16, 24], criteriaRaw: ["Storytelling"], criteria: ["Storytelling"] });
+    const { recs } = refineRecommendations([a, b], ctx({ assessment: assessment([strat("Pacing", "weak"), strat("Storytelling", "opportunity")]) }));
+    expect(recs).toHaveLength(1);
+    expect(recs[0].actions).toHaveLength(1);
+    expect(recs[0].criteriaRaw.sort()).toEqual(["Pacing", "Storytelling"]);
+  });
+  it("merges the same cutaway suggested for two placements into one recommendation for both", () => {
+    const a = rec({ text: "Insert a fake-vs-real packaging comparison cutaway during the 0:10–0:21 explanation.", timestamps: [10, 21], placements: ["Instagram Reels"] });
+    const b = rec({ text: "Add a quick side-by-side of fake and real packaging while the creator explains, 0:10–0:21.", timestamps: [10, 21], placements: ["Instagram Stories"] });
+    const { recs } = refineRecommendations([a, b], ctx());
+    expect(recs).toHaveLength(1);
+    expect(recs[0].placements.sort()).toEqual(["Instagram Reels", "Instagram Stories"]);
+    expect(recs[0].actions).toHaveLength(1);
+  });
+  it("keeps two different edits at the same moment apart", () => {
+    const a = rec({ text: "Add a caption naming the product at 0:05.", timestamps: [5] });
+    const b = rec({ text: "Trim the pause before the product reveal at 0:05.", timestamps: [5] });
+    expect(refineRecommendations([a, b], ctx()).recs).toHaveLength(2);
+  });
+  it("resolves 'enlarge the disclosure' against 'keep it at its current size' into one legible-disclosure instruction", () => {
+    const a = rec({ text: "Increase the size of the affiliate disclosure so it reads on mobile." });
+    const b = rec({ text: "Keep the affiliate disclosure at its current size." });
+    const { recs, notes } = refineRecommendations([a, b], ctx());
+    const disclosure = recs.filter((r) => /disclosure/i.test(r.edit));
+    expect(disclosure).toHaveLength(1);
+    expect(disclosure[0].actions[0].text).toBe("Retain the full disclosure wording and duration. Increase its size and contrast where necessary so it remains legible on mobile.");
+    expect(disclosure[0].edit).not.toMatch(/current size/);
+    expect(notes.some((x) => x.code === "CONTRADICTION")).toBe(true);
+  });
+  it("never shows a broken heading: no ellipsis, open quotation, generic noun or cut word", () => {
+    for (const bad of ["Add a text", "Add a sequence", "Add a key on-screen text", "Add a small persistent brand wordmark or logo overlay onward r…", "Add a brief on-screen reference to what 'tested in clin…"]) expect(isGoodTitle(bad)).toBe(false);
+    const { recs } = refineRecommendations([
+      rec({ title: "Add a sequence", text: "Add a fake-vs-real packaging comparison sequence during the explanation at 0:10." }),
+      rec({ title: "Add a small persistent brand wordmark or logo overlay onward r…", text: "Add a small persistent brand wordmark in the top corner from 0:03 onward, kept inside the safe zone." }),
+      rec({ title: "Add a text", text: "Add a text overlay naming the product benefit in the opening frame." }),
+    ], ctx());
+    for (const r of recs) {
+      expect(r.title).not.toMatch(/…|\.\.\.$|^Add an? (?:text|sequence)$/);
+      expect(r.title.split(" ").length).toBeGreaterThanOrEqual(3);
+    }
+    const titles = recs.map((r) => r.title);
+    expect(titles).toContain("Add a fake-vs-real packaging comparison sequence");
+    expect(titles.some((t) => /^Add a small persistent brand wordmark/.test(t))).toBe(true);
+    expect(titles.some((t) => /^Add a text overlay naming the product benefit/.test(t))).toBe(true);
+  });
+  it("does not let an optional refinement claim a failed check it does not address", () => {
+    const { recs } = refineRecommendations([rec({ type: "refinement", text: "Test a warmer colour grade on the product shots.", criteriaRaw: [], criteria: [] })], ctx());
+    expect(recs[0].optional).toBe(true);
+    expect(recs[0].criteriaRaw).toEqual([]);
+  });
+  it("keeps every evidence reference when two recommendations merge", () => {
+    const a = rec({ text: "Cut the second reaction cluster at 0:16–0:24 down to a single reaction.", timestamps: [16, 24], evidenceRefs: [{ id: "F@16", evidence: "Frame 0:16: second reaction" } as never] });
+    const b = rec({ text: "Trim one of the two near-identical reaction clusters at 0:16–0:24.", timestamps: [16, 24], evidenceRefs: [{ id: "T@18", evidence: "Transcript 0:18: 'oh my god'" } as never] });
+    const { recs } = refineRecommendations([a, b], ctx());
+    expect(recs).toHaveLength(1);
+    expect(recs[0].evidenceRefs).toHaveLength(2);
   });
 });

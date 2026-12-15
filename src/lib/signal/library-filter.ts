@@ -4,6 +4,7 @@
 //
 // Pure: no I/O. Works on library rows.
 
+import { isScoredItem } from "./completeness";
 import { isPlatform, PLATFORM_LABEL, type Asset, type AssetFormat, type Platform } from "@/app/signal/data";
 
 // One placement, however it was stored. Historical analyses used identifiers that name the same placement as today's ("Meta", from
@@ -100,7 +101,9 @@ export function filterToQuery(f: LibraryFilter, keep: Record<string, string | nu
   return s ? `?${s}` : "";
 }
 
-export const isScored = (a: Pick<Asset, "completeness">) => a.completeness?.scored !== false;
+// One decision (lib/signal/completeness.ts): the data layer leaves the score null for an analysis that does not carry one.
+export const isScored = (a: Pick<Asset, "completeness" | "score">) => isScoredItem(a);
+const scoreOf = (a: Pick<Asset, "score">) => a.score ?? -1;
 
 // How completely a creative is classified, one definition everywhere (library, dashboard, opportunity map): fully means it has both a
 // messaging angle and a visual format (what the opportunity map and Insights need); partially means some labels but not both; none
@@ -122,7 +125,7 @@ export function applyLibraryFilter(assets: Asset[], f: LibraryFilter, ctx: { iss
     .filter((a) => f.group === "all" || !ctx.groupOf || a.platforms.some((p) => ctx.groupOf!(p) === f.group))
     .filter((a) => !q || `${a.filename} ${ctx.nameOf ? ctx.nameOf(a) : ""} ${ctx.clientName ? ctx.clientName(a) : ""}`.toLowerCase().includes(q))
     // A band is a readiness band: only analyses that carry a score are in one; "incomplete" finds the ones that do not.
-    .filter((a) => !f.band || (f.band === "incomplete" ? !isScored(a) : isScored(a) && (f.band === "needs_revision" ? Math.round(a.score) < 70 && a.reviewStatus !== "analysis_complete" : bandOfScore(a.score) === f.band)))
+    .filter((a) => !f.band || (f.band === "incomplete" ? !isScored(a) : isScoredItem(a) && (f.band === "needs_revision" ? Math.round(a.score) < 70 && a.reviewStatus !== "analysis_complete" : bandOfScore(a.score) === f.band)))
     .filter((a) => !f.objective || (a.objective ?? "general") === f.objective)
     .filter((a) => !f.placement || a.platforms.some((p) => placementName(p) === placementName(f.placement!)))
     .filter((a) => !f.format || a.format === f.format)
@@ -135,8 +138,8 @@ export function applyLibraryFilter(assets: Asset[], f: LibraryFilter, ctx: { iss
     newest: (x, y) => t(y) - t(x),
     oldest: (x, y) => t(x) - t(y),
     // Unscored analyses sort after every scored one, whichever way readiness is sorted.
-    highest: (x, y) => Number(isScored(y)) - Number(isScored(x)) || y.score - x.score || t(y) - t(x),
-    lowest: (x, y) => Number(isScored(y)) - Number(isScored(x)) || x.score - y.score || t(y) - t(x),
+    highest: (x, y) => Number(isScored(y)) - Number(isScored(x)) || scoreOf(y) - scoreOf(x) || t(y) - t(x),
+    lowest: (x, y) => Number(isScored(y)) - Number(isScored(x)) || scoreOf(x) - scoreOf(y) || t(y) - t(x),
   };
   return out.sort(by[f.sort]);
 }

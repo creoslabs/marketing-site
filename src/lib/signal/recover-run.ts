@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { checkAllowance } from "@/lib/signal/usage";
 import { runAnalysis } from "@/lib/signal/run-analysis";
-import { completenessOfRow } from "@/lib/signal/completeness";
+import { ELIGIBILITY_META_COLUMNS, eligibilityFactsFromMeta, eligibilityFactsFromRow, resolveEligibility, type EligibilityRow } from "@/lib/signal/completeness";
 import { isObjective } from "@/app/signal/methodology";
 import { isPlatform, type Platform } from "@/app/signal/data";
 import { logEvent } from "@/lib/posthog-logs";
@@ -51,13 +51,13 @@ type Row = {
 export async function recoverIncomplete(admin: Db, args: { assetId: string; orgId: string | null; user: { id: string; email: string | null }; schedule: (fn: () => Promise<unknown>) => void }): Promise<RecoverOutcome> {
   const { data: row } = await admin
     .from("signal_assets")
-    .select("id, org_id, user_id, status, format, filename, storage_path, platforms, platform, objective, revision_of, attempts, methodology_version, completeness:analysis_meta->completeness, v3Coverage:analysis_meta->v3->coverage, v3StrategyScore:analysis_meta->v3->strategyScore, v3Offering:analysis_meta->v3->understanding->>offeringLabel, recoveries:analysis_meta->>recoveries")
+    .select(`id, org_id, user_id, status, format, filename, storage_path, platforms, platform, objective, revision_of, attempts, methodology_version, ${ELIGIBILITY_META_COLUMNS}, recoveries:analysis_meta->>recoveries`)
     .eq("id", args.assetId)
     .maybeSingle<Row>();
   // Another workspace's analysis is simply not found.
   if (!row || (args.orgId ? row.org_id !== args.orgId : row.user_id !== args.user.id)) return { ok: false, status: 404, code: "not_found", message: "That analysis isn't available." };
   if (row.status === "processing") return { ok: false, status: 409, code: "busy", message: "This analysis is already running." };
-  const c = completenessOfRow({ methodologyVersion: row.methodology_version, stored: row.completeness, v3Coverage: row.v3Coverage, v3StrategyScore: row.v3StrategyScore, v3Offering: row.v3Offering, v3Present: row.v3StrategyScore !== undefined });
+  const c = resolveEligibility(eligibilityFactsFromRow(row as EligibilityRow));
   if (row.status !== "done" || c.scored) return { ok: false, status: 409, code: "already_scored", message: "This analysis already has a readiness score." };
   const recoveries = Number(row.recoveries ?? 0) || 0;
   if (recoveries >= MAX_RECOVERIES) return { ok: false, status: 429, code: "limit", message: "This analysis has been retried twice. Upload the file again as a revision, or contact us if it keeps happening." };
@@ -100,9 +100,9 @@ export async function recoverIncomplete(admin: Db, args: { assetId: string; orgI
     schedule: args.schedule,
   });
   // How many manual recoveries this analysis has had, kept with it (the new run's analysis_meta replaced the old one).
-  const { data: after } = await admin.from("signal_assets").select("analysis_meta").eq("id", row.id).maybeSingle<{ analysis_meta: Record<string, unknown> | null }>();
+  const { data: after } = await admin.from("signal_assets").select("status, methodology_version, analysis_meta").eq("id", row.id).maybeSingle<{ status: string | null; methodology_version: string | null; analysis_meta: Record<string, unknown> | null }>();
   if (after?.analysis_meta) await admin.from("signal_assets").update({ analysis_meta: { ...after.analysis_meta, recoveries: recoveries + 1 } }).eq("id", row.id);
   if (!outcome.ok) return { ok: false, status: 502, code: "failed", message: outcome.message };
-  const stored = after?.analysis_meta?.completeness as { scored?: boolean } | undefined;
-  return { ok: true, scored: stored?.scored !== false };
+  // The same decision every screen makes (lib/signal/completeness.ts), on what the new run stored.
+  return { ok: true, scored: after ? resolveEligibility(eligibilityFactsFromMeta(after)).scored : false };
 }

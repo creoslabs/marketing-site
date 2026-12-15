@@ -117,23 +117,130 @@ export function completenessOfV2(a: Assessment | undefined): Completeness {
   });
 }
 
-// A library row, from the few fields read with it (no full assessment). A stored completeness wins; otherwise a 3.x row is judged from
-// its stored coverage, creative-strategy score and what it advertises; a 2.x row is taken as scored (its report reads the full check).
-export type RowCompletenessInput = { methodologyVersion?: string | null; stored?: unknown; v3Coverage?: unknown; v3StrategyScore?: unknown; v3Offering?: unknown; v3Present?: boolean };
-export function completenessOfRow(r: RowCompletenessInput): Pick<Completeness, "state" | "scored"> {
-  const s = r.stored as Partial<Completeness> | null | undefined;
-  if (s && typeof s.state === "string" && ["complete", "limited", "incomplete", "failed"].includes(s.state)) return { state: s.state as CompletenessState, scored: s.state === "complete" || s.state === "limited" };
-  const major = parseInt(String(r.methodologyVersion ?? "").split(".")[0] ?? "", 10);
-  if (major >= 3 && r.v3Present) {
-    const coverage = typeof r.v3Coverage === "number" ? r.v3Coverage : null;
-    const critical = r.v3StrategyScore === null || r.v3StrategyScore === undefined || !(typeof r.v3Offering === "string" && r.v3Offering.trim());
-    const state = stateFrom(coverage, critical, false);
+// ---------------------------------------------------------------------
+// The one eligibility decision
+// ---------------------------------------------------------------------
+//
+// Whether an analysis carries a readiness score is decided here and nowhere else, from one small set of facts that can be read the
+// same way from a database row (ELIGIBILITY_COLUMNS, for the library, dashboard, Insights, Benchmarks, Compare's options, percentiles,
+// integrations and retries) or from a full analysis (eligibilityFactsFromMeta, for the report, Compare, shared report and PDF). The
+// same facts always give the same answer, so no two surfaces can disagree.
+//
+// A stored number never establishes eligibility on its own. A historical analysis is not made incomplete because its record lacks a
+// field a later version added: a 3.x analysis saved before the evidence was stored, or a 2.x/1.0 analysis, is judged on what it has.
+
+export type EligibilityFacts = {
+  status: string | null;
+  methodologyVersion: string | null;
+  // analysis_meta.completeness as saved (2.x analyses since the gate existed).
+  stored: unknown;
+  // 3.x only: from the stored canonical assessment and evidence. `present` false: no canonical assessment stored.
+  v3: {
+    present: boolean;
+    coverage: number | null;
+    strategyScored: boolean;
+    offering: string | null;
+    // Whether the evidence was stored at all, whether it holds any described frame, and the problem recorded with it.
+    evidenceStored: boolean;
+    framesPresent: boolean;
+    evidenceProblem: string | null;
+  };
+};
+
+export type Eligibility = {
+  state: CompletenessState | "processing" | "failed_run";
+  scored: boolean;
+};
+
+// The columns a row is read with so that eligibilityFactsFromRow can decide. JSON paths that are missing read as null.
+export const ELIGIBILITY_META_COLUMNS =
+  "completeness:analysis_meta->completeness, v3Version:analysis_meta->v3->>methodologyVersion, v3Coverage:analysis_meta->v3->coverage, v3StrategyScore:analysis_meta->v3->strategyScore, v3Offering:analysis_meta->v3->understanding->>offeringLabel, v3EvidenceFormat:analysis_meta->v3Evidence->>format, v3FirstFrame:analysis_meta->v3Evidence->frames->0->>t, v3EvidenceProblem:analysis_meta->v3Evidence->>problem";
+export const ELIGIBILITY_COLUMNS = `status, methodology_version, ${ELIGIBILITY_META_COLUMNS}`;
+
+export type EligibilityRow = { status?: unknown; methodology_version?: unknown; completeness?: unknown; v3Version?: unknown; v3Coverage?: unknown; v3StrategyScore?: unknown; v3Offering?: unknown; v3EvidenceFormat?: unknown; v3FirstFrame?: unknown; v3EvidenceProblem?: unknown };
+
+const strOrNull = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+const numOrNull = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
+
+export function eligibilityFactsFromRow(r: EligibilityRow): EligibilityFacts {
+  return {
+    status: strOrNull(r.status),
+    methodologyVersion: strOrNull(r.methodology_version),
+    stored: r.completeness ?? null,
+    v3: {
+      present: !!strOrNull(r.v3Version),
+      coverage: numOrNull(r.v3Coverage),
+      strategyScored: numOrNull(r.v3StrategyScore) !== null,
+      offering: strOrNull(r.v3Offering),
+      evidenceStored: !!strOrNull(r.v3EvidenceFormat),
+      framesPresent: r.v3FirstFrame !== null && r.v3FirstFrame !== undefined,
+      evidenceProblem: strOrNull(r.v3EvidenceProblem),
+    },
+  };
+}
+
+// The same facts from a full analysis row's analysis_meta (the report, Compare, the shared page, the PDF).
+export function eligibilityFactsFromMeta(row: { status?: unknown; methodology_version?: unknown; analysis_meta?: unknown }): EligibilityFacts {
+  const m = (row.analysis_meta ?? {}) as { completeness?: unknown; v3?: { methodologyVersion?: unknown; coverage?: unknown; strategyScore?: unknown; understanding?: { offeringLabel?: unknown } | null } | null; v3Evidence?: { format?: unknown; frames?: unknown[]; problem?: unknown } | null };
+  const frames = Array.isArray(m.v3Evidence?.frames) ? m.v3Evidence!.frames! : null;
+  return eligibilityFactsFromRow({
+    status: row.status,
+    methodology_version: row.methodology_version,
+    completeness: m.completeness,
+    v3Version: m.v3?.methodologyVersion,
+    v3Coverage: m.v3?.coverage,
+    v3StrategyScore: m.v3?.strategyScore ?? null,
+    v3Offering: m.v3?.understanding?.offeringLabel,
+    v3EvidenceFormat: m.v3Evidence?.format,
+    v3FirstFrame: frames && frames.length ? ((frames[0] as { t?: unknown })?.t ?? 0) : null,
+    v3EvidenceProblem: m.v3Evidence?.problem,
+  });
+}
+
+export function resolveEligibility(f: EligibilityFacts): Eligibility {
+  if (f.status === "processing") return { state: "processing", scored: false };
+  if (f.status === "failed") return { state: "failed_run", scored: false };
+  const major = parseInt(String(f.methodologyVersion ?? "").split(".")[0] ?? "", 10);
+  if (major >= 3 && f.v3.present) {
+    // Evidence stored but unreadable or empty: the creative was never read.
+    const failed = !!f.v3.evidenceProblem || (f.v3.evidenceStored && !f.v3.framesPresent);
+    const critical = !f.v3.strategyScored || !f.v3.offering;
+    const computed = stateFrom(f.v3.coverage, critical, failed);
+    // The decision saved when the analysis ran (it saw the model's evidence problem, which older records do not keep) can only make
+    // the state stricter, never lift an analysis into a score.
+    const saved = savedState(f.stored);
+    const state = saved && RANK[saved] > RANK[computed] ? saved : computed;
     return { state, scored: state === "complete" || state === "limited" };
   }
+  // 2.x and 1.0 (and a 3.x analysis saved without its canonical assessment): the saved completeness when there is one, otherwise
+  // scored. Their stored judgement had to be whole to be saved (tool-input.ts).
+  const saved = savedState(f.stored);
+  if (saved) return { state: saved, scored: saved === "complete" || saved === "limited" };
   return { state: "complete", scored: true };
 }
 
+const RANK: Record<CompletenessState, number> = { complete: 0, limited: 1, incomplete: 2, failed: 3 };
+function savedState(stored: unknown): CompletenessState | null {
+  const s = stored as Partial<Completeness> | null | undefined;
+  return s && typeof s.state === "string" && s.state in RANK ? (s.state as CompletenessState) : null;
+}
+
+// Kept for the callers that pass the older shape; decided by resolveEligibility.
+export type RowCompletenessInput = { methodologyVersion?: string | null; stored?: unknown; v3Coverage?: unknown; v3StrategyScore?: unknown; v3Offering?: unknown; v3Present?: boolean };
+export function completenessOfRow(r: RowCompletenessInput & EligibilityRow): Pick<Completeness, "state" | "scored"> {
+  const e = resolveEligibility(eligibilityFactsFromRow({ ...r, methodology_version: r.methodology_version ?? r.methodologyVersion, completeness: r.completeness ?? r.stored, v3Version: r.v3Version ?? (r.v3Present ? r.methodologyVersion : null) }));
+  return { state: e.state === "processing" || e.state === "failed_run" ? "failed" : e.state, scored: e.scored };
+}
+
 // Only analyses that carry a score: what every average, median, distribution, trend, percentile and ranking reads.
-export function scoredOnly<T extends { completeness?: { scored: boolean } | null }>(items: T[]): T[] {
-  return items.filter((x) => x.completeness?.scored !== false);
+export type Scored<T> = T & { score: number };
+export function isScoredItem<T extends { score?: number | null; completeness?: { scored: boolean } | null }>(x: T): x is Scored<T> {
+  return x.completeness?.scored !== false && typeof x.score === "number" && Number.isFinite(x.score);
+}
+export function scoredOnly<T extends { score?: number | null; completeness?: { scored: boolean } | null }>(items: T[]): Scored<T>[] {
+  return items.filter(isScoredItem);
+}
+// The readiness score to show for an analysis, or null: the stored number only when the analysis carries a score.
+export function readinessOf(x: { score?: number | null; completeness?: { scored: boolean } | null }): number | null {
+  return isScoredItem(x) ? x.score : null;
 }

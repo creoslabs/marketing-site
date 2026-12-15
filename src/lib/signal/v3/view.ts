@@ -9,7 +9,9 @@
 //
 // Client-safe: no I/O, no node modules.
 
-import type { Platform } from "@/app/signal/data";
+import { boundText, finishedText, isFinished, repairedText } from "../editorial";
+import { PLATFORM_LABEL, type Platform } from "@/app/signal/data";
+import { formatClock } from "@/app/signal/format";
 import { readinessTier, type Assessment, type Category, type ExecSummary, type Objective, type StrategicResult, type StrategicStatus } from "@/app/signal/methodology";
 import type { EvidenceSource, Recommendation } from "@/app/signal/presentation";
 import { categoryDef, isV3, LEVEL_LABEL, type CategoryId } from "./config";
@@ -31,7 +33,8 @@ export type V3Detail = {
   file?: { width: number; height: number; durationSeconds: number | null; sizeBytes: number | null; container: string | null; videoCodec: string | null; audioCodec: string | null; frameRate: number | null; bitrateKbps: number | null } | null;
   // heardAt is the first word's time when word timing exists; otherwise the start of the line it was heard in, and `heardWithin` gives
   // that line's span so the time is shown as approximate, never as a precise moment.
-  moments?: { key: string; label: string; seenAt: number | null; heardAt: number | null; heardWithin?: { start: number; end: number } | null; what: string }[];
+  // heardBasis says how precise heardAt is: "word" (the word's own timing), "line" (the start of a short transcript line).
+  moments?: { key: string; label: string; seenAt: number | null; heardAt: number | null; heardWithin?: { start: number; end: number } | null; heardBasis?: "word" | "line"; what: string }[];
 };
 
 const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "");
@@ -45,6 +48,28 @@ export function firstWordTime(words: { start: number; word: string }[], name: st
     if (one === target || two === target || (one.length >= 4 && target.startsWith(one) && two === target)) return words[i].start;
   }
   return null;
+}
+
+// The transcript line a moment falls in. Lines are half-open, [start, end): a phrase that begins exactly where one line ends and the
+// next starts belongs to the next line, never to the one before it. A moment within a quarter second of a line's start is that line.
+export function segmentAt(segments: { start: number; end: number }[], at: number): number {
+  const starts = segments.findIndex((s) => Math.abs(s.start - at) <= 0.25);
+  if (starts >= 0) return starts;
+  const inside = segments.findIndex((s) => at >= s.start && at < s.end);
+  if (inside >= 0) return inside;
+  return segments.findIndex((s) => Math.abs(s.end - at) <= 0.05);
+}
+const MOMENT_STOP = new Set(["the", "and", "with", "that", "this", "for", "from", "says", "said", "say", "line", "spoken", "speaker", "creator", "voiceover", "mentions", "mention", "about", "into", "your", "you", "they", "their", "its", "are", "was", "has", "have"]);
+const momentWords = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !MOMENT_STOP.has(w)));
+const CTA_SPOKEN = /\b(?:shop|buy|order|get yours|tap|click|link|code|visit|head to|grab|try|use)\b/i;
+function overlapScore(what: string, line: string, key: string): number {
+  const quoted = what.match(/[“"]([^”"]{3,})[”"]/)?.[1];
+  if (quoted && line.toLowerCase().includes(quoted.toLowerCase().slice(0, 24))) return 100;
+  const a = momentWords(quoted ?? what);
+  const b = momentWords(line);
+  let shared = 0;
+  for (const w of a) if (b.has(w)) shared++;
+  return shared + (key === "cta" && CTA_SPOKEN.test(line) ? 1 : 0);
 }
 
 // The recorded box behind an evidence id on a still image: a piece of on-screen text (T@0#n) or nothing. Frames and moments have no box.
@@ -68,18 +93,36 @@ export function evidenceExtrasOf(raw: unknown, labels: Record<string, string>): 
   const words = Array.isArray(e.speech?.words) ? e.speech!.words : [];
   // A mention timed by its word where possible (brand by its name, product by its label); otherwise the line it falls in.
   const named: Record<string, string | null | undefined> = { firstBrand: e.understanding?.brandName, firstProduct: e.understanding?.offeringLabel };
-  const heard = (key: string, at: number | null): { at: number | null; within: { start: number; end: number } | null } => {
-    if (at === null) return { at, within: null };
+  const lines = segments as { start: number; end: number; text?: string }[];
+  const heard = (key: string, at: number | null, what: string): { at: number | null; within: { start: number; end: number } | null; basis: "word" | "line" } => {
+    if (at === null) return { at, within: null, basis: "line" };
     const exact = words.length ? firstWordTime(words, named[key]) : null;
-    if (exact !== null) return { at: exact, within: null };
-    const seg = segments.find((s) => at >= s.start - 0.05 && at <= s.end);
-    return { at, within: seg && seg.end - seg.start > 1.5 ? { start: seg.start, end: seg.end } : null };
+    if (exact !== null) return { at: exact, within: null, basis: "word" };
+    let idx = segmentAt(lines, at);
+    if (idx < 0) return { at, within: null, basis: "line" };
+    // The moment's own words decide between this line and its neighbours (a spoken CTA attributed to the line before the one that
+    // says it is moved to the line that says it).
+    if (what) {
+      let best = overlapScore(what, lines[idx].text ?? "", key);
+      for (const j of [idx + 1, idx - 1]) {
+        if (j < 0 || j >= lines.length) continue;
+        const score = overlapScore(what, lines[j].text ?? "", key);
+        if (score > best) { best = score; idx = j; }
+      }
+    }
+    const seg = lines[idx];
+    // With word timing, the quoted phrase's first word inside that line times it exactly.
+    const quoted = what.match(/[“"]([^”"]{3,})[”"]/)?.[1];
+    const first = quoted ? quoted.toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).find((w) => w.length > 1) : undefined;
+    const w = first ? words.find((x) => x.start >= seg.start - 0.05 && x.start < seg.end && x.word.toLowerCase().replace(/[^a-z0-9]/g, "") === first) : undefined;
+    if (w) return { at: Math.round(w.start * 10) / 10, within: null, basis: "word" };
+    return { at: seg.start, within: seg.end - seg.start > 1.5 ? { start: seg.start, end: seg.end } : null, basis: "line" };
   };
   const file = e.file && typeof e.file.width === "number" ? { width: e.file.width, height: e.file.height, durationSeconds: num(e.file.durationSeconds), sizeBytes: num(e.file.sizeBytes), container: e.file.container ?? null, videoCodec: e.file.videoCodec ?? null, audioCodec: e.file.audioCodec ?? null, frameRate: num(e.file.frameRate), bitrateKbps: num(e.file.bitrateKbps) } : null;
   const moments = e.moments
     ? Object.entries(labels).map(([key, label]) => {
-        const h = heard(key, num(e.moments?.[key]?.speechAt));
-        return { key, label, seenAt: num(e.moments?.[key]?.frameT), heardAt: h.at, heardWithin: h.within, what: humaniseRefs(e.moments?.[key]?.what ?? "") };
+        const h = heard(key, num(e.moments?.[key]?.speechAt), e.moments?.[key]?.what ?? "");
+        return { key, label, seenAt: num(e.moments?.[key]?.frameT), heardAt: h.at, heardWithin: h.within, heardBasis: h.basis, what: humaniseRefs(e.moments?.[key]?.what ?? "") };
       })
     : [];
   return { file, moments };
@@ -189,7 +232,20 @@ export function v3Assessments(v3: V3Assessment, platforms: Platform[]): Assessme
 }
 
 // Model text up to its first full sentence (./text.ts), with its own closing punctuation.
-const firstSentence = (t: string) => firstSentenceOf(t, /(?<=[.!?])\s+/).slice(0, 180);
+// The first finished sentence, bounded by whole words (never a character cut: lib/signal/editorial.ts).
+const firstSentence = (t: string) => boundText(firstSentenceOf(repairedText(t), /(?<=[.!?])\s+/), 180);
+
+// The client summary, always finished. A summary stored before text bounds were sentence-safe may end mid-word: its finished sentences
+// are kept and the main issue from the findings completes it; with no finished sentence it is rebuilt from the findings.
+function execSummaryText(stored: string, mainIssue: string | null, strongest: string | null, fallback: string): string {
+  if (!stored) return fallback;
+  if (isFinished(stored)) return stored;
+  const kept = finishedText(stored);
+  const issue = mainIssue ? `The main thing holding it back: ${mainIssue.charAt(0).toLowerCase()}${mainIssue.slice(1).replace(/[.!?]*$/, ".")}` : null;
+  if (kept) return issue && !kept.toLowerCase().includes(mainIssue!.slice(0, 30).toLowerCase()) ? `${kept} ${issue}` : kept;
+  const lead = strongest ? `Its strongest area is ${strongest.toLowerCase()}.` : null;
+  return [lead, issue].filter(Boolean).join(" ") || fallback;
+}
 
 export function v3Exec(v3: V3Assessment, storedScore: number): ExecSummary {
   const cats = [...v3.strategy, ...(v3.placements[0]?.platform ?? [])];
@@ -201,7 +257,7 @@ export function v3Exec(v3: V3Assessment, storedScore: number): ExecSummary {
   return {
     readiness: storedScore,
     tier,
-    assessment: humaniseRefs(v3.summary.trim()) || fallback,
+    assessment: execSummaryText(humaniseRefs(v3.summary.trim()), actionable[0] ? firstSentence(actionable[0].problem) : null, strengths[0]?.name ?? null, fallback),
     strengths,
     priorities: actionable.slice(0, 3).map((f) => ({ name: f.title, detail: firstSentence(f.problem) })),
     highestImpact: actionable[0]?.title ?? "No changes needed",
@@ -217,6 +273,38 @@ export function v3Exec(v3: V3Assessment, storedScore: number): ExecSummary {
 
 const SOURCE: Record<FindingV3["source"], EvidenceSource> = { model: "ai", measured: "measured", requirement: "requirement" };
 
+// A measured finding's instruction, made specific from what its own evidence recorded (the text on screen, the moment, the
+// placements). Nothing is added that the evidence does not hold; with no usable evidence the stored instruction is kept.
+const CTA_WORDS = /\b(?:shop|buy|order|get|tap|swipe|link|code|now|learn more|sign up|subscribe|download|visit|try)\b/i;
+const clock = (t: number) => formatClock(t);
+function placementsPhrase(ps: Platform[]): string {
+  const names = [...new Set(ps.map((p) => PLATFORM_LABEL[p]))];
+  return names.length === 0 ? "" : names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+export function specificMeasured(f: Pick<FindingV3, "id" | "edit" | "title" | "evidence" | "timestamps" | "placements">): { title: string; edit: string } | null {
+  const where = placementsPhrase(f.placements);
+  const at = f.timestamps.length ? f.timestamps[0] : null;
+  const onScreen = f.evidence.map((ev) => ev.match(/^On-screen text(?: at (\d{1,2}:\d{2}))?: [“"](.+?)[”"]$/)).find(Boolean);
+  if (/-safe_zone$/.test(f.id)) {
+    if (onScreen) {
+      const words = onScreen[2].trim();
+      const time = onScreen[1] ? ` at ${onScreen[1]}` : at != null ? ` at ${clock(at)}` : "";
+      const isCta = CTA_WORDS.test(words);
+      const what = isCta ? `the call to action “${words}”` : words.length <= 40 ? `the on-screen text “${words}”` : "the on-screen text";
+      return {
+        title: isCta ? `Move the call to action inside the safe zone` : words.length <= 24 ? `Move “${words}” inside the safe zone` : "Move the on-screen text inside the safe zone",
+        edit: `Move ${what}${time} up and inward so it sits inside the ${where ? `${where} ` : ""}safe zone, clear of the placement's interface.`,
+      };
+    }
+    if (at != null) return { title: "Move key content inside the safe zone", edit: `Move the text, logo or product at ${clock(at)} up and inward so it sits inside the ${where ? `${where} ` : ""}safe zone, clear of the placement's interface.` };
+    return null;
+  }
+  if (/-hook_timing$/.test(f.id) && at != null && at > 0) return { title: `Bring the hook at ${clock(at)} into the opening`, edit: `Open on the moment at ${clock(at)}, or move it forward, so the hook lands inside the opening window${where ? ` for ${where}` : ""}.` };
+  if (/-message_timing$/.test(f.id) && at != null && at > 0) return { title: "State the main message in the opening seconds", edit: `The main message first appears at ${clock(at)}. State it earlier, on screen or in the first spoken line${where ? `, for ${where}` : ""}.` };
+  if (/-duration$/.test(f.id) && where) return { title: `Cut a shorter version for ${where}`, edit: `Cut a shorter version for ${where}, shortening the middle while keeping the opening hook, the core message and the closing call to action.` };
+  return null;
+}
+
 export type BoxLookup = (evidenceId: string) => { top: number; left: number; width: number; height: number; label: string } | null;
 export function v3Recommendations(v3: V3Assessment, objective: Objective | null, frameTimes: number[] = [], boxOf?: BoxLookup): Recommendation[] {
   const nearest = (t: number | undefined) => (t == null || frameTimes.length === 0 ? null : frameTimes.reduce((best, x) => (Math.abs(x - t) < Math.abs(best - t) ? x : best), frameTimes[0]));
@@ -224,20 +312,22 @@ export function v3Recommendations(v3: V3Assessment, objective: Objective | null,
     .filter((f) => f.class !== "alternative")
     .map((f, i) => {
       const label = f.category ? categoryDef(f.category).label : (f.requirement ?? "Technical requirement");
+      const specific = f.source === "measured" ? specificMeasured(f) : null;
+      const editText = specific?.edit ?? repairedText(f.edit);
       return {
         id: `v3-${f.id}`,
         type: f.category || f.requirement ? "scored" : "refinement",
         kind: f.class === "mandatory" ? "technical" : i === 0 ? "top" : "edit",
-        title: f.title,
+        title: specific?.title ?? f.title,
         priority: f.priority,
         timestamps: f.timestamps,
         frameT: nearest(f.timestamps[0]),
         primaryTimestamps: f.timestamps.slice(0, 1),
         supportingTimestamps: f.timestamps.slice(1),
-        summary: f.problem,
-        issue: f.problem,
-        actions: [{ id: `v3-${f.id}-a`, text: f.edit, timestamps: f.timestamps, criteria: [label], source: f.source === "model" ? "model" : "standard" }],
-        edit: f.edit,
+        summary: repairedText(f.problem),
+        issue: repairedText(f.problem),
+        actions: [{ id: `v3-${f.id}-a`, text: editText, timestamps: f.timestamps, criteria: [label], source: f.source === "model" ? "model" : "standard" }],
+        edit: editText,
         benefit: "",
         criteria: [label],
         criteriaRaw: [label],
@@ -254,7 +344,7 @@ export function v3Recommendations(v3: V3Assessment, objective: Objective | null,
 }
 
 export function v3TestIdeas(v3: V3Assessment): string[] {
-  return v3.findings.filter((f) => f.class === "alternative").map((f) => f.edit);
+  return v3.findings.filter((f) => f.class === "alternative").map((f) => repairedText(f.edit));
 }
 
 // The headline numbers as a reader shows them: creative readiness and its two components, and the technical gate.

@@ -36,8 +36,10 @@ export function SwapButton({ ids }: { ids: string[] }) {
   );
 }
 
-export function ExportCompareButton({ rows, filename }: { rows: string[][]; filename: string }) {
+// Disabled, with the reason as its accessible description, when there is nothing that can fairly be exported (rows null).
+export function ExportCompareButton({ rows, filename, unavailable }: { rows: string[][] | null; filename: string; unavailable: string }) {
   function download() {
+    if (!rows) return;
     const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
     const csv = rows.map((r) => r.map(esc).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
@@ -48,7 +50,7 @@ export function ExportCompareButton({ rows, filename }: { rows: string[][]; file
     URL.revokeObjectURL(url);
   }
   return (
-    <Button variant="ghost" icon="download" onClick={download}>
+    <Button variant="ghost" icon="download" onClick={download} disabled={!rows} title={rows ? undefined : unavailable} aria-label={rows ? undefined : `Export. ${unavailable}`}>
       Export
     </Button>
   );

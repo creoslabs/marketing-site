@@ -61,7 +61,8 @@ export type PlacementScore = {
 export type ScoreModel = {
   methodologyVersion: string;
   objective: Objective;
-  readiness: number;
+  // Null when the analysis does not carry a readiness score (lib/signal/completeness.ts).
+  readiness: number | null;
   // "average": the headline is the mean of the placements' readiness. "primary": the first placement's own score (before 2.3.0).
   basis: "average" | "primary";
   placements: PlacementScore[];
@@ -233,7 +234,8 @@ function fromV3(input: ModelInput, v3: V3Assessment): ScoreModel {
 }
 
 export type ModelInput = {
-  score: number;
+  // Null when the analysis does not carry a readiness score (lib/signal/completeness.ts).
+  score: number | null;
   methodologyVersion: string;
   assessments: Assessment[];
   v3?: V3Assessment | null;
@@ -286,7 +288,7 @@ export function explainScore(m: ScoreModel): ScoreExplanation {
   const weights = m.categories.filter((c) => c.weight != null).map((c) => ({ label: c.label, weight: c.weight as number }));
   const weightsTitle = v3 ? "Each category's share of readiness, as it counted" : "Each category's share of the best-practice score, as it counted";
   const notes: string[] = [];
-  if (m.recomputed != null && Math.abs(m.recomputed - m.readiness) > 1) notes.push(`Recomputing from the parts shown gives ${m.recomputed}; the stored ${m.readiness} is kept as it was scored. Rounding each placement before averaging accounts for a point either way.`);
+  if (m.recomputed != null && m.readiness != null && Math.abs(m.recomputed - m.readiness) > 1) notes.push(`Recomputing from the parts shown gives ${m.recomputed}; the stored ${m.readiness} is kept as it was scored. Rounding each placement before averaging accounts for a point either way.`);
   else notes.push("Each figure is rounded to a whole number, so the parts can differ from the headline by a point.");
   if (m.derived != null) notes.push(`Reading the same stored evidence with today's rules gives ${m.derived}. The score stored when the analysis was made is the one shown.`);
   notes.push(`Scoring method v${m.methodologyVersion}. A readiness score describes the creative against the assessment's checks; it is not a prediction of advertising results and not an approval.`);

@@ -104,7 +104,7 @@ export function ReportHeader({
         <div style={{ display: "flex", gap: 8, alignItems: "center", flex: "0 1 auto" }}>
           {review?.canChange && review.status === "in_progress" && (
             <Button variant="ghost" size="sm" disabled={statusAction.busy} onClick={() => statusAction.setStatus("analysis_complete")}>
-              Mark analysis complete
+              Mark review complete
             </Button>
           )}
           <ReanalyzeButton assetId={asset.id} platforms={asset.platforms} size="sm" variant="ghost" />
@@ -156,12 +156,12 @@ export function ReportHeader({
         <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 13 }}>
           {previousVersion && (
             <Link href={`/signal/report/${previousVersion.id}`} style={{ color: "var(--ws-ink-60)" }}>
-              ← Revision of {readableTitle(previousVersion.filename)} ({previousVersion.score})
+              ← Revision of {readableTitle(previousVersion.filename)} ({previousVersion.score ?? "incomplete"})
             </Link>
           )}
           {nextVersion && (
             <Link href={`/signal/report/${nextVersion.id}`} style={{ fontWeight: 600, color: "var(--ws-accent-text)" }}>
-              Newer revision: {readableTitle(nextVersion.filename)} ({nextVersion.score}) →
+              Newer revision: {readableTitle(nextVersion.filename)} ({nextVersion.score ?? "incomplete"}) →
             </Link>
           )}
         </div>

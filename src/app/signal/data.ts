@@ -239,7 +239,9 @@ export type Asset = {
   // score/failedChecks below represent. Additional platforms' scores live
   // in PlatformScore rows (see AssetDetail in live-data.ts).
   platforms: Platform[];
-  score: number;
+  // The readiness score, or null when the analysis does not carry one (lib/signal/completeness.ts, resolveEligibility). The data layer
+  // sets it: no screen decides eligibility for itself, and a stored number is never shown for an analysis that cannot be scored.
+  score: number | null;
   failedChecks: number;
   postedAt: string;
   // Raw ISO timestamp of when analysis completed — for recency-based
@@ -279,6 +281,8 @@ export type Asset = {
   versionLabel?: string | null;
   // Whether this analysis carries a readiness score (lib/signal/completeness.ts). Absent: read as scored (older fixtures, other readers).
   completeness?: { state: "complete" | "limited" | "incomplete" | "failed"; scored: boolean };
+  // What the creative advertises, as the analysis read it (3.x). Used to name a test brief's product; never shown as a claim.
+  offering?: string | null;
 };
 
 // A placement beyond the primary one this asset was scored against — its

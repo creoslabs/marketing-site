@@ -1,3 +1,4 @@
+import { finishedText, isFinished } from "./editorial";
 import { outputSummary, type OutputSummary } from "./output-summary";
 import sharp from "sharp";
 import { scoreModel } from "./score-model";
@@ -147,6 +148,15 @@ export async function buildReportModel(args: {
 }): Promise<ReportModel> {
   const { detail, brand, notes, comparison, options } = args;
   const { asset, assessments, exec } = detail;
+  // A client report is only made for an analysis that carries a readiness score (the export route refuses the others first).
+  const score = asset.score;
+  if (score === null) throw new Error("ANALYSIS_UNSCORED");
+  // Every paragraph a client reads finishes: a summary stored cut mid-sentence keeps its finished sentences, completed with the first
+  // change to make; with none it is rebuilt from the findings (lib/signal/editorial.ts).
+  const firstFix = detail.recommendations.find((r) => !r.optional);
+  const fixSentence = firstFix ? `The first change to make: ${firstFix.title.charAt(0).toLowerCase()}${firstFix.title.slice(1)}.` : null;
+  const kept = finishedText(exec.assessment);
+  const assessmentText = isFinished(exec.assessment) ? exec.assessment.trim() : kept ? [kept, fixSentence].filter(Boolean).join(" ") : [`${exec.tier}.`, fixSentence].filter(Boolean).join(" ");
   const isVideo = asset.format === "video";
   const primary = assessments[0];
 
@@ -263,7 +273,7 @@ export async function buildReportModel(args: {
 
   return {
     options,
-    summary: outputSummary({ storedScore: asset.score, assessments, recommendations: detail.recommendations, creativeContext: detail.creativeContext, objective: asset.objective ? objectiveLabel(asset.objective) : null, testIdeas: detail.testIdeas }),
+    summary: outputSummary({ storedScore: score, assessments, recommendations: detail.recommendations, creativeContext: detail.creativeContext, objective: asset.objective ? objectiveLabel(asset.objective) : null, testIdeas: detail.testIdeas }),
     title: assetTitle(asset),
     cover,
     recs,
@@ -285,10 +295,10 @@ export async function buildReportModel(args: {
       objective: objectiveLabel(asset.objective),
       methodologyVersion: detail.methodologyVersion,
     },
-    exec,
+    exec: { ...exec, assessment: assessmentText },
     overall: (() => {
       const ctx = placementContextOf(detail.placementInfo?.record ?? null, asset.platforms);
-      return { note: overallReadiness(assessments, asset.score, detail.placementInfo?.overallBasis).note, placementContext: ctx.text, chosen: ctx.chosen };
+      return { note: overallReadiness(assessments, score, detail.placementInfo?.overallBasis).note, placementContext: ctx.text, chosen: ctx.chosen };
     })(),
     size: asset.width && asset.height ? { width: asset.width, height: asset.height } : null,
     platforms: assessments.map((a) => ({ label: PLATFORM_LABEL[a.platform], readiness: a.readiness, assessment: a })),

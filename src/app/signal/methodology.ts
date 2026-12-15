@@ -25,6 +25,7 @@
 // runs on both the server and the client, and re-derives results for assets
 // analysed before this version existed.
 
+import { boundText, finishedOr, repairedText } from "@/lib/signal/editorial";
 import { unverifiedAudioText, type AudioStatus } from "@/lib/signal/audio-evidence";
 import { applicabilityOf, type CreativeContext } from "@/lib/signal/applicability";
 import {
@@ -746,10 +747,11 @@ export function readinessTier(score: number): ExecSummary["tier"] {
   return score >= 85 ? "Ready for review" : score >= 70 ? "Minor improvements recommended" : score >= 50 ? "Revision recommended" : "Significant revision recommended";
 }
 
+// The first finished sentence, bounded by whole words (never a character cut: lib/signal/editorial.ts).
 function firstSentence(text: string): string {
-  const t = text.trim();
+  const t = repairedText(text);
   const m = t.match(/^(.+?[.!?])(\s|$)/);
-  return (m ? m[1] : t).slice(0, 180);
+  return boundText(m ? m[1] : t, 180);
 }
 
 export function buildExecSummary(args: {
@@ -794,7 +796,8 @@ export function buildExecSummary(args: {
   return {
     readiness,
     tier,
-    assessment: (args.aiAssessment ?? "").trim() || fallback,
+    // Always finished: a stored summary that ends mid-sentence keeps its finished sentences, or falls back to the findings.
+    assessment: finishedOr((args.aiAssessment ?? "").trim(), fallback),
     provisional: a.evidence.provisional,
     evidenceNote: a.evidence.provisional
       ? `${a.evidence.reasons.map((r, i) => (i === 0 ? r.charAt(0).toUpperCase() + r.slice(1) : r)).join("; ")}. The score is provisional and rests on too little evidence to be relied on.`

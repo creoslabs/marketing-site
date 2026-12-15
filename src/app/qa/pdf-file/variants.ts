@@ -18,6 +18,12 @@ export function variant(v: string): AssetDetail {
     const many = Array.from({ length: 3 }, (_, k) => base.recommendations.map((r) => ({ ...r, id: `${r.id}-${k}`, summary: `${r.summary} ${"The same evidence applies across the placements it was assessed for, and the instruction stays the same. ".repeat(2)}` }))).flat();
     return { ...base, asset: { ...base.asset, displayName: "HiSmile-style Fixture · Teeth whitening kit · Final paid social master export v12 2949559188722495" }, recommendations: many };
   }
+  // A summary stored cut mid-word at a character limit (the audited "…support a purchase d"), a very long name, and several optional
+  // refinements: the PDF must still finish every sentence and show the whole name.
+  if (v === "cut") {
+    const recs = base.recommendations.map((r, i) => (i >= base.recommendations.length - 2 ? { ...r, optional: true, type: "refinement" as const } : r));
+    return { ...base, asset: { ...base.asset, displayName: "Teeth whitening kit · UGC reaction compilation · Paid social cutdown for Reels, Stories and Feed · Final master v14 809976442137003" }, exec: { ...base.exec, assessment: "The creator's reactions are genuine and the product is shown early. The offer and the proof points live only in speech, which leaves little to prompt or support a purchase d" }, recommendations: recs };
+  }
   if (v === "limited") return { ...base, completeness: { state: "limited", scored: true, coverage: 0.68, strategyCoverage: 0.6, platformCoverage: 0.8, strategy: { assessed: 4, applicable: 7 }, reasons: [{ code: "limited_coverage", text: "68% of the readiness weight that applies could be assessed." }], missing: [], recoverable: false, version: "1" } };
   return base;
 }

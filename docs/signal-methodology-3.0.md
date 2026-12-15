@@ -262,3 +262,45 @@ withholds the score. These fixes have been verified with synthetic responses, no
 Groq Whisper is now asked for word timestamps in the same request (no extra cost) and given the approved brand profile's product and
 category names as a spelling hint. The stored transcript is what was heard (never rewritten). A brand or product mention is timed to its
 word when word times exist; otherwise the report says it was heard within a line and gives the line's span.
+
+## Third pass (2026-12-15, pre-beta remediation)
+
+### One eligibility decision (`completeness.ts`, `resolveEligibility`)
+Whether an analysis carries a readiness score is decided in one function from one set of facts (status, methodology version, the
+saved completeness, and from the stored 3.x assessment and evidence: version, coverage, strategy score, offering, whether evidence was
+stored, whether it holds a frame, and the evidence problem). The facts are read the same way from a database row (`ELIGIBILITY_COLUMNS`)
+or from a full analysis (`eligibilityFactsFromMeta`), so the library, dashboard, Insights, Benchmarks, Compare, percentiles, exports,
+integrations, retries, the report, the shared page and the PDF cannot disagree. The data layer sets `Asset.score` to null for an
+analysis without a score (never the stored number, never zero), so the type checker finds every reader.
+
+Why the audited surfaces disagreed: the library computed eligibility from coverage, strategy score and offering only; the report
+also failed an analysis whose stored evidence held no frame; Compare read the stored score directly. 984539801068114's shape (coverage,
+strategy and offering present, evidence with no frame) is incomplete everywhere now. A saved decision can only make the state stricter.
+A legacy analysis (2.x, 1.0, or 3.x saved before evidence was kept) is scored unless its saved completeness says otherwise.
+
+### Text that always finishes (`editorial.ts`)
+The model's summaries, problems and edits were cut at a character count when sanitised (`str(v, 400)`), so stored text can end mid-word
+("…support a purchase d"). New analyses are bounded by whole sentences; stored text is repaired when read (unfinished last sentence
+dropped; with nothing finished, closed at a clause or rebuilt from the findings). No ellipsis in any client-facing text.
+
+### Claims, consolidation, conflicts, titles (`rec-refine.ts`)
+Claim kinds now also cover measurable results and timeframes ("2 shades whiter in X days"), unfilled figures, comparisons, reviews and
+ratings, prices and offers, and ingredients or product properties. A testing or research claim added to an existing reference becomes
+"identify the test method or source alongside the existing research reference". Summaries and benefits describe, never quote, an
+unobserved claim. Two recommendations are one edit when they are the same kind of edit (cut, add, move, enlarge, replace, keep) to the
+same thing over overlapping moments; a restated instruction is said once, with all moments, placements, checks and evidence kept.
+"Keep it at its current size" opposes "enlarge it"; a disclosure conflict resolves to "Retain the full disclosure wording and duration.
+Increase its size and contrast where necessary so it remains legible on mobile." Titles reject ellipses, open quotations and generic
+objects ("Add a text"); the fallback names the object from the instruction's own words. Measured findings name the on-screen text,
+moment and placements their evidence recorded.
+
+### PDF pagination
+The executive summary's overflow flows onto the creative findings page; other sections continue on their own continuation pages; a
+section's last continuation page that is under half full joins the top of the next section's page, which reflows. The cover shows the
+full creative name (no clamp); the footer shows whole " · " parts of it.
+
+### Transcript timing and brand spelling (`v3/view.ts`, `v3/brand-names.ts`)
+Lines are half-open: a phrase that starts where one line ends belongs to the next. The moment's own words choose between neighbouring
+lines; a quoted phrase is timed by its first word when word timing exists. The report says which: word timing, transcript line, or the
+range of a long line. A brand written as it sounds ("High Smiles") is spelled as the creative shows it on screen, by an exact sound key
+(no fuzzy matching, no case-only changes); the stored transcript is unchanged and a corrected line keeps what was heard.

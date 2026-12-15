@@ -1,7 +1,7 @@
 import { filterByClient, type Asset } from "../data";
 import { MIN_PEERS_FOR_COMPARISON, PLACEMENTS_SINCE, versionAtLeast } from "../methodology";
 import { getClientScope } from "@/lib/signal/scope";
-import { scoredOnly } from "@/lib/signal/completeness";
+import { scoredOnly, type Scored } from "@/lib/signal/completeness";
 import { getLibrary, getClients, comparableByMethod, medianOf, computeScoreTrend, getFailureThemes, getRecurringPasses, getFailureStreaks } from "../live-data";
 import { BenchmarksScreen } from "./benchmarks-screen";
 
@@ -9,7 +9,7 @@ import { BenchmarksScreen } from "./benchmarks-screen";
 // which is exactly the order computeScoreTrend needs. Grouped by each
 // asset's primary platform (platforms[0]): an asset targeting more than
 // one platform is only counted once here, under its primary.
-function platformMediansFor(assets: Asset[]) {
+function platformMediansFor(assets: Scored<Asset>[]) {
   // A placement's median reads only scores that belong to that placement: an analysis of that placement alone, or one made before
   // 2.3.0 (whose stored score is its first placement's). From 2.3.0 a score of several placements is their average, so it belongs to
   // none of them and is left out here.

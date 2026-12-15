@@ -301,9 +301,9 @@ export function toPipelineResult(v3: V3Assessment, e: AssetEvidence, images: { t
 }
 
 // What the report needs to show the evidence (frames read, transcript, file facts), without the token counts or cache bookkeeping.
-export type CompactEvidence = Pick<AssetEvidence, "format" | "file" | "cards" | "speech" | "coverage" | "frames" | "understanding" | "moments" | "cuts" | "motionOnsetSeconds"> & { audioStatus: string | null };
+export type CompactEvidence = Pick<AssetEvidence, "problem" | "format" | "file" | "cards" | "speech" | "coverage" | "frames" | "understanding" | "moments" | "cuts" | "motionOnsetSeconds"> & { audioStatus: string | null };
 export function compactEvidence(e: AssetEvidence): CompactEvidence {
-  return { format: e.format, file: e.file, ...(e.cards ? { cards: e.cards } : {}), speech: e.speech, coverage: e.coverage, frames: e.frames, understanding: e.understanding, moments: e.moments, cuts: e.cuts, motionOnsetSeconds: e.motionOnsetSeconds, audioStatus: e.audio?.status ?? null };
+  return { ...(e.problem ? { problem: e.problem } : {}), format: e.format, file: e.file, ...(e.cards ? { cards: e.cards } : {}), speech: e.speech, coverage: e.coverage, frames: e.frames, understanding: e.understanding, moments: e.moments, cuts: e.cuts, motionOnsetSeconds: e.motionOnsetSeconds, audioStatus: e.audio?.status ?? null };
 }
 
 export { CATEGORIES, assembleV3 };

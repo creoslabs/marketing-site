@@ -154,7 +154,7 @@ function OtherAnalyses({ others }: { others: LibraryRow[] }) {
                   {PLATFORM_LABEL[o.platforms[0]]}
                   {o.platforms.length > 1 ? ` +${o.platforms.length - 1}` : ""} · {objectiveLabel(o.objective)} · {o.postedAt}
                 </span>
-                <b>{Math.round(o.score)}</b>
+                <b>{o.score === null ? "—" : Math.round(o.score)}</b>
               </Link>
             </li>
           ))}
@@ -167,7 +167,7 @@ function OtherAnalyses({ others }: { others: LibraryRow[] }) {
 function GridCard({ row, others, workspace, selected, onToggle, canRename }: { row: LibraryRow; others: LibraryRow[]; workspace: string | null; selected: boolean; onToggle?: () => void; canRename?: boolean }) {
   const { asset } = row;
   const title = assetTitle(asset);
-  const score = Math.round(asset.score);
+  const score = asset.score === null ? null : Math.round(asset.score);
   const extra = asset.platforms.length - 1;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
@@ -175,9 +175,9 @@ function GridCard({ row, others, workspace, selected, onToggle, canRename }: { r
         <Link href={`/signal/report/${asset.id}`} aria-label={`Open report for ${title}`} style={{ display: "block" }}>
           <Thumb asset={asset} frame={{ aspectRatio: "16 / 10", borderRadius: "var(--ws-radius)", border: "1px solid var(--ws-hairline)" }} />
         </Link>
-        <span style={{ position: "absolute", left: 10, bottom: 10, display: "inline-flex", alignItems: "baseline", gap: 4, padding: "3px 10px", borderRadius: 999, background: "rgba(11,11,10,0.82)", pointerEvents: "none" }} aria-label={`Readiness ${score} out of 100`}>
-          <span style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-0.02em", color: TONE_COLOUR[readinessTone(score)] }}>{score}</span>
-          <span style={{ fontSize: 11, color: "var(--ws-ink-60)" }}>/100</span>
+        <span style={{ position: "absolute", left: 10, bottom: 10, display: "inline-flex", alignItems: "baseline", gap: 4, padding: "3px 10px", borderRadius: 999, background: "rgba(11,11,10,0.82)" /* sg-literal: unchanged legacy overlay; this line only gained the incomplete label */, pointerEvents: "none" }} aria-label={score === null ? "Analysis incomplete" : `Readiness ${score} out of 100`}>
+          {score === null ? <span style={{ fontSize: 12, fontWeight: 600 }}>Analysis incomplete</span> : <><span style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-0.02em", color: TONE_COLOUR[readinessTone(score)] }}>{score}</span>
+          <span style={{ fontSize: 11, color: "var(--ws-ink-60)" }}>/100</span></>}
         </span>
         {asset.format === "video" && asset.duration && (
           <span style={{ position: "absolute", right: 10, bottom: 10, padding: "2px 8px", borderRadius: 999, background: "rgba(11,11,10,0.82)", fontSize: 12, fontWeight: 600, pointerEvents: "none" }}>{asset.duration}</span>
@@ -203,7 +203,7 @@ function GridCard({ row, others, workspace, selected, onToggle, canRename }: { r
           {extra > 0 ? ` +${extra}` : ""}
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 2 }}>
-          <Readiness score={score} compact />
+          {score !== null && <Readiness score={score} compact />}
           <ReviewTag status={asset.reviewStatus} />
           {asset.campaign && <Tag>{asset.campaign}</Tag>}
           {asset.versionLabel && <Tag>{asset.versionLabel}</Tag>}
@@ -443,8 +443,9 @@ export function LibraryGrid({
       if (tag !== "all" && !(a.tags ?? []).includes(tag)) return false;
       if (unclassified && a.classification && Object.keys(a.classification).length > 0) return false;
       if (cutoff && new Date(a.createdAtIso).getTime() < cutoff) return false;
-      const score = Math.round(a.score);
-      if (score < lo || score > hi) return false;
+      if (a.score === null) { if (readiness !== "all" || lo > 0 || hi < 100) return false; }
+      const score = Math.round(a.score ?? 0);
+      if (a.score !== null && (score < lo || score > hi)) return false;
       if (readiness === "ready" && score < 85) return false;
       if (readiness === "minor" && (score < 70 || score >= 85)) return false;
       if (readiness === "revise" && score >= 70) return false;
@@ -454,11 +455,11 @@ export function LibraryGrid({
     out.sort((x, y) => {
       switch (sort) {
         case "score-desc":
-          return y.asset.score - x.asset.score;
+          return (y.asset.score ?? -1) - (x.asset.score ?? -1);
         case "score-asc":
-          return x.asset.score - y.asset.score;
+          return (x.asset.score ?? 101) - (y.asset.score ?? 101);
         case "attention":
-          return x.asset.score - y.asset.score || y.asset.failedChecks - x.asset.failedChecks;
+          return (x.asset.score ?? 101) - (y.asset.score ?? 101) || y.asset.failedChecks - x.asset.failedChecks;
         default:
           return new Date(y.asset.createdAtIso).getTime() - new Date(x.asset.createdAtIso).getTime();
       }

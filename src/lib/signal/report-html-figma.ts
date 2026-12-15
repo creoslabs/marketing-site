@@ -1,3 +1,4 @@
+import { boundWords } from "./editorial";
 import { isV3 } from "./v3/config";
 import fs from "node:fs";
 import path from "node:path";
@@ -54,7 +55,8 @@ const TIER_BADGE: Record<number, [string, string, string]> = {
 const PRIORITY_BADGE = { high: ["HIGH PRIORITY", "#faf7e9", "#675509"], medium: ["MEDIUM PRIORITY", "#f6f7f9", "#384550"], low: ["LOW PRIORITY", "#f6f7f9", "#384550"] } as const;
 const badgeOf = (r: ReportModel["recs"][number]): readonly [string, string, string] => (r.optional ? TIER_BADGE[5] : r.tier ? TIER_BADGE[r.tier] : PRIORITY_BADGE[r.priority]);
 // A long name gets a smaller heading and wraps between words (never a lone character on its own line).
-const titleSize = (t: string) => (t.length <= 26 ? 37 : t.length <= 40 ? 30 : t.length <= 60 ? 24 : 20);
+// The creative's full name, never clamped or cut: a longer name is set smaller instead.
+const titleSize = (t: string) => (t.length <= 26 ? 37 : t.length <= 40 ? 30 : t.length <= 60 ? 24 : t.length <= 100 ? 20 : 17);
 // White-label: no product name in any sentence the analysis wrote (evidence lines can mention it), applied to text only.
 const neutralise = (html: string) => html.replace(/>([^<]+)</g, (_m, txt: string) => `>${txt.replace(/\bSignal(?:'s|’s)\b/g, "the assessment's").replace(/\bCreos Labs\b/g, "").replace(/\bSignal\b/g, "the assessment")}<`);
 
@@ -74,8 +76,21 @@ function mastheadHtml(m: ReportModel): string {
 }
 
 // The page number is filled in after the pages are laid out (PAGINATE below), so it is the real count: never "01 / 03" on a six-page file.
+// The running footer names the creative in whole parts that fit on one line ("Teeth whitening kit · UGC reaction compilation"), never
+// with an ellipsis; the cover carries the full name.
+export function footerName(title: string, max = 80): string {
+  const t = title.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const parts = t.split(" · ");
+  let out = parts[0];
+  for (const p of parts.slice(1)) {
+    if (`${out} · ${p}`.length > max) break;
+    out = `${out} · ${p}`;
+  }
+  return out.length <= max ? out : boundWords(out, max);
+}
 function footerHtml(m: ReportModel, n: number): string {
-  return `<footer class="foot"><div class="footRule"></div><div class="footRow"><span class="footTitle">${esc(m.title)}</span><b class="footNum">${String(n).padStart(2, "0")}</b></div></footer>`;
+  return `<footer class="foot"><div class="footRule"></div><div class="footRow"><span class="footTitle">${esc(footerName(m.title))}</span><b class="footNum">${String(n).padStart(2, "0")}</b></div></footer>`;
 }
 
 const page = (m: ReportModel, n: number, body: string, kicker: string) => `<section class="page" id="p${n}" data-kicker="${esc(kicker)}">${mastheadHtml(m)}<div class="body">${body}</div>${footerHtml(m, n)}</section>`;
@@ -84,11 +99,14 @@ function intro(kicker: string, title: string, size: number, sub?: string, extra 
   return `<div class="intro" data-stay><p class="kick">${esc(kicker)}</p>${extra ? `<div class="introRow"><h1 style="font-size:${size}px;line-height:${size + 6}px">${esc(title)}</h1>${extra}</div>` : `<h1 style="font-size:${size}px;line-height:${size + 6}px">${esc(title)}</h1>`}${sub ? `<p class="lede">${esc(sub)}</p>` : ""}</div>`;
 }
 
-// Content-aware pagination, run in the page before it is printed. Each sheet is exactly one A4 page; when a page's body overflows, its
-// last blocks move to a continuation page after it (a list moves item by item, and a heading never stays alone at the foot of a page),
-// then every footer is numbered from the real count. The printed file has exactly as many pages as were laid out.
+// Content-aware pagination, run in the page before it is printed. Each sheet is exactly one A4 page. When a page's body overflows, its
+// last blocks move on: the executive summary's onto the creative findings page (so one step never gets a page of its own), every
+// other section's onto a continuation page of that section. A list moves item by item, a heading never stays alone at the foot of a page, and every footer is
+// numbered from the real count. The printed file has exactly as many pages as were laid out.
 const PAGINATE = `(function () {
   function over(b) { return b.scrollHeight > b.clientHeight + 1; }
+  // How much of a page's body its content fills, 0 to 1.
+  function fill(b) { var l = b.lastElementChild; if (!l) return 0; var r = b.getBoundingClientRect(); return (l.getBoundingClientRect().bottom - r.top) / r.height; }
   function cont(page) {
     var next = page.nextElementSibling;
     if (next && next.getAttribute('data-cont-of') === page.id) return next;
@@ -100,24 +118,34 @@ const PAGINATE = `(function () {
     page.after(p);
     return p;
   }
-  function moveInto(nb, el) { nb.insertBefore(el, nb.children[1] || null); }
+  // The first block after the page's fixed heading (its intro, or a continuation kicker): moved blocks go there, in order.
+  function flowStart(nb) { var c = nb.firstElementChild; while (c && c.hasAttribute('data-stay')) c = c.nextElementSibling; return c; }
+  function moveInto(nb, el) {
+    // A section's own heading arriving at the top of a continuation page replaces that page's "(continued)" kicker.
+    if (el.classList.contains('intro')) { var k = nb.querySelector('.contKick'); if (k && k === nb.firstElementChild) k.remove(); nb.insertBefore(el, nb.firstElementChild); return; }
+    nb.insertBefore(el, flowStart(nb));
+  }
+  function isHeading(el) { return /^H[1-3]$/.test(el.tagName) || el.classList.contains('intro') || (el.hasAttribute('data-split') && Array.prototype.every.call(el.children, function (c) { return c.hasAttribute('data-keep'); })); }
   var pages = Array.prototype.slice.call(document.querySelectorAll('.page'));
-  for (var i = 0; i < pages.length; i++) {
+  function settle(i) {
     var page = pages[i], body = page.querySelector('.body'), guard = 0;
     while (over(body) && guard++ < 300) {
       var last = body.lastElementChild;
-      if (!last || last.hasAttribute('data-stay')) break;
+      // The page's own heading never leaves it; a later section's heading on this page can move with its section.
+      if (!last || (last.hasAttribute('data-stay') && last === body.firstElementChild)) break;
       // Something said elsewhere in the report (a summary step repeated on page 2, closing notes) is left out rather than given a page.
       if (last.hasAttribute('data-drop')) { last.remove(); continue; }
       if (last.hasAttribute('data-split')) {
         var droppable = Array.prototype.filter.call(last.children, function (c) { return c.hasAttribute('data-drop'); });
         if (droppable.length) { droppable[droppable.length - 1].remove(); continue; }
       }
-      var next = cont(page); var nb = next.querySelector('.body');
+      // The executive summary's overflow (its next steps, which are creative findings) flows onto the creative findings page, under
+      // that page's heading, instead of taking a page of its own. Every other section continues on a continuation page.
+      var next = (i === 0 && pages[1] && !pages[1].hasAttribute('data-cont-of')) ? pages[1] : cont(page); var nb = next.querySelector('.body');
       if (pages.indexOf(next) < 0) pages.splice(i + 1, 0, next);
       var items = last.hasAttribute('data-split') ? Array.prototype.filter.call(last.children, function (c) { return !c.hasAttribute('data-keep'); }) : [];
       if (items.length > 1) {
-        var target = nb.children[1];
+        var target = flowStart(nb);
         if (!target || target.getAttribute('data-split-of') !== last.id) {
           target = last.cloneNode(false); target.removeAttribute('id'); target.setAttribute('data-split-of', last.id); target.setAttribute('data-split', '');
           moveInto(nb, target);
@@ -126,10 +154,23 @@ const PAGINATE = `(function () {
       } else {
         moveInto(nb, last);
       }
-      // A heading, or a list left with only its heading, goes with what follows it.
+      // A heading (or a section's intro, or a list left with only its heading) never stays alone at the foot of a page.
       var tail = body.lastElementChild;
-      if (tail && !tail.hasAttribute('data-stay') && (/^H[1-3]$/.test(tail.tagName) || (tail.hasAttribute('data-split') && Array.prototype.every.call(tail.children, function (c) { return c.hasAttribute('data-keep'); })))) moveInto(nb, tail);
+      if (tail && tail !== body.firstElementChild && isHeading(tail)) moveInto(nb, tail);
     }
+  }
+  for (var i = 0; i < pages.length; i++) settle(i);
+  // A section's last continuation page that is mostly empty joins the top of the next section's page, which then reflows: a few
+  // findings never take a page of their own, and each still sits under its own section's "(continued)" heading.
+  for (var j = 0; j < pages.length - 1; j++) {
+    var c = pages[j], n = pages[j + 1];
+    if (!c.hasAttribute('data-cont-of') || n.hasAttribute('data-cont-of')) continue;
+    var cb = c.querySelector('.body'), nbody = n.querySelector('.body');
+    if (fill(cb) >= 0.5) continue;
+    var moving = Array.prototype.slice.call(cb.children);
+    for (var m = moving.length - 1; m >= 0; m--) nbody.insertBefore(moving[m], nbody.firstElementChild);
+    c.remove(); pages.splice(j, 1);
+    for (var k = j; k < pages.length; k++) settle(k);
   }
   pages = Array.prototype.slice.call(document.querySelectorAll('.page'));
   pages.forEach(function (p, k) { var n = p.querySelector('.footNum'); if (n) n.textContent = String(k + 1).padStart(2, '0') + ' / ' + String(pages.length).padStart(2, '0'); });
@@ -341,7 +382,8 @@ p, h1, h2 { margin: 0; }
 .h2note { font-size: 11px; line-height: 14px; font-weight: 500; color: #53616c; margin-left: 6px; }
 .testIdea { padding-top: 2px; }
 .method { font-size: 9px; line-height: 13px; color: #53616c; margin-top: auto; }
-.footTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 12px; }
+.footTitle { min-width: 0; overflow: hidden; white-space: nowrap; padding-right: 12px; }
+.footNum { flex: none; white-space: nowrap; }
 .step, .rec, .trow, .reading, .note, .cat, .test, .diagram, .limit { break-inside: avoid; page-break-inside: avoid; }
 .foot { height: 54px; padding: 0 36px; flex: none; display: flex; flex-direction: column; gap: 10px; }
 .footRule { height: 1px; background: #dadee4; }
@@ -350,7 +392,7 @@ p, h1, h2 { margin: 0; }
 .intro { display: flex; flex-direction: column; gap: 5px; }
 .kick { font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: .85px; color: #53616c; }
 .kick.small { margin-bottom: 0; }
-h1 { font-weight: 700; color: #171a1e; overflow-wrap: break-word; word-break: normal; hyphens: none; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+h1 { font-weight: 700; color: #171a1e; overflow-wrap: anywhere; word-break: normal; hyphens: none; text-wrap: balance; }
 .introRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .lede { font-size: 13px; line-height: 18px; color: #384550; }
 .line1 { font-size: 13px; line-height: 18px; font-weight: 500; color: #384550; margin-top: -9px; }

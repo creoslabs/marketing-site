@@ -7,7 +7,9 @@ export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 
 export const REVIEW_LABEL: Record<ReviewStatus, string> = {
   in_progress: "In progress",
-  analysis_complete: "Analysis complete",
+  // A person's review, never the AI assessment: "Review complete" so it cannot be read as "the analysis succeeded" beside an
+  // analysis that could not be scored (lib/signal/completeness.ts). The stored value keeps its name.
+  analysis_complete: "Review complete",
 };
 
 export const isReviewStatus = (v: unknown): v is ReviewStatus => typeof v === "string" && (REVIEW_STATUSES as readonly string[]).includes(v);

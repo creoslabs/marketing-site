@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { BenchmarksScreen } from "@/app/signal/benchmarks/benchmarks-screen";
 import { SignalFrame } from "../signal-frame";
 import { fixtureAssets } from "../signal-fixture";
+import { scoredOnly } from "@/lib/signal/completeness";
 
 export const metadata: Metadata = { title: "Benchmarks fixture", robots: { index: false, follow: false } };
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: "Benchmarks fixture", robots: { index
 export default async function BenchmarksFixture({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
   const { state = "ready" } = await searchParams;
-  const all = state === "empty" ? [] : fixtureAssets();
+  const all = state === "empty" ? [] : scoredOnly(fixtureAssets());
   const stat = all.filter((a) => a.format === "static");
   const vid = all.filter((a) => a.format === "video");
   return (

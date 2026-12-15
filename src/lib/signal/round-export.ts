@@ -6,13 +6,14 @@ import type { ResolvedBrand } from "@/app/signal/report-branding";
 // output can be tested without a database.
 
 export type RoundRow = {
-  rank: number;
+  // Null for an analysis without a readiness score (lib/signal/completeness.ts): listed after the ranked ones, never ranked.
+  rank: number | null;
   filename: string;
   clientName: string | null;
   campaign: string | null;
   format: "video" | "static" | "carousel";
   platforms: string;
-  score: number;
+  score: number | null;
   pass: number;
   partial: number;
   fail: number;
@@ -29,11 +30,12 @@ export type UnrankedRow = Omit<RoundRow, "rank">;
 export function rankRound(rows: UnrankedRow[]): RoundRow[] {
   const ranked: RoundRow[] = [];
   for (const format of ["video", "static", "carousel"] as const) {
-    const group = rows.filter((r) => r.format === format).sort((a, b) => b.score - a.score || a.filename.localeCompare(b.filename));
+    const group = rows.filter((r): r is UnrankedRow & { score: number } => r.format === format && r.score !== null).sort((a, b) => b.score - a.score || a.filename.localeCompare(b.filename));
     group.forEach((row, i) => {
       const rank = i > 0 && group[i - 1].score === row.score ? ranked[ranked.length - 1].rank : i + 1;
       ranked.push({ ...row, rank });
     });
+    for (const row of rows.filter((r) => r.format === format && r.score === null).sort((a, b) => a.filename.localeCompare(b.filename))) ranked.push({ ...row, rank: null });
   }
   return ranked;
 }
@@ -41,7 +43,7 @@ export function rankRound(rows: UnrankedRow[]): RoundRow[] {
 export function roundCsv(rows: RoundRow[]): string {
   return toCsv(
     ["Rank in format", "Asset", "Client", "Campaign", "Format", "Placements", "Readiness", "Strong", "Opportunity", "Weak", "Biggest fix", "Analysed"],
-    rows.map((r) => [r.rank, r.filename, r.clientName, r.campaign, r.format, r.platforms, r.score, r.pass, r.partial, r.fail, r.topFix, r.uploaded])
+    rows.map((r) => [r.rank ?? "", r.filename, r.clientName, r.campaign, r.format, r.platforms, r.score ?? "Analysis incomplete", r.pass, r.partial, r.fail, r.topFix, r.uploaded])
   );
 }
 
@@ -58,9 +60,9 @@ function section(title: string, rows: RoundRow[]): string {
   const body = rows
     .map(
       (r) => `<tr>
-  <td style="padding:12px 8px;border-top:1px solid #e4e1d9;font-weight:700;color:#77746d;width:36px;">${r.rank}</td>
+  <td style="padding:12px 8px;border-top:1px solid #e4e1d9;font-weight:700;color:#77746d;width:36px;">${r.rank ?? "—"}</td>
   <td style="padding:12px 8px;border-top:1px solid #e4e1d9;"><div style="font-weight:700;font-size:13px;">${esc(r.filename)}</div><div style="font-size:11px;color:#77746d;margin-top:2px;">${esc([r.clientName, r.campaign, r.platforms].filter(Boolean).join(" · "))}</div></td>
-  <td style="padding:12px 8px;border-top:1px solid #e4e1d9;width:130px;"><div style="font-weight:800;font-size:18px;">${r.score}</div><div style="height:5px;border-radius:3px;background:#ece9e1;margin-top:4px;"><div style="height:5px;border-radius:3px;width:${Math.max(0, Math.min(100, r.score))}%;background:${scoreColour(r.score)};"></div></div></td>
+  <td style="padding:12px 8px;border-top:1px solid #e4e1d9;width:130px;">${r.score === null ? `<div style="font-weight:600;font-size:13px;">Analysis incomplete</div>` : `<div style="font-weight:800;font-size:18px;">${r.score}</div><div style="height:5px;border-radius:3px;background:#ece9e1;margin-top:4px;"><div style="height:5px;border-radius:3px;width:${Math.max(0, Math.min(100, r.score))}%;background:${scoreColour(r.score)};"></div></div>`}</td>
   <td style="padding:12px 8px;border-top:1px solid #e4e1d9;font-size:12px;white-space:nowrap;color:#46443f;width:110px;">${r.pass} strong · ${r.partial} opportunity · ${r.fail} weak</td>
   <td style="padding:12px 8px;border-top:1px solid #e4e1d9;font-size:12px;color:#2b2a27;line-height:1.4;">${esc(r.topFix || "—")}</td>
 </tr>`

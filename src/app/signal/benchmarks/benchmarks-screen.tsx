@@ -6,12 +6,14 @@ import { AppMain, PageHeader } from "@/components/app/ui";
 import { BAND_COLOUR } from "../band-colour";
 import { bandOf } from "../dashboard/overview-helpers";
 import { ActionButton, Callout, ItemList, Meter, Panel, PanelHead, Pill } from "@/components/signal/signal-ui";
+import type { Scored } from "@/lib/signal/completeness";
 import b from "./benchmarks.module.css";
 
 export type FormatBlock = {
   title: string;
   format: "static" | "video";
-  assets: Asset[];
+  // Only analyses that carry a readiness score (lib/signal/completeness.ts).
+  assets: Scored<Asset>[];
   median: number;
   platformMedians: { platform: Asset["platforms"][number]; median: number }[];
   trend: number | null;

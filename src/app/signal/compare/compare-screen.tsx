@@ -21,7 +21,8 @@ export type CompareSideView = {
   lib: Asset;
   ratio: number;
   meta: string;
-  score: number;
+  // Null when the analysis does not carry a readiness score (lib/signal/completeness.ts): the card says so and shows no number.
+  score: number | null;
   displayName: string | null;
   filename: string;
 };
@@ -36,7 +37,8 @@ export type CompareScreenProps =
       sides: [CompareSideView, CompareSideView];
       options: Array<{ id: string; filename: string; score: number | null }>;
       summary: string | null;
-      csv: string[][];
+      // Null when the comparison cannot be exported (the two cannot be compared fairly): the action is disabled and says why.
+      csv: string[][] | null;
       canEdit: boolean;
     };
 
@@ -130,7 +132,7 @@ export function CompareScreen(props: CompareScreenProps) {
           actions={
             <span className={c.actions}>
               <SwapButton ids={shownIds} />
-              <ExportCompareButton rows={csv} filename="signal-compare.csv" />
+              <ExportCompareButton rows={csv} filename="signal-compare.csv" unavailable="Export is available once the two creatives can be compared" />
             </span>
           }
         />
@@ -152,6 +154,15 @@ export function CompareScreen(props: CompareScreenProps) {
                 <RenameButton assetId={side.id} current={side.displayName} filename={side.filename} canEdit={canEdit} />
               </div>
               <p className={c.meta}>{side.meta}</p>
+              {side.score === null ? (
+                // No number, bar, band or colour for an analysis that does not carry a score; the same words as the report and library.
+                <div className={c.scoreRow}>
+                  <span className={c.scoreSide}>
+                    <span className={c.incompleteName}>Analysis incomplete</span>
+                    <span className={c.scoreNote}>No readiness score. Open the report to retry.</span>
+                  </span>
+                </div>
+              ) : (
               <div className={c.scoreRow}>
                 {/* On the cream card the numeral stays ink (yellow on cream is 1.3:1); the band's colour is carried by the bar and the word. */}
                 <span className={c.score}>{Math.round(side.score)}</span>
@@ -162,6 +173,7 @@ export function CompareScreen(props: CompareScreenProps) {
                   </span>
                 </span>
               </div>
+              )}
             </Panel>
           ))}
         </div>

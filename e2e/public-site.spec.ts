@@ -106,7 +106,7 @@ test("the example report opens without signing in, says it is an example, and of
   const cta = page.getByRole("link", { name: "Request early access" }).first();
   await expect(cta).toHaveAttribute("href", "/products/signal#access");
   // Read-only: none of the app's actions are offered.
-  await expect(page.getByRole("button", { name: /upload revision|mark analysis complete|share report|export pdf/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /upload revision|mark review complete|share report|export pdf/i })).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

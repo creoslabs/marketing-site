@@ -182,9 +182,12 @@ const describeDisclosure = (term: string) => {
   return "disclaimer";
 };
 
+const DISCLOSURE_RESOLVED = "Retain the full disclosure wording and duration. Increase its size and contrast where necessary so it remains legible on mobile.";
+
 export function protectedDisclosureAction(term: string): string {
   const what = describeDisclosure(term);
-  return `Keep the ${what} at its current size, wording and time on screen. If it competes with other elements, improve its position, contrast or spacing so it stays fully legible, rather than reducing it.`;
+  // Preserving a disclosure means never weakening it, not freezing it at a size that is hard to read.
+  return `Retain the full ${what} wording and its time on screen, and never reduce its size or contrast. If it is hard to read, increase its size and contrast so it stays legible on mobile.`;
 }
 
 // Advice that would make a claim more absolute than the evidence supports.
@@ -201,7 +204,7 @@ const lowerFirst = (t: string) => (/^[A-Z][a-z]/.test(t) ? `${t.charAt(0).toLowe
 // Claims a recommendation may suggest only when the creative already makes them, or with verified substantiation. A claim counts as
 // the creative's own only when the creative makes the CLAIM, not when one of its words appears: a person in a lab coat is not evidence
 // that anything was "tested in our in-house lab". Statistics match on the number itself.
-type ClaimKind = "testing" | "clinical" | "expert" | "credential" | "statistic" | "guarantee";
+type ClaimKind = "testing" | "clinical" | "expert" | "credential" | "statistic" | "guarantee" | "outcome" | "comparative" | "testimonial" | "offer" | "ingredient" | "placeholder";
 type ClaimRule = { kind: ClaimKind; re: RegExp; inCorpus: (match: string, corpus: string) => boolean };
 const sameClaim = (re: RegExp) => (_m: string, corpus: string) => re.test(corpus);
 const CLAIMS: ClaimRule[] = [
@@ -212,6 +215,18 @@ const CLAIMS: ClaimRule[] = [
   { kind: "credential", re: /\b(?:certified|accredited|fda[- ](?:approved|cleared)|tga[- ](?:approved|listed)|iso \d{3,5}|award[- ]winning|best[- ]selling|bestseller|top[- ]rated|#1|no\.\s?1|number one)\b/i, inCorpus: (m, corpus) => new RegExp(`\\b${m.replace(/[.*+?^${}()|[\]\\#]/g, "\\$&")}`, "i").test(corpus) },
   { kind: "statistic", re: /\b\d+(?:\.\d+)?\s?%\s?(?:whiter|brighter|more|fewer|less|faster|better|stronger|of (?:users|customers|people|participants|dentists|experts)|reduction|improvement|increase|satisfaction|saw|reported|agree|recommend)\b|\b\d{1,3}(?:,\d{3})+\+?\s(?:customers|users|reviews|people|sold|happy)\b|\b\d+(?:\.\d+)?x (?:whiter|brighter|faster|stronger|more)\b/i, inCorpus: (m, corpus) => new RegExp(`(?<![\\d.])${(m.match(/\d[\d.,]*/)?.[0] ?? "\\d").replace(/[.,]/g, "\\$&")}(?![\\d])`).test(corpus) },
   { kind: "guarantee", re: /\b(?:guarantee[sd]?|permanent(?:ly)?|100% (?:safe|natural|effective|guaranteed)|risk[- ]free|miracle|instant (?:results|whitening)|cures?)\b/i, inCorpus: (m, corpus) => new RegExp(`\\b${m.toLowerCase().split(/\s/)[0].replace(/[^a-z0-9%]/g, "")}`, "i").test(corpus) },
+  // A number left for someone to fill in ("X days", "[number]%", "N shades") is an invented claim awaiting its figure: never in the creative.
+  { kind: "placeholder", re: /(?:\b(?:x|n|xx)\s?%|\[(?:number|n|x|figure|stat|percentage|days?)\]|\b(?:x|n|xx)\s+(?:days?|weeks?|months?|minutes?|hours?|shades?|tones?|times?|uses?|applications?|treatments?|customers?|people|reviews?)\b)/i, inCorpus: () => false },
+  // A measurable result, with or without a timeframe: "2 shades whiter", "whiter teeth in 7 days", "visible results after one use".
+  { kind: "outcome", re: /\b(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:shades?|tones?|levels?)\s+(?:whiter|brighter|lighter|clearer)\b|\b(?:whiter|brighter|clearer|smoother|stronger|healthier|visible|noticeable|real)\b[^.]{0,30}\b(?:in|within|after)\s+(?:just\s+)?(?:\d+|one|two|three|four|five|six|seven|ten|fourteen|thirty|a single)\s+(?:days?|weeks?|months?|minutes?|hours?|uses?|applications?|treatments?|sessions?)\b|\bresults?\s+(?:in|within|after)\s+(?:just\s+)?(?:\d+|one|two|three|seven|a single)\s+(?:days?|weeks?|minutes?|uses?|applications?)\b/i, inCorpus: (m, corpus) => { const n = m.match(/\d+(?:\.\d+)?|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|fourteen|thirty|single)\b/i)?.[0]; return !!n && new RegExp(`\\b${n}\\b[^.]{0,30}\\b(?:shades?|tones?|levels?|days?|weeks?|months?|minutes?|hours?|uses?|applications?|treatments?|sessions?)\\b`, "i").test(corpus); } },
+  // Against a competitor or "the leading brand": a comparison the creative must already make.
+  { kind: "comparative", re: /\b(?:better|whiter|stronger|faster|safer|gentler|cheaper|more effective)\s+than\b|\b(?:outperforms?|beats?)\s+(?:the\s+)?(?:competition|competitors?|leading|other|rival)\b|\bvs\.?\s+(?:the\s+)?(?:leading|other|competitor|rival)\b|\b(?:the\s+)?(?:leading|other)\s+brands?\b/i, inCorpus: sameClaim(/\b(?:better|whiter|stronger|faster|safer|gentler|cheaper|more effective)\s+than\b|\b(?:outperforms?|beats?)\b|\bvs\.?\s|\b(?:leading|other)\s+brands?\b/i) },
+  // What customers said, or a rating: a review the creative must already show.
+  { kind: "testimonial", re: /\b\d(?:\.\d)?\s?(?:\/\s?5|out of 5|stars?)\b|\b(?:five|5)[- ]star (?:reviews?|ratings?)\b|\b(?:customers?|users?|reviewers?|people) (?:say|said|love|rave|swear)\b|\bthousands of (?:happy )?(?:customers|reviews)\b/i, inCorpus: sameClaim(/\b\d(?:\.\d)?\s?(?:\/\s?5|out of 5|stars?)\b|\b(?:five|5)[- ]star\b|\breviews?\b|\b(?:customers?|users?) (?:say|said|love)\b/i) },
+  // A price, discount or promotion the brand may not be running.
+  { kind: "offer", re: /\b\d{1,2}\s?%\s?off\b|[$£€]\s?\d+(?:\.\d{2})?\b|\bfree (?:shipping|delivery|gift|trial)\b|\bbuy one,? get one\b|\bbogo\b|\b(?:limited[- ]time|today only|while stocks? last|discount code|promo code|sale ends)\b/i, inCorpus: (m, corpus) => { const k = m.match(/\d+|free|bogo|buy one|limited|today|stock|code|sale/i)?.[0]; return !!k && new RegExp(`\\b${k}`, "i").test(corpus) && /\b(?:off|free|sale|offer|discount|code|limited|deal|\$|£|€|bogo|buy one)\b|[$£€]/i.test(corpus); } },
+  // An ingredient, mechanism or safety property the creative does not state.
+  { kind: "ingredient", re: /\b(?:peroxide|bleach|sulfate|paraben|fluoride|gluten|cruelty|sensitivity)[- ]free\b|\benamel[- ](?:safe|friendly|strengthening)\b|\bnon[- ]toxic\b|\b(?:vegan|organic|all[- ]natural)\b|\b(?:contains?|formulated with|made with|infused with|powered by|with)\s+(?:no\s+)?(?:hydrogen peroxide|carbamide peroxide|peroxide|pap\+?|phthalimidoperoxycaproic acid|fluoride|charcoal|hydroxyapatite|nano-hydroxyapatite|xylitol|hyaluronic acid|retinol|niacinamide|collagen|vitamin [a-e]\\d?|spf ?\\d+|cbd|probiotics?)\b/i, inCorpus: (m, corpus) => { const key = m.toLowerCase().match(/(?:hydrogen peroxide|carbamide peroxide|peroxide|pap\+?|phthalimidoperoxycaproic acid|fluoride|charcoal|hydroxyapatite|nano-hydroxyapatite|xylitol|hyaluronic acid|retinol|niacinamide|collagen|vitamin [a-e]\\d?|spf ?\\d+|cbd|probiotics?)|peroxide|bleach|sulfate|paraben|fluoride|gluten|cruelty|sensitivity|enamel|toxic|vegan|organic|natural/)?.[0] ?? m; return new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(corpus); } },
 ];
 // Instructions that introduce words into the creative. Positional or visual edits ("move", "enlarge") only handle what is there.
 const INTRODUCES = /\b(?:add|insert|include|state|say|mention|cite|claim|call out|lead with|open with|overlay|feature|write|use|swap in|replace|change|rewrite|reword|introduce|show|display|highlight|support|back)\b/i;
@@ -242,13 +257,35 @@ const CONDITIONAL_BY_KIND: Record<ClaimKind, string> = {
   credential: "Where the certification, award or ranking is verified, show it exactly as it was issued.",
   statistic: "Where a verified statistic is available, state it exactly, with its source and what it measured.",
   guarantee: "Only state a guarantee the brand actually offers, in its exact terms.",
+  outcome: "Where an approved and substantiated product benefit is available, communicate it in its approved wording alongside the product information.",
+  comparative: "Where a comparison with another product is substantiated, state it exactly as approved; otherwise show the product's own benefit without a comparison.",
+  testimonial: "Where genuine customer reviews or ratings are available, show them exactly as published, with their source.",
+  offer: "Where the brand is running an offer, show its exact current terms.",
+  ingredient: "Where an ingredient or product property is confirmed by the brand, name it accurately alongside the product.",
+  placeholder: "Where an approved and substantiated product benefit is available, communicate it in its approved wording alongside the product information.",
 };
+// When the creative already makes a research or testing reference, the useful edit is to source it, never to add a new claim to it.
+const SOURCE_EXISTING = "If supporting research is available, identify the test method or source alongside the existing research reference.";
+const SOURCE_TITLE = "Source the existing research reference";
+const hasResearchReference = (corpus: string) => /\b(?:clinical(?:ly)?|scientific(?:ally)?|lab(?:oratory)?[- ]tested|tested|studies|study|research|trials?|proven|dermatologist|dentist)\b/i.test(corpus);
 export function conditionalOnEvidence(text: string, corpus = ""): string {
   const c = claimIn(text, corpus);
+  if (c && (c.kind === "testing" || c.kind === "clinical") && hasResearchReference(corpus)) return SOURCE_EXISTING;
   return c ? CONDITIONAL_BY_KIND[c.kind] : `Where verified evidence is available, ${lowerFirst(text.trim())}`;
 }
-const CLAIM_NOUN: Record<ClaimKind, string> = { testing: "testing claim", clinical: "clinical or research claim", expert: "professional endorsement", credential: "certification, award or ranking", statistic: "statistic", guarantee: "guarantee" };
-const CLAIM_TITLE: Record<ClaimKind, string> = { testing: "Add verified testing details", clinical: "Cite verified research", expert: "Name a verified endorsement", credential: "Show a verified credential", statistic: "Add a verified statistic", guarantee: "State only the guarantee offered" };
+const CLAIM_NOUN: Record<ClaimKind, string> = { testing: "testing claim", clinical: "clinical or research claim", expert: "professional endorsement", credential: "certification, award or ranking", statistic: "statistic", guarantee: "guarantee", outcome: "measurable product result", comparative: "comparison with another product", testimonial: "customer review or rating", offer: "price or promotional offer", ingredient: "ingredient or product-property claim", placeholder: "figure left to be filled in" };
+const CLAIM_TITLE: Record<ClaimKind, string> = { testing: "Add verified testing details", clinical: "Cite verified research", expert: "Name a verified endorsement", credential: "Show a verified credential", statistic: "Support the statistic with its source", guarantee: "State only the guarantee offered", outcome: "Support the product benefit with approved evidence", comparative: "Substantiate any product comparison", testimonial: "Show genuine reviews with their source", offer: "Show the current offer's exact terms", ingredient: "Name confirmed ingredients accurately", placeholder: "Support the product benefit with approved evidence" };
+// An unobserved claim inside descriptive text (a summary, an issue, a benefit) is described, never quoted as copy to publish.
+export function withoutUnsupportedClaims(text: string, corpus = ""): string {
+  let out = text;
+  for (let i = 0; i < 4; i++) {
+    const c = claimIn(out, corpus);
+    if (!c) break;
+    const quoted = new RegExp(`["'‘“]?[^"'’”.]{0,40}${c.phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^"'’”.]{0,40}["'’”]?`, "i");
+    out = out.replace(quoted, `a ${CLAIM_NOUN[c.kind]} that would need verified evidence`);
+  }
+  return out;
+}
 
 // Alternative lines (hooks, calls to action) that would introduce an unobserved claim or weaken a disclosure are not offered.
 export function safeCopyLines(lines: string[], corpus = ""): string[] {
@@ -277,8 +314,14 @@ const isUpperFunnel = (o: string | null | undefined) => o === "awareness" || o =
 // Structure: what an instruction changes, and in which direction
 // ---------------------------------------------------------------------
 
-type Direction = "increase" | "decrease" | "add" | "remove" | "shorten" | "extend" | "earlier" | "later";
-const OPPOSITE: Record<Direction, Direction> = { increase: "decrease", decrease: "increase", add: "remove", remove: "add", shorten: "extend", extend: "shorten", earlier: "later", later: "earlier" };
+type Direction = "increase" | "decrease" | "add" | "remove" | "shorten" | "extend" | "earlier" | "later" | "maintain";
+const OPPOSITE: Record<Direction, Direction> = { increase: "decrease", decrease: "increase", add: "remove", remove: "add", shorten: "extend", extend: "shorten", earlier: "later", later: "earlier", maintain: "maintain" };
+// Whether two changes to one element cannot both be applied. "Keep it as it is" opposes making it larger, smaller, shorter or removing it.
+export function opposes(x: Direction, y: Direction): boolean {
+  if (x === "maintain" || y === "maintain") return x !== y && ["increase", "decrease", "remove", "shorten"].includes(x === "maintain" ? y : x);
+  return OPPOSITE[x] === y;
+}
+const MAINTAIN = /\b(?:keep|retain|maintain|leave|preserve)\b([^.;]{0,60}?)\b(?:at (?:its|their|the) (?:current|existing|present) (?:size|scale|position|length|prominence)|as (?:it is|they are|is)|unchanged|at the same (?:size|scale)|the size it is|where it is)\b/gi;
 const ELEMENTS: Record<string, RegExp> = {
   disclosure: DISCLOSURE,
   caption: /\b(?:captions?|subtitles?)\b/i,
@@ -292,14 +335,14 @@ const ELEMENTS: Record<string, RegExp> = {
   offer: /\b(?:offer|discount|price|promo(?: code)?)\b/i,
   opening: /\b(?:opening|hook|intro|first (?:frame|shot|seconds?))\b/i,
   length: /\b(?:overall length|running time|runtime|duration|the (?:ad|video|creative|cut))\b/i,
-  scene: /\b(?:scenes?|shots?|segments?|sections?|clips?|sequences?|cutaways?|b-roll|demo(?:nstration)?|comparison)\b/i,
+  scene: /\b(?:scenes?|shots?|segments?|sections?|clips?|sequences?|cutaways?|b-roll|demo(?:nstration)?|comparisons?|reactions?|clusters?|montages?|testimonials?|explanations?)\b/i,
 };
 const VERB_DIRECTIONS: [Direction, RegExp][] = [
   ["increase", /\b(?:increase|enlarge|boost|emphasi[sz]e|amplify|strengthen|raise|scale up|make)\b/i],
   ["decrease", /\b(?:decrease|reduce|shrink|tone down|de-?emphasi[sz]e|minimi[sz]e|soften|lower|scale down)\b/i],
   ["add", /\b(?:add|introduce|insert|include|bring in|overlay|layer in)\b/i],
   ["remove", /\b(?:remove|delete|drop|take out|cut out|strip|get rid of|lose)\b/i],
-  ["shorten", /\b(?:shorten|trim|tighten|condense|speed up|cut down)\b/i],
+  ["shorten", /\b(?:shorten|trim|tighten|condense|speed up|cut down|cut)\b/i],
   ["extend", /\b(?:extend|lengthen|linger on|slow down|hold)\b/i],
   ["earlier", /\b(?:bring forward|move up|front-?load|introduce earlier)\b/i],
   ["later", /\b(?:delay|push back|hold off)\b/i],
@@ -323,14 +366,18 @@ function elementsIn(span: string): string[] {
 // is two intents, not four.
 export function intentsOf(text: string): Intent[] {
   const out: Intent[] = [];
+  for (const m of text.matchAll(MAINTAIN)) for (const el of elementsIn(`${m[1]} `)) out.push({ element: el, dir: "maintain" });
+  // "Cut to a close-up" or "cut in a cutaway" adds a shot; it does not shorten anything.
+  text = text.replace(/\bcut (?:to|in|away to|back to)\b/gi, "insert");
   for (const s of text.split(/(?<=[.!?;])\s+|,\s+(?:and |then )?(?=[a-z]+\s)|\s+and\s+(?=(?:add|remove|move|cut|keep|make|show|hold|trim|extend|bring|introduce|shorten|reduce|increase)\b)/i)) {
     const words = s.split(/\s+/);
     words.forEach((_, i) => {
       const head = words.slice(i, i + 2).join(" ");
       for (const [dir, re] of VERB_DIRECTIONS) {
         if (!new RegExp(`^${re.source.replace(/^\\b/, "")}`, "i").test(head)) continue;
-        // "make" only carries a direction through the adjective that follows.
+        // "make" only carries a direction through the adjective that follows; "keep"/"retain" phrases were read above.
         if (/^make\b/i.test(head)) continue;
+        if (dir === "extend" && /^hold\b/i.test(head) && /\b(?:current|existing) (?:size|scale)\b/i.test(words.slice(i, i + 8).join(" "))) continue;
         const span = words.slice(i + 1, i + 7).join(" ");
         for (const el of elementsIn(span)) out.push({ element: el, dir });
       }
@@ -348,7 +395,7 @@ export function intentsOf(text: string): Intent[] {
 function recIntents(r: Recommendation): Intent[] {
   const all = r.actions.length ? r.actions.flatMap((a) => intentsOf(a.text)) : intentsOf(r.edit || r.title);
   // An instruction that asks for both directions of the same element is ambiguous and is not used to find a conflict.
-  return all.filter((x) => !all.some((y) => y.element === x.element && y.dir === OPPOSITE[x.dir]));
+  return all.filter((x) => !all.some((y) => y.element === x.element && opposes(x.dir, y.dir)));
 }
 
 // ---------------------------------------------------------------------
@@ -369,6 +416,9 @@ const SYNONYM: Record<string, string> = {
   visibility: "legible", legibility: "legible", contrast: "legible", readable: "legible", readability: "legible", larger: "legible", bigger: "legible",
   packaging: "pack", packshot: "pack", package: "pack", box: "pack",
   introduce: "add", include: "add", bring: "add",
+  versus: "compare", vs: "compare", comparison: "compare", side: "compare",
+  reactions: "reaction", clusters: "cluster", montage: "cluster", montages: "cluster", group: "cluster",
+  explanation: "explain", explains: "explain", explaining: "explain",
 };
 function contentWords(t: string): Set<string> {
   return new Set(
@@ -377,6 +427,7 @@ function contentWords(t: string): Set<string> {
       .replace(PLACEMENT_WORDS, " ")
       .replace(/\b\d{1,2}:\d{2}\b/g, " ")
       .replace(/[^a-z0-9&\s-]/g, " ")
+      .replace(/\b([a-z]+)-([a-z]+)(?:-([a-z]+))?\b/g, (m, a, b, c) => `${m} ${a} ${b}${c ? ` ${c}` : ""}`)
       .split(/\s+/)
       .filter((w) => w.length > 2 && !STOP.has(w) && !/^\d+$/.test(w))
       .map((w) => SYNONYM[w] ?? w)
@@ -403,20 +454,93 @@ function timesCompatible(a: number[], b: number[]): boolean {
   return a0 <= b1 + 3 && b0 <= a1 + 3;
 }
 
+// The kind of edit an instruction is, from its leading verb (after any "For Stories:" or conditional opening). Two instructions of
+// different kinds at the same moment are different edits; two of the same kind on the same thing at the same moment are one edit.
+type Family = "cut" | "add" | "move" | "enlarge" | "replace" | "keep";
+const FAMILIES: [Family, RegExp][] = [
+  ["add", /^(?:add|insert|introduce|include|overlay|layer|show|feature|display|open with|lead with|cut (?:to|in|away to|back to)|intercut|splice in|bring in|put)\b/i],
+  ["cut", /^(?:cut|trim|shorten|tighten|condense|remove|drop|delete|lose|speed up|reduce|compress|merge|combine)\b/i],
+  ["move", /^(?:move|reposition|raise|lower|shift|bring|relocate|place|position|re-?order|swap the order)\b/i],
+  ["enlarge", /^(?:enlarge|increase|make|boost|scale|resize|thicken|bolden|strengthen|sharpen|brighten)\b/i],
+  ["replace", /^(?:replace|swap|change|rewrite|reword|re-?record|re-?shoot|re-?film|recut)\b/i],
+  ["keep", /^(?:keep|retain|maintain|leave|preserve|hold)\b/i],
+];
+function familyOf(text: string): Family | null {
+  const t = text.replace(/^\s*for [^:]{1,60}:\s*/i, "").replace(/^\s*(?:if|where|when|once)\b[^,]{0,80},\s*/i, "").trim();
+  return FAMILIES.find(([, re]) => re.test(t))?.[0] ?? null;
+}
+const recFamilies = (r: Recommendation) => new Set((r.actions.length ? r.actions.map((a) => a.text) : [r.edit || r.title]).map(familyOf).filter((f): f is Family => !!f));
+// Words that say how, not what: left out when deciding whether two instructions act on the same thing.
+const NOT_OBJECT = new Set(["shorten", "add", "visual", "extend", "legible", "second", "first", "single", "quick", "brief", "short", "small", "near", "identical", "near-identical", "two", "three", "one", "down", "keep", "move", "place", "show", "make", "bring", "insert", "remove", "trim", "cut", "use", "creative", "video", "ad", "frame", "screen", "on-screen", "during", "while", "before", "after"]);
+function sharedObjects(a: string, b: string): number {
+  const A = [...contentWords(a)].filter((w) => !NOT_OBJECT.has(w));
+  const B = new Set([...contentWords(b)].filter((w) => !NOT_OBJECT.has(w)));
+  return A.filter((w) => B.has(w)).length;
+}
+// How much two moments overlap, as a share of the shorter one (a single moment counts as one second either side of it).
+function timeOverlap(a: number[], b: number[]): number {
+  if (a.length === 0 || b.length === 0) return 0;
+  const span = (x: number[]) => (x.length === 1 ? [x[0] - 1, x[0] + 1] : [Math.min(...x), Math.max(...x)]);
+  const [a0, a1] = span(a);
+  const [b0, b1] = span(b);
+  const overlap = Math.min(a1, b1) - Math.max(a0, b0);
+  return overlap <= 0 ? 0 : overlap / Math.max(1, Math.min(a1 - a0, b1 - b0));
+}
+// Whether two recommendations ask for the same edit in substance: the same kind of change to the same thing at the same moment, or
+// near-identical work. Different kinds of edit at one moment are never the same edit.
+export function sameEdit(m: Recommendation, r: Recommendation): boolean {
+  const mi = recIntents(m);
+  const ri = recIntents(r);
+  if (mi.some((x) => ri.some((y) => x.element === y.element && opposes(x.dir, y.dir)))) return false;
+  const sim = textSimilarity(recText(m), recText(r));
+  const fm = recFamilies(m);
+  const fr = recFamilies(r);
+  const sameFamily = [...fm].some((f) => fr.has(f));
+  const differentFamily = fm.size > 0 && fr.size > 0 && !sameFamily;
+  if (differentFamily && sim < 0.7) return false;
+  const sameIntent = mi.some((x) => ri.some((y) => x.element === y.element && x.dir === y.dir));
+  const sameCriterion = m.criteriaRaw.some((n) => r.criteriaRaw.includes(n));
+  const objects = sharedObjects(recText(m), recText(r));
+  const overlap = timeOverlap(m.timestamps, r.timestamps);
+  const bothTimed = m.timestamps.length > 0 && r.timestamps.length > 0;
+  if (bothTimed && overlap === 0 && sim < 0.7) return false;
+  return (
+    sim >= 0.7 ||
+    (sim >= 0.5 && (sameIntent || sameCriterion || (sameFamily && objects >= 2))) ||
+    (sim >= 0.35 && sameIntent && sameCriterion) ||
+    (sameIntent && bothTimed && overlap >= 0.5 && sim >= 0.25) ||
+    // Same kind of edit to the same thing over the same stretch, in different words ("cut the second reaction cluster down to one
+    // reaction" and "trim one of the two reaction clusters", both 0:16-0:24).
+    (sameFamily && bothTimed && overlap >= 0.5 && objects >= 2) ||
+    (sameFamily && objects >= 3 && sim >= 0.4)
+  );
+}
+
 // ---------------------------------------------------------------------
 // 7. Titles
 // ---------------------------------------------------------------------
 
 const MAX_TITLE = 70;
 const BREAKS = [/\s+(?:so that|so|because|which|to make|to keep|to give|to help|in order to)\s+/i, /,\s+(?!(?:\w+\s+){0,2}or\b)/, /\s+(?:and|while|before|after|until|by|with|for|of)\s+/i];
-const TITLE_TRAIL = /(?:[,;:–—(-]|\b(?:and|or|but|then|so|to|of|for|with|in|on|at|by|the|a|an|than|into|its|their|your|this|that|so it|it|before|after|until|while|when|where|from|over|under|e\.?g|i\.?e|such as|like|including|overlay)\b)\.?\s*$/i;
+const TITLE_TRAIL = /(?:[,;:–—(-]|\b(?:and|or|but|then|so|to|of|for|with|in|on|at|by|the|a|an|than|into|its|their|your|this|that|so it|it|before|after|until|while|when|where|from|over|under|e\.?g|i\.?e|such as|like|including)\b)\.?\s*$/i;
 const SUBORDINATE = /^(?:where|if|when|while|although|though|because|since|unless|once|as)\b/i;
+const OBJECT_END = /^(?:during|while|when|so|that|which|to|in|on|at|over|under|after|before|between|from|by|with|across|until|throughout|alongside|instead|rather|or)$/i;
+// A quotation left open (a title cut inside a quote) loses the quoted fragment and the words that introduced it.
+function withoutBrokenQuote(t: string): string {
+  const opens = (t.match(/["“]/g) ?? []).length + (t.match(/(?:^|\s)['‘]/g) ?? []).length;
+  const closes = (t.match(/["”]/g) ?? []).length + (t.match(/['’](?=\s|$|[.,;:])/g) ?? []).length;
+  if (opens <= closes || (t.match(/["]/g) ?? []).length % 2 === 0 && !/[“‘']/.test(t)) return t;
+  const at = Math.max(t.lastIndexOf("“"), t.lastIndexOf('"'), t.lastIndexOf(" '"), t.lastIndexOf(" ‘"));
+  return at > 0 ? t.slice(0, at).replace(/\s+(?:what|that|saying|reading|like|as|of|to|the|a|an)\s*$/i, "").replace(/[\s,;:]+$/, "") : t;
+}
 
 // A short editorial title: the action and its object, no placement list, no leading moment, never cut mid-phrase.
 export function shortTitle(raw: string): string {
   let s = (raw ?? "").replace(/\s+/g, " ").trim();
-  // Leading punctuation is what is left of a cut sentence.
+  // Leading punctuation is what is left of a cut sentence; an ellipsis or an unclosed quotation is what is left of a cut title.
   s = s.replace(/^[\s,;:.–—-]+/, "");
+  s = s.replace(/\s*(?:…|\.\.\.)\s*$/, "");
+  s = withoutBrokenQuote(s);
   // A leading moment or location is shown beside the title, not in it.
   s = s.replace(/^(?:at|from|between|around|by|after|before)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to|and)\s*\d{1,2}:\d{2})?,?\s+/i, "").replace(/^(?:in|during) the (?:opening|first \w+ seconds?|closing \w+|end card|final \w+),?\s+/i, "");
   // A conditional opening ("Where the CTA is spoken, add it on screen") is context: the title is the instruction after it.
@@ -442,10 +566,13 @@ export function shortTitle(raw: string): string {
       }
     }
   }
+  // Still long: end the title where the instruction's object ends (before "during", "while", "so", "that", ...), never mid-phrase.
   if (s.length > MAX_TITLE) {
-    const cut = s.slice(0, MAX_TITLE + 1);
-    s = cut.slice(0, cut.lastIndexOf(" "));
+    const words = s.split(" ");
+    const at = words.findIndex((w, i) => i >= 4 && OBJECT_END.test(w));
+    if (at > 0 && words.slice(0, at).join(" ").length <= MAX_TITLE) s = words.slice(0, at).join(" ");
   }
+  if (s.length > MAX_TITLE) s = "";
   for (let i = 0; i < 5 && TITLE_TRAIL.test(s); i++) s = s.replace(TITLE_TRAIL, "").trim();
   s = s.replace(/[,;:\s]+$/, "");
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
@@ -455,31 +582,66 @@ export function shortTitle(raw: string): string {
 // on, with nothing left open (no trailing connective, unclosed bracket, example or conditional fragment).
 const TITLE_VERB = /^(?:add|adjust|align|bring|build|change|clarify|crop|cut|delay|enlarge|extend|feature|give|hold|improve|include|increase|introduce|keep|lead|lengthen|lift|lower|make|move|name|open|place|position|raise|re-?\w+|reduce|remove|replace|reposition|resize|rework|separate|set|shorten|show|simplify|slow|speed|split|start|state|strengthen|swap|test|tighten|trim|use|cite|close|end|frame|highlight|lighten|darken|brighten|soften|sharpen|space|stack|centre|center|anchor|pair|cap|land|front-load|declutter|balance|export|cut down|try|film|shoot|record|hold|drop|delete|apply|limit|match|fix|ensure)\b/i;
 const VAGUE_END = /\b(?:shot|moment|element|thing|things|section|part|bit|piece|content|it|this|that|one)$/i;
+const GENERIC_OBJECT = /^(?:add|include|introduce|insert|show|use|improve|change|fix)\s+(?:a |an |the |some |more |key |new )*(?:text|sequence|shot|scene|element|visual|graphic|overlay|caption|moment|section|part|content|on-screen text|copy)$/i;
 export function isGoodTitle(t: string): boolean {
   const s = t.trim();
   const words = s.split(/\s+/);
   if (words.length < 3 || words.length > 12 || s.length > MAX_TITLE) return false;
   if (!TITLE_VERB.test(s) || SUBORDINATE.test(s)) return false;
-  if (TITLE_TRAIL.test(s) || /[([{]|\b(?:e\.?g|i\.?e)\b|\d{1,2}:\d{2}|\[|\bF@|\bT@|X:/i.test(s)) return false;
+  if (TITLE_TRAIL.test(s) || /[([{…]|\.\.\.|\b(?:e\.?g|i\.?e)\b|\d{1,2}:\d{2}|\[|\bF@|\bT@|X:/i.test(s)) return false;
+  if (withoutBrokenQuote(s) !== s) return false;
+  // "Add a text", "Add a sequence": an action with only a generic noun says nothing an editor can act on.
+  if (GENERIC_OBJECT.test(s)) return false;
   if (words.length <= 5 && VAGUE_END.test(s)) return false;
   return true;
 }
 
 // The controlled fallback when no good title can be written from the recommendation's own words: from what it changes.
 const ELEMENT_NOUN: Record<string, string> = { disclosure: "disclosure", caption: "captions", text: "on-screen text", logo: "logo", brand: "branding", product: "product", cta: "call to action", music: "music", voiceover: "voiceover", offer: "offer", opening: "opening", length: "overall length", scene: "sequence" };
+const MASS_NOUN = /(?:text|copy|wording|music|branding|footage|b-roll|narration)$/i;
+const article = (n: string) => (/s$/.test(n) && !/ss$/.test(n)) || MASS_NOUN.test(n) ? "" : /^[aeiou]/i.test(n) ? "an " : "a ";
 const DIRECTION_TITLE: Record<Direction, (n: string) => string> = {
   increase: (n) => `Make the ${n} more prominent`,
   decrease: (n) => `Tone down the ${n}`,
-  add: (n) => `Add ${/s$/.test(n) ? "" : "a "}${n === "on-screen text" ? "key on-screen text" : n}`,
+  add: (n) => `Add ${article(n)}${n}`,
   remove: (n) => `Remove the ${n}`,
   shorten: (n) => `Shorten the ${n}`,
   extend: (n) => `Hold the ${n} longer`,
   earlier: (n) => `Bring the ${n} in earlier`,
   later: (n) => `Move the ${n} later`,
+  maintain: (n) => `Keep the ${n} as it is`,
 };
+// The words that name what the instruction acts on: the element and up to three describing words before it ("fake-vs-real packaging
+// comparison", "benefit headline"), taken from the instruction itself, never invented.
+const MODIFIER_STOP = /^(?:a|an|the|this|that|its|their|your|some|more|key|new|brief|quick|short|small|second|first|one|two|another|single|clear|simple|large|larger|big|bigger|bold|persistent|to|of|for|in|on|at|with|and|or)$/i;
+function nounPhrase(text: string, element: string): string | null {
+  const re = new RegExp(ELEMENTS[element].source, "i");
+  const m = re.exec(text);
+  if (!m) return null;
+  const before = text.slice(0, m.index).trim().split(/\s+/).slice(-3);
+  const mods: string[] = [];
+  for (let i = before.length - 1; i >= 0; i--) {
+    const w = before[i].replace(/[^\w'’-]/g, "");
+    if (!w || MODIFIER_STOP.test(w) || TITLE_VERB.test(w) || /^\d/.test(w)) break;
+    mods.unshift(w.toLowerCase());
+  }
+  // "with the product": the element's own following noun, when the element word is generic ("a comparison of the packaging").
+  const after = text.slice(m.index + m[0].length).match(/^\s+of\s+(?:the\s+)?([a-z][\w-]*(?:\s+[a-z][\w-]*)?)/i)?.[1];
+  const phrase = [...mods, m[0].toLowerCase()].join(" ");
+  return mods.length === 0 && after ? `${phrase} of the ${after.toLowerCase()}` : phrase;
+}
 export function fallbackTitle(r: Pick<Recommendation, "actions" | "edit" | "title" | "criteria">): string {
-  const intent = intentsOf(r.actions.map((a) => a.text).join(" ") || r.edit || r.title)[0];
-  if (intent && ELEMENT_NOUN[intent.element]) return DIRECTION_TITLE[intent.dir](ELEMENT_NOUN[intent.element]);
+  const source = r.actions.map((a) => a.text).join(" ") || r.edit || r.title;
+  const intent = intentsOf(source)[0];
+  if (intent && ELEMENT_NOUN[intent.element]) {
+    const phrase = nounPhrase(source, intent.element);
+    const specific = phrase && phrase.split(" ").length > 1 ? phrase : null;
+    if (specific) return DIRECTION_TITLE[intent.dir](specific);
+    // Only the generic noun is known: name the element with its purpose where the instruction gives one.
+    const purpose = source.match(/\b(?:naming|showing|stating|explaining|introducing|highlighting|with)\s+(?:the\s+)?([a-z][\w-]*(?:\s+[a-z][\w-]*)?)/i)?.[1];
+    if (purpose && intent.dir === "add") return `${DIRECTION_TITLE.add(ELEMENT_NOUN[intent.element])} ${source.match(/\b(naming|showing|stating|explaining|introducing|highlighting|with)\b/i)?.[1].toLowerCase()} the ${purpose.toLowerCase()}`;
+    return DIRECTION_TITLE[intent.dir](ELEMENT_NOUN[intent.element]);
+  }
   const c = r.criteria[0];
   return c ? `Improve ${c.charAt(0).toLowerCase()}${c.slice(1)}` : "Refine this part of the creative";
 }
@@ -493,6 +655,7 @@ const MEASURED_TITLE: [RegExp, string][] = [
   [/^v3-m-pacing_duration-duration/, "Cut a shorter version"],
   [/^group-safezone$/, "Move key content inside the safe zones"],
 ];
+const GENERIC_MEASURED = /the evidence names the tightest moment|tightest moment is named|^Cut a shorter version, keeping the hook|^Bring the first meaningful hook forward|^State the primary message earlier|^Move key content inside the safe zones?\.?$/i;
 const TECH_TITLE: Record<string, string> = {
   "Aspect ratio": "Re-export in an accepted aspect ratio",
   "Minimum resolution": "Re-export at a higher resolution",
@@ -502,7 +665,10 @@ const TECH_TITLE: Record<string, string> = {
 };
 
 function titleFor(r: Recommendation): string {
-  for (const [re, t] of MEASURED_TITLE) if (re.test(r.id)) return t;
+  // A measured finding keeps a specific title made from its own evidence (v3/view.ts specificMeasured); the controlled title is used
+  // only for the generic template instruction.
+  for (const [re, t] of MEASURED_TITLE) if (re.test(r.id) && (GENERIC_MEASURED.test(r.edit) || !isGoodTitle(shortTitle(r.title)))) return t;
+  if (MEASURED_TITLE.some(([re]) => re.test(r.id))) return shortTitle(r.title);
   if (r.kind === "technical") {
     const name = r.criteriaRaw[0] ?? "";
     if (TECH_TITLE[name]) return TECH_TITLE[name];
@@ -572,15 +738,23 @@ function compare(a: Recommendation, b: Recommendation): number {
 const unionTimes = (a: number[], b: number[]) => [...new Set([...a, ...b])].sort((x, y) => x - y).slice(0, 6);
 const placementNames = (ps: Platform[]) => (ps.length > 1 ? `${ps.slice(0, -1).map((p) => PLATFORM_LABEL[p]).join(", ")} and ${PLATFORM_LABEL[ps[ps.length - 1]]}` : ps[0] ? PLATFORM_LABEL[ps[0]] : "");
 
-function merge(keep: Recommendation, other: Recommendation, labelled: boolean): Recommendation {
+// "duplicate": the two ask for the same edit, so the instruction is said once and the other's wording is kept only where it adds
+// something (a different placement's need). "placement": the placements need different treatment, so each keeps its own line.
+function merge(keep: Recommendation, other: Recommendation, labelled: boolean, mode: "duplicate" | "placement" = "placement"): Recommendation {
   const keepNames = keep.placements;
   const otherNames = other.placements.filter((p) => !keepNames.includes(p));
   const actions: RecommendationAction[] = [...keep.actions];
   for (const a of other.actions) {
     if (actions.some((x) => textSimilarity(x.text, a.text) >= 0.85)) continue;
+    // The same edit restated is not a second instruction; its moments and placements are kept on the recommendation itself.
+    if (mode === "duplicate" && actions.some((x) => familyOf(x.text) === familyOf(a.text) && (sharedObjects(x.text, a.text) >= 1 || textSimilarity(x.text, a.text) >= 0.4))) {
+      const i = actions.findIndex((x) => familyOf(x.text) === familyOf(a.text));
+      if (i >= 0) actions[i] = { ...actions[i], timestamps: unionTimes(actions[i].timestamps, a.timestamps), criteria: [...new Set([...actions[i].criteria, ...a.criteria])] };
+      continue;
+    }
     actions.push(labelled && otherNames.length ? { ...a, text: `For ${placementNames(otherNames)}: ${lowerFirst(a.text)}` } : a);
   }
-  if (labelled && otherNames.length && keepNames.length && actions[0] && actions.length > keep.actions.length) {
+  if (labelled && otherNames.length && keepNames.length && actions[0] && actions.length > keep.actions.length && !/^for /i.test(actions[0].text)) {
     actions[0] = { ...actions[0], text: `For ${placementNames(keepNames)}: ${lowerFirst(actions[0].text)}` };
   }
   const criteriaRaw = [...keep.criteriaRaw];
@@ -653,8 +827,11 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
     // A title can carry the same problem as its instruction.
     if (disclosure && (weakensDisclosure(r.title) || !r.actions.some((a) => a.source !== "standard"))) r.title = "Keep the disclosure fully legible";
     else if (weakensDisclosure(r.title)) r.title = "Keep the disclosure fully legible";
-    const titleClaim = INTRODUCES.test(r.title) ? claimIn(r.title, corpus) : null;
-    if (titleClaim) r.title = CLAIM_TITLE[titleClaim.kind];
+    const titleClaim = claimIn(r.title, corpus);
+    if (titleClaim) r.title = (titleClaim.kind === "testing" || titleClaim.kind === "clinical") && hasResearchReference(corpus) ? SOURCE_TITLE : CLAIM_TITLE[titleClaim.kind];
+    // Descriptive text never carries a claim the creative does not make as though it were publishable copy.
+    r.summary = withoutUnsupportedClaims(r.summary, corpus);
+    r.benefit = withoutUnsupportedClaims(r.benefit, corpus);
     r.edit = r.actions.map((a) => a.text).join(" ") || humaniseRefs(orig.edit, tx);
     if (r.actions.some((a) => a.conditional) && r.actions.every((a) => a.conditional || a.source === "standard") && r.type === "refinement") r.optional = true;
     return r;
@@ -684,25 +861,16 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
   // 4: duplicates. Same element and kind of change, compatible moments, the same work in substance.
   const merged: Recommendation[] = [];
   for (const r of [...recs].sort(compare)) {
-    const ri = recIntents(r);
     const hit = merged.findIndex((m) => {
       if ((m.kind === "technical") !== (r.kind === "technical")) return false;
       if (m.kind === "technical") return m.criteriaRaw[0] === r.criteriaRaw[0];
       if (!timesCompatible(m.timestamps, r.timestamps)) return false;
-      const sim = textSimilarity(recText(m), recText(r));
-      const mi = recIntents(m);
-      // Opposite changes are a contradiction, never a duplicate, however similar the words.
-      if (mi.some((x) => ri.some((y) => x.element === y.element && y.dir === OPPOSITE[x.dir]))) return false;
-      const sameIntent = mi.some((x) => ri.some((y) => x.element === y.element && x.dir === y.dir));
-      const sameCriterion = m.criteriaRaw.some((n) => r.criteriaRaw.includes(n));
-      // The same element changed the same way at the same moment (both timed, overlapping) is one edit even in different words.
-      const sameMoment = m.timestamps.length > 0 && r.timestamps.length > 0;
-      return sim >= 0.7 || (sim >= 0.5 && (sameIntent || sameCriterion)) || (sim >= 0.35 && sameIntent && sameCriterion) || (sameIntent && sameMoment && sim >= 0.25);
+      return sameEdit(m, r);
     });
     if (hit < 0) { merged.push(r); continue; }
     const m = merged[hit];
     const differentPlacements = r.placements.some((p) => !m.placements.includes(p));
-    merged[hit] = merge(m, r, differentPlacements);
+    merged[hit] = merge(m, r, differentPlacements, "duplicate");
     note(merged[hit], "MERGED", `Combined with a near-identical recommendation${differentPlacements ? ` for ${placementNames(r.placements.filter((p) => !m.placements.includes(p)))}` : ""}.`);
   }
   recs = merged;
@@ -715,10 +883,20 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
       if (m.kind === "technical" || r.kind === "technical") return false;
       if (!timesCompatible(m.timestamps, r.timestamps)) return false;
       const mi = recIntents(m);
-      return mi.some((x) => ri.some((y) => x.element === y.element && y.dir === OPPOSITE[x.dir]));
+      return mi.some((x) => ri.some((y) => x.element === y.element && opposes(x.dir, y.dir)));
     });
     if (clash < 0) { out.push(r); continue; }
     const m = out[clash];
+    const clashOn = recIntents(m).filter((x) => ri.some((y) => x.element === y.element && opposes(x.dir, y.dir))).map((x) => x.element);
+    // A disclosure is never weakened and never frozen at an illegible size: the conflict resolves to keeping all of it, made legible.
+    if (clashOn.includes("disclosure")) {
+      const lead = merge(m, r, false, "duplicate");
+      const resolved: RecommendationAction = { id: `${lead.id}-disclosure`, text: DISCLOSURE_RESOLVED, timestamps: unionTimes(m.timestamps, r.timestamps), criteria: lead.criteriaRaw, source: "standard" };
+      const rest = lead.actions.filter((a) => !intentsOf(a.text).some((x) => x.element === "disclosure"));
+      out[clash] = { ...lead, title: "Keep the disclosure fully legible", actions: [resolved, ...rest], edit: [resolved, ...rest].map((a) => a.text).join(" ") };
+      note(out[clash], "CONTRADICTION", "Two suggestions disagreed about the disclosure (one to enlarge it, one to keep it as it is). They are resolved as one instruction: keep all of it, and make it legible.");
+      continue;
+    }
     const disjoint = m.placements.length > 0 && r.placements.length > 0 && !m.placements.some((p) => r.placements.includes(p));
     if (disjoint) {
       out[clash] = merge(m, r, true);
@@ -762,7 +940,7 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
   recs = recs.filter((r) => r.kind === "technical" || r.actions.length > 0);
 
   // 7: titles, after merging so a merged recommendation keeps the stronger title.
-  recs = recs.map((r) => ({ ...r, title: r.title === "Keep the disclosure fully legible" || r.title === "Rework the lower part of the layout" || Object.values(CLAIM_TITLE).includes(r.title) ? r.title : titleFor(r) }));
+  recs = recs.map((r) => ({ ...r, title: r.title === "Keep the disclosure fully legible" || r.title === "Rework the lower part of the layout" || Object.values(CLAIM_TITLE).includes(r.title) || r.title === SOURCE_TITLE ? r.title : titleFor(r) }));
 
   // 6: order. Technical blockers first, then the tiers; within a tier, priority and strength of evidence.
   recs.sort(compare);

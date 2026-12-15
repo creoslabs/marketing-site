@@ -268,6 +268,8 @@ function stateOf(a: Assessment): { label: string; cls: string; reason: string } 
   return { label: s.word, cls: STATE_CLASS[s.tone], reason: s.reason };
 }
 
+const upperFirst = (t: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+
 // 3.0.0: a placement's technical gate in words, beside its readiness (the two are reported apart: a ready score never hides a failure).
 function v3TechnicalNote(a: Assessment): string {
   const failed = a.technical.filter((t) => t.status === "fail").length;
@@ -324,7 +326,7 @@ export function FigmaReport(p: FigmaReportProps) {
   };
   const counts = headlineCounts(primary, p.recommendations, status);
   // An analysis that could not be scored shows no number, verdict, gauge or percentile anywhere (lib/signal/completeness.ts).
-  const scored = p.completeness?.scored !== false;
+  const scored = asset.score !== null && p.completeness?.scored !== false;
   const limited = p.completeness?.state === "limited";
   const [retrying, setRetrying] = useState(false);
   const [retryNote, setRetryNote] = useState<string | null>(null);
@@ -453,7 +455,10 @@ export function FigmaReport(p: FigmaReportProps) {
         <p className={r.count}>{countText}</p>
       </div>
       <div className={r.list}>
-        {items.length === 0 && !passed && <p className={r.empty}>Nothing to improve here.</p>}
+        {/* An empty list only means "nothing to improve" when the creative was assessed; otherwise it says why there is nothing. */}
+        {items.length === 0 && !passed && (
+          <p className={r.empty}>{scored || kicker === "SECONDARY CHECKS" ? "Nothing to improve here." : "No edits can be recommended here: not enough of the creative could be assessed."}</p>
+        )}
         {(() => {
           // Corrections first; optional refinements and experiments in their own section, never mixed into the priority list.
           const fixes = items.filter((x) => !x.optional);
@@ -493,7 +498,7 @@ export function FigmaReport(p: FigmaReportProps) {
       <div className={r.sideHead}>
         <p className={r.sideKicker}>PLATFORM READINESS</p>
         <span className={r.sideCount}>
-          {scored ? `${readyOf(assessments)} of ${assessments.length} ready` : "Not scored"}
+          {scored ? `${readyOf(assessments)} of ${assessments.length} ready` : "Readiness not available"}
         </span>
       </div>
       {assessments.map((a) => {
@@ -507,7 +512,7 @@ export function FigmaReport(p: FigmaReportProps) {
                 {!scored ? `Not scored · ${v3TechnicalNote(a)}` : v3 ? `Readiness ${Math.round(a.readiness)} · ${v3TechnicalNote(a)}` : s.reason}
               </span>
             </span>
-            <span className={`${r.state} ${scored ? s.cls : r.stateInfo}`}>{scored ? s.label : "Not scored"}</span>
+            <span className={`${r.state} ${scored ? s.cls : r.stateInfo}`}>{scored ? s.label : "Not assessed"}</span>
           </div>
         );
       })}
@@ -518,8 +523,8 @@ export function FigmaReport(p: FigmaReportProps) {
   // earliest of the two, labelled by how it was observed. A moment with neither is left out.
   const SEEN_LABEL: Record<string, string> = { firstHook: "First hook", firstProduct: "Product", firstBrand: "Brand", primaryMessage: "Primary message", valueProposition: "Value proposition", offer: "Offer", cta: "Call to action" };
   const moments = (p.v3?.moments?.length
-    ? p.v3.moments.map((m) => ({ key: m.key, label: SEEN_LABEL[m.key] ?? m.label, seenAt: m.seenAt, heardAt: m.heardAt, heardWithin: m.heardWithin ?? null }))
-    : (v3?.timeline ?? []).map((m) => ({ key: m.key, label: SEEN_LABEL[m.key] ?? m.label, seenAt: m.basis === "frames" ? m.at : null, heardAt: m.basis === "speech" ? m.at : null, heardWithin: null as { start: number; end: number } | null }))
+    ? p.v3.moments.map((m) => ({ key: m.key, label: SEEN_LABEL[m.key] ?? m.label, seenAt: m.seenAt, heardAt: m.heardAt, heardWithin: m.heardWithin ?? null, heardBasis: m.heardBasis ?? ("line" as const) }))
+    : (v3?.timeline ?? []).map((m) => ({ key: m.key, label: SEEN_LABEL[m.key] ?? m.label, seenAt: m.basis === "frames" ? m.at : null, heardAt: m.basis === "speech" ? m.at : null, heardWithin: null as { start: number; end: number } | null, heardBasis: "line" as "word" | "line" }))
   ).filter((m) => m.seenAt != null || m.heardAt != null);
 
   const timelineCard = isVideo && strip.length > 0 && (
@@ -571,7 +576,8 @@ export function FigmaReport(p: FigmaReportProps) {
                     </button>
                   )}
                   {m.seenAt != null && m.heardAt != null && " · "}
-                  {m.heardAt != null && (m.heardWithin ? <span>heard in the line at {formatClock(m.heardWithin.start)}–{formatClock(m.heardWithin.end)} (transcript; exact moment not timed)</span> : <span>heard {formatClock(m.heardAt)} (transcript)</span>)}
+                  {/* Never more precise than the evidence: a word's own timing, a short line's start, or the line it falls in. */}
+                  {m.heardAt != null && (m.heardWithin ? <span>heard in the line at {formatClock(m.heardWithin.start)}–{formatClock(m.heardWithin.end)} (transcript; exact moment not timed)</span> : <span>heard {formatClock(m.heardAt)} ({m.heardBasis === "word" ? "word timing" : "transcript line"})</span>)}
                 </span>
               </span>
             </li>
@@ -936,7 +942,7 @@ export function FigmaReport(p: FigmaReportProps) {
                       ) : (
                         <span className={r.timeBtn}>{formatClock(t.start)}</span>
                       )}
-                      <span>{t.text}</span>
+                      <span title={t.heardAs ? `Transcribed as: ${t.heardAs}` : undefined}>{t.text}</span>
                     </li>
                   ))}
                 </ol>
@@ -1136,10 +1142,15 @@ export function FigmaReport(p: FigmaReportProps) {
               <p className={r.techLede}>Compare by placement and see what to adjust before publishing.</p>
             </div>
             <div className={r.matrixChips}>
+              {/* Readiness is a creative judgement: an analysis that could not be scored has no ready or review counts. */}
+              {!scored ? (
+                <span className={`${r.matrixChip} ${r.stateInfo}`}>Readiness not available</span>
+              ) : (
               <span className={`${r.matrixChip} ${r.stateReady}`}>
                 {readyCount} of {assessments.length} ready
               </span>
-              {(["Review", "Not verified", "Not met"] as const).map((word) => {
+              )}
+              {scored && (["Review", "Not verified", "Not met"] as const).map((word) => {
                 const n = assessments.filter((a) => stateOf(a).label === word).length;
                 const probe = assessments.find((a) => stateOf(a).label === word);
                 return n > 0 && probe ? (
@@ -1162,13 +1173,21 @@ export function FigmaReport(p: FigmaReportProps) {
                   {PLATFORM_LABEL[a.platform]}
                   <span className={r.trScore}>{scored ? `Readiness ${Math.round(a.readiness)}` : "Not scored"}</span>
                 </span>
+                {scored ? (
                 <span className={r.trGuide} role="cell">
                   <b>{weakness ? `Improve: ${weakness}` : "No placement-specific weakness"}</b>
                   <span>{strength ? `Strongest here: ${strength}` : "No placement-specific strength recorded"}</span>
                 </span>
+                ) : (
+                // The verified file facts stay; the creative judgement is said to be unavailable, never implied to have passed.
+                <span className={r.trGuide} role="cell">
+                  <b>Creative suitability not assessed</b>
+                  <span>{upperFirst(v3TechnicalNote(a))}</span>
+                </span>
+                )}
                 <span role="cell">
-                  <span className={`${r.state} ${s.cls}`}>
-                    {s.label}
+                  <span className={`${r.state} ${scored ? s.cls : r.stateInfo}`}>
+                    {scored ? s.label : "Not assessed"}
                   </span>
                 </span>
               </div>
@@ -1262,13 +1281,14 @@ export function FigmaReport(p: FigmaReportProps) {
           </button>
           {p.analysisStatus && (
             <button type="button" className={r.btn} onClick={() => void setAnalysisStatus(complete ? "in_progress" : "analysis_complete")} disabled={savingStatus || !p.canEdit}>
-              {complete ? "Reopen analysis" : "Mark analysis complete"}
+              {complete ? "Reopen review" : "Mark review complete"}
             </button>
           )}
           <button type="button" className={r.btn} onClick={() => setShareOpen(true)} disabled={!p.canShare || !scored} title={scored ? undefined : "Available once the analysis can be scored"}>
             Share report
           </button>
-          <button type="button" className={`${r.btn} ${r.btnPrimary}`} onClick={() => setPdfOpen(true)} disabled={!scored} title={scored ? undefined : "Available once the analysis can be scored"}>
+          {/* The view's one primary action only when it can be taken: an unscored analysis has no client report to export. */}
+          <button type="button" className={scored ? `${r.btn} ${r.btnPrimary}` : r.btn} onClick={() => setPdfOpen(true)} disabled={!scored} title={scored ? undefined : "Available once the analysis can be scored"}>
             Export PDF
             <Icon name="export" w={14} h={14} />
           </button>

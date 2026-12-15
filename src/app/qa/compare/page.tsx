@@ -12,7 +12,7 @@ import { SignalFrame } from "../signal-frame";
 export const metadata: Metadata = { title: "Compare fixture", robots: { index: false, follow: false } };
 
 // Compare on synthetic data, inside the real shell, with no session or database:
-// /qa/compare?mode=revision|two|incompatible|empty|missing. Development only: 404 in production.
+// /qa/compare?mode=revision|two|incompatible|incomplete|empty|missing. Development only: 404 in production.
 const FIXED = new Set(["Hook window text on screen", "Text legibility & hold time"]);
 
 // Two placements, so the comparison shows its averaged scope (Readiness, and each placement-specific row, over the same placements).
@@ -40,7 +40,9 @@ export default async function CompareFixture({ searchParams }: { searchParams: P
   const improved = fixtureCriteria.map((c) => (FIXED.has(c.name) ? { ...c, verdict: "pass" as const, evidence: "Fixed in the revision." } : c));
   const revision = mode === "revision";
   const A = side("fx-a", "Solace · Spring serum 15s", fixtureCriteria);
-  const B = side("fx-b", revision ? "Solace · Spring serum 15s v2" : "Fall capsule · Hero 15s · Final master export for paid social (approved cut, v12)", improved, { revisionOf: revision ? "fx-a" : null, version: mode === "incompatible" ? "2.0.0" : undefined });
+  const B0 = side("fx-b", revision ? "Solace · Spring serum 15s v2" : "Fall capsule · Hero 15s · Final master export for paid social (approved cut, v12)", improved, { revisionOf: revision ? "fx-a" : null, version: mode === "incompatible" ? "2.0.0" : undefined });
+  // An analysis that could not be scored: the data layer gives it no readiness score (lib/signal/completeness.ts).
+  const B = mode === "incomplete" ? { side: { ...B0.side, score: null, scored: false }, view: { ...B0.view, score: null } } : B0;
   const cmp = compare(A.side, B.side);
   const sides = [cmp.a, cmp.b].map((x, i) => ({ ...(x.id === "fx-a" ? A.view : B.view), role: revision ? (i === 0 ? "Original" : "Revision") : `Creative ${i + 1}` })) as unknown as [CompareSideView, CompareSideView];
   const summary = compareSummary(cmp);
@@ -57,7 +59,7 @@ export default async function CompareFixture({ searchParams }: { searchParams: P
           { id: "fx-c", filename: "Fall capsule · Cutdown 6s", score: 71 },
         ]}
         summary={summary}
-        csv={[["Check", A.side.title, B.side.title]]}
+        csv={cmp.compatible ? [["Check", A.side.title, B.side.title]] : null}
         canEdit
       />
     </SignalFrame>

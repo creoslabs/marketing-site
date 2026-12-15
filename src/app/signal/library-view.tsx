@@ -112,10 +112,10 @@ function WhereIt({ asset, size = 14 }: { asset: Asset; size?: number }) {
 
 function Card({ asset, canDelete, canRename, picking, onCompare }: { asset: Asset; canDelete: boolean; canRename: boolean; picking: string | null; onCompare: (id: string) => void }) {
   const title = assetTitle(asset);
-  const score = Math.round(asset.score);
-  const band = bandOf(score);
   // An analysis that could not be scored shows its state, never a number (lib/signal/completeness.ts).
   const scored = isScored(asset);
+  const score = Math.round(asset.score ?? 0);
+  const band = bandOf(score);
   return (
     <div className={l.cardWrap}>
     <Link
@@ -178,9 +178,9 @@ function ListRows({ assets, deleter, canRename, picking, onCompare }: { assets: 
           </Cell>
         </TableHead>
         {assets.map((a) => {
-          const score = Math.round(a.score);
-          const band = bandOf(score);
           const scored = isScored(a);
+          const score = Math.round(a.score ?? 0);
+          const band = bandOf(score);
           return (
             // With actions the row is not one link (a button cannot sit inside a link): the name is the link, stretched over the row.
             <TableRow key={a.id}>

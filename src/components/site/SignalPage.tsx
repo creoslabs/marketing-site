@@ -111,7 +111,7 @@ const STEPS = [
   {
     emoji: "✏️",
     title: "Revise",
-    body: "Make the changes and upload the revision. Signal scores it again and shows how the score moved, so you can mark the analysis complete when you’re happy with the score and its trade-offs.",
+    body: "Make the changes and upload the revision. Signal scores it again and shows how the score moved, so you can mark the review complete when you’re happy with the score and its trade-offs.",
   },
 ];
 

@@ -183,9 +183,9 @@ export function PortfolioView({ orgName, data, range, now, billingHref, canCreat
               <span className={s.kpiValue}>{fmt(p.kpis.tasksInProgress)}</span>
               <span className={s.kpiCtx}>Revision tasks your team marked in progress</span>
             </div>
-            <Link className={s.kpi} href={toTable("complete")} aria-label={`Creatives with analysis complete: ${p.kpis.analysisComplete}. Show the workspaces`}>
+            <Link className={s.kpi} href={toTable("complete")} aria-label={`Creatives with review complete: ${p.kpis.analysisComplete}. Show the workspaces`}>
               <span className={s.kpiLabel}>
-                Analysis complete <span className={s.scopeTag}>Now</span>
+                Review complete <span className={s.scopeTag}>Now</span>
               </span>
               <span className={s.kpiValue}>{fmt(p.kpis.analysisComplete)}</span>
               <span className={s.kpiCtx}>Marked complete by your team</span>

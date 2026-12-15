@@ -1,3 +1,4 @@
+import { scoredOnly } from "./completeness";
 import { classificationState } from "./library-filter";
 import { DIMENSIONS } from "./taxonomy";
 import { uniqueCreatives } from "./dashboard";
@@ -79,8 +80,12 @@ export function opportunityMap(all: Asset[], filter: { format?: "video" | "stati
 // existing creatives it builds on), the creatives to start from, the evidence it needs, and how a team might measure it. Never a claim,
 // a result, a prediction or competitor activity.
 export type TestBrief = {
+  // A whole sentence describing the creative to make ("A UGC creative for whitening strips, led by trust and credibility.").
   concept: string;
+  // The concept's name, specific to what this workspace sells where that is known.
   title: string;
+  // Why test it: what this workspace's own creative shows (counts only, nothing inferred about audiences or results).
+  pattern: string;
   hypothesis: string;
   hook: string;
   structure: string;
@@ -119,13 +124,52 @@ const MEASURE: Record<string, string> = {
   general: "Run it beside the current creative with the same audience, placement and budget, and compare the metric your campaign is judged on.",
 };
 
+// A concept's name, naming the product when this workspace's creative establishes it. Questions are the viewer's, never a claim.
+// A product named in the plural ("whitening strips") takes plural verbs.
+const isPlural = (p: string) => /[^s]s$/i.test(p.split(/\s+/).pop() ?? "");
+const verb = (p: string, one: string, many: string) => (isPlural(p) ? many : one);
+const CONCEPT_NAME: Record<string, (p: string) => string> = {
+  price_value: (p) => `${verb(p, "Is", "Are")} ${p} worth what ${verb(p, "it costs", "they cost")}?`,
+  convenience: (p) => `How much effort ${p} ${verb(p, "saves", "save")}`,
+  social_proof: (p) => `What people who use ${p} say`,
+  problem_solution: (p) => `The everyday problem ${p} ${verb(p, "solves", "solve")}`,
+  product_benefits: (p) => `The one benefit of ${p} that matters`,
+  product_features: (p) => `What sets ${p} apart`,
+  quality: (p) => `How ${p} ${verb(p, "is", "are")} made`,
+  trust_credibility: (p) => `${verb(p, "Does", "Do")} ${p} hold up to a sceptic?`,
+  education: (p) => `The question people ask about ${p}`,
+  emotional_appeal: (p) => `A moment people who use ${p} recognise`,
+  lifestyle: (p) => `${p.charAt(0).toUpperCase()}${p.slice(1)} in everyday life`,
+};
+// Who or what opens the creative in each format; a person only where the format has one.
+const FORMAT_LEAD: Record<string, { lead: string; person: boolean }> = {
+  talking_head: { lead: "a presenter", person: true }, testimonial: { lead: "a customer", person: true }, ugc: { lead: "a creator", person: true },
+  founder_led: { lead: "the founder", person: true }, expert_explainer: { lead: "an expert", person: true },
+};
+function hookFor(angle: string, format: string, product: string, fallback: string): string {
+  const f = FORMAT_LEAD[format];
+  const who = f ? `${f.lead.charAt(0).toUpperCase()}${f.lead.slice(1)}` : null;
+  if (!who) return fallback;
+  switch (angle) {
+    case "trust_credibility": return `${who} questions whether ${product} really ${verb(product, "works", "work")}, before trying ${verb(product, "it", "them")} on camera.`;
+    case "problem_solution": return `${who} shows the problem as they live with it, before ${product} appears.`;
+    case "social_proof": return `${who} says, in their own words, why they use ${product}.`;
+    case "price_value": return `${who} sets what ${product} costs against what it includes.`;
+    case "convenience": return `${who} shows the hassle first, then how ${product} ${verb(product, "removes", "remove")} it.`;
+    case "education": return `${who} asks the question people have about ${product}, then answers it.`;
+    case "product_benefits": return `${who} shows the single benefit of ${product} that matters most.`;
+    default: return fallback;
+  }
+}
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
 export function testBrief(angle: string, format: string, assets: Asset[]): TestBrief {
   const angleLabel = DIMENSIONS.find((d) => d.key === "messagingAngle")!.values.find((v) => v.value === angle)?.label ?? angle;
   const formatLabel = DIMENSIONS.find((d) => d.key === "visualFormat")!.values.find((v) => v.value === format)?.label ?? format;
   const b = ANGLE_BRIEF[angle] ?? { title: `${angleLabel} in a new format`, tension: "what the creative is for", hook: "Open on the idea in its clearest form.", structure: "Hook → message → proof → call to action." };
   const live = uniqueCreatives(assets.filter((a) => !a.archivedAt));
   const full = live.filter((a) => classificationState(a) === "full");
-  const top = (xs: Asset[]) => [...xs].filter((a) => a.completeness?.scored !== false).sort((x, y) => y.score - x.score).slice(0, 2).map((a) => a.id);
+  const top = (xs: Asset[]) => scoredOnly(xs).sort((x, y) => y.score - x.score).slice(0, 2).map((a) => a.id);
   const sameFormatAssets = full.filter((a) => a.classification?.visualFormat?.value === format && a.classification?.messagingAngle?.value !== angle);
   // What this workspace mostly does now, so the hypothesis names the real comparison.
   const count = (vals: (string | undefined)[]) => [...vals.filter((v): v is string => !!v).reduce((m, v) => m.set(v, (m.get(v) ?? 0) + 1), new Map<string, number>())].sort((x, y) => y[1] - x[1])[0]?.[0] ?? null;
@@ -136,14 +180,23 @@ export function testBrief(angle: string, format: string, assets: Asset[]): TestB
   const median = durations.length ? durations[Math.floor(durations.length / 2)] : null;
   const placement = count(base.flatMap((a) => a.platforms.slice(0, 1)));
   const objective = count(base.map((a) => a.objective ?? undefined)) ?? "general";
-  const kept = [`the ${inSentence(formatLabel)} format`, median ? `a length of about ${Math.round(median)} seconds` : null, placement ? `the ${placement.replace(/^Facebook & Instagram /, "Meta ")} placement` : null, "the same product"].filter(Boolean).join(", ");
+  // The product, as this workspace's own analyses read it: the one most of the related creatives advertise.
+  const offering = count(base.concat(full).map((a) => (a.offering ?? undefined)?.toLowerCase()));
+  const product = offering ?? "the product";
+  const withAngle = full.filter((a) => a.classification?.messagingAngle?.value === angle).length;
+  const withFormat = full.filter((a) => a.classification?.visualFormat?.value === format).length;
+  const dominantCount = dominantAngle ? full.filter((a) => a.classification?.messagingAngle?.value === dominantAngle).length : 0;
+  const keptParts = [offering ? `the product (${offering})` : "the product", "any current offer", median ? `a length of about ${Math.round(median)} seconds` : null, placement ? `the ${placement.replace(/^Facebook & Instagram /, "Meta ")} placement` : null, "the closing call to action"].filter(Boolean) as string[];
+  const kept = `${keptParts.slice(0, -1).join(", ")} and ${keptParts[keptParts.length - 1]}`;
+  const article = /^[aeiou]/i.test(formatLabel) || /^UGC$/.test(formatLabel) ? (/^UGC$/.test(formatLabel) ? "A" : "An") : "A";
   return {
-    concept: `${b.title}: a ${inSentence(formatLabel)} creative led by ${inSentence(angleLabel)}.`,
-    title: b.title,
+    concept: `${article} ${inSentence(formatLabel)} creative${offering ? ` for ${offering}` : ""}, led by ${inSentence(angleLabel)}.`,
+    title: ANGLE_BRIEF[angle] && CONCEPT_NAME[angle] ? CONCEPT_NAME[angle](product) : b.title,
+    pattern: `This workspace has ${plural(withAngle, `${inSentence(angleLabel)}-led creative`)} and ${plural(withFormat, `${inSentence(formatLabel)} creative`)}, but none that combines them.${dominantLabel && dominantAngle !== angle ? ` Most of its classified creative is led by ${inSentence(dominantLabel)} (${dominantCount} of ${full.length}).` : ""}`,
     hypothesis: `A ${inSentence(angleLabel)}-led ${inSentence(formatLabel)} version may address ${b.tension} differently from ${dominantLabel && dominantAngle !== angle ? `the workspace's current ${inSentence(dominantLabel)} creative` : "the current creative"}. A hypothesis to test, not a prediction.`,
-    hook: b.hook,
+    hook: hookFor(angle, format, product, b.hook),
     structure: b.structure,
-    variable: "The messaging angle.",
+    variable: `The messaging angle: a ${inSentence(angleLabel)}-led opening against ${dominantLabel && dominantAngle !== angle ? `the current ${inSentence(dominantLabel)}-led approach` : "the current approach"}, in the same ${inSentence(formatLabel)} format.`,
     constant: `Keep ${kept}, as in the creatives it builds on.`,
     evidenceNeeded: b.evidence ? `${b.evidence} Signal does not verify claims.` : null,
     measure: MEASURE[objective] ?? MEASURE.general,

@@ -144,6 +144,37 @@ test("Compare names both creatives, marks the leader and lists differences as a 
   await expect(page.getByText(/scores higher/i)).toHaveCount(0);
 });
 
+test("Compare with an incomplete analysis shows no score, no band and no export, and its selectors are readable", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.goto("/qa/compare?mode=incomplete", { waitUntil: "networkidle" });
+  // The card and the warning agree: no number, bar or band for the incomplete side, and plain words for why.
+  await expect(page.getByText("Analysis incomplete", { exact: true })).toHaveCount(1);
+  await expect(page.getByText(/^Readiness · /)).toHaveCount(1);
+  await expect(page.getByText(/is incomplete, so it has no readiness score to compare/)).toBeVisible();
+  await expect(page.getByText(/could be completed/)).toHaveCount(0);
+  const exportButton = page.getByRole("button", { name: /^Export/ });
+  await expect(exportButton).toBeDisabled();
+  // The selected value and the list it opens are dark ink on the light card in both themes: at least 4.5:1.
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((t) => document.querySelector(".ws.ws-signal")?.setAttribute("data-theme", t), theme);
+    const ratios = await page.evaluate(() => {
+      const lum = (c: string) => {
+        const [r, g, b] = (c.match(/[\d.]+/g) ?? ["0", "0", "0"]).slice(0, 3).map(Number).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+      return [...document.querySelectorAll("select")].flatMap((sel) => {
+        const s = getComputedStyle(sel);
+        const opt = sel.querySelector("option");
+        const o = opt ? getComputedStyle(opt) : s;
+        return [ratio(s.color, s.backgroundColor), ratio(o.color, o.backgroundColor), s.colorScheme.includes("light") ? 21 : 0];
+      });
+    });
+    expect(ratios.length).toBeGreaterThan(0);
+    for (const r of ratios) expect(r).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
 test("Brand profile carries the Settings tabs and labels every field", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "structure is checked once");
   await page.goto("/qa/brand?state=draft", { waitUntil: "networkidle" });

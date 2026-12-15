@@ -59,10 +59,11 @@ export function RecentAnalyses({ assets }: { assets: Asset[] }) {
           <div className={s.empty}>No creatives for this placement yet.</div>
         ) : (
           rows.map((a) => {
-            const band = bandOf(a.score);
+            const score = a.score;
+            const band = score === null ? null : bandOf(score);
             const title = assetTitle(a);
             return (
-              <Link key={a.id} href={`/signal/report/${a.id}`} className={s.row} role="row" aria-label={`${title}, ${a.completeness?.scored === false ? "analysis incomplete" : `readiness ${Math.round(a.score)}, ${band.label}`}. Open report`}>
+              <Link key={a.id} href={`/signal/report/${a.id}`} className={s.row} role="row" aria-label={`${title}, ${score === null || !band ? "analysis incomplete" : `readiness ${Math.round(score)}, ${band.label}`}. Open report`}>
                 <span className={s.creative} role="cell">
                   <Thumb asset={a} fit="cover" frame={{ width: 39, height: 43, flex: "none", borderRadius: 5 }} />
                   <span className={s.creativeText}>
@@ -77,13 +78,13 @@ export function RecentAnalyses({ assets }: { assets: Asset[] }) {
                   {placementLabel(a)}
                 </span>
                 <span className={s.scoreCell} role="cell">
-                  <span className={s.scoreNum}>{a.completeness?.scored === false ? "—" : Math.round(a.score)}</span>
+                  <span className={s.scoreNum}>{score === null ? "—" : Math.round(score)}</span>
                   <span className={s.bar} aria-hidden="true">
-                    {a.completeness?.scored !== false && <span className={s.barFill} style={{ width: `${Math.max(0, Math.min(100, a.score))}%`, background: BAR[band.tone] }} />}
+                    {score !== null && band && <span className={s.barFill} style={{ width: `${Math.max(0, Math.min(100, score))}%`, background: BAR[band.tone] }} />}
                   </span>
                 </span>
                 <span role="cell">
-                  {a.completeness?.scored === false ? (
+                  {!band ? (
                     <span className={s.chip} title="Not enough could be assessed for a readiness score">
                       <Icon name="alert" size={12} />
                       Incomplete

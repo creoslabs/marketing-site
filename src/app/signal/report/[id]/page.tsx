@@ -45,7 +45,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
   const peers = comparablePeers(scores, { clientId: live.asset.clientId, methodologyVersion: live.asset.methodologyVersion, objective: live.asset.objective ?? null, platforms: live.asset.platforms });
   const benchmarks = live.access.advancedBenchmarking;
   // An analysis that could not be scored has no place in a ranking.
-  const percentile = benchmarks && live.completeness?.scored !== false ? percentileWithin(live.asset.score, live.asset.format, peers) : null;
+  const percentile = benchmarks && live.asset.score !== null ? percentileWithin(live.asset.score, live.asset.format, peers) : null;
 
   // Which branding treatments the export dialog offers: what the workspace's
   // plan includes, starting from the one it last chose.

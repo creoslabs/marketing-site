@@ -20,6 +20,7 @@ export default async function LibraryFixture({ searchParams }: { searchParams: P
   const base = fixtureAssets().filter((a) => a.clientId === "c1").map((a) => {
     if (example !== "1") return a;
     // The public pictures show work with something left to do, so no asset in them is listed as ready.
+    if (a.score === null) return { ...a, filename: a.filename.replace(/^Fixture/, "Example") };
     const score = a.score >= 85 ? a.score - 12 : a.score;
     return { ...a, filename: a.filename.replace(/^Fixture/, "Example"), score, strategicScore: Math.round(score - 2), technicalScore: Math.round(Math.min(100, score + 3)) };
   });

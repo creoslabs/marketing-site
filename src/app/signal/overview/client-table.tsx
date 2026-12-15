@@ -13,7 +13,7 @@ const DAY = 86400000;
 const STATUS = [
   { key: "all", label: "All workspaces" },
   { key: "attention", label: "Needs attention" },
-  { key: "complete", label: "Analysis complete" },
+  { key: "complete", label: "Review complete" },
   { key: "active", label: "Active" },
   { key: "inactive", label: "Inactive" },
   { key: "not_started", label: "Not started" },
@@ -33,7 +33,7 @@ const SORTABLE: { key: SortKey; label: string; sub: string; numeric: boolean }[]
   { key: "analysed", label: "Creatives analysed", sub: "", numeric: true },
   { key: "attention", label: "Needs attention", sub: "Now", numeric: true },
   { key: "tasks", label: "Tasks in progress", sub: "Now", numeric: true },
-  { key: "complete", label: "Analysis complete", sub: "Now", numeric: true },
+  { key: "complete", label: "Review complete", sub: "Now", numeric: true },
   { key: "revisions", label: "Revisions", sub: "", numeric: true },
   { key: "activity", label: "Last activity", sub: "", numeric: false },
 ];

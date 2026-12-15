@@ -339,3 +339,16 @@ The review workflow (eight statuses, reviewers, approval for testing) is replace
 - **Readiness panel** no longer stretches to the frame viewer's height (`align-items: flex-start`).
 - **Open (owner's call):** whether a "Partial technical assessment" PDF should be offered for incomplete analyses (currently export is
   disabled with an explanation).
+
+## Third pass (2026-12-15): eligibility everywhere, wording
+
+- **"Review complete"** replaces "Analysis complete" for the person's status (labels, buttons, dashboard tile, portfolio). The stored
+  value is unchanged. Reason: "Analysis complete" beside "Analysis incomplete" read as a contradiction, and the same words name the AI
+  run finishing.
+- **Platform tab, incomplete analysis:** chip "Readiness not available", each placement "Creative suitability not assessed" with its
+  verified technical line, status pill "Not assessed" (neutral). No ready or review counts, no green state.
+- **Disabled export on an unscored report** is drawn as a secondary pill, not a faded primary: the view's one primary is Retry.
+- **Compare, incomplete side:** "Analysis incomplete" in the card title's type role in place of the number and bar; Export is disabled
+  with its reason as the title and accessible name. Selects use `color-scheme: light` on the cream card so native lists are light.
+- **Transcript:** a line whose brand name was corrected keeps what was heard as its title ("Transcribed as: …"). Open: whether to show
+  it inline instead.

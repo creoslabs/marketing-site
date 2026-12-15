@@ -39,18 +39,24 @@ describe("opportunityMap", () => {
 
 describe("test briefs", () => {
   const a = (i: number, angle: string, format: string): Asset =>
-    ({ id: `b${i}`, filename: `f${i}.mp4`, format: "video", platforms: ["Facebook & Instagram Reels"], score: 60 + i, failedChecks: 0, postedAt: "", createdAtIso: `2026-12-0${(i % 9) + 1}T00:00:00Z`, clientId: null, criteria: [], durationSeconds: 30 + i, objective: "sales", contentHash: `h${i}`, classification: { messagingAngle: { value: angle, source: "inferred" }, visualFormat: { value: format, source: "inferred" } } }) as unknown as Asset;
+    ({ id: `b${i}`, filename: `f${i}.mp4`, format: "video", platforms: ["Facebook & Instagram Reels"], score: 60 + i, failedChecks: 0, postedAt: "", createdAtIso: `2026-12-0${(i % 9) + 1}T00:00:00Z`, clientId: null, criteria: [], durationSeconds: 30 + i, objective: "sales", contentHash: `h${i}`, offering: "whitening strips", classification: { messagingAngle: { value: angle, source: "inferred" }, visualFormat: { value: format, source: "inferred" } } }) as unknown as Asset;
   const pool = [...Array.from({ length: 8 }, (_, i) => a(i, "product_benefits", "ugc")), a(9, "trust_credibility", "testimonial")];
   it("is specific to the workspace, keeps acronyms, and predicts nothing", () => {
     const b = testBrief("trust_credibility", "ugc", pool);
-    expect(b.title).toBe("The sceptical first-time user");
-    expect(b.concept).toMatch(/UGC creative/);
+    // Named for what this workspace sells, as a question, with the verb agreeing.
+    expect(b.title).toBe("Do whitening strips hold up to a sceptic?");
+    expect(b.concept).toBe("A UGC creative for whitening strips, led by trust and credibility.");
+    expect(b.pattern).toBe("This workspace has 1 trust and credibility-led creative and 8 UGC creatives, but none that combines them. Most of its classified creative is led by product benefits (8 of 9).");
+    expect(b.hook).toBe("A creator questions whether whitening strips really work, before trying them on camera.");
+    expect(b.variable).toBe("The messaging angle: a trust and credibility-led opening against the current product benefits-led approach, in the same UGC format.");
     expect(b.concept).not.toMatch(/\bugc\b/);
     expect(b.hypothesis).toMatch(/product benefits creative/);
     expect(b.hypothesis).toMatch(/not a prediction/);
-    expect(b.constant).toMatch(/UGC format, a length of about \d+ seconds, the Meta Reels placement/);
+    expect(b.constant).toMatch(/^Keep the product \(whitening strips\), any current offer, a length of about \d+ seconds, the Meta Reels placement and the closing call to action/);
     expect(b.measure).toMatch(/conversion rate/);
     expect(b.sameFormat.length).toBeGreaterThan(0);
-    expect(`${b.concept} ${b.hypothesis}`).not.toMatch(/will (?:outperform|perform|convert)|better results/i);
+    expect(`${b.title} ${b.concept} ${b.hypothesis} ${b.pattern} ${b.hook}`).not.toMatch(/will (?:outperform|perform|convert)|better results|roas|ctr\b/i);
+    // Without a known product the brief says "the product", never a guess.
+    expect(testBrief("trust_credibility", "ugc", pool.map((x) => ({ ...x, offering: null }))).title).toBe("Does the product hold up to a sceptic?");
   });
 });

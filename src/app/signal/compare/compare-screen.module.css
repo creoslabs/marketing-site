@@ -49,7 +49,14 @@
   color: var(--sg-ink-on-feature);
 }
 
+.picker option:disabled {
+  color: var(--sg-ink-on-feature-soft);
+}
+
 .picker {
+  /* The card is cream in both themes, so the control and the list it opens are drawn light: browsers that ignore option colours still
+     put dark text on a light list, never the theme's dark list behind the card's dark ink. */
+  color-scheme: light;
   border-radius: var(--sg-radius-pill);
   background: var(--sg-surface-feature-chip);
   border-color: var(--sg-line-feature);
@@ -145,6 +152,12 @@
   color: var(--ws-ink-60);
 }
 
+/* An analysis without a readiness score: its state in the card title's role, never a number. */
+.incompleteName {
+  font: var(--sg-type-title);
+  color: var(--ws-ink);
+}
+
 /* The aligned comparison: label and scope on the left, each creative's value in its own column. */
 .row {
   display: grid;
@@ -175,8 +188,10 @@
 
 .value {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
+  min-width: 0;
 }
 
 .valueNum {

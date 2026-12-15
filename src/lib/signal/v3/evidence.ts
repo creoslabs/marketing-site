@@ -10,6 +10,7 @@
 //
 // Pure types and helpers: no I/O.
 
+import { boundText, boundWords } from "../editorial";
 import type { AudioEvidence } from "../audio-evidence";
 import type { CreativeContext } from "../applicability";
 import type { Classification } from "../taxonomy";
@@ -93,7 +94,8 @@ export type Understanding = {
   confidence: "high" | "medium" | "low";
 };
 
-export type SpeechSegment = { start: number; end: number; text: string };
+// `heardAs`: what the transcriber wrote, when a recognised brand name in the line was spelled as the brand does (brand-names.ts).
+export type SpeechSegment = { start: number; end: number; text: string; heardAs?: string };
 export type SpeechEvidenceV3 =
   | { status: "transcribed"; model: string; language: string | null; segments: SpeechSegment[]; words?: { start: number; end: number; word: string }[] }
   | { status: "no_speech"; model: string }
@@ -274,7 +276,9 @@ export function timeOfEvidence(id: string, e: AssetEvidence): number | null {
 
 const clampPct = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0);
 const pick = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T => (typeof v === "string" && (allowed as readonly string[]).includes(v) ? (v as T) : fallback);
-const str = (v: unknown, max = 300) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+// Labels and verbatim text are cut at a word boundary; descriptions a person reads are bounded by whole sentences (lib/signal/editorial.ts).
+const str = (v: unknown, max = 300) => boundWords(v, max);
+const prose = (v: unknown, max = 300) => boundText(v, max);
 const strOrNull = (v: unknown, max = 300) => {
   const s = str(v, max);
   return s && !/^(none|null|n\/a|not (?:present|shown|stated))\.?$/i.test(s) ? s : null;
@@ -335,7 +339,7 @@ export function sanitiseFrames(raw: unknown, frameTimes: number[]): FrameObserva
         return { kind: pick(b.kind, ELEMENT_KINDS, "other"), box: box(b.box), label: str(b.label, 80) };
       })
       .slice(0, 12);
-    out.set(t, { t, description: str(r.description, 240), text, elements, brandVisible: r.brandVisible === true, productVisible: r.productVisible === true });
+    out.set(t, { t, description: prose(r.description, 240), text, elements, brandVisible: r.brandVisible === true, productVisible: r.productVisible === true });
   }
   return [...out.values()].sort((a, b) => a.t - b.t);
 }
@@ -350,7 +354,7 @@ export function sanitiseUnderstanding(raw: unknown): Understanding | null {
     creativeType: str(r.creativeType, 60) || "other",
     messagingAngle: pick(r.messagingAngle, MESSAGING_ANGLES, "other"),
     hookType: pick(r.hookType, HOOK_TYPES, "other"),
-    hookDescription: str(r.hookDescription, 240),
+    hookDescription: prose(r.hookDescription, 240),
     offeringKind: pick(r.offeringKind, OFFERINGS, "other"),
     offeringLabel: str(r.offeringLabel, 80),
     brandName: strOrNull(r.brandName, 80),
@@ -361,7 +365,7 @@ export function sanitiseUnderstanding(raw: unknown): Understanding | null {
     persuasion: list(r.persuasion, PERSUASION).filter((p) => p !== "none"),
     narrative: pick(r.narrative, NARRATIVES, "other"),
     cta: strOrNull(r.cta, 160),
-    inferredAudience: audience && str(audience.description) ? { description: str(audience.description, 200), basis: str(audience.basis, 240) } : null,
+    inferredAudience: audience && str(audience.description) ? { description: str(audience.description, 200), basis: prose(audience.basis, 240) } : null,
     confidence: pick(r.confidence, ["high", "medium", "low"] as const, "medium"),
   };
 }
@@ -376,7 +380,7 @@ export function sanitiseMoments(raw: unknown, frameTimes: number[], speech: Spee
     const m = (r[k] ?? {}) as Record<string, unknown>;
     const frameT = typeof m.frameT === "number" && frames.has(m.frameT) ? m.frameT : null;
     const seg = typeof m.speechSegment === "number" && Number.isInteger(m.speechSegment) ? segments[m.speechSegment - 1] : undefined;
-    out[k] = { frameT, speechAt: seg ? Math.round(seg.start * 10) / 10 : null, what: str(m.what, 200) };
+    out[k] = { frameT, speechAt: seg ? Math.round(seg.start * 10) / 10 : null, what: prose(m.what, 200) };
   }
   return out;
 }

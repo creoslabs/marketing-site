@@ -154,7 +154,7 @@ export function DashboardView({
   const attention = needing.slice(0, 4);
   const primaryAvg = byFormat[0];
   const latest = recent[0] ?? null;
-  const latestBand = latest ? bandOf(latest.score) : null;
+  const latestBand = latest && latest.score !== null ? bandOf(latest.score) : null;
   const topWeakness = weaknesses[0] ?? null;
 
   // What cannot be drawn yet, said once.
@@ -167,7 +167,7 @@ export function DashboardView({
   // 3.0.0 keeps technical requirements outside the score (a per-placement check in the report), so its second bar is not a dash but a
   // pointer to where they are; a 2.x analysis with nothing verifiable says so in words.
   const v3Latest = !!latest && isV3(latest.methodologyVersion);
-  const subScores: { label: string; value: number | null | undefined; empty?: string }[] = latest && latest.completeness?.scored !== false
+  const subScores: { label: string; value: number | null | undefined; empty?: string }[] = latest && latest.score !== null
     ? v3Latest
       ? [{ label: "Creative strategy", value: latest.strategicScore }]
       : [
@@ -207,7 +207,7 @@ export function DashboardView({
                 </div>
                 <h3 className={o.latestTitle}>{assetTitle(latest)}</h3>
                 <p className={o.latestSub}>Assessed {latest.postedAt}</p>
-                {latest.completeness?.scored === false ? (
+                {latest.score === null || !latestBand ? (
                   <div className={o.tier}>
                     <span className={o.tierLabel}>Readiness</span>
                     <span className={o.tierName}>Analysis incomplete</span>
@@ -338,7 +338,7 @@ export function DashboardView({
           <Tile label="Creatives assessed" icon="layers" value={String(h.unique)} note={[h.analyses !== h.unique ? `${h.analyses} analyses of ${h.unique} unique files` : "Unique files", h.incomplete > 0 ? `${h.incomplete} incomplete, not scored` : null].filter(Boolean).join(" · ")} href="/signal" />
           <Tile label="Ready to test" icon="check" value={String(h.readyToTest)} note="Readiness 85 or more. An assessment, not an approval" href="/signal?band=ready" />
           <Tile label="Need revision" icon="alert" value={String(h.needRevision)} note="Under 70 and not yet marked complete" href="/signal?band=needs_revision" />
-          <Tile label="Analysis complete" icon="file" value={String(h.complete)} note="Marked complete by your team" href="/signal?review=analysis_complete" />
+          <Tile label="Review complete" icon="file" value={String(h.complete)} note="Marked complete by your team" href="/signal?review=analysis_complete" />
           {change && <Tile label="Change, last 30 days" icon="refresh" value={`${change.delta >= 0 ? "+" : ""}${change.delta}`} note={`${change.current} now vs ${change.previous} before (${change.nCurrent} and ${change.nPrevious} creatives)`} />}
         </section>
 

@@ -30,7 +30,7 @@ describe("library URL filters", () => {
   it("sorts by readiness and date, and filters by band, objective, placement and format together with search", () => {
     expect(applyLibraryFilter(assets, parseLibraryFilter({ sort: "highest" }))[0].id).toBe("a11");
     expect(applyLibraryFilter(assets, parseLibraryFilter({ sort: "oldest" }))[0].id).toBe("a0");
-    expect(applyLibraryFilter(assets, parseLibraryFilter({ band: "ready" })).every((a) => a.score >= 85)).toBe(true);
+    expect(applyLibraryFilter(assets, parseLibraryFilter({ band: "ready" })).every((a) => (a.score ?? 0) >= 85)).toBe(true);
     expect(applyLibraryFilter(assets, parseLibraryFilter({ objective: "awareness" }))).toHaveLength(0);
     expect(applyLibraryFilter(assets, parseLibraryFilter({ q: "creative-1" })).map((a) => a.id).sort()).toEqual(["a1", "a10", "a11"]);
     expect(applyLibraryFilter(assets, parseLibraryFilter({ placement: "TikTok" }))).toHaveLength(0);
@@ -38,7 +38,7 @@ describe("library URL filters", () => {
   it("reads the dashboard's older ?readiness=revise as 'needs revision' (under 70)", () => {
     const f = parseLibraryFilter({ readiness: "revise" });
     expect(f.band).toBe("needs_revision");
-    expect(applyLibraryFilter(assets, f).every((a) => Math.round(a.score) < 70)).toBe(true);
+    expect(applyLibraryFilter(assets, f).every((a) => a.score !== null && Math.round(a.score) < 70)).toBe(true);
   });
   it("round-trips through the URL and keeps the client workspace", () => {
     const f = parseLibraryFilter({ issue: "Placement framing and safe zones", sort: "lowest", classified: "no" });

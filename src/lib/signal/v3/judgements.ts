@@ -12,6 +12,7 @@
 //
 // Pure: no I/O.
 
+import { boundText } from "../editorial";
 import type { Platform } from "@/app/signal/data";
 import { FORBIDDEN_CLAIMS, GENERIC_ADVICE, type Level } from "./config";
 import { asList, evidenceIds, type AssetEvidence } from "./evidence";
@@ -65,7 +66,8 @@ export function withoutForbiddenClaims(text: string): { text: string; removed: b
   return { text: kept.join(" ").trim(), removed: true };
 }
 
-const str = (v: unknown, max = 600) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+// Bounded by whole sentences, never cut mid-word (lib/signal/editorial.ts).
+const str = (v: unknown, max = 600) => boundText(v, max);
 const asLevel = (v: unknown): Level | null => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 4 ? (v as Level) : null);
 
 export function validateJudgements(

@@ -65,7 +65,7 @@ export default async function WorkspacesFixture({ searchParams }: { searchParams
         ? []
         : [
             { id: "e1", at: ago(0), kind: "analysed", text: "Spring serum 15s v2 was analysed", clientId: "c0", clientName: "Solace Skincare", assetId: "a1", actor: "Alex Morgan" },
-            { id: "e2", at: ago(1), kind: "review", text: "Hero cutdown 6s was marked analysis complete", clientId: "c1", clientName: "Fall Capsule", assetId: "a2", actor: "Priya Shah" },
+            { id: "e2", at: ago(1), kind: "review", text: "Hero cutdown 6s was marked review complete", clientId: "c1", clientName: "Fall Capsule", assetId: "a2", actor: "Priya Shah" },
             { id: "e3", at: ago(4), kind: "workspace", text: "Meridian Travel was created", clientId: "c4", clientName: "Meridian Travel", assetId: null, actor: "Alex Morgan" },
           ],
   };

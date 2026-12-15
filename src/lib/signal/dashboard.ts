@@ -2,7 +2,7 @@ import { LEGACY_METHODOLOGY_VERSION, MIN_PEERS_FOR_COMPARISON } from "@/app/sign
 import { distribution, labelFor } from "./taxonomy";
 import { normaliseStatus } from "./review";
 import type { Asset } from "@/app/signal/data";
-import { scoredOnly } from "./completeness";
+import { isScoredItem, scoredOnly, type Scored } from "./completeness";
 
 // What the workspace overview shows, worked out from analyses already stored. No model is called, and every figure comes with
 // the number of analyses it rests on. Where there is too little to say anything, nothing is said: an insight is only produced
@@ -13,7 +13,7 @@ const DAY = 86_400_000;
 // Scores from different scoring methods are not averaged together. The overview uses the newest method with enough analyses
 // (the same rule the benchmarks use), and says which.
 // Only analyses that carry a score count (lib/signal/completeness.ts): an incomplete analysis is never averaged, as zero or otherwise.
-export function currentCohort(all: Asset[]): { assets: Asset[]; method: string; mixed: boolean } {
+export function currentCohort(all: Asset[]): { assets: Scored<Asset>[]; method: string; mixed: boolean } {
   const assets = scoredOnly(all);
   const version = (a: Asset) => a.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION;
   const count = new Map<string, number>();
@@ -133,7 +133,7 @@ export function revisionImprovement(all: Asset[]): { pairs: number; meanDelta: n
     const parent = a.revisionOf ? byId.get(a.revisionOf) : undefined;
     if (!parent || a.archivedAt || parent.archivedAt) continue;
     // A change can only be measured between two scored analyses.
-    if (a.completeness?.scored === false || parent.completeness?.scored === false) continue;
+    if (!isScoredItem(a) || !isScoredItem(parent)) continue;
     if ((a.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION) !== (parent.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION)) continue;
     deltas.push(Math.round(a.score) - Math.round(parent.score));
   }

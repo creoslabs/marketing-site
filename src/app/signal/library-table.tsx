@@ -53,8 +53,10 @@ export const COLUMNS: Column[] = [
     key: "score",
     label: "Readiness",
     defaultOn: true,
-    sort: (a) => a.score,
+    // An analysis without a readiness score sorts below every scored one and shows no number.
+    sort: (a) => a.score ?? -1,
     render: ({ row }) => {
+      if (row.asset.score === null) return <span style={{ whiteSpace: "nowrap", color: "var(--ws-ink-60)" }}>Analysis incomplete</span>;
       const score = Math.round(row.asset.score);
       const tone = readinessTone(score);
       return (

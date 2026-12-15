@@ -1,3 +1,4 @@
+import { ELIGIBILITY_COLUMNS, eligibilityFactsFromRow, resolveEligibility, type EligibilityRow } from "@/lib/signal/completeness";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { csvResponse } from "@/lib/integrations/csv";
@@ -51,7 +52,7 @@ export async function GET(request: Request) {
   // The client and campaign columns come from migration 0024; before it, the
   // first query errors and the original columns are used.
   const base = "id, filename, format, platforms, score, created_at, user_id, top_fix_title";
-  let { data: assets, error } = await admin.from("signal_assets").select(`${base}, org_id, client_id, campaign`).in("id", ids).eq("status", "done").returns<AssetRow[]>();
+  let { data: assets, error } = await admin.from("signal_assets").select(`${base}, org_id, client_id, campaign, ${ELIGIBILITY_COLUMNS}`).in("id", ids).eq("status", "done").returns<AssetRow[]>();
   if (error) ({ data: assets, error } = await admin.from("signal_assets").select(base).in("id", ids).eq("status", "done").returns<AssetRow[]>());
   if (error || !assets) return NextResponse.json({ error: "Couldn't load those assets." }, { status: 500 });
 
@@ -82,7 +83,8 @@ export async function GET(request: Request) {
       campaign: a.campaign ?? null,
       format: a.format,
       platforms: (a.platforms && a.platforms.length > 0 ? a.platforms : (["Meta"] as Platform[])).map((p) => PLATFORM_LABEL[p]).join(" + "),
-      score: Math.round(a.score ?? 0),
+      // The one eligibility decision (lib/signal/completeness.ts): no number, and no rank, for an analysis that does not carry a score.
+      score: typeof a.score === "number" && resolveEligibility(eligibilityFactsFromRow(a as EligibilityRow)).scored ? Math.round(a.score) : null,
       pass: c.pass,
       partial: c.partial,
       fail: c.fail,

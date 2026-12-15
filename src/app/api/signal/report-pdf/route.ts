@@ -63,8 +63,9 @@ export async function POST(request: Request) {
     const same = comparablePeers(scores, { clientId: detail.asset.clientId, methodologyVersion: detail.asset.methodologyVersion, objective: detail.asset.objective ?? null, platforms: detail.asset.platforms }).filter((a) => a.format === detail.asset.format);
     // Benchmarking against peers is part of the advanced benchmarking entitlement.
     // No benchmark for an analysis that could not be scored (lib/signal/completeness.ts).
-    const comparison = detail.access.advancedBenchmarking && detail.completeness?.scored !== false && hasEnoughPeers(same.length - 1)
-      ? { median: medianOf(same.map((a) => a.score)), percentile: percentileWithin(detail.asset.score, detail.asset.format, same), peers: same.length - 1 }
+    const own = detail.asset.score;
+    const comparison = detail.access.advancedBenchmarking && own !== null && hasEnoughPeers(same.length - 1)
+      ? { median: medianOf(same.map((a) => a.score)), percentile: percentileWithin(own, detail.asset.format, same), peers: same.length - 1 }
       : null;
 
     const brand = await resolveBrand({ assetId, org: auth.org, requested });

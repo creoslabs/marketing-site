@@ -14,8 +14,9 @@ export type Side = {
   id: string;
   title: string;
   format: import("@/app/signal/data").AssetFormat;
-  // The score stored with the analysis: the authoritative headline.
-  score: number;
+  // The score stored with the analysis: the authoritative headline. Null when the analysis does not carry a score
+  // (lib/signal/completeness.ts): such a side is never compared, ranked or given a winner.
+  score: number | null;
   methodologyVersion: string;
   objective: string;
   platforms: string[];
@@ -85,9 +86,13 @@ const placementKey = (s: Side) => [...s.platforms].sort().join("|");
 
 export function incompatibilities(a: Side, b: Side): Incompatibility[] {
   const out: Incompatibility[] = [];
-  const unscored = [a, b].filter((x) => x.scored === false);
+  const unscored = [a, b].filter((x) => x.scored === false || x.score === null);
   if (unscored.length)
-    out.push({ code: "incomplete", text: `${unscored.length === 2 ? "Neither analysis" : `The analysis of ${unscored[0].title}`} could be completed, so there is no readiness score to compare.`, next: "Retry the incomplete analysis from its report, then compare." });
+    out.push({
+      code: "incomplete",
+      text: unscored.length === 2 ? "Both analyses are incomplete, so neither has a readiness score to compare." : `The analysis of ${unscored[0].title} is incomplete, so it has no readiness score to compare.`,
+      next: unscored.length === 2 ? "Retry each analysis from its report, then compare." : "Retry it from its report, or choose another creative.",
+    });
   if (a.format !== b.format)
     out.push({ code: "format", text: "These are different kinds of creative (video, static image or carousel). Their checks barely overlap, so a comparison would not be fair.", next: "Choose two creatives of the same kind." });
   if (a.methodologyVersion !== b.methodologyVersion)
@@ -139,7 +144,7 @@ const labelOfCheck = (name: string) => {
 function rowsOf(a: Side, b: Side): CompareRow[] {
   const n = a.model.placements.length;
   const scopeOf = (s: string) => (s === "creative" ? "Whole creative" : s === "placements" ? `Average of ${n} placements` : "This placement");
-  const rows: CompareRow[] = [{ key: "readiness", label: "Readiness", a: Math.round(a.score), b: Math.round(b.score), wordA: bandWord(a.score), wordB: bandWord(b.score), group: "readiness", scope: a.model.basis === "average" && n > 1 ? `Average of ${n} placements` : "This placement" }];
+  const rows: CompareRow[] = [{ key: "readiness", label: "Readiness", a: a.score === null ? null : Math.round(a.score), b: b.score === null ? null : Math.round(b.score), wordA: bandWord(a.score), wordB: bandWord(b.score), group: "readiness", scope: a.model.basis === "average" && n > 1 ? `Average of ${n} placements` : "This placement" }];
   for (const c of a.model.components) {
     const other = b.model.components.find((x) => x.key === c.key);
     if (c.score == null && other?.score == null) continue;
@@ -166,7 +171,7 @@ export function compare(left: Side, right: Side): Comparison {
     rows: [], material: [], biggestReason: null, contributions: [], tradeOff: null, sharedStrengthRows: [], sharedWeaknessRows: [], placements: [],
     resolved: [], remaining: [], introduced: [], sharedStrengths: [], sharedWeaknesses: [], differences: [], unverified: 0, caveats: [],
   };
-  if (!compatible) return base;
+  if (!compatible || a.score === null || b.score === null) return base;
 
   const sa = states(a.assessments);
   const sb = states(b.assessments);
@@ -233,7 +238,7 @@ export function compare(left: Side, right: Side): Comparison {
 // The comparison's one-line headline. Short: it names the creatives by their position, which their cards label, so a long filename never
 // becomes the headline. The exact difference is always given; the wording never claims more than repeat analyses support.
 export function compareSummary(cmp: Comparison): string | null {
-  if (!cmp.compatible || cmp.delta == null) return null;
+  if (!cmp.compatible || cmp.delta == null || cmp.a.score === null || cmp.b.score === null) return null;
   const a = Math.round(cmp.a.score);
   const b = Math.round(cmp.b.score);
   const d = Math.abs(cmp.delta);
@@ -252,7 +257,7 @@ export function compareSummary(cmp: Comparison): string | null {
 
 // The supporting line under the headline: the exact scores and difference, and the trade-off when each is stronger somewhere.
 export function compareDetail(cmp: Comparison): string | null {
-  if (!cmp.compatible || cmp.delta == null || cmp.relationship === "revision") return null;
+  if (!cmp.compatible || cmp.delta == null || cmp.relationship === "revision" || cmp.a.score === null || cmp.b.score === null) return null;
   const a = Math.round(cmp.a.score);
   const b = Math.round(cmp.b.score);
   const exact = `Creative 1 ${a}, Creative 2 ${b}${cmp.delta === 0 ? "" : `: a difference of ${Math.abs(cmp.delta)} point${Math.abs(cmp.delta) === 1 ? "" : "s"}`}.`;

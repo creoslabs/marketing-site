@@ -81,7 +81,7 @@ export function ReviewTab({
   const completedBy = complete ? data.events.find((e) => normaliseStatus(e.to) === "analysis_complete") : null;
 
   // One chronological feed of what really happened: status changes and notes.
-  const eventText = (e: ReviewData["events"][number]) => (normaliseStatus(e.to) === "analysis_complete" ? "Marked analysis complete" : "Reopened");
+  const eventText = (e: ReviewData["events"][number]) => (normaliseStatus(e.to) === "analysis_complete" ? "Marked review complete" : "Reopened");
   const feed: Activity[] = [
     ...data.events.map((e): Activity => ({ id: `e${e.id}`, at: e.at, actor: e.actor, text: eventText(e), note: e.note, kind: "event" })),
     ...data.notes.map((n): Activity => ({ id: `n${n.id}`, at: n.at, actor: n.author, text: n.body, note: null, kind: "note" })),
@@ -103,12 +103,12 @@ export function ReviewTab({
                 ? completedBy
                   ? `Marked complete by ${completedBy.actor} · ${when(completedBy.at)}.`
                   : "Marked complete by your team."
-                : "Fix what the report flags, upload a revision, and mark the analysis complete when you’re happy with the score and its trade-offs."}
+                : "Fix what the report flags, upload a revision, and mark the review complete when you’re happy with the creative and its trade-offs."}
             </span>
           </div>
           {canReview && (
             <Button variant={complete ? "ghost" : "primary"} size="sm" disabled={status.busy} onClick={() => status.setStatus(complete ? "in_progress" : "analysis_complete")}>
-              {complete ? "Reopen" : "Mark analysis complete"}
+              {complete ? "Reopen" : "Mark review complete"}
             </Button>
           )}
         </div>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { scoredOnly } from "@/lib/signal/completeness";
 import { AppMain, Button, Card, PageHeader } from "@/components/app/ui";
 import { getActiveOrg } from "@/lib/signal/org";
 import { getClientScope } from "@/lib/signal/scope";
@@ -46,7 +47,7 @@ export default async function OverviewPage(props: PageProps<"/signal/dashboard">
   const weaknesses = weaknessIndex.slice(0, 5).map((w) => ({ name: w.label, label: w.label, weak: w.ids.length, applicable: w.applicable }));
 
   // Only the thumbnails the page shows (the recent and needs-attention lists) are prepared, not the whole library's.
-  const shown = [...assets].filter((a) => !a.archivedAt).sort((a, b) => new Date(b.createdAtIso).getTime() - new Date(a.createdAtIso).getTime()).slice(0, DASH_RECENT).map((a) => a.id).concat(uniqueCreatives(assets.filter((a) => !a.archivedAt)).filter((a) => normaliseStatus(a.reviewStatus) !== "analysis_complete" && Math.round(a.score) < 70).sort((a, b) => a.score - b.score).slice(0, 4).map((a) => a.id));
+  const shown = [...assets].filter((a) => !a.archivedAt).sort((a, b) => new Date(b.createdAtIso).getTime() - new Date(a.createdAtIso).getTime()).slice(0, DASH_RECENT).map((a) => a.id).concat(scoredOnly(uniqueCreatives(assets.filter((a) => !a.archivedAt))).filter((a) => normaliseStatus(a.reviewStatus) !== "analysis_complete" && Math.round(a.score) < 70).sort((a, b) => a.score - b.score).slice(0, 4).map((a) => a.id));
   const urls = await signPreviews(shown);
   const withPreviews = assets.map((a) => (urls.has(a.id) ? { ...a, assetUrl: urls.get(a.id) } : a));
   return (

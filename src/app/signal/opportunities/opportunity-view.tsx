@@ -206,19 +206,25 @@ export function OpportunityView({ assets }: { assets: Asset[] }) {
                 <div>
                   <dt>Concept to test</dt>
                   <dd>
-                    <b>{brief.title}</b>. {brief.concept.replace(`${brief.title}: `, "")}
+                    <b>{brief.title}</b>
+                    <br />
+                    {brief.concept}
                   </dd>
+                </div>
+                <div>
+                  <dt>Why test it</dt>
+                  <dd>{brief.pattern}</dd>
                 </div>
                 <div>
                   <dt>Hypothesis</dt>
                   <dd>{brief.hypothesis}</dd>
                 </div>
                 <div>
-                  <dt>Suggested hook</dt>
+                  <dt>Opening</dt>
                   <dd>{brief.hook}</dd>
                 </div>
                 <div>
-                  <dt>Structure</dt>
+                  <dt>Execution</dt>
                   <dd>{brief.structure}</dd>
                 </div>
                 <div>
@@ -256,13 +262,13 @@ export function OpportunityView({ assets }: { assets: Asset[] }) {
               {selected.assetIds.map((id) => {
                 const a = byId.get(id);
                 if (!a) return null;
-                const score = Math.round(a.score);
+                const score = a.score === null ? null : Math.round(a.score);
                 return (
                   <li key={id}>
                     <Link href={`/signal/report/${id}`}>
                       <span>{assetTitle(a)}</span>
                       <span className={o.facts}>
-                        <Pill tone={readinessTone(score)}>{`${score} · ${bandOf(score).short}`}</Pill>
+                        {score === null ? <Pill>Analysis incomplete</Pill> : <Pill tone={readinessTone(score)}>{`${score} · ${bandOf(score).short}`}</Pill>}
                         <small>{a.postedAt}</small>
                       </span>
                     </Link>

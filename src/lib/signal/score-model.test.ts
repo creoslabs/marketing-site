@@ -42,7 +42,7 @@ describe("score model (2.x)", () => {
   });
   it("its explanation reconciles with the headline within rounding", () => {
     const s = side("a", BASE, [STORIES, REELS, FEED]);
-    expect(Math.abs((s.model.recomputed ?? 0) - s.score)).toBeLessThanOrEqual(1);
+    expect(Math.abs((s.model.recomputed ?? 0) - (s.score ?? 0))).toBeLessThanOrEqual(1);
     const e = explainScore(s.model);
     expect(e.placements).toHaveLength(3);
     expect(e.lines.join(" ")).toMatch(/average of the 3 placements/);
@@ -67,7 +67,7 @@ describe("score model (3.0.0)", () => {
     expect(m.components.find((x) => x.key === "platform")?.score).toBe(v3.platformScore);
     expect(m.components.find((x) => x.key === "strategy")?.score).toBe(v3.strategyScore);
     expect(m.technical.affectsScore).toBe(false);
-    expect(Math.abs((m.recomputed ?? 0) - m.readiness)).toBeLessThanOrEqual(1);
+    expect(Math.abs((m.recomputed ?? 0) - (m.readiness ?? 0))).toBeLessThanOrEqual(1);
   });
 });
 
@@ -80,7 +80,7 @@ describe("compare", () => {
     const fit = cmp.rows.find((r) => r.key === "Platform fit");
     expect(fit?.scope).toBe("Average of 3 placements");
     expect(fit?.a).toBe(a.model.categories.find((x) => x.key === "Platform fit")?.score);
-    expect(cmp.rows[0]).toMatchObject({ key: "readiness", a: Math.round(a.score), b: Math.round(b.score) });
+    expect(cmp.rows[0]).toMatchObject({ key: "readiness", a: Math.round(a.score!), b: Math.round(b.score!) });
     expect(cmp.placements).toHaveLength(3);
   });
   it("keeps placement order irrelevant once everything is averaged", () => {
@@ -97,7 +97,7 @@ describe("compare", () => {
   });
   it("gives the exact difference in neutral words while repeatability is unmeasured", () => {
     const a = side("a", BASE, [STORIES]);
-    const b = { ...side("b", BASE, [STORIES]), score: a.score + 1 };
+    const b = { ...side("b", BASE, [STORIES]), score: (a.score ?? 0) + 1 };
     const cmp = compare(a, b);
     expect(cmp.wording).toBe("unmeasured");
     // 76 against 75 (same readiness band): similarly rated, with the exact difference in the supporting line.
