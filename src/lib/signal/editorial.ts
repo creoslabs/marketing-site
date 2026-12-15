@@ -15,8 +15,12 @@ export function sentencesOf(text: string): string[] {
   return held.split(SPLIT).filter(Boolean).map((p) => p.replace(new RegExp(HELD, "g"), "."));
 }
 
+// A sentence never ends on "e.g." or "Dr." (an abbreviation's full stop), nor inside an open bracket.
+const ENDS_ON_ABBREVIATION = /\b(?:e\.g|i\.e|vs|approx|incl|cf|Dr|Mr|Mrs|Ms|St|No|Fig)\.["'’”)\]]*$/;
+const unclosed = (t: string) => (t.match(/\(/g) ?? []).length > (t.match(/\)/g) ?? []).length;
 export function isFinished(text: string): boolean {
-  return TERMINAL.test(text.trim());
+  const t = text.trim();
+  return TERMINAL.test(t) && !ENDS_ON_ABBREVIATION.test(t) && !unclosed(t);
 }
 
 // Whole sentences up to `max` characters. A first sentence longer than the bound is kept whole up to twice the bound; beyond that it is
@@ -148,6 +152,13 @@ const CUT_LENGTHS = [160, 200, 240, 300, 400, 500];
 export function repairedText(text: string | null | undefined): string {
   const t = tidyRefs((text ?? "").replace(/\s+/g, " ").trim());
   if (!t || isFinished(t)) return t;
+  // Stored text cut inside a bracketed example ("...the disclaimer line (e.g.") loses the open bracket and what followed it.
+  if (unclosed(t) || ENDS_ON_ABBREVIATION.test(t)) {
+    const open = t.lastIndexOf("(");
+    let head = (open > 0 ? t.slice(0, open) : t.replace(/\s*\b(?:e\.g|i\.e)\.?\s*$/i, "")).replace(/[\s,;:–—-]+$/, "");
+    for (let i = 0; i < 3 && TRAILING_CONNECTIVE.test(head); i++) head = head.replace(TRAILING_CONNECTIVE, "").replace(/[\s,;:–—-]+$/, "");
+    return head ? `${head.replace(/[.]+$/, "")}.` : "";
+  }
   const wasCut = CUT_LENGTHS.some((c) => t.length >= c - 3 && t.length <= c);
   if (!wasCut && !TRAILING_CONNECTIVE.test(t)) return `${t.replace(/[\s,;:–—-]+$/, "")}.`;
   const done = finishedText(t);

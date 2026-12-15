@@ -337,6 +337,13 @@ export function specificMeasured(f: Pick<FindingV3, "id" | "edit" | "title" | "e
   return null;
 }
 
+// What was found, repaired; when the repair leaves only a fragment of a few words ("Disclaimer text."), it is not shown: the frames and
+// lines recorded with the recommendation still are.
+function findingText(t: string | null | undefined): string {
+  const r = repairedText(t);
+  return r && r !== (t ?? "").trim() && r.split(/\s+/).length < 4 ? "" : r;
+}
+
 export type BoxLookup = (evidenceId: string) => { top: number; left: number; width: number; height: number; label: string } | null;
 export function v3Recommendations(v3: V3Assessment, objective: Objective | null, frameTimes: number[] = [], boxOf?: BoxLookup): Recommendation[] {
   const nearest = (t: number | undefined) => (t == null || frameTimes.length === 0 ? null : frameTimes.reduce((best, x) => (Math.abs(x - t) < Math.abs(best - t) ? x : best), frameTimes[0]));
@@ -356,8 +363,8 @@ export function v3Recommendations(v3: V3Assessment, objective: Objective | null,
         frameT: nearest(f.timestamps[0]),
         primaryTimestamps: f.timestamps.slice(0, 1),
         supportingTimestamps: f.timestamps.slice(1),
-        summary: repairedText(f.problem),
-        issue: repairedText(f.problem),
+        summary: findingText(f.problem),
+        issue: findingText(f.problem),
         actions: [{ id: `v3-${f.id}-a`, text: editText, timestamps: f.timestamps, criteria: [label], source: f.source === "model" ? "model" : "standard" }],
         edit: editText,
         benefit: "",

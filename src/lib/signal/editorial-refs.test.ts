@@ -69,3 +69,13 @@ describe("left-over references and absence (live 821b9e34, b63e246b)", () => {
     expect(tidyRefs("No dialogue captions are present anywhere in the video.")).toBe("No dialogue captions were found in the sampled frames or transcript.");
   });
 });
+
+describe("text stored cut inside a bracketed example (live 6a3961ae, recommendation 10)", () => {
+  it("closes the instruction before the bracket", async () => {
+    const { repairedText, isFinished } = await import("./editorial");
+    expect(isFinished("increase the size of the disclaimer line (e.g.")).toBe(false);
+    expect(repairedText("From 0:00 through 1:00, increase the size and contrast of the legal/disclaimer line (e.g.")).toBe("From 0:00 through 1:00, increase the size and contrast of the legal/disclaimer line.");
+    expect(repairedText("Disclaimer text (e.g.")).toBe("Disclaimer text.");
+    expect(repairedText("Hold the offer (at 0:41) on screen.")).toBe("Hold the offer (at 0:41) on screen.");
+  });
+});
