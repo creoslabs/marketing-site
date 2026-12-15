@@ -782,3 +782,8 @@ a.row:focus-visible {
   color: #fff;
   pointer-events: none;
 }
+
+/* A line under the sub-scores that spans the whole row instead of wrapping in one narrow column. */
+.subsNote {
+  grid-column: 1 / -1;
+}

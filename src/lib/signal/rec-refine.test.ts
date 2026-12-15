@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Assessment, StrategicResult } from "@/app/signal/methodology";
 import type { Recommendation } from "@/app/signal/presentation";
 import {
-  humaniseRefs, intentsOf, makesClaimAbsolute, refineRecommendations, safeCopyLines, shortTitle, textSimilarity, unsupportedClaim, weakensDisclosure,
+  fallbackTitle, humaniseRefs, intentsOf, isGoodTitle, makesClaimAbsolute, refineRecommendations, safeCopyLines, shortTitle, textSimilarity, unsupportedClaim, weakensDisclosure,
 } from "./rec-refine";
 
 // Synthetic recommendations shaped like the ones the 2.x builder and the 3.0.0 view produce. No real analysis.
@@ -82,9 +82,18 @@ describe("claim safeguards", () => {
   it("makes an unobserved lab claim conditional on verified evidence", () => {
     expect(unsupportedClaim("Add 'tested in our in-house lab' under the product shot.")).toBe("tested in our in-house lab");
     const { recs, notes } = refineRecommendations([rec({ text: "Add a line saying it was tested in our in-house lab." })], ctx());
-    expect(recs[0].actions[0].text).toMatch(/^If you can substantiate it with verified evidence, add/);
+    // Conditional on the evidence, and with no claim wording an editor could publish as it stands.
+    expect(recs[0].actions[0].text).toBe("Where verified testing information is available, add a short caption identifying what was tested and how.");
+    expect(recs[0].edit).not.toMatch(/in-house lab/);
     expect(recs[0].actions[0].conditional).toBe(true);
     expect(notes[0].code).toBe("CLAIM_CONDITIONAL");
+  });
+  it("a lab coat is not evidence of laboratory testing", () => {
+    const corpus = "A person in a branded lab coat holds the whitening kit.";
+    expect(unsupportedClaim("Add the line 'tested in our in-house lab' under the lab-coat shot.", corpus)).not.toBeNull();
+    const { recs } = refineRecommendations([rec({ title: "Add 'tested in our in-house lab' to the opening", text: "Add 'tested in our in-house lab' as on-screen text at 0:03." })], ctx({ corpus }));
+    expect(JSON.stringify(recs[0])).not.toMatch(/in-house lab/);
+    expect(recs[0].title).toBe("Add verified testing details");
   });
   it("does not flag a claim the creative already makes", () => {
     expect(unsupportedClaim("Add 'clinically proven' as on-screen text at 0:03.", "The presenter says it is clinically proven to whiten.")).toBeNull();
@@ -142,6 +151,31 @@ describe("titles", () => {
   });
 });
 
+describe("titles from the live audit", () => {
+  const broken = [
+    ", increase the contrast (e.g",
+    "Where the CTA is spoken",
+    "Introduce a brief shot",
+    "Add a small persistent brand logo watermark from 0:00, or overlay",
+    "Open with a quick flash of the whitened-teeth reveal moment before",
+  ];
+  it("never accepts the broken headings as written", () => {
+    for (const b of broken) expect(isGoodTitle(b)).toBe(false);
+  });
+  it("turns each into a complete instruction or a controlled fallback", () => {
+    for (const b of broken) {
+      const { recs } = refineRecommendations([rec({ title: b, text: `${b.replace(/^[,\s]+/, "")} so the message reads clearly.`, criteriaRaw: ["Message clarity"], criteria: ["Message clarity"] })], ctx());
+      const t = recs[0].title;
+      expect(isGoodTitle(t) || t === fallbackTitle(recs[0])).toBe(true);
+      expect(t).not.toMatch(/\(|e\.g|\b(?:before|or|overlay)$|^Where\b|\d:\d\d/);
+      expect(t.length).toBeLessThanOrEqual(70);
+    }
+  });
+  it("keeps good editorial titles", () => {
+    for (const g of ["Move the closing caption higher", "Introduce the product earlier", "Shorten the second reaction sequence", "Improve the disclaimer contrast"]) expect(isGoodTitle(g)).toBe(true);
+  });
+});
+
 describe("duplicates", () => {
   it("merges the same edit written once per placement", () => {
     const a = rec({ id: "reels", text: "Add a packaging comparison cutaway between 0:10 and 0:21 for Reels.", timestamps: [10, 21], placements: ["Facebook & Instagram Reels"] });
@@ -151,6 +185,18 @@ describe("duplicates", () => {
     expect(recs).toHaveLength(1);
     expect(recs[0].placements.sort()).toEqual(["Facebook & Instagram Reels", "Facebook & Instagram Stories"]);
     expect(notes.some((x) => x.code === "MERGED")).toBe(true);
+  });
+  it("merges two instructions to shorten the same reaction sequence", () => {
+    const { recs } = refineRecommendations([rec({ text: "Shorten the reaction sequence between 0:14 and 0:19.", timestamps: [14, 19] }), rec({ text: "Trim the reaction shots at 0:15 so the demo arrives sooner.", timestamps: [15] })], ctx());
+    expect(recs).toHaveLength(1);
+  });
+  it("merges several disclosure-visibility instructions", () => {
+    const { recs } = refineRecommendations([rec({ text: "Increase the disclaimer's contrast." }), rec({ text: "Make the legal disclaimer larger and more legible." }), rec({ text: "Improve the readability of the fine print." })], ctx());
+    expect(recs.length).toBeLessThanOrEqual(2);
+  });
+  it("does not merge different edits that share a moment", () => {
+    const { recs } = refineRecommendations([rec({ text: "Add the logo to the frame at 0:05.", timestamps: [5] }), rec({ text: "Shorten the product demo at 0:05.", timestamps: [5] })], ctx());
+    expect(recs).toHaveLength(2);
   });
   it("keeps edits at different moments apart", () => {
     const { recs } = refineRecommendations([rec({ text: "Add a caption at 0:02 naming the product.", timestamps: [2] }), rec({ text: "Add a caption at 0:40 naming the product.", timestamps: [40] })], ctx());
@@ -180,6 +226,23 @@ describe("contradictions", () => {
     );
     expect(recs).toHaveLength(1);
     expect(recs[0].actions.map((a) => a.text).join(" ")).toMatch(/For Meta Stories:.*For Meta Feed:/);
+  });
+});
+
+describe("spatial reconciliation", () => {
+  it("resolves a bottom CTA, a bottom margin and a crowded bottom as one layout change", () => {
+    const { recs, notes } = refineRecommendations(
+      [
+        rec({ id: "cta", text: "Add a CTA near the bottom of the frame below the product." }),
+        rec({ id: "sz", criteriaRaw: ["Placement framing and safe zones"], criteria: ["Placement framing and safe zones"], text: "Move key elements away from the bottom interface margin." }),
+        rec({ id: "busy", text: "Simplify the bottom portion because it is already overcrowded." }),
+      ],
+      ctx()
+    );
+    expect(recs).toHaveLength(1);
+    expect(recs[0].title).toBe("Rework the lower part of the layout");
+    expect(recs[0].actions[0].text).toMatch(/call to action inside the safe area/);
+    expect(notes.some((n) => n.code === "SPATIAL")).toBe(true);
   });
 });
 

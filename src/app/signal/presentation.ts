@@ -382,6 +382,9 @@ export type Recommendation = {
   tier?: 1 | 2 | 3 | 4 | 5;
   optional?: boolean;
   notes?: string[];
+  // A still creative: where on the image the finding is, in percent of the image, when the evidence recorded a box for it (3.x text
+  // and element boxes). Never invented: absent when no box was recorded.
+  region?: { top: number; left: number; width: number; height: number; label: string } | null;
 };
 
 type RecommendationBase = Omit<Recommendation, "type" | "primaryTimestamps" | "supportingTimestamps" | "evidence" | "evidenceRefs" | "placements" | "objective" | "review" | "edit" | "summary"> & { review?: string[] };

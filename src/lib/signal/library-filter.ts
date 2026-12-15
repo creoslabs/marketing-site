@@ -4,13 +4,28 @@
 //
 // Pure: no I/O. Works on library rows.
 
-import { isPlatform, type Asset, type AssetFormat, type Platform } from "@/app/signal/data";
+import { isPlatform, PLATFORM_LABEL, type Asset, type AssetFormat, type Platform } from "@/app/signal/data";
+
+// One placement, however it was stored. Historical analyses used identifiers that name the same placement as today's ("Meta", from
+// before placements were chosen one by one, is Meta Reels; "Facebook & Instagram Reels" is too): filtering and the filter's options use
+// the placement's name, and each analysis keeps its stored identifier (and the rules of its own version) untouched. Placements with
+// different names, such as Facebook Reels and the combined Meta Reels, stay apart because their requirements differ.
+export const placementName = (p: Platform): string => PLATFORM_LABEL[p] ?? p;
+export function placementOptions(platforms: Platform[]): Platform[] {
+  const byName = new Map<string, Platform>();
+  for (const p of platforms) {
+    const name = placementName(p);
+    // The current identifier represents the name when both are present.
+    if (!byName.has(name) || p.startsWith("Facebook & Instagram")) byName.set(name, p);
+  }
+  return [...byName.values()].sort((a, b) => placementName(a).localeCompare(placementName(b)));
+}
 import { isObjective, readinessTier, type Objective } from "@/app/signal/methodology";
 
 export type Sort = "newest" | "oldest" | "highest" | "lowest";
-export type Band = "ready" | "minor" | "revise" | "major" | "needs_revision";
+export type Band = "ready" | "minor" | "revise" | "major" | "needs_revision" | "incomplete";
 // "needs_revision" is the dashboard's "Need revision": Revise and Major revision together (below 70).
-export const BAND_LABEL: Record<Band, string> = { ready: "Ready", minor: "Minor fixes", revise: "Revise", major: "Major revision", needs_revision: "Needs revision" };
+export const BAND_LABEL: Record<Band, string> = { ready: "Ready", minor: "Minor fixes", revise: "Revise", major: "Major revision", needs_revision: "Needs revision", incomplete: "Analysis incomplete" };
 export const SORT_LABEL: Record<Sort, string> = { newest: "Newest first", oldest: "Oldest first", highest: "Highest readiness", lowest: "Lowest readiness" };
 
 export type LibraryFilter = {
@@ -23,7 +38,9 @@ export type LibraryFilter = {
   format: AssetFormat | null;
   type: string | null; // classification: visual format value
   issue: string | null; // a weakness, by its label
-  classified: "yes" | "no" | null;
+  // Classification completeness (classificationState): full, partial, none, or "incomplete" (partial or none: missing the angle or the
+  // format an insight needs). "yes" and "no" from older links read as full and none.
+  classified: "full" | "partial" | "none" | "incomplete" | null;
   review: string | null;
 };
 
@@ -53,13 +70,13 @@ export function parseLibraryFilter(sp: Record<string, string | string[] | undefi
     q: clean(get("q"), 120) ?? "",
     sort: sort === "oldest" || sort === "highest" || sort === "lowest" ? sort : "newest",
     group: clean(get("group"), 20) ?? "all",
-    band: band === "ready" || band === "minor" || band === "revise" || band === "major" || band === "needs_revision" ? band : null,
+    band: band === "ready" || band === "minor" || band === "revise" || band === "major" || band === "needs_revision" || band === "incomplete" ? band : null,
     objective: isObjective(objective) ? objective : null,
     placement: isPlatform(placement) ? placement : null,
     format: format === "video" || format === "static" || format === "carousel" ? format : null,
     type: clean(get("type"), 40),
     issue: clean(get("issue")),
-    classified: classified === "no" || classified === "yes" ? classified : null,
+    classified: classified === "full" || classified === "partial" || classified === "none" || classified === "incomplete" ? classified : classified === "yes" ? "full" : classified === "no" ? "none" : null,
     review: clean(get("review"), 40),
   };
 }
@@ -83,7 +100,19 @@ export function filterToQuery(f: LibraryFilter, keep: Record<string, string | nu
   return s ? `?${s}` : "";
 }
 
-export const isClassified = (a: Pick<Asset, "classification">) => !!a.classification && Object.keys(a.classification).length > 0;
+export const isScored = (a: Pick<Asset, "completeness">) => a.completeness?.scored !== false;
+
+// How completely a creative is classified, one definition everywhere (library, dashboard, opportunity map): fully means it has both a
+// messaging angle and a visual format (what the opportunity map and Insights need); partially means some labels but not both; none
+// means no label. A person's correction counts exactly as an inferred label does.
+export type ClassificationState = "full" | "partial" | "none";
+export function classificationState(a: Pick<Asset, "classification">): ClassificationState {
+  const c = a.classification ?? {};
+  if (c.messagingAngle?.value && c.visualFormat?.value) return "full";
+  return Object.keys(c).length > 0 ? "partial" : "none";
+}
+export const CLASSIFICATION_LABEL: Record<ClassificationState | "incomplete", string> = { full: "Fully classified", partial: "Partially classified", none: "Not classified", incomplete: "Missing angle or format" };
+export const isClassified = (a: Pick<Asset, "classification">) => classificationState(a) !== "none";
 
 // `issueIds`: the creatives where the chosen weakness was found (from the weakness index). `groupOf`: a placement's platform group.
 export function applyLibraryFilter(assets: Asset[], f: LibraryFilter, ctx: { issueIds?: Set<string> | null; groupOf?: (p: Platform) => string; nameOf?: (a: Asset) => string; clientName?: (a: Asset) => string } = {}): Asset[] {
@@ -92,20 +121,22 @@ export function applyLibraryFilter(assets: Asset[], f: LibraryFilter, ctx: { iss
     .filter((a) => !a.archivedAt)
     .filter((a) => f.group === "all" || !ctx.groupOf || a.platforms.some((p) => ctx.groupOf!(p) === f.group))
     .filter((a) => !q || `${a.filename} ${ctx.nameOf ? ctx.nameOf(a) : ""} ${ctx.clientName ? ctx.clientName(a) : ""}`.toLowerCase().includes(q))
-    .filter((a) => !f.band || (f.band === "needs_revision" ? Math.round(a.score) < 70 && a.reviewStatus !== "analysis_complete" : bandOfScore(a.score) === f.band))
+    // A band is a readiness band: only analyses that carry a score are in one; "incomplete" finds the ones that do not.
+    .filter((a) => !f.band || (f.band === "incomplete" ? !isScored(a) : isScored(a) && (f.band === "needs_revision" ? Math.round(a.score) < 70 && a.reviewStatus !== "analysis_complete" : bandOfScore(a.score) === f.band)))
     .filter((a) => !f.objective || (a.objective ?? "general") === f.objective)
-    .filter((a) => !f.placement || a.platforms.includes(f.placement))
+    .filter((a) => !f.placement || a.platforms.some((p) => placementName(p) === placementName(f.placement!)))
     .filter((a) => !f.format || a.format === f.format)
     .filter((a) => !f.type || a.classification?.visualFormat?.value === f.type)
     .filter((a) => !f.issue || (ctx.issueIds ? ctx.issueIds.has(a.id) : false))
-    .filter((a) => !f.classified || (f.classified === "no" ? !isClassified(a) : isClassified(a)))
+    .filter((a) => !f.classified || (f.classified === "incomplete" ? classificationState(a) !== "full" : classificationState(a) === f.classified))
     .filter((a) => !f.review || a.reviewStatus === f.review);
   const t = (a: Asset) => new Date(a.createdAtIso).getTime();
   const by: Record<Sort, (x: Asset, y: Asset) => number> = {
     newest: (x, y) => t(y) - t(x),
     oldest: (x, y) => t(x) - t(y),
-    highest: (x, y) => y.score - x.score || t(y) - t(x),
-    lowest: (x, y) => x.score - y.score || t(y) - t(x),
+    // Unscored analyses sort after every scored one, whichever way readiness is sorted.
+    highest: (x, y) => Number(isScored(y)) - Number(isScored(x)) || y.score - x.score || t(y) - t(x),
+    lowest: (x, y) => Number(isScored(y)) - Number(isScored(x)) || x.score - y.score || t(y) - t(x),
   };
   return out.sort(by[f.sort]);
 }
@@ -119,7 +150,7 @@ export function activeFilters(f: LibraryFilter, labels: { placement?: (p: Platfo
   if (f.placement) out.push({ key: "placement", label: `Placement: ${labels.placement ? labels.placement(f.placement) : f.placement}` });
   if (f.format) out.push({ key: "format", label: `Format: ${f.format === "static" ? "Static image" : f.format === "video" ? "Video" : "Carousel"}` });
   if (f.type) out.push({ key: "type", label: `Creative type: ${labels.type ? labels.type(f.type) : f.type}` });
-  if (f.classified) out.push({ key: "classified", label: f.classified === "no" ? "Not classified" : "Classified" });
+  if (f.classified) out.push({ key: "classified", label: CLASSIFICATION_LABEL[f.classified] });
   if (f.review) out.push({ key: "review", label: `Review: ${labels.review ? labels.review(f.review) : f.review}` });
   return out;
 }

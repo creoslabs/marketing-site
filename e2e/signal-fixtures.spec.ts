@@ -364,3 +364,22 @@ test("New analysis shows one platform's placements at a time, takes placements o
   await page.getByRole("tab", { name: "TikTok" }).click();
   await expect(page.getByRole("tabpanel")).toHaveText("TikTok runs video only.");
 });
+
+test("an incomplete analysis shows no score, verdict or percentile, offers a retry, and cannot be exported or shared", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.goto("/qa/report?method=3&placements=feed&completeness=incomplete", { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "Analysis incomplete" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry analysis" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /^Readiness \d+ out of 100/ })).toHaveCount(0);
+  await expect(page.getByText(/percentile within this workspace/)).toHaveCount(0);
+  await expect(page.getByText(/Ready for review|Minor improvements recommended/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Export PDF/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Share report" })).toBeDisabled();
+});
+
+test("a limited analysis keeps its score and says what limits it", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.goto("/qa/report?method=3&placements=feed&completeness=limited", { waitUntil: "networkidle" });
+  await expect(page.getByRole("img", { name: /^Readiness \d+ out of 100/ })).toBeVisible();
+  await expect(page.getByText(/Limited assessment:/)).toBeVisible();
+});

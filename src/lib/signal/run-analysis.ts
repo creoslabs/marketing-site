@@ -49,7 +49,7 @@ export type AnalysisJob = {
 };
 
 export type AnalysisOutcome =
-  | { ok: true; body: { assetId: string; score: number; failedChecks: number; counts: { pass: number; partial: number; fail: number } } }
+  | { ok: true; body: { assetId: string; score: number; failedChecks: number; counts: { pass: number; partial: number; fail: number }; scored?: boolean } }
   | { ok: false; message: string; assetId: string; willRetry: boolean };
 
 // Deletes the file(s) an analysis was sent: the one upload, or every slide of a carousel. Never throws.
@@ -210,7 +210,10 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
     // above), so nothing is lost before the migration is run; until then this write is skipped.
     if (result.meta.placements) await softWrite("placement selection", () => admin.from("signal_assets").update({ placement_selection: result.meta.placements }).eq("id", assetId));
     // Migration 0032: the two parts of the score, kept so the library can show and sort them. Skipped until the migration is run.
-    await softWrite("score parts", () => admin.from("signal_assets").update({ strategic_score: result.strategicScore, technical_score: result.technicalScore }).eq("id", assetId));
+    // A creative-strategy score that could not be assessed is stored as none, never as 0 (3.x: v3.strategyScore is null).
+    const v3Result = (result as unknown as { v3?: { strategyScore: number | null } }).v3;
+    const strategicStored = v3Result ? v3Result.strategyScore : result.strategicScore;
+    await softWrite("score parts", () => admin.from("signal_assets").update({ strategic_score: strategicStored, technical_score: result.technicalScore }).eq("id", assetId));
     // Carousel: what was judged and measured about each slide, kept with the slide so the report can show one at a time.
     if (format === "carousel" && result.carousel) {
       await Promise.all(
@@ -347,8 +350,8 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
     if (await shouldNotify(admin, user.id, "analysis")) {
       await admin.from("notifications").insert({
         user_id: user.id,
-        title: `Analysis complete — ${filename}`,
-        body: `Scored ${result.score} · ${result.failedChecks} check${result.failedChecks === 1 ? "" : "s"} failing.`,
+        title: result.meta.completeness?.scored === false ? `Analysis incomplete — ${filename}` : `Analysis complete — ${filename}`,
+        body: result.meta.completeness?.scored === false ? "Not enough of the creative could be assessed for a readiness score. Open the report to retry; it won't count towards your analyses." : `Scored ${result.score} · ${result.failedChecks} check${result.failedChecks === 1 ? "" : "s"} failing.`,
         href: `/signal/report/${assetId}`,
       });
     }
@@ -385,7 +388,7 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
     const pass = result.criteria.filter((c) => c.verdict === "pass").length;
     const partial = result.criteria.filter((c) => c.verdict === "partial").length;
     const fail = result.criteria.filter((c) => c.verdict === "fail").length;
-    return { ok: true, body: { assetId, score: result.score, failedChecks: result.failedChecks, counts: { pass, partial, fail } } };
+    return { ok: true, body: { assetId, score: result.score, failedChecks: result.failedChecks, counts: { pass, partial, fail }, scored: result.meta.completeness?.scored !== false } };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Analysis failed.";
     // Only a coarse class of failure leaves the server, never the message (it can name a file).

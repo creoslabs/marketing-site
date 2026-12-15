@@ -29,15 +29,59 @@ export type V3Detail = {
   // The file as measured (ffprobe / sharp), and each moment's first appearance kept apart by how it was observed: in a sampled frame or
   // in the transcript. Absent on analyses that did not store them.
   file?: { width: number; height: number; durationSeconds: number | null; sizeBytes: number | null; container: string | null; videoCodec: string | null; audioCodec: string | null; frameRate: number | null; bitrateKbps: number | null } | null;
-  moments?: { key: string; label: string; seenAt: number | null; heardAt: number | null; what: string }[];
+  // heardAt is the first word's time when word timing exists; otherwise the start of the line it was heard in, and `heardWithin` gives
+  // that line's span so the time is shown as approximate, never as a precise moment.
+  moments?: { key: string; label: string; seenAt: number | null; heardAt: number | null; heardWithin?: { start: number; end: number } | null; what: string }[];
 };
+
+const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "");
+// The first word (or two-word run) that spells a name, ignoring spacing and case ("Hi Smile", "HiSmile").
+export function firstWordTime(words: { start: number; word: string }[], name: string | null | undefined): number | null {
+  const target = norm(name ?? "");
+  if (target.length < 3) return null;
+  for (let i = 0; i < words.length; i++) {
+    const one = norm(words[i].word);
+    const two = i + 1 < words.length ? one + norm(words[i + 1].word) : one;
+    if (one === target || two === target || (one.length >= 4 && target.startsWith(one) && two === target)) return words[i].start;
+  }
+  return null;
+}
+
+// The recorded box behind an evidence id on a still image: a piece of on-screen text (T@0#n) or nothing. Frames and moments have no box.
+export function boxLookupOf(raw: unknown): BoxLookup {
+  const frames = ((raw ?? {}) as { frames?: { t: number; text?: { text?: string; role?: string; box?: { x: number; y: number; w: number; h: number } }[] }[] }).frames ?? [];
+  return (id: string) => {
+    const m = id.match(/^T@(\d+)#(\d+)$/);
+    if (!m) return null;
+    const block = frames.find((f) => f.t === Number(m[1]))?.text?.[Number(m[2]) - 1];
+    const b = block?.box;
+    if (!b || ![b.x, b.y, b.w, b.h].every((n) => typeof n === "number" && Number.isFinite(n)) || b.w <= 0 || b.h <= 0) return null;
+    return { top: b.y, left: b.x, width: b.w, height: b.h, label: block?.text ? `the ${block.role ?? "text"} “${block.text.slice(0, 40)}”` : "the text" };
+  };
+}
 
 // Reads the stored evidence's file facts and moments for the report. Tolerant of anything missing.
 export function evidenceExtrasOf(raw: unknown, labels: Record<string, string>): Pick<V3Detail, "file" | "moments"> {
-  const e = (raw ?? {}) as { file?: V3Detail["file"]; moments?: Record<string, { frameT?: number | null; speechAt?: number | null; what?: string } | undefined> };
+  const e = (raw ?? {}) as { file?: V3Detail["file"]; moments?: Record<string, { frameT?: number | null; speechAt?: number | null; what?: string } | undefined>; speech?: { status?: string; segments?: { start: number; end: number }[]; words?: { start: number; word: string }[] }; understanding?: { brandName?: string | null; offeringLabel?: string } | null };
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const segments = Array.isArray(e.speech?.segments) ? e.speech!.segments : [];
+  const words = Array.isArray(e.speech?.words) ? e.speech!.words : [];
+  // A mention timed by its word where possible (brand by its name, product by its label); otherwise the line it falls in.
+  const named: Record<string, string | null | undefined> = { firstBrand: e.understanding?.brandName, firstProduct: e.understanding?.offeringLabel };
+  const heard = (key: string, at: number | null): { at: number | null; within: { start: number; end: number } | null } => {
+    if (at === null) return { at, within: null };
+    const exact = words.length ? firstWordTime(words, named[key]) : null;
+    if (exact !== null) return { at: exact, within: null };
+    const seg = segments.find((s) => at >= s.start - 0.05 && at <= s.end);
+    return { at, within: seg && seg.end - seg.start > 1.5 ? { start: seg.start, end: seg.end } : null };
+  };
   const file = e.file && typeof e.file.width === "number" ? { width: e.file.width, height: e.file.height, durationSeconds: num(e.file.durationSeconds), sizeBytes: num(e.file.sizeBytes), container: e.file.container ?? null, videoCodec: e.file.videoCodec ?? null, audioCodec: e.file.audioCodec ?? null, frameRate: num(e.file.frameRate), bitrateKbps: num(e.file.bitrateKbps) } : null;
-  const moments = e.moments ? Object.entries(labels).map(([key, label]) => ({ key, label, seenAt: num(e.moments?.[key]?.frameT), heardAt: num(e.moments?.[key]?.speechAt), what: humaniseRefs(e.moments?.[key]?.what ?? "") })) : [];
+  const moments = e.moments
+    ? Object.entries(labels).map(([key, label]) => {
+        const h = heard(key, num(e.moments?.[key]?.speechAt));
+        return { key, label, seenAt: num(e.moments?.[key]?.frameT), heardAt: h.at, heardWithin: h.within, what: humaniseRefs(e.moments?.[key]?.what ?? "") };
+      })
+    : [];
   return { file, moments };
 }
 
@@ -173,7 +217,8 @@ export function v3Exec(v3: V3Assessment, storedScore: number): ExecSummary {
 
 const SOURCE: Record<FindingV3["source"], EvidenceSource> = { model: "ai", measured: "measured", requirement: "requirement" };
 
-export function v3Recommendations(v3: V3Assessment, objective: Objective | null, frameTimes: number[] = []): Recommendation[] {
+export type BoxLookup = (evidenceId: string) => { top: number; left: number; width: number; height: number; label: string } | null;
+export function v3Recommendations(v3: V3Assessment, objective: Objective | null, frameTimes: number[] = [], boxOf?: BoxLookup): Recommendation[] {
   const nearest = (t: number | undefined) => (t == null || frameTimes.length === 0 ? null : frameTimes.reduce((best, x) => (Math.abs(x - t) < Math.abs(best - t) ? x : best), frameTimes[0]));
   return v3.findings
     .filter((f) => f.class !== "alternative")
@@ -203,6 +248,7 @@ export function v3Recommendations(v3: V3Assessment, objective: Objective | null,
         review: [],
         findingClass: f.class,
         impact: f.impact,
+        region: boxOf ? (f.evidenceIds.map(boxOf).find(Boolean) ?? null) : null,
       } satisfies Recommendation;
     });
 }

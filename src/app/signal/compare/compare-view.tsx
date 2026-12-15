@@ -47,6 +47,7 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
     createdAtIso: d.asset.createdAtIso,
     revisionOf: byId.get(d.asset.id)?.revisionOf ?? d.asset.revisionOf ?? null,
     assessments: d.assessments,
+    scored: d.completeness?.scored !== false,
     model: scoreModel({ score: d.asset.score, methodologyVersion: d.asset.methodologyVersion ?? "1.0.0", assessments: d.assessments, v3: d.v3?.assessment ?? null, derivedV3: d.v3?.derivedReadiness ?? null }),
   });
   const cmp = compare(toSide(details[0]), toSide(details[1]));
@@ -55,7 +56,7 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
   if (viewer) track({ event: "creative_comparison_completed", userId: viewer.id, orgId: org?.org.id ?? null, email: viewer.email ?? null, properties: { format }, dedupe: [viewer.id, details[0].asset.id, details[1].asset.id, new Date().toISOString().slice(0, 10)] });
   const sides = [cmp.a, cmp.b];
   const detailOf = (id: string) => details.find((d) => d.asset.id === id)!;
-  const options = sameFormat.map((a) => ({ id: a.id, filename: assetTitle(a), score: a.score }));
+  const options = sameFormat.map((a) => ({ id: a.id, filename: assetTitle(a), score: a.completeness?.scored === false ? null : a.score }));
   const revision = cmp.relationship === "revision";
 
   const summary = compareSummary(cmp);

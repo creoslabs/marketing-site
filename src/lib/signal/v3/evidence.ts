@@ -95,7 +95,7 @@ export type Understanding = {
 
 export type SpeechSegment = { start: number; end: number; text: string };
 export type SpeechEvidenceV3 =
-  | { status: "transcribed"; model: string; language: string | null; segments: SpeechSegment[] }
+  | { status: "transcribed"; model: string; language: string | null; segments: SpeechSegment[]; words?: { start: number; end: number; word: string }[] }
   | { status: "no_speech"; model: string }
   | { status: "not_measured"; reason: string };
 
@@ -116,6 +116,8 @@ export type FileFacts = {
 export type Coverage = { frames: number; openingMaxGap: number | null; bodyMaxGap: number | null; endingMaxGap: number | null };
 
 export type AssetEvidence = {
+  // Set when the model's description of the frames could not support an assessment after the bounded retries (evidence-prompt.ts).
+  problem?: string;
   evidenceVersion: string;
   aiVersion: string;
   format: "video" | "static" | "carousel";
@@ -285,22 +287,49 @@ function box(raw: unknown): Box {
   return { x, y, w: Math.min(100 - x, clampPct(r.w)), h: Math.min(100 - y, clampPct(r.h)) };
 }
 
+// The frame an observation is about. The model is asked for the exact time it was given, but answers sometimes carry it as a string
+// ("12"), as a near miss (12.4 for 12) or, for a single image, as anything at all. Each of those is still the same frame; dropping it
+// left a static creative with no evidence (no text, no product) while the rest of the analysis described it. Anything that cannot be
+// matched to a frame within half a second is not guessed.
+export function frameTimeOf(raw: unknown, frameTimes: number[]): number | null {
+  if (frameTimes.length === 1) return frameTimes[0];
+  const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw.replace(/s$/i, "")) : NaN;
+  if (!Number.isFinite(n)) return null;
+  let best: number | null = null;
+  for (const t of frameTimes) if (Math.abs(t - n) <= 0.5 && (best === null || Math.abs(t - n) < Math.abs(best - n))) best = t;
+  return best;
+}
+
+// A list, or a list the model wrote as a JSON string. Anything else is no list.
+export function asList(v: unknown): unknown[] {
+  if (Array.isArray(v)) return v;
+  if (typeof v === "string") {
+    try {
+      const parsed: unknown = JSON.parse(v);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
 export function sanitiseFrames(raw: unknown, frameTimes: number[]): FrameObservation[] {
   const allowed = new Set(frameTimes);
-  const list = Array.isArray(raw) ? raw : [];
+  const list = asList(raw);
   const out = new Map<number, FrameObservation>();
   for (const item of list) {
     const r = (item ?? {}) as Record<string, unknown>;
-    const t = typeof r.t === "number" ? r.t : NaN;
-    if (!allowed.has(t) || out.has(t)) continue;
-    const text = (Array.isArray(r.text) ? r.text : [])
+    const t = frameTimeOf(r.t, frameTimes);
+    if (t === null || !allowed.has(t) || out.has(t)) continue;
+    const text = asList(r.text)
       .map((x) => {
         const b = (x ?? {}) as Record<string, unknown>;
         return { text: str(b.text, 200), role: pick(b.role, TEXT_ROLES, "other"), box: box(b.box), sizePct: Math.round(clampPct(b.sizePct) * 10) / 10, contrast: pick(b.contrast, ["high", "medium", "low"] as const, "medium") };
       })
       .filter((x) => x.text.length > 0)
       .slice(0, 12);
-    const elements = (Array.isArray(r.elements) ? r.elements : [])
+    const elements = asList(r.elements)
       .map((x) => {
         const b = (x ?? {}) as Record<string, unknown>;
         return { kind: pick(b.kind, ELEMENT_KINDS, "other"), box: box(b.box), label: str(b.label, 80) };

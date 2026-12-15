@@ -1,3 +1,4 @@
+import type { Completeness } from "@/lib/signal/completeness";
 import { cookies } from "next/headers";
 import { THEME_COOKIE, parseTheme } from "@/components/app/theme-pref";
 import { notFound } from "next/navigation";
@@ -43,7 +44,11 @@ const RATIOS: Record<string, [number, number]> = { "1x1": [1080, 1080], "4x5": [
 // assesses it for Meta Reels and Meta Stories, whose side margins (2.4.0) the placement preview shades.
 // `?method=3` shows a methodology 3.0.0 analysis (synthetic evidence through the real 3.0.0 scorer); with `&placements=feed` it adds Meta Feed,
 // which the 9:16 fixture fails technically, so the technical gate can be seen.
-export function ReportFixtureBody({ versions = 1, ratio, complete = false, carousel = false, placements, method, labels }: { versions?: number; ratio?: string; complete?: boolean; carousel?: boolean; placements?: string; method?: string; labels?: string }) {
+// `?completeness=incomplete|limited` shows the same analysis as one that could not be scored, or one scored with limitations
+// (lib/signal/completeness.ts), so those states can be seen without a database.
+const INCOMPLETE: Completeness = { state: "incomplete", scored: false, coverage: 0.14, strategyCoverage: 0, platformCoverage: 0.6, strategy: { assessed: 0, applicable: 7 }, reasons: [{ code: "no_strategy", text: "None of the creative-strategy categories could be assessed." }, { code: "low_coverage", text: "Only 14% of the readiness weight that applies could be assessed." }], missing: ["Hook effectiveness", "Message clarity", "Value proposition", "Product and brand presence"], recoverable: true, version: "1" };
+const LIMITED: Completeness = { state: "limited", scored: true, coverage: 0.7, strategyCoverage: 0.6, platformCoverage: 0.8, strategy: { assessed: 5, applicable: 7 }, reasons: [{ code: "limited_coverage", text: "70% of the readiness weight that applies could be assessed." }], missing: ["Audience relevance"], recoverable: false, version: "1" };
+export function ReportFixtureBody({ versions = 1, ratio, complete = false, carousel = false, placements, method, labels, completeness }: { versions?: number; ratio?: string; complete?: boolean; carousel?: boolean; placements?: string; method?: string; labels?: string; completeness?: string }) {
   void versions;
   const live = method === "3" ? v3VideoFixture(placements === "feed" ? { placements: ["Facebook & Instagram Reels", "TikTok", "Facebook & Instagram Feed"] } : {}) : carousel ? carouselFixture() : videoFixture(placements === "shorts" ? { placements: ["YouTube In-Stream", "YouTube In-Feed", "YouTube Shorts"] } : placements === "reels" ? { placements: ["Facebook & Instagram Reels", "Facebook & Instagram Stories"] } : {});
   const size = ratio ? RATIOS[ratio] : undefined;
@@ -52,6 +57,7 @@ export function ReportFixtureBody({ versions = 1, ratio, complete = false, carou
     <Suspense>
       <FigmaReport
         v3={live.v3 ?? null}
+        completeness={completeness === "incomplete" ? INCOMPLETE : completeness === "limited" ? LIMITED : null}
         asset={asset}
         assessments={live.assessments}
         exec={live.exec}
@@ -80,12 +86,12 @@ export function ReportFixtureBody({ versions = 1, ratio, complete = false, carou
 
 export default async function ReportFixture({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const { versions, ratio, status, format, placements, method, labels } = await searchParams;
+  const { versions, ratio, status, format, placements, method, labels, completeness } = await searchParams;
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
     <div className="ws ws-signal" data-theme={theme} style={{ minHeight: "100vh" }}>
       <WsUIProvider>
-        <ReportFixtureBody versions={fixtureVersions(versions)} ratio={typeof ratio === "string" ? ratio : undefined} complete={status === "complete"} carousel={format === "carousel"} placements={typeof placements === "string" ? placements : undefined} method={typeof method === "string" ? method : undefined} labels={typeof labels === "string" ? labels : undefined} />
+        <ReportFixtureBody versions={fixtureVersions(versions)} ratio={typeof ratio === "string" ? ratio : undefined} complete={status === "complete"} carousel={format === "carousel"} placements={typeof placements === "string" ? placements : undefined} method={typeof method === "string" ? method : undefined} labels={typeof labels === "string" ? labels : undefined} completeness={typeof completeness === "string" ? completeness : undefined} />
       </WsUIProvider>
     </div>
   );

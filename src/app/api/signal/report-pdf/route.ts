@@ -48,6 +48,10 @@ export async function POST(request: Request) {
     // Read with the caller's session, so workspace access rules apply.
     const detail = await getAssetDetail(assetId);
     if (!detail) return NextResponse.json({ error: "That report isn't available." }, { status: 404 });
+    // An analysis that could not be scored never becomes a client-ready report with a verdict (lib/signal/completeness.ts).
+    if (detail.completeness && !detail.completeness.scored) {
+      return NextResponse.json({ error: "This analysis is incomplete, so there is no readiness report to export. Retry the analysis from its report first." }, { status: 409 });
+    }
 
     // The detailed technical report is part of Agency and above. The dialog hides
     // it for other accounts, and this refuses it for anyone who asks directly.
@@ -58,7 +62,8 @@ export async function POST(request: Request) {
     const scores = await getFormatScores();
     const same = comparablePeers(scores, { clientId: detail.asset.clientId, methodologyVersion: detail.asset.methodologyVersion, objective: detail.asset.objective ?? null, platforms: detail.asset.platforms }).filter((a) => a.format === detail.asset.format);
     // Benchmarking against peers is part of the advanced benchmarking entitlement.
-    const comparison = detail.access.advancedBenchmarking && hasEnoughPeers(same.length - 1)
+    // No benchmark for an analysis that could not be scored (lib/signal/completeness.ts).
+    const comparison = detail.access.advancedBenchmarking && detail.completeness?.scored !== false && hasEnoughPeers(same.length - 1)
       ? { median: medianOf(same.map((a) => a.score)), percentile: percentileWithin(detail.asset.score, detail.asset.format, same), peers: same.length - 1 }
       : null;
 

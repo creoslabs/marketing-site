@@ -25,9 +25,12 @@ const model = {
 describe("renderFigmaReportHtml", () => {
   const html = renderFigmaReportHtml(model);
 
-  it("draws three pages, numbered 01 to 03", () => {
-    expect(html.match(/<section class="page">/g)).toHaveLength(3);
-    for (const n of ["01 / 03", "02 / 03", "03 / 03"]) expect(html).toContain(n);
+  it("draws three page sections, numbered from the real page count once laid out", () => {
+    expect(html.match(/<section class="page"/g)).toHaveLength(3);
+    // The footer number is filled in by the pagination pass from the number of sheets actually printed (report-pdf.render.test.ts
+    // checks the printed file), never a fixed "/ 03".
+    expect(html).not.toContain("/ 03");
+    expect(html).toContain("data-paginated");
   });
 
   it("escapes text that comes from the database", () => {
@@ -38,6 +41,7 @@ describe("renderFigmaReportHtml", () => {
   it("shows the rounded readiness and omits the benchmark when there is no comparison", () => {
     expect(html).toContain("<b>84</b>");
     expect(html).not.toContain("Performance benchmark");
+    expect(html).not.toContain("Readiness within this workspace");
   });
 });
 
@@ -47,11 +51,11 @@ describe("the PDF's layout and pictures", () => {
   const html = renderFigmaReportHtml({ ...placed, cover: { dataUrl: "data:image/jpeg;base64,COVER", ratio: 16 / 9 } } as unknown as ReportModel);
   const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
 
-  it("never cuts content off: a page grows with what it holds instead of hiding the rest", () => {
-    expect(css).not.toMatch(/\.page \{[^}]*overflow: hidden/);
-    expect(css).not.toMatch(/\.body \{[^}]*overflow: hidden/);
-    expect(css).toMatch(/\.page \{[^}]*min-height: 842px/);
-    expect(css).not.toMatch(/\.page \{[^}]*[^-]height: 842px/);
+  it("is exactly one A4 sheet per page, with overflow moved to a continuation page rather than cut off", () => {
+    // 841.5px at 1.3333 fits inside A4 (842px spilled onto a blank sheet); what does not fit is moved by the pagination pass.
+    expect(css).toMatch(/\.page \{[^}]*height: 841\.5px/);
+    expect(css).not.toMatch(/\.page \{[^}]*min-height: 842px/);
+    expect(html).toContain("(continued)");
   });
 
   it("shows the creative at its own shape, never cropped", () => {

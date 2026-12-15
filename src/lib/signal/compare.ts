@@ -1,5 +1,5 @@
 import { PLATFORM_LABEL } from "@/app/signal/data";
-import type { Assessment } from "@/app/signal/methodology";
+import { readinessTier, type Assessment } from "@/app/signal/methodology";
 import { displayName } from "@/app/signal/presentation";
 import { differenceWording } from "./repeatability";
 import type { ScoreModel } from "./score-model";
@@ -24,9 +24,11 @@ export type Side = {
   // Every placement's assessment, the primary first.
   assessments: Assessment[];
   model: ScoreModel;
+  // False when the analysis could not be scored (lib/signal/completeness.ts). Absent: scored.
+  scored?: boolean;
 };
 
-export type Incompatibility = { code: "format" | "method" | "objective" | "placement"; text: string; next: string };
+export type Incompatibility = { code: "format" | "method" | "objective" | "placement" | "incomplete"; text: string; next: string };
 
 export type Gap = { name: string; label: string; a: string; b: string };
 
@@ -58,8 +60,12 @@ export type Comparison = {
   rows: CompareRow[];
   // Categories rated a whole rubric level (25 points) or more apart, largest first.
   material: CompareRow[];
-  // The category whose difference contributes most to the gap in readiness (difference × its weight), when one does.
+  // The category whose difference contributes most to the gap in readiness (difference × its share of readiness), when one does.
   biggestReason: CompareRow | null;
+  // Each category's contribution to the gap, in readiness points (positive favours the second creative).
+  contributions: { key: string; label: string; points: number }[];
+  // When each creative is stronger in a different category: the strongest category for each.
+  tradeOff: { a: string; b: string } | null;
   sharedStrengthRows: CompareRow[];
   sharedWeaknessRows: CompareRow[];
   // Each placement's own readiness, side by side.
@@ -79,6 +85,9 @@ const placementKey = (s: Side) => [...s.platforms].sort().join("|");
 
 export function incompatibilities(a: Side, b: Side): Incompatibility[] {
   const out: Incompatibility[] = [];
+  const unscored = [a, b].filter((x) => x.scored === false);
+  if (unscored.length)
+    out.push({ code: "incomplete", text: `${unscored.length === 2 ? "Neither analysis" : `The analysis of ${unscored[0].title}`} could be completed, so there is no readiness score to compare.`, next: "Retry the incomplete analysis from its report, then compare." });
   if (a.format !== b.format)
     out.push({ code: "format", text: "These are different kinds of creative (video, static image or carousel). Their checks barely overlap, so a comparison would not be fair.", next: "Choose two creatives of the same kind." });
   if (a.methodologyVersion !== b.methodologyVersion)
@@ -154,7 +163,7 @@ export function compare(left: Side, right: Side): Comparison {
   const compatible = bad.length === 0;
   const base: Comparison = {
     relationship: revision ? "revision" : "two_creatives", a, b, compatible, incompatibilities: bad, delta: null, leader: null, wording: null,
-    rows: [], material: [], biggestReason: null, sharedStrengthRows: [], sharedWeaknessRows: [], placements: [],
+    rows: [], material: [], biggestReason: null, contributions: [], tradeOff: null, sharedStrengthRows: [], sharedWeaknessRows: [], placements: [],
     resolved: [], remaining: [], introduced: [], sharedStrengths: [], sharedWeaknesses: [], differences: [], unverified: 0, caveats: [],
   };
   if (!compatible) return base;
@@ -185,18 +194,32 @@ export function compare(left: Side, right: Side): Comparison {
   base.rows = rowsOf(a, b);
   const cats = base.rows.filter((r) => r.group === "category" && r.a != null && r.b != null);
   base.material = cats.filter((r) => Math.abs((r.a as number) - (r.b as number)) >= 25).sort((p, q) => Math.abs((q.a as number) - (q.b as number)) - Math.abs((p.a as number) - (p.b as number)));
-  base.sharedStrengthRows = cats.filter((r) => (r.a as number) >= 75 && (r.b as number) >= 75);
-  base.sharedWeaknessRows = cats.filter((r) => (r.a as number) < 50 && (r.b as number) < 50);
+  // A category is in one list only: a full level apart is a material difference even when both are strong.
+  const materialKeys = new Set(base.material.map((r) => r.key));
+  base.sharedStrengthRows = cats.filter((r) => !materialKeys.has(r.key) && (r.a as number) >= 75 && (r.b as number) >= 75);
+  base.sharedWeaknessRows = cats.filter((r) => !materialKeys.has(r.key) && (r.a as number) < 50 && (r.b as number) < 50);
   base.delta = Math.round(b.score) - Math.round(a.score);
   base.leader = !revision && base.delta !== 0 ? (base.delta > 0 ? b.id : a.id) : null;
   base.wording = differenceWording(base.delta, a.methodologyVersion);
-  // The category that does most to explain the gap: its difference in the leader's favour, times the weight it carried.
+  // What each category contributes to the gap in readiness: its difference times its share of readiness (3.x stores that share; 2.x
+  // category shares are of the best-practice part, which is 75% of readiness when a technical part exists). The largest contribution in
+  // the leader's favour explains the gap; when another category pulls the other way, that is the trade-off.
+  const share = (key: string) => {
+    const c = a.model.categories.find((x) => x.key === key);
+    if (!c || c.weight == null) return 0;
+    if (c.weightBasis === "readiness") return c.weight / 100;
+    const bp = a.model.components.find((x) => x.key === "best_practice");
+    return (c.weight / 100) * ((bp?.weight ?? 100) / 100);
+  };
+  const contributions = cats.map((r) => ({ r, pts: ((r.b as number) - (r.a as number)) * share(r.key) })).filter((x) => Math.abs(x.pts) >= 0.5);
+  base.contributions = contributions.map((x) => ({ key: x.r.key, label: x.r.label, points: Math.round(x.pts * 10) / 10 }));
   if (base.delta !== 0) {
     const sign = Math.sign(base.delta);
-    const weightOf = (key: string) => a.model.categories.find((c) => c.key === key)?.weight ?? 1;
-    const ranked = cats.map((r) => ({ r, pull: sign * ((r.b as number) - (r.a as number)) * (weightOf(r.key) || 1) })).filter((x) => x.pull > 0).sort((p, q) => q.pull - p.pull);
-    base.biggestReason = ranked[0]?.r ?? null;
+    base.biggestReason = contributions.filter((x) => sign * x.pts > 0).sort((p, q) => Math.abs(q.pts) - Math.abs(p.pts))[0]?.r ?? null;
   }
+  const forA = contributions.filter((x) => x.pts < 0).sort((p, q) => p.pts - q.pts)[0];
+  const forB = contributions.filter((x) => x.pts > 0).sort((p, q) => q.pts - p.pts)[0];
+  base.tradeOff = forA && forB ? { a: forA.r.label, b: forB.r.label } : null;
   const labels = new Set([...a.model.placements.map((p) => p.label), ...b.model.placements.map((p) => p.label)]);
   base.placements = [...labels].map((label) => ({ label, a: a.model.placements.find((p) => p.label === label)?.readiness ?? null, b: b.model.placements.find((p) => p.label === label)?.readiness ?? null }));
 
@@ -219,9 +242,21 @@ export function compareSummary(cmp: Comparison): string | null {
     if (cmp.delta === 0) return `The revision scores ${b}, the same as the original.`;
     return `The revision scores ${b}, ${pts} ${cmp.delta > 0 ? "higher" : "lower"} than the original's ${a}.`;
   }
-  if (cmp.delta === 0) return `Both creatives score ${a}.`;
-  const lead = cmp.leader === cmp.b.id ? "Creative 2" : "Creative 1";
-  if (cmp.wording === "difference") return `${lead} scores ${pts} higher (${a} and ${b}).`;
-  if (cmp.wording === "within_band") return `${a} and ${b}: within the range repeat analyses vary by, so treat these as similar.`;
-  return `Creative 1 scores ${a} and Creative 2 scores ${b}, a difference of ${pts}.`;
+  if (cmp.wording === "difference") return `${cmp.leader === cmp.b.id ? "Creative 2" : "Creative 1"} is rated higher (${a} and ${b}).`;
+  // Without measured repeatability no small or moderate gap is called an advantage; the exact numbers are in the supporting line.
+  // Two scores in the same readiness band (the product's own bands: Ready, Minor improvements, Revision, Significant revision) are
+  // described as similarly rated; no new threshold is invented. The exact difference is always given in the supporting line.
+  if (cmp.delta === 0 || readinessTier(a) === readinessTier(b) || cmp.wording === "within_band") return "These creatives are similarly rated.";
+  return `${cmp.leader === cmp.b.id ? "Creative 2" : "Creative 1"} scores ${pts} higher, a different readiness band.`;
+}
+
+// The supporting line under the headline: the exact scores and difference, and the trade-off when each is stronger somewhere.
+export function compareDetail(cmp: Comparison): string | null {
+  if (!cmp.compatible || cmp.delta == null || cmp.relationship === "revision") return null;
+  const a = Math.round(cmp.a.score);
+  const b = Math.round(cmp.b.score);
+  const exact = `Creative 1 ${a}, Creative 2 ${b}${cmp.delta === 0 ? "" : `: a difference of ${Math.abs(cmp.delta)} point${Math.abs(cmp.delta) === 1 ? "" : "s"}`}.`;
+  if (cmp.tradeOff) return `Creative 1 is stronger on ${cmp.tradeOff.a.toLowerCase()}; Creative 2 on ${cmp.tradeOff.b.toLowerCase()}. ${exact}`;
+  if (cmp.biggestReason) return `Largest contributor: ${cmp.biggestReason.label} (Creative 1 ${cmp.biggestReason.a}, Creative 2 ${cmp.biggestReason.b}). ${exact}`;
+  return exact;
 }

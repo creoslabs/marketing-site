@@ -321,3 +321,21 @@ The review workflow (eight statuses, reviewers, approval for testing) is replace
 - **Insights:** a "Worth acting on" panel (observed fact, why it matters, a fix or a hypothesis to test, its basis and a link) leads the page.
 - **Opportunities:** a never-made cell now shows a short test brief (concept, hook, structure, the one variable, starting creatives, evidence needed).
 - **Open (owner's call):** none of these screens has a Figma frame for the new parts; each uses the closest approved pattern named above. The export modal does not yet show a branding preview.
+
+## Second sprint (2026-12-15): completeness, PDF, compare
+
+- **Analysis incomplete (new state, report Overview).** Takes the readiness card's place: capitals heading "Analysis incomplete", one
+  sentence, a black pill "Retry analysis" (the feature-card action), and two columns: Assessed (checks) and Not available. No number,
+  gauge, verdict, percentile or green state. Export PDF and Share report are disabled with a title saying why. Library cards show
+  "No score" and "Analysis incomplete" in place of the number and band; dashboard rows show "—" and an "Incomplete" chip.
+- **Limited assessment note.** Ink on the card's chip tint with a dark "!" mark (amber text on cream failed contrast).
+- **Optional refinements** are listed after the corrections under an overline "Optional refinements · not tied to a scored weakness".
+- **Compare:** headline "These creatives are similarly rated." when both scores are in the same readiness band (the product's own bands,
+  no new threshold), the exact difference and any trade-off in the line under it. Select option lists use the cream card's surface and
+  ink (17:1; they were 1.14:1 in dark).
+- **PDF:** fixed one-sheet pages (841.5px × 1.3333) with a pagination pass that moves overflow to "(continued)" pages, drops blocks that
+  repeat on-screen content rather than giving them a page, and numbers footers from the real count. Badges are tiers (no "HIGH
+  IMPACT" on optional items); static creatives get spatial wording and no timeline; the safe-zone diagram uses the evidence frame.
+- **Readiness panel** no longer stretches to the frame viewer's height (`align-items: flex-start`).
+- **Open (owner's call):** whether a "Partial technical assessment" PDF should be offered for incomplete analyses (currently export is
+  disabled with an explanation).

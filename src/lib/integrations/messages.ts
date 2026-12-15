@@ -1,3 +1,4 @@
+import { completenessOfRow } from "@/lib/signal/completeness";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { appLink } from "./links";
 import type { DeliveryItem, DeliveryPayload } from "./types";
@@ -34,11 +35,14 @@ export async function buildScorecardPayload(
 ): Promise<DeliveryPayload | null> {
   const { data: asset } = await admin
     .from("signal_assets")
-    .select("id, filename, format, score, status, storage_path, created_at")
+    .select("id, filename, format, score, status, storage_path, created_at, methodology_version, completeness:analysis_meta->completeness, v3Coverage:analysis_meta->v3->coverage, v3StrategyScore:analysis_meta->v3->strategyScore, v3Offering:analysis_meta->v3->understanding->>offeringLabel")
     .eq("id", assetId)
     .eq("user_id", userId)
     .maybeSingle();
   if (!asset || asset.status !== "done" || asset.score === null) return null;
+  // No scorecard is sent for an analysis that could not be scored (lib/signal/completeness.ts).
+  const row = asset as Record<string, unknown>;
+  if (!completenessOfRow({ methodologyVersion: row.methodology_version as string | null, stored: row.completeness, v3Coverage: row.v3Coverage, v3StrategyScore: row.v3StrategyScore, v3Offering: row.v3Offering, v3Present: row.v3StrategyScore !== undefined }).scored) return null;
 
   const { data: criteria } = await admin
     .from("signal_criteria")

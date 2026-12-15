@@ -1,6 +1,7 @@
 import { filterByClient, type Asset } from "../data";
 import { MIN_PEERS_FOR_COMPARISON, PLACEMENTS_SINCE, versionAtLeast } from "../methodology";
 import { getClientScope } from "@/lib/signal/scope";
+import { scoredOnly } from "@/lib/signal/completeness";
 import { getLibrary, getClients, comparableByMethod, medianOf, computeScoreTrend, getFailureThemes, getRecurringPasses, getFailureStreaks } from "../live-data";
 import { BenchmarksScreen } from "./benchmarks-screen";
 
@@ -32,7 +33,7 @@ export async function BenchmarksView(props: PageProps<"/signal/benchmarks">) {
   // Everything here is measured within the chosen client, so one client's
   // scores never sit in another's median.
   const [live, clients, failureThemes, recurringPasses, failureStreaks] = await Promise.all([
-    getLibrary(),
+    getLibrary("none"),
     getClients(),
     getFailureThemes(filter.clientId),
     getRecurringPasses(filter.clientId),
@@ -40,7 +41,8 @@ export async function BenchmarksView(props: PageProps<"/signal/benchmarks">) {
   ]);
   const everyAsset = live.assets;
   // Scores from different scoring methods are never blended: this view summarises the newest method with enough analyses.
-  const assets = comparableByMethod(filterByClient(everyAsset, filter.clientId));
+  // Only analyses that carry a score (lib/signal/completeness.ts).
+  const assets = comparableByMethod(scoredOnly(filterByClient(everyAsset, filter.clientId)));
   const selectedClient = clients.find((c) => c.id === filter.key);
   const staticAssets = assets.filter((a) => a.format === "static");
   const videoAssets = assets.filter((a) => a.format === "video");

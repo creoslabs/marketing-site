@@ -69,16 +69,22 @@ export function allowanceOf(plan: OrgPlan, monthly: number | null, used: number,
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- this project doesn't generate a Database type for the Supabase client.
 type Db = SupabaseClient<any>;
 
-// This month's counted analyses for an account (every client workspace together). Failed runs and reused answers
-// are free. Read errors (a database without the latest migration) count as zero
+// This month's counted analyses for an account (every client workspace together). Failed runs, reused answers and
+// analyses that could not be scored are free. Read errors (a database without the latest migration) count as zero
 // rather than blocking people.
 // `loaded` lets a caller that has already read the organisation's entitlements pass them in, so one request doesn't read them again.
 export async function getAllowance(admin: Db, orgId: string, now = new Date(), loaded?: OrgEntitlements): Promise<Allowance> {
   const { plan, entitlements } = loaded ?? (await loadOrgEntitlements(admin, orgId));
   const since = monthStartUtc(now).toISOString();
   const base = () => admin.from("signal_assets").select("id", { count: "exact", head: true }).eq("org_id", orgId).gte("created_at", since).neq("status", "failed");
-  const [{ count: total }, { count: reused }] = await Promise.all([base(), base().eq("analysis_meta->>cached", "true")]);
-  return allowanceOf(plan, entitlements.monthlyAnalyses, Math.max(0, (total ?? 0) - (reused ?? 0)), now);
+  // Not charged: a reused answer, and an analysis that could not be scored (analysis_meta.creditRefunded, lib/signal/completeness.ts).
+  // A row that is both is subtracted once.
+  const [{ count: total }, { count: reused }, { count: refunded }] = await Promise.all([
+    base(),
+    base().eq("analysis_meta->>cached", "true"),
+    base().eq("analysis_meta->>creditRefunded", "true").neq("analysis_meta->>cached", "true"),
+  ]);
+  return allowanceOf(plan, entitlements.monthlyAnalyses, Math.max(0, (total ?? 0) - (reused ?? 0) - (refunded ?? 0)), now);
 }
 
 // Whether one more analysis may start right now, and if not, a plain-words reason.

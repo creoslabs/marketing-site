@@ -1,6 +1,7 @@
 import { outputSummary, type OutputSummary } from "./output-summary";
 import sharp from "sharp";
 import { scoreModel } from "./score-model";
+import type { Completeness } from "./completeness";
 import { PLATFORM_LABEL, scoringFormat, type Asset, type StaticFinding, type VideoFinding } from "@/app/signal/data";
 import type { AssetDetail } from "@/app/signal/live-data";
 import { formatClock, ratioLabel } from "@/app/signal/format";
@@ -107,6 +108,10 @@ export type ReportModel = {
   comparison: { median: number; percentile: number | null; peers: number } | null;
   sources: { label: string; url: string }[];
   specsVerifiedOn: string;
+  // The same completeness, score components and experiments as the on-screen report (lib/signal/completeness.ts, score-model.ts).
+  completeness: Completeness | null;
+  components: { key: string; label: string; score: number | null; weight: number }[];
+  testIdeas: string[];
 };
 
 // A thumbnail small enough that twelve of them don't bloat the PDF.
@@ -304,9 +309,13 @@ export async function buildReportModel(args: {
     findings,
     staticRegions,
     notes,
-    comparison,
+    // A benchmark only for a complete assessment: a limited one is not ranked against others.
+    comparison: detail.completeness && detail.completeness.state !== "complete" ? null : comparison,
     sources: [...seen].map(([url, label]) => ({ url, label })),
     specsVerifiedOn: SPECS_VERIFIED_ON,
+    completeness: detail.completeness ?? null,
+    components: scoreModel({ score: exec.readiness, methodologyVersion: detail.asset.methodologyVersion ?? primary.methodologyVersion, assessments, v3: detail.v3?.assessment ?? null }).components.map((c) => ({ key: c.key, label: c.label, score: c.score, weight: c.weight })),
+    testIdeas: detail.testIdeas,
   };
 }
 

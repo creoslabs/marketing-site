@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Asset } from "@/app/signal/data";
-import { opportunityMap } from "./opportunity";
+import { opportunityMap, testBrief } from "./opportunity";
 
 const NOW = Date.parse("2026-12-15T00:00:00Z");
 const make = (i: number, angle: string, format: string) =>
@@ -34,5 +34,23 @@ describe("opportunityMap", () => {
     expect(map.gaps).toEqual([]);
     expect(map.unusedAngles).toEqual([]);
     expect(map.cells.every((c) => c.state === "insufficient")).toBe(true);
+  });
+});
+
+describe("test briefs", () => {
+  const a = (i: number, angle: string, format: string): Asset =>
+    ({ id: `b${i}`, filename: `f${i}.mp4`, format: "video", platforms: ["Facebook & Instagram Reels"], score: 60 + i, failedChecks: 0, postedAt: "", createdAtIso: `2026-12-0${(i % 9) + 1}T00:00:00Z`, clientId: null, criteria: [], durationSeconds: 30 + i, objective: "sales", contentHash: `h${i}`, classification: { messagingAngle: { value: angle, source: "inferred" }, visualFormat: { value: format, source: "inferred" } } }) as unknown as Asset;
+  const pool = [...Array.from({ length: 8 }, (_, i) => a(i, "product_benefits", "ugc")), a(9, "trust_credibility", "testimonial")];
+  it("is specific to the workspace, keeps acronyms, and predicts nothing", () => {
+    const b = testBrief("trust_credibility", "ugc", pool);
+    expect(b.title).toBe("The sceptical first-time user");
+    expect(b.concept).toMatch(/UGC creative/);
+    expect(b.concept).not.toMatch(/\bugc\b/);
+    expect(b.hypothesis).toMatch(/product benefits creative/);
+    expect(b.hypothesis).toMatch(/not a prediction/);
+    expect(b.constant).toMatch(/UGC format, a length of about \d+ seconds, the Meta Reels placement/);
+    expect(b.measure).toMatch(/conversion rate/);
+    expect(b.sameFormat.length).toBeGreaterThan(0);
+    expect(`${b.concept} ${b.hypothesis}`).not.toMatch(/will (?:outperform|perform|convert)|better results/i);
   });
 });

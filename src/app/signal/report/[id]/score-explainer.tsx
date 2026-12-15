@@ -24,7 +24,7 @@ export function ScoreExplainer({ model }: { model: ScoreModel }) {
         )}
         {e.weights.length > 0 && (
           <>
-            <p className={r.explainHead}>Category weights as they counted</p>
+            <p className={r.explainHead}>{e.weightsTitle}</p>
             <ul className={r.explainList} aria-label="Category weights">
               {e.weights.map((w) => (
                 <li key={w.label}>

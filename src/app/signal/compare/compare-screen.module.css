@@ -42,6 +42,13 @@
   color: var(--sg-ink-label);
 }
 
+/* The list a native select opens is drawn on the card's own cream with its ink, in both themes: the card re-points ink to dark,
+   which on the theme's dark list background read at 1.14:1. */
+.picker option {
+  background: var(--sg-surface-feature);
+  color: var(--sg-ink-on-feature);
+}
+
 .picker {
   border-radius: var(--sg-radius-pill);
   background: var(--sg-surface-feature-chip);

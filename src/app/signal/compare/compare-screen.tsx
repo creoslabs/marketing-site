@@ -9,7 +9,7 @@ import { bandOf } from "../dashboard/overview-helpers";
 import { EmptyState } from "@/components/ws-empty-state";
 import { Disclosure } from "@/components/app/controls";
 import { Cell, ItemList, Panel, PanelHead, Pill, Table, TableHead, type PillTone } from "@/components/signal/signal-ui";
-import { bandWord, type Comparison, type CompareRow, type Gap } from "@/lib/signal/compare";
+import { bandWord, compareDetail, type Comparison, type CompareRow, type Gap } from "@/lib/signal/compare";
 import c from "./compare-screen.module.css";
 
 const MAX_LIST = 8;
@@ -34,7 +34,7 @@ export type CompareScreenProps =
       workspaceName?: string | null;
       cmp: Comparison;
       sides: [CompareSideView, CompareSideView];
-      options: Array<{ id: string; filename: string; score: number }>;
+      options: Array<{ id: string; filename: string; score: number | null }>;
       summary: string | null;
       csv: string[][];
       canEdit: boolean;
@@ -188,11 +188,9 @@ export function CompareScreen(props: CompareScreenProps) {
                 overline={revision ? "What changed" : "What separates them"}
                 title={summary}
                 sub={
-                  cmp.biggestReason
-                    ? `Largest contributor: ${cmp.biggestReason.label} (${pair(cmp.biggestReason, names)}).`
-                    : revision
-                      ? `${cmp.resolved.length} issue${cmp.resolved.length === 1 ? "" : "s"} resolved, ${cmp.remaining.length} remaining, ${cmp.introduced.length} newly introduced.`
-                      : "No single category accounts for the difference."
+                  revision
+                    ? `${cmp.resolved.length} issue${cmp.resolved.length === 1 ? "" : "s"} resolved, ${cmp.remaining.length} remaining, ${cmp.introduced.length} newly introduced.${cmp.biggestReason ? ` Largest contributor: ${cmp.biggestReason.label} (${pair(cmp.biggestReason, names)}).` : ""}`
+                    : compareDetail(cmp)
                 }
               />
               <AlignedTable rows={cmp.rows} names={names} />

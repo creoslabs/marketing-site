@@ -14,7 +14,7 @@
 
 import type { Platform } from "@/app/signal/data";
 import { FORBIDDEN_CLAIMS, GENERIC_ADVICE, type Level } from "./config";
-import { evidenceIds, type AssetEvidence } from "./evidence";
+import { asList, evidenceIds, type AssetEvidence } from "./evidence";
 
 export const JUDGEMENT_KEYS = [
   "text_legibility", "sound_off", "sound_on", "pacing", "platform_native",
@@ -75,10 +75,10 @@ export function validateJudgements(
 ): Judgements {
   const r = (raw ?? {}) as Record<string, unknown>;
   const known = evidenceIds(ctx.evidence);
-  const cite = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && known.has(x)))] : []);
+  const cite = (v: unknown) => [...new Set(asList(v).filter((x): x is string => typeof x === "string" && known.has(x)))];
   const items: Judgement[] = [];
   const seen = new Set<string>();
-  for (const item of Array.isArray(r.judgements) ? r.judgements : []) {
+  for (const item of asList(r.judgements)) {
     const j = (item ?? {}) as Record<string, unknown>;
     const key = (JUDGEMENT_KEYS as readonly string[]).includes(j.key as string) ? (j.key as JudgementKey) : null;
     if (!key) continue;
@@ -95,7 +95,7 @@ export function validateJudgements(
       return c.text;
     };
     let status: Judgement["status"] = j.status === "not_applicable" ? "not_applicable" : j.status === "insufficient_evidence" ? "insufficient_evidence" : "assessed";
-    let level = status === "assessed" ? asLevel(j.level) : null;
+    let level = status === "assessed" ? asLevel(typeof j.level === "string" && /^[0-4]$/.test(j.level) ? Number(j.level) : j.level) : null;
     const ids = cite(j.evidenceIds);
     if (status === "assessed" && level === null) {
       status = "insufficient_evidence";
@@ -106,7 +106,7 @@ export function validateJudgements(
       level = null;
       adjustments.push("The judgement cited no evidence Signal recorded, so it is not scored.");
     }
-    let issues: Issue[] = (Array.isArray(j.issues) ? j.issues : []).map((x) => {
+    let issues: Issue[] = asList(j.issues).map((x) => {
       const i = (x ?? {}) as Record<string, unknown>;
       return { problem: clean(str(i.problem, 400)), edit: clean(str(i.edit, 500)), evidenceIds: cite(i.evidenceIds), severity: i.severity === "major" ? ("major" as const) : ("minor" as const) };
     });
@@ -124,7 +124,7 @@ export function validateJudgements(
     }
     items.push({ key, placement, status, level, evidenceIds: ids, observation: clean(str(j.observation)), rationale: clean(str(j.rationale)), issues, adjustments });
   }
-  const alternativeTests = (Array.isArray(r.alternativeTests) ? r.alternativeTests : [])
+  const alternativeTests = asList(r.alternativeTests)
     .map((x) => {
       const a = (x ?? {}) as Record<string, unknown>;
       return { idea: withoutForbiddenClaims(str(a.idea, 300)).text, rationale: withoutForbiddenClaims(str(a.rationale, 300)).text, evidenceIds: cite(a.evidenceIds) };

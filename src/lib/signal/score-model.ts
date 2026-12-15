@@ -33,8 +33,10 @@ export type ScoreCategory = {
   component: string;
   // Each placement's own score, for a placement-specific category. Empty for a creative-level one.
   byPlacement: { platform: Platform; label: string; score: number | null }[];
-  // Share of its component, in percent, as it actually counted once excluded categories were set aside (null when not known).
+  // Its weight, in percent, as it actually counted once excluded categories were set aside (null when not known). `weightBasis` says of
+  // what: 3.x stores each category's share of overall readiness; 2.x weights are shares of the best-practice part.
   weight: number | null;
+  weightBasis: "readiness" | "component";
 };
 
 export type ScoreComponent = { key: string; label: string; score: number | null; weight: number; scope: ScoreScope };
@@ -128,7 +130,7 @@ function fromV2(input: ModelInput): ScoreModel {
   const categories: ScoreCategory[] = V2_CATEGORIES.map((c) => {
     const byPlacement = scope.map((a) => ({ platform: a.platform, label: PLATFORM_LABEL[a.platform] ?? a.platform, score: round(v2CategoryScore(a, c)) }));
     const vals = byPlacement.map((p) => p.score).filter((x): x is number => x != null);
-    return { key: c, label: categoryLabel(c), score: round(mean(vals)), scope: (scope.length > 1 ? "placements" : "placement") as ScoreScope, component: "best_practice", byPlacement: scope.length > 1 ? byPlacement : [], weight: vals.length && weightTotal ? Math.round((weights[c] / weightTotal) * 100) : null };
+    return { key: c, label: categoryLabel(c), score: round(mean(vals)), scope: (scope.length > 1 ? "placements" : "placement") as ScoreScope, component: "best_practice", byPlacement: scope.length > 1 ? byPlacement : [], weight: vals.length && weightTotal ? Math.round((weights[c] / weightTotal) * 100) : null, weightBasis: "component" as const };
   }).filter((c) => c.score != null);
   const strategic = round(mean(scope.map((a) => a.strategicScore)));
   const techVals = scope.map((a) => a.technicalPassRate).filter((t): t is number => t != null);
@@ -187,7 +189,7 @@ function fromV3(input: ModelInput, v3: V3Assessment): ScoreModel {
     if (def.component === "strategy") {
       const k = v3.strategy.find((x) => x.id === def.id);
       if (!k || k.status !== "assessed") continue;
-      categories.push({ key: def.id, label: def.label, score: k.points, scope: "creative", component: "strategy", byPlacement: [], weight: Math.round(k.effectiveWeight) });
+      categories.push({ key: def.id, label: def.label, score: k.points, scope: "creative", component: "strategy", byPlacement: [], weight: Math.round(k.effectiveWeight * 10) / 10, weightBasis: "readiness" });
     } else {
       const byPlacement = v3.placements.map((p) => {
         const k = p.platform.find((x) => x.id === def.id);
@@ -196,7 +198,7 @@ function fromV3(input: ModelInput, v3: V3Assessment): ScoreModel {
       const vals = byPlacement.map((b) => b.score).filter((x): x is number => x != null);
       if (vals.length === 0) continue;
       const weights = v3.placements.map((p) => p.platform.find((x) => x.id === def.id)?.effectiveWeight).filter((w): w is number => typeof w === "number");
-      categories.push({ key: def.id, label: def.label, score: round(mean(vals)), scope: v3.placements.length > 1 ? "placements" : "placement", component: "platform", byPlacement: v3.placements.length > 1 ? byPlacement : [], weight: weights.length ? Math.round(mean(weights) ?? 0) : null });
+      categories.push({ key: def.id, label: def.label, score: round(mean(vals)), scope: v3.placements.length > 1 ? "placements" : "placement", component: "platform", byPlacement: v3.placements.length > 1 ? byPlacement : [], weight: weights.length ? Math.round((mean(weights) ?? 0) * 10) / 10 : null, weightBasis: "readiness" });
     }
   }
   const seen = new Set<string>();
@@ -247,7 +249,7 @@ export function scoreModel(input: ModelInput): ScoreModel {
 // The explanation, in words, from the model's own numbers
 // ---------------------------------------------------------------------
 
-export type ScoreExplanation = { lines: string[]; placements: { label: string; formula: string }[]; weights: { label: string; weight: number }[]; notes: string[] };
+export type ScoreExplanation = { lines: string[]; placements: { label: string; formula: string }[]; weights: { label: string; weight: number }[]; weightsTitle: string; notes: string[] };
 
 const pct = (x: number) => `${Math.round(x)}%`;
 
@@ -270,8 +272,11 @@ export function explainScore(m: ScoreModel): ScoreExplanation {
   const placements = m.placements.map((p) => {
     const a = p.components[0]?.score;
     const b = p.components[1]?.score;
+    // A part that could not be assessed is said in words: an equation with "not scored" in it would not add up.
     const formula = v3
-      ? `${p.readiness} ≈ ${(c1.weight / 100).toFixed(2)} × ${a ?? "not scored"} + ${(c2.weight / 100).toFixed(2)} × ${b ?? "not scored"}`
+      ? a == null || b == null
+        ? `Not calculated: ${a == null ? c1.label.toLowerCase() : c2.label.toLowerCase()} could not be assessed`
+        : `${p.readiness} ≈ ${(c1.weight / 100).toFixed(2)} × ${a} + ${(c2.weight / 100).toFixed(2)} × ${b}`
       : b == null
         ? `${p.readiness} ≈ best practice ${a ?? "not scored"} (no technical requirement verified)`
         : `${p.readiness} ≈ ${(STRATEGIC_WEIGHT).toFixed(2)} × ${a} + ${(TECHNICAL_WEIGHT).toFixed(2)} × ${b}`;
@@ -279,12 +284,14 @@ export function explainScore(m: ScoreModel): ScoreExplanation {
   });
 
   const weights = m.categories.filter((c) => c.weight != null).map((c) => ({ label: c.label, weight: c.weight as number }));
+  const weightsTitle = v3 ? "Each category's share of readiness, as it counted" : "Each category's share of the best-practice score, as it counted";
   const notes: string[] = [];
   if (m.recomputed != null && Math.abs(m.recomputed - m.readiness) > 1) notes.push(`Recomputing from the parts shown gives ${m.recomputed}; the stored ${m.readiness} is kept as it was scored. Rounding each placement before averaging accounts for a point either way.`);
   else notes.push("Each figure is rounded to a whole number, so the parts can differ from the headline by a point.");
   if (m.derived != null) notes.push(`Reading the same stored evidence with today's rules gives ${m.derived}. The score stored when the analysis was made is the one shown.`);
   notes.push(`Scoring method v${m.methodologyVersion}. A readiness score describes the creative against the assessment's checks; it is not a prediction of advertising results and not an approval.`);
-  return { lines, placements, weights, notes };
+  if (v3) notes.unshift(`The category shares add up to the 100% of readiness that was assessed: ${pct(c1.weight)} for ${c1.label.toLowerCase()} and ${pct(c2.weight)} for ${c2.label.toLowerCase()}, redistributed within each part when a category does not apply.`);
+  return { lines, placements, weights, weightsTitle, notes };
 }
 
 // A category bar's scope, in words, for a footnote.

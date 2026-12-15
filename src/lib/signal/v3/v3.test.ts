@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { boxLookupOf } from "./view";
 import { CATEGORIES, COMPONENT_WEIGHTS, categoriesOf, isV3, timingLevel } from "./config";
 import { clearanceOf, coverageOf, planFrameTimesV3 } from "./evidence";
 import { fixtureEvidence, fixtureJudgements } from "./fixtures";
@@ -268,5 +269,15 @@ describe("safe zones (3.0.1)", () => {
   it("keeps 3.0.0's rule for analyses scored under it", () => {
     const e = ev([fr(0, [{ text: "net wt 30g", role: "label", y: 92 }])]);
     expect(safeZoneCheck(e, REELS, "3.0.0").level).toBeLessThan(4);
+  });
+});
+
+describe("static regions", () => {
+  it("returns the recorded box for a text reference and nothing it cannot back", () => {
+    const lookup = boxLookupOf({ frames: [{ t: 0, text: [{ text: "SHOP NOW", role: "cta", box: { x: 20, y: 80, w: 60, h: 8 } }] }] });
+    expect(lookup("T@0#1")).toMatchObject({ top: 80, left: 20, width: 60, height: 8, label: "the cta “SHOP NOW”" });
+    expect(lookup("T@0#2")).toBeNull();
+    expect(lookup("F@0")).toBeNull();
+    expect(boxLookupOf({ frames: [{ t: 0, text: [{ text: "x", box: { x: 1, y: 1, w: 0, h: 5 } }] }] })("T@0#1")).toBeNull();
   });
 });

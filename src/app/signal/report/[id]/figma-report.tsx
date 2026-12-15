@@ -36,6 +36,7 @@ import { REC_TIER_LABEL } from "@/lib/signal/rec-refine";
 import { scoreModel } from "@/lib/signal/score-model";
 import { bandWord } from "@/lib/signal/compare";
 import { ScoreExplainer } from "./score-explainer";
+import type { Completeness } from "@/lib/signal/completeness";
 import { SAFE_ZONE_SIDES } from "../../data";
 import r from "./figma-report.module.css";
 
@@ -50,6 +51,8 @@ const ICON = "/brand/signal/report";
 export type FigmaReportProps = {
   // Methodology 3.0.0's canonical assessment, when the analysis was made under it (v3/view.ts). The rest of the props are projected from it.
   v3?: V3Detail | null;
+  // Whether the analysis carries a score (lib/signal/completeness.ts). Absent: read as complete (fixtures made before it).
+  completeness?: Completeness | null;
   asset: Asset;
   assessments: Assessment[];
   exec: ExecSummary;
@@ -133,7 +136,7 @@ const slideWhere = (slides: number[]) => (slides.length === 0 ? "Full sequence" 
 // A recommendation as an editorial instruction: a short title with its priority and where it applies; opened, the evidence, the edit, the
 // moments (each opens the sampled frame), the placements, the scoring check it addresses (or that it is optional) and how Signal
 // reconciled it. Native <details>: keyboard and screen-reader operable without script.
-function Finding({ index, rec, passed, where, selected, onSeek }: { index: number; rec?: Recommendation; passed?: { where: string; title: string; body: string }; where?: string; selected?: boolean; onSeek?: (t: number) => void }) {
+function Finding({ index, rec, passed, where, selected, onSeek, onRegion }: { index: number; rec?: Recommendation; passed?: { where: string; title: string; body: string }; where?: string; selected?: boolean; onSeek?: (t: number) => void; onRegion?: (r: NonNullable<Recommendation["region"]>) => void }) {
   if (passed) {
     return (
       <details className={r.finding}>
@@ -203,6 +206,17 @@ function Finding({ index, rec, passed, where, selected, onSeek }: { index: numbe
                   <span key={t} className={r.timeBtn}>{formatClock(t)}</span>
                 )
               )}
+            </dd>
+          </div>
+        )}
+        {x.region && onRegion && (
+          <div className={r.field}>
+            <dt>Where</dt>
+            <dd>
+              <button type="button" className={r.timeBtn} onClick={() => onRegion(x.region!)} aria-label={`Show ${x.region.label} on the creative`}>
+                Show on the creative
+              </button>{" "}
+              <span>{x.region.label.charAt(0).toUpperCase() + x.region.label.slice(1)}, as recorded in the analysis.</span>
             </dd>
           </div>
         )}
@@ -309,6 +323,24 @@ export function FigmaReport(p: FigmaReportProps) {
     return `${cats.filter((k) => k.status === "assessed").length} of ${cats.filter((k) => k.status !== "not_applicable").length} categories scored`;
   };
   const counts = headlineCounts(primary, p.recommendations, status);
+  // An analysis that could not be scored shows no number, verdict, gauge or percentile anywhere (lib/signal/completeness.ts).
+  const scored = p.completeness?.scored !== false;
+  const limited = p.completeness?.state === "limited";
+  const [retrying, setRetrying] = useState(false);
+  const [retryNote, setRetryNote] = useState<string | null>(null);
+  async function retryAnalysis() {
+    setRetrying(true);
+    setRetryNote(null);
+    const res = await fetch(`/api/signal/assets/${asset.id}/retry`, { method: "POST" });
+    const j = (await res.json().catch(() => null)) as { error?: string; code?: string; scored?: boolean } | null;
+    setRetrying(false);
+    if (!res.ok) {
+      setRetryNote(j?.error ?? "The analysis couldn't be retried.");
+      return;
+    }
+    toast(j?.scored ? "Analysis complete." : "Retried, but it is still incomplete. It hasn't counted towards your analyses.", j?.scored ? "success" : "error");
+    router.refresh();
+  }
   // The canonical reading of the score (lib/signal/score-model.ts): its explanation, the Creative tab's categories and Compare all use it.
   const model = scoreModel({ score: exec.readiness, methodologyVersion: asset.methodologyVersion ?? primary?.methodologyVersion ?? "1.0.0", assessments, v3, derivedV3: p.v3?.derivedReadiness ?? null });
   // The sampled frames, and which one is shown: recommendations and the timeline choose it from anywhere in the report.
@@ -317,6 +349,13 @@ export function FigmaReport(p: FigmaReportProps) {
   const [requestedT, setRequestedT] = useState<number | null>(null);
   const [overlay, setOverlay] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  // A still creative: the recorded region a finding points at, outlined on the preview until another is chosen.
+  const [region, setRegion] = useState<NonNullable<Recommendation["region"]> | null>(null);
+  const showRegion = (x: NonNullable<Recommendation["region"]>) => {
+    setRegion(x);
+    if (tab !== "overview" && tab !== "creative") setTab("overview");
+    requestAnimationFrame(() => document.getElementById("creative-preview")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+  };
   const overlays: FrameOverlay[] = assessments.map((a) => ({ id: a.platform, label: PLATFORM_LABEL[a.platform], topPct: SAFE_ZONE_THRESHOLDS[a.platform].topPct, bottomPct: SAFE_ZONE_THRESHOLDS[a.platform].bottomPct, sidePct: SAFE_ZONE_SIDES[a.platform] }));
   const seek = (t: number) => {
     if (frames.length === 0) return;
@@ -380,12 +419,15 @@ export function FigmaReport(p: FigmaReportProps) {
     <FrameViewer frames={frames} index={Math.min(frameIdx, frames.length - 1)} onIndex={(i) => { setFrameIdx(i); setRequestedT(null); }} requested={requestedT} duration={duration} ratio={ratio} overlays={overlays} overlay={overlay} onOverlay={setOverlay} caption={title} />
   ) : null;
   const hero = frameViewer ?? (
-    <div className={r.preview} data-fit={ratio < 0.66 ? "tall" : "native"} style={{ "--r": ratio } as React.CSSProperties}>
+    <div id="creative-preview" className={r.preview} data-fit={ratio < 0.66 ? "tall" : "native"} style={{ "--r": ratio } as React.CSSProperties}>
       <div className={r.previewImg}>
         {frameUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- a signed storage URL or a data URL, not a static asset next/image can optimize
           <img src={frameUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
         ) : null}
+        {region && !isVideo && (
+          <span className={r.region} style={{ top: `${region.top}%`, left: `${region.left}%`, width: `${region.width}%`, height: `${region.height}%` }} role="img" aria-label={`Outlined: ${region.label}`} />
+        )}
       </div>
       {/* A still: no play control is drawn, because nothing here plays. A video with no stored frames says what this image is. */}
       {isVideo && <span className={r.time}>Preview image · {formatClock(duration ?? 0)}</span>}
@@ -412,16 +454,34 @@ export function FigmaReport(p: FigmaReportProps) {
       </div>
       <div className={r.list}>
         {items.length === 0 && !passed && <p className={r.empty}>Nothing to improve here.</p>}
-        {(limit && !showAll ? items.slice(0, limit) : items).map((rec, i) => {
-          // A carousel's finding says which slides it is about; the one about the slide on screen is outlined.
-          const on = isCarousel ? slidesOf(rec, slideFindings) : null;
-          return <Finding key={rec.id} index={i + 1} rec={rec} where={on ? slideWhere(on) : undefined} selected={!!on && !!slide && on.includes(slide.position)} onSeek={isVideo && frames.length > 0 ? seek : undefined} />;
-        })}
-        {limit && items.length > limit && (
-          <button type="button" className={r.moreBtn} aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
-            {showAll ? "Show the top 3 only" : `Show ${items.length - limit} more recommendation${items.length - limit === 1 ? "" : "s"}${items.slice(limit).every((x) => x.optional) ? " (optional)" : ""}`}
-          </button>
-        )}
+        {(() => {
+          // Corrections first; optional refinements and experiments in their own section, never mixed into the priority list.
+          const fixes = items.filter((x) => !x.optional);
+          const optional = items.filter((x) => x.optional);
+          const shownFixes = limit && !showAll ? fixes.slice(0, limit) : fixes;
+          const hidden = (limit ? Math.max(0, fixes.length - limit) : 0) + (limit ? optional.length : 0);
+          const row = (rec: Recommendation, i: number) => {
+            // A carousel's finding says which slides it is about; the one about the slide on screen is outlined.
+            const on = isCarousel ? slidesOf(rec, slideFindings) : null;
+            return <Finding key={rec.id} index={i + 1} rec={rec} where={on ? slideWhere(on) : undefined} selected={!!on && !!slide && on.includes(slide.position)} onSeek={isVideo && frames.length > 0 ? seek : undefined} onRegion={!isVideo && !isCarousel ? showRegion : undefined} />;
+          };
+          return (
+            <>
+              {shownFixes.map(row)}
+              {(!limit || showAll) && optional.length > 0 && (
+                <>
+                  <p className={r.optionalHead}>Optional refinements · not tied to a scored weakness</p>
+                  {optional.map((rec, i) => row(rec, fixes.length + i))}
+                </>
+              )}
+              {limit && hidden > 0 && (
+                <button type="button" className={r.moreBtn} aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+                  {showAll ? "Show the top 3 only" : [fixes.length > limit ? `${fixes.length - limit} more change${fixes.length - limit === 1 ? "" : "s"}` : null, optional.length ? `${optional.length} optional` : null].filter(Boolean).join(" and ").replace(/^/, "Show ")}
+                </button>
+              )}
+            </>
+          );
+        })()}
         {passed && <Finding index={0} passed={passed} />}
       </div>
     </div>
@@ -433,7 +493,7 @@ export function FigmaReport(p: FigmaReportProps) {
       <div className={r.sideHead}>
         <p className={r.sideKicker}>PLATFORM READINESS</p>
         <span className={r.sideCount}>
-          {readyOf(assessments)} of {assessments.length} ready
+          {scored ? `${readyOf(assessments)} of ${assessments.length} ready` : "Not scored"}
         </span>
       </div>
       {assessments.map((a) => {
@@ -444,10 +504,10 @@ export function FigmaReport(p: FigmaReportProps) {
             <span className={r.plText}>
               <span className={r.plName}>{PLATFORM_LABEL[a.platform]}</span>
               <span className={r.plNote}>
-                {v3 ? `Readiness ${Math.round(a.readiness)} · ${v3TechnicalNote(a)}` : s.reason}
+                {!scored ? `Not scored · ${v3TechnicalNote(a)}` : v3 ? `Readiness ${Math.round(a.readiness)} · ${v3TechnicalNote(a)}` : s.reason}
               </span>
             </span>
-            <span className={`${r.state} ${s.cls}`}>{s.label}</span>
+            <span className={`${r.state} ${scored ? s.cls : r.stateInfo}`}>{scored ? s.label : "Not scored"}</span>
           </div>
         );
       })}
@@ -458,8 +518,8 @@ export function FigmaReport(p: FigmaReportProps) {
   // earliest of the two, labelled by how it was observed. A moment with neither is left out.
   const SEEN_LABEL: Record<string, string> = { firstHook: "First hook", firstProduct: "Product", firstBrand: "Brand", primaryMessage: "Primary message", valueProposition: "Value proposition", offer: "Offer", cta: "Call to action" };
   const moments = (p.v3?.moments?.length
-    ? p.v3.moments.map((m) => ({ key: m.key, label: SEEN_LABEL[m.key] ?? m.label, seenAt: m.seenAt, heardAt: m.heardAt }))
-    : (v3?.timeline ?? []).map((m) => ({ key: m.key, label: SEEN_LABEL[m.key] ?? m.label, seenAt: m.basis === "frames" ? m.at : null, heardAt: m.basis === "speech" ? m.at : null }))
+    ? p.v3.moments.map((m) => ({ key: m.key, label: SEEN_LABEL[m.key] ?? m.label, seenAt: m.seenAt, heardAt: m.heardAt, heardWithin: m.heardWithin ?? null }))
+    : (v3?.timeline ?? []).map((m) => ({ key: m.key, label: SEEN_LABEL[m.key] ?? m.label, seenAt: m.basis === "frames" ? m.at : null, heardAt: m.basis === "speech" ? m.at : null, heardWithin: null as { start: number; end: number } | null }))
   ).filter((m) => m.seenAt != null || m.heardAt != null);
 
   const timelineCard = isVideo && strip.length > 0 && (
@@ -511,7 +571,7 @@ export function FigmaReport(p: FigmaReportProps) {
                     </button>
                   )}
                   {m.seenAt != null && m.heardAt != null && " · "}
-                  {m.heardAt != null && <span>heard {formatClock(m.heardAt)} (transcript)</span>}
+                  {m.heardAt != null && (m.heardWithin ? <span>heard in the line at {formatClock(m.heardWithin.start)}–{formatClock(m.heardWithin.end)} (transcript; exact moment not timed)</span> : <span>heard {formatClock(m.heardAt)} (transcript)</span>)}
                 </span>
               </span>
             </li>
@@ -560,10 +620,69 @@ export function FigmaReport(p: FigmaReportProps) {
     </>
   );
 
+  // An analysis that could not be scored: what was verified, what is unavailable, and a way to try again. Never a number, a verdict,
+  // a gauge or a percentile. Plain words, no engineering detail; neutral wording so a white-label page carries no product name.
+  const verifiedChecks = assessments.reduce((t, a) => t + a.technical.filter((x) => x.status === "pass" || x.status === "fail").length, 0);
+  const assessedNow = [
+    verifiedChecks > 0 ? `${verifiedChecks} technical requirement${verifiedChecks === 1 ? "" : "s"} checked across ${assessments.length} placement${assessments.length === 1 ? "" : "s"}` : null,
+    asset.width && asset.height ? `The file measured: ${asset.width} × ${asset.height}${isVideo && duration ? `, ${Math.round(duration)} seconds` : ""}` : null,
+    frames.length > 0 ? `${frames.length} frames sampled and viewable` : null,
+    p.v3 && p.v3.transcript.length > 0 ? `${p.v3.transcript.length} spoken lines transcribed` : null,
+    ...model.categories.filter((c) => c.score != null).slice(0, 4).map((c) => `${c.label} assessed`),
+  ].filter((x): x is string => !!x);
+  const unavailable = [...(p.completeness?.reasons ?? []).map((x) => x.text), ...(p.completeness?.missing ?? []).slice(0, 5).map((m) => `${m}: not assessed`)];
+  const incompleteCard = (
+    <div className={`${r.card} ${r.incomplete}`} role="region" aria-label="Analysis incomplete">
+      <p className={r.ovEyebrow}>CREATIVE READINESS</p>
+      <h2 className={r.incTitle}>Analysis incomplete</h2>
+      <p className={r.ovLine}>The technical properties of this creative were verified, but not enough of its content could be assessed to give a reliable readiness score.</p>
+      {!shared && p.canEdit && (
+        <div className={r.incActions}>
+          <button type="button" className={r.incRetry} onClick={() => void retryAnalysis()} disabled={retrying}>
+            {retrying ? "Retrying…" : "Retry analysis"}
+          </button>
+          <span className={r.ovMuted}>It won’t count towards your analyses unless it can be scored.</span>
+        </div>
+      )}
+      {retryNote && (
+        <p className={r.ovWarn} role="alert">
+          {retryNote}
+        </p>
+      )}
+      <div className={r.ovRule} />
+      <div className={r.ovFacts}>
+        <div className={r.ovFact}>
+          <p className={r.ovLabel}>ASSESSED</p>
+          {assessedNow.length === 0 ? <p className={r.ovMuted}>Nothing could be assessed.</p> : (
+            <ul className={r.ovList}>
+              {assessedNow.map((x) => (
+                <li key={x}>
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                    <path d="m3 7.4 2.6 2.6L11 4.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  {x}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className={r.ovFact}>
+          <p className={r.ovLabel}>NOT AVAILABLE</p>
+          <ul className={r.incList}>
+            {unavailable.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+
   const overview = (
     <>
       <div className={r.hero}>
         {viewer ?? hero}
+        {!scored ? incompleteCard : (
         <div className={r.card}>
           <div className={r.ovTop}>
             <div className={r.ovRing} role="img" aria-label={`Readiness ${overall.readiness} out of 100${overall.note ? `. ${overall.note}` : ""}`}>
@@ -622,7 +741,7 @@ export function FigmaReport(p: FigmaReportProps) {
             </div>
           </div>
           )}
-          <ScoreExplainer model={model} />
+          {scored && <ScoreExplainer model={model} />}
           <div className={r.ovRule} />
           <div className={r.ovFacts}>
             <div className={r.ovFact}>
@@ -661,15 +780,21 @@ export function FigmaReport(p: FigmaReportProps) {
             {[objectiveLabel(exec.objective), assessments.map((a) => PLATFORM_LABEL[a.platform]).join(", "), p.frames && p.frames.length > 0 ? `${p.frames.length} frames sampled` : null, asset.postedAt].filter(Boolean).join(" · ")}
           </p>
           {!placementContext.chosen && <p className={r.ovMuted}>{placementContext.text}</p>}
-          {exec.provisional && <p className={r.ovWarn}>Provisional score: {exec.evidenceNote ?? "too little could be assessed to rely on it."}</p>}
+          {limited && p.completeness && (
+            <p className={r.ovWarn}>
+              Limited assessment: {p.completeness.reasons.map((x) => x.text).join(" ")} The score covers what could be assessed.
+            </p>
+          )}
+          {!limited && exec.provisional && <p className={r.ovWarn}>Provisional score: {exec.evidenceNote ?? "too little could be assessed to rely on it."}</p>}
         </div>
+        )}
       </div>
       <div className={r.body}>
         {list(
           open,
           exec.strengths[0] ? { where: "Full creative", title: exec.strengths[0].name, body: exec.strengths[0].detail } : null,
-          "OVERVIEW FINDINGS",
-          "What to change first",
+          scored ? "OVERVIEW FINDINGS" : "PARTIAL FINDINGS",
+          scored ? "What to change first" : "What could be assessed",
           `${count(open.length)}${open.some((x) => x.optional) ? ` · ${open.filter((x) => x.optional).length} optional` : ""}`,
           shared ? undefined : 3,
         )}
@@ -693,17 +818,20 @@ export function FigmaReport(p: FigmaReportProps) {
         .filter((x) => x.status !== "na")
         .map((x) => ({ name: v3 ? "Assessment" : displayName(x.name), word: STATUS_WORD[x.status] ?? x.status, evidence: x.evidence })),
     }));
+  const creativeComponent = scored ? (model.components.find((c) => c.key === "strategy" || c.key === "best_practice")?.score ?? null) : null;
   const creative = (
     <>
       <div className={r.hero}>
         {sectionHero}
         <div className={r.review}>
           <p className={r.reviewKicker}>CREATIVE REVIEW</p>
-          <h2 className={r.reviewTitle}>How the cut holds attention</h2>
-          <p className={r.reviewLede}>Review the opening, strongest moment, and the midpoint edit.</p>
+          {/* A still or a carousel has no cut, timeline or sound: its review is about hierarchy and message. */}
+          <h2 className={r.reviewTitle}>{isVideo ? "How the cut holds attention" : "How the creative communicates"}</h2>
+          <p className={r.reviewLede}>{isVideo ? "Review the opening, strongest moment, and the midpoint edit." : "Review visual hierarchy, message clarity and how effectively the creative communicates its offer."}</p>
           <div className={r.scoreBox}>
-            <b>{Math.round(scores.strategic)}</b>
-            <span>CREATIVE</span>
+            {/* The creative component from the score model: a strategy score that could not be assessed reads "Not scored", never 0. */}
+            <b>{creativeComponent == null ? "—" : Math.round(creativeComponent)}</b>
+            <span>{creativeComponent == null ? "NOT SCORED" : "CREATIVE"}</span>
           </div>
           {isVideo && duration ? (
             <>
@@ -756,7 +884,7 @@ export function FigmaReport(p: FigmaReportProps) {
                   <span className={r.findText}>
                     <span className={r.meta}>
                       <span className={r.impact}>{bandWord(c.score)}</span>
-                      <span className={r.where2}>{c.scope === "creative" ? "Whole creative" : c.byPlacement.length > 1 ? `Average of ${c.byPlacement.length} placements` : "This placement"}{c.weight != null ? ` · ${c.weight}% of its component` : ""}</span>
+                      <span className={r.where2}>{c.scope === "creative" ? "Whole creative" : c.byPlacement.length > 1 ? `Average of ${c.byPlacement.length} placements` : "This placement"}{c.weight != null ? ` · ${c.weight}% of ${c.weightBasis === "readiness" ? "readiness" : "best practice"}` : ""}</span>
                     </span>
                     <h3 className={r.findTitle}>{c.label}</h3>
                   </span>
@@ -1032,7 +1160,7 @@ export function FigmaReport(p: FigmaReportProps) {
               <div key={a.platform} className={r.tr} role="row">
                 <span className={r.trName} role="cell">
                   {PLATFORM_LABEL[a.platform]}
-                  <span className={r.trScore}>Readiness {Math.round(a.readiness)}</span>
+                  <span className={r.trScore}>{scored ? `Readiness ${Math.round(a.readiness)}` : "Not scored"}</span>
                 </span>
                 <span className={r.trGuide} role="cell">
                   <b>{weakness ? `Improve: ${weakness}` : "No placement-specific weakness"}</b>
@@ -1124,7 +1252,7 @@ export function FigmaReport(p: FigmaReportProps) {
           <h1 className={r.h1} title={shared ? undefined : asset.filename}>
             <AccentTitle>{title}</AccentTitle>
           </h1>
-          <p className={r.sub}>Analysed {asset.postedAt} · {band.label}{complete ? " · Analysis complete" : ""}</p>
+          <p className={r.sub}>Analysed {asset.postedAt} · {scored ? band.label : "Analysis incomplete"}{complete ? " · Marked complete" : ""}</p>
         </div>
         {!shared && (
         <div className={r.actions}>
@@ -1137,10 +1265,10 @@ export function FigmaReport(p: FigmaReportProps) {
               {complete ? "Reopen analysis" : "Mark analysis complete"}
             </button>
           )}
-          <button type="button" className={r.btn} onClick={() => setShareOpen(true)} disabled={!p.canShare}>
+          <button type="button" className={r.btn} onClick={() => setShareOpen(true)} disabled={!p.canShare || !scored} title={scored ? undefined : "Available once the analysis can be scored"}>
             Share report
           </button>
-          <button type="button" className={`${r.btn} ${r.btnPrimary}`} onClick={() => setPdfOpen(true)}>
+          <button type="button" className={`${r.btn} ${r.btnPrimary}`} onClick={() => setPdfOpen(true)} disabled={!scored} title={scored ? undefined : "Available once the analysis can be scored"}>
             Export PDF
             <Icon name="export" w={14} h={14} />
           </button>

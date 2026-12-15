@@ -12,6 +12,7 @@ import { RecentAnalyses } from "./recent-analyses";
 import { aspectOf, bandOf, placementLabel, ratioLabel } from "./overview-helpers";
 import { BAND_COLOUR } from "../band-colour";
 import { isV3 } from "@/lib/signal/v3/config";
+import { scoredOnly } from "@/lib/signal/completeness";
 import o from "./overview.module.css";
 
 // What the overview shows for a workspace. Every figure comes with the number of creatives behind it, and a section with too little
@@ -149,7 +150,7 @@ export function DashboardView({
   const live = assets.filter((a) => !a.archivedAt);
   const recent = [...live].sort((a, b) => new Date(b.createdAtIso).getTime() - new Date(a.createdAtIso).getTime()).slice(0, DASH_RECENT);
   // The same rule as the "Need revision" tile (under 70, not marked complete), so the two can never disagree.
-  const needing = uniqueCreatives(live).filter((a) => normaliseStatus(a.reviewStatus) !== "analysis_complete" && Math.round(a.score) < 70).sort((a, b) => a.score - b.score);
+  const needing = scoredOnly(uniqueCreatives(live)).filter((a) => normaliseStatus(a.reviewStatus) !== "analysis_complete" && Math.round(a.score) < 70).sort((a, b) => a.score - b.score);
   const attention = needing.slice(0, 4);
   const primaryAvg = byFormat[0];
   const latest = recent[0] ?? null;
@@ -166,7 +167,7 @@ export function DashboardView({
   // 3.0.0 keeps technical requirements outside the score (a per-placement check in the report), so its second bar is not a dash but a
   // pointer to where they are; a 2.x analysis with nothing verifiable says so in words.
   const v3Latest = !!latest && isV3(latest.methodologyVersion);
-  const subScores: { label: string; value: number | null | undefined; empty?: string }[] = latest
+  const subScores: { label: string; value: number | null | undefined; empty?: string }[] = latest && latest.completeness?.scored !== false
     ? v3Latest
       ? [{ label: "Creative strategy", value: latest.strategicScore }]
       : [
@@ -206,6 +207,13 @@ export function DashboardView({
                 </div>
                 <h3 className={o.latestTitle}>{assetTitle(latest)}</h3>
                 <p className={o.latestSub}>Assessed {latest.postedAt}</p>
+                {latest.completeness?.scored === false ? (
+                  <div className={o.tier}>
+                    <span className={o.tierLabel}>Readiness</span>
+                    <span className={o.tierName}>Analysis incomplete</span>
+                    <span className={o.tierNote}>Not enough of the creative could be assessed for a readiness score. Open the report to retry.</span>
+                  </div>
+                ) : (
                 <div className={o.scoreRow}>
                   <Gauge score={latest.score} />
                   <div className={o.tier}>
@@ -214,6 +222,7 @@ export function DashboardView({
                     <span className={o.tierNote}>Against best practice for this placement. Not an approval.</span>
                   </div>
                 </div>
+                )}
                 <div className={o.subs}>
                   {subScores.map((sc) => (
                     <div key={sc.label} className={o.sub}>
@@ -224,7 +233,11 @@ export function DashboardView({
                       </span>
                     </div>
                   ))}
-                  {v3Latest && <span className={o.tierNote}>Technical requirements are checked per placement in the report.</span>}
+                  {v3Latest && (
+                    <span className={`${o.tierNote} ${o.subsNote}`}>
+                      Technical requirements are checked per placement in the report.
+                    </span>
+                  )}
                 </div>
                 <div className={o.openRow}>
                   <Link href={`/signal/report/${latest.id}`} className={o.openBtn}>
@@ -322,7 +335,7 @@ export function DashboardView({
             value={primaryAvg ? String(primaryAvg.average) : "—"}
             note={primaryAvg ? byFormat.map((f) => `${FORMAT_LABEL[f.format]} ${f.average} (${f.n})`).join(" · ") + `. Placements and objectives vary. Method v${primaryAvg.method}` : "Not enough yet"}
           />
-          <Tile label="Creatives assessed" icon="layers" value={String(h.unique)} note={h.analyses !== h.unique ? `${h.analyses} analyses of ${h.unique} unique files` : "Unique files"} href="/signal" />
+          <Tile label="Creatives assessed" icon="layers" value={String(h.unique)} note={[h.analyses !== h.unique ? `${h.analyses} analyses of ${h.unique} unique files` : "Unique files", h.incomplete > 0 ? `${h.incomplete} incomplete, not scored` : null].filter(Boolean).join(" · ")} href="/signal" />
           <Tile label="Ready to test" icon="check" value={String(h.readyToTest)} note="Readiness 85 or more. An assessment, not an approval" href="/signal?band=ready" />
           <Tile label="Need revision" icon="alert" value={String(h.needRevision)} note="Under 70 and not yet marked complete" href="/signal?band=needs_revision" />
           <Tile label="Analysis complete" icon="file" value={String(h.complete)} note="Marked complete by your team" href="/signal?review=analysis_complete" />

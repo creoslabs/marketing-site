@@ -1,5 +1,5 @@
 import { isV3 } from "@/lib/signal/v3/config";
-import { evidenceExtrasOf, readStoredV3, transcriptOf, v3Assessments, v3Exec, v3Recommendations, v3TestIdeas, type V3Detail } from "@/lib/signal/v3/view";
+import { boxLookupOf, evidenceExtrasOf, readStoredV3, type BoxLookup, transcriptOf, v3Assessments, v3Exec, v3Recommendations, v3TestIdeas, type V3Detail } from "@/lib/signal/v3/view";
 import { MOMENT_LABEL } from "@/lib/signal/v3/evidence";
 import { rederiveV3 } from "@/lib/signal/v3/assemble";
 import { cache } from "react";
@@ -13,6 +13,7 @@ import { normaliseStatus } from "@/lib/signal/review";
 import { readStoredClassification, resolveClassification } from "@/lib/signal/taxonomy";
 import { validateRecommendations, validateReportConsistency, type IntegrityReport } from "@/lib/signal/integrity";
 import { corpusOf, refineRecommendations, safeCopyLines, safeTestIdeas } from "@/lib/signal/rec-refine";
+import { completenessOfRow, completenessOfV2, completenessOfV3, type Completeness } from "@/lib/signal/completeness";
 import { buildRecommendations, reportCounts, styleIsDeliberate, testIdeasOf, topFixView, type Recommendation } from "./presentation";
 import { FULL_ACCESS, gateAssetDetail, type AccessFlags } from "@/lib/signal/entitlements";
 import { getOrgEntitlements, type OrgEntitlements } from "@/lib/signal/entitlements-server";
@@ -116,6 +117,10 @@ type LibraryRow = {
   concept_id?: string | null;
   version_label?: string | null;
   classification?: unknown;
+  completeness?: unknown;
+  v3Coverage?: unknown;
+  v3StrategyScore?: unknown;
+  v3Offering?: unknown;
 };
 
 // Which workspace and (optionally) client a query is limited to. `orgId` is
@@ -149,7 +154,7 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
   };
   // Newer columns arrive with later migrations; each query falls back to the
   // ones before it, so an older database still loads.
-  let { data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash, display_name, review_status, strategic_score, technical_score, archived_at, concept_id, version_label, classification:analysis_meta->classification`);
+  let { data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash, display_name, review_status, strategic_score, technical_score, archived_at, concept_id, version_label, classification:analysis_meta->classification, completeness:analysis_meta->completeness, v3Coverage:analysis_meta->v3->coverage, v3StrategyScore:analysis_meta->v3->strategyScore, v3Offering:analysis_meta->v3->understanding->>offeringLabel`);
   // Without migration 0034 there is no display_name: the same columns without it.
   if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash, review_status, strategic_score, technical_score, archived_at, concept_id, version_label, classification:analysis_meta->classification`));
   if (error) ({ data, error } = await build(`${LIBRARY_COLUMNS}, client_id, campaign, width, height, revision_of, objective, methodology_version, content_hash`));
@@ -265,6 +270,8 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
     classification: resolveClassification(readStoredClassification(row.classification) ?? readStoredClassification(backfillByAsset.get(row.id)), overridesByAsset.get(row.id)),
     conceptId: row.concept_id ?? null,
     versionLabel: row.version_label ?? null,
+    // Whether it carries a score (lib/signal/completeness.ts): an incomplete analysis is listed, never averaged, ranked or compared.
+    completeness: completenessOfRow({ methodologyVersion: row.methodology_version, stored: row.completeness, v3Coverage: row.v3Coverage, v3StrategyScore: row.v3StrategyScore, v3Offering: row.v3Offering, v3Present: row.v3StrategyScore !== undefined }),
     criteria: [],
     assetUrl:
       row.format === "video" ? previewUrlByAssetId.get(row.id) ?? null : urlByStaticPath.get(row.storage_path) ?? null,
@@ -278,6 +285,7 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
 // getLibrary() for this (as the report page originally did) meant every
 // report view paid for a signed-URL request for the *entire* library just
 // to compute one number.
+// Only analyses that carry a score (lib/signal/completeness.ts) are returned: an incomplete one is never anyone's peer.
 export const getFormatScores = cache(async (): Promise<{ score: number; format: AssetFormat; clientId: string | null; methodologyVersion: string; objective: Objective | null; platforms: Platform[] }[]> => {
   if (!isSupabaseConfigured()) return [];
 
@@ -285,16 +293,20 @@ export const getFormatScores = cache(async (): Promise<{ score: number; format: 
   const orgId = await activeOrgId();
   // client_id arrives with migration 0024; without it every asset reads as
   // "no client" and the median is simply the whole library's, as before.
+  type Row = { score: number | null; format: AssetFormat; client_id?: string | null; methodology_version?: string | null; objective?: string | null; platforms?: Platform[] | null; completeness?: unknown; v3Coverage?: unknown; v3StrategyScore?: unknown; v3Offering?: unknown };
   const build = (columns: string) => {
     let q = supabase.from("signal_assets").select(columns).eq("status", "done");
     if (orgId) q = q.eq("org_id", orgId);
-    return q.returns<{ score: number | null; format: AssetFormat; client_id?: string | null; methodology_version?: string | null; objective?: string | null; platforms?: Platform[] | null }[]>();
+    return q.returns<Row[]>();
   };
-  const first = await build("score, format, client_id, methodology_version, objective, platforms");
+  const withCompleteness = await build("score, format, client_id, methodology_version, objective, platforms, completeness:analysis_meta->completeness, v3Coverage:analysis_meta->v3->coverage, v3StrategyScore:analysis_meta->v3->strategyScore, v3Offering:analysis_meta->v3->understanding->>offeringLabel");
+  const first = withCompleteness.error ? await build("score, format, client_id, methodology_version, objective, platforms") : withCompleteness;
   const second = first.error ? await build("score, format, client_id") : null;
   const data = first.error ? (second!.error ? (await build("score, format")).data : second!.data) : first.data;
 
-  return (data ?? []).map((row) => ({ score: row.score ?? 0, format: row.format, clientId: row.client_id ?? null, methodologyVersion: row.methodology_version ?? LEGACY_METHODOLOGY_VERSION, objective: isObjective(row.objective) ? row.objective : null, platforms: row.platforms ?? [] }));
+  return (data ?? [])
+    .filter((row) => typeof row.score === "number" && completenessOfRow({ methodologyVersion: row.methodology_version, stored: row.completeness, v3Coverage: row.v3Coverage, v3StrategyScore: row.v3StrategyScore, v3Offering: row.v3Offering, v3Present: row.v3StrategyScore !== undefined }).scored)
+    .map((row) => ({ score: row.score as number, format: row.format, clientId: row.client_id ?? null, methodologyVersion: row.methodology_version ?? LEGACY_METHODOLOGY_VERSION, objective: isObjective(row.objective) ? row.objective : null, platforms: row.platforms ?? [] }));
 });
 
 // The scores an asset should be measured against: other assets of the same
@@ -418,6 +430,9 @@ export type AssetDetail = {
   placementInfo?: { record: PlacementRecord | null; overallBasis: "average" | "primary" };
   // Methodology 3.0.0: the canonical assessment the rest of this object is projected from (v3/view.ts). Absent on earlier analyses.
   v3?: V3Detail | null;
+  // Whether the analysis is supported well enough to carry a score, and why not (lib/signal/completeness.ts). Every surface that shows a
+  // number reads this first. Optional so fixtures made before it read as complete.
+  completeness?: Completeness;
 };
 
 // cache() dedupes this across generateMetadata and the page component,
@@ -451,22 +466,23 @@ async function loadAssetDetail(supabase: DbClient, id: string, options: { histor
 
 // A loaded analysis before its brief is built. `claimCorpus` is what the analysis observed the creative saying or showing, used only to
 // tell a claim the creative already makes from one a recommendation would introduce; it never leaves the server.
-type RawAssetDetail = Omit<AssetDetail, "access" | "recommendations" | "integrity" | "testIdeas"> & { claimCorpus?: string };
+// `boxOf` finds the recorded box behind an evidence id on a still creative (never sent to the browser as a function: it is used here).
+type RawAssetDetail = Omit<AssetDetail, "access" | "recommendations" | "integrity" | "testIdeas"> & { claimCorpus?: string; boxOf?: BoxLookup };
 
 // Builds and validates the revision brief from a loaded analysis. Pure: no model call, no query.
 export function withRecommendations(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
-  const { claimCorpus = "", ...detail } = raw;
+  const { claimCorpus = "", boxOf, ...detail } = raw;
   const primary = detail.assessments[0];
   const objective = detail.asset.objective ?? null;
   // The last step before anything is shown: safeguards, duplicates, contradictions and ordering (lib/signal/rec-refine.ts).
   const refine = (recs: Recommendation[]) =>
-    refineRecommendations(recs, { assessment: primary, assessments: detail.assessments, objective, durationSeconds: detail.durationSeconds, corpus: claimCorpus, transcript: detail.v3?.transcript });
+    refineRecommendations(recs, { assessment: primary, assessments: detail.assessments, objective, durationSeconds: detail.durationSeconds, corpus: claimCorpus, transcript: detail.v3?.transcript, format: detail.asset.format });
   // Alternative lines and concepts pass the same claim and disclosure safeguards.
   const fixPlan = detail.fixPlan ? { ...detail.fixPlan, hookLines: safeCopyLines(detail.fixPlan.hookLines, claimCorpus), ctaLines: safeCopyLines(detail.fixPlan.ctaLines, claimCorpus) } : null;
   // 3.0.0: the findings were classified, evidenced and validated when the analysis was made (v3/judgements.ts, recommendations.ts).
   // They are read as they were stored; the 2.x brief builder would re-derive them from 2.x criteria that a 3.0.0 analysis does not have.
   if (detail.v3) {
-    const { recs, notes } = refine(v3Recommendations(detail.v3.assessment, objective, (detail.frames ?? []).map((f) => f.t)));
+    const { recs, notes } = refine(v3Recommendations(detail.v3.assessment, objective, (detail.frames ?? []).map((f) => f.t), detail.asset.format === "static" ? boxOf : undefined));
     const top = recs[0];
     return {
       ...detail,
@@ -720,6 +736,17 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
     if (v3.derivedReadiness != null && assessments[0]) assessments[0].derivedReadiness = v3.derivedReadiness;
   }
 
+  // Stored with analyses made since completeness was introduced; otherwise read from the stored assessment (never rewritten).
+  const storedCompleteness = assetRow.analysis_meta?.completeness as Completeness | undefined;
+  const framesRead = Array.isArray(assetRow.analysis_meta?.v3Evidence?.frames) ? (assetRow.analysis_meta.v3Evidence.frames as unknown[]).length : null;
+  const completeness: Completeness =
+    storedCompleteness && typeof storedCompleteness.state === "string"
+      ? storedCompleteness
+      : storedV3
+        ? completenessOfV3(storedV3, { evidenceProblem: (assetRow.analysis_meta?.v3Evidence?.problem as string | undefined) ?? null, framesRead })
+        : completenessOfV2(assessments[0]);
+  asset.completeness = { state: completeness.state, scored: completeness.scored };
+
   const findings =
     assetRow.format === "video"
       ? ((findingRows ?? []).map((r) => ({
@@ -807,6 +834,8 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
       overallBasis: averaged ? "average" : "primary",
     },
     ...(v3 ? { v3 } : {}),
+    completeness,
+    ...(assetRow.format === "static" && storedV3 ? { boxOf: boxLookupOf(assetRow.analysis_meta?.v3Evidence) } : {}),
     claimCorpus: corpusOf([
       assetRow.assessment,
       topFix.body,

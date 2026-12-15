@@ -62,7 +62,7 @@ export function RecentAnalyses({ assets }: { assets: Asset[] }) {
             const band = bandOf(a.score);
             const title = assetTitle(a);
             return (
-              <Link key={a.id} href={`/signal/report/${a.id}`} className={s.row} role="row" aria-label={`${title}, readiness ${Math.round(a.score)}, ${band.label}. Open report`}>
+              <Link key={a.id} href={`/signal/report/${a.id}`} className={s.row} role="row" aria-label={`${title}, ${a.completeness?.scored === false ? "analysis incomplete" : `readiness ${Math.round(a.score)}, ${band.label}`}. Open report`}>
                 <span className={s.creative} role="cell">
                   <Thumb asset={a} fit="cover" frame={{ width: 39, height: 43, flex: "none", borderRadius: 5 }} />
                   <span className={s.creativeText}>
@@ -77,16 +77,23 @@ export function RecentAnalyses({ assets }: { assets: Asset[] }) {
                   {placementLabel(a)}
                 </span>
                 <span className={s.scoreCell} role="cell">
-                  <span className={s.scoreNum}>{Math.round(a.score)}</span>
+                  <span className={s.scoreNum}>{a.completeness?.scored === false ? "—" : Math.round(a.score)}</span>
                   <span className={s.bar} aria-hidden="true">
-                    <span className={s.barFill} style={{ width: `${Math.max(0, Math.min(100, a.score))}%`, background: BAR[band.tone] }} />
+                    {a.completeness?.scored !== false && <span className={s.barFill} style={{ width: `${Math.max(0, Math.min(100, a.score))}%`, background: BAR[band.tone] }} />}
                   </span>
                 </span>
                 <span role="cell">
+                  {a.completeness?.scored === false ? (
+                    <span className={s.chip} title="Not enough could be assessed for a readiness score">
+                      <Icon name="alert" size={12} />
+                      Incomplete
+                    </span>
+                  ) : (
                   <span className={`${s.chip} ${s[band.tone]}`} title={band.label}>
                     <Icon name={band.tone === "toneReady" || band.tone === "toneMinor" ? "check" : "alert"} size={12} />
                     {band.short}
                   </span>
+                  )}
                 </span>
                 <span className={`${s.cell} ${s.cellDate}`} role="cell">
                   <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: "none" }}>

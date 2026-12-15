@@ -26,7 +26,20 @@ export function cleanSegments(raw: { start?: number; end?: number; text?: string
     .filter((s) => s.text.length > 0 && !FILLER.test(s.text));
 }
 
-export async function transcribeSpeech(filePath: string, hasAudio: boolean): Promise<SpeechEvidenceV3> {
+// Words with their own times, when the service returns them: the first mention of a brand or product is then timed to the word, not
+// to the start of a several-second segment.
+export type SpeechWord = { start: number; end: number; word: string };
+export function cleanWords(raw: unknown): SpeechWord[] {
+  return (Array.isArray(raw) ? raw : [])
+    .filter((w): w is { start: number; end: number; word: string } => !!w && typeof (w as SpeechWord).start === "number" && typeof (w as SpeechWord).end === "number" && typeof (w as SpeechWord).word === "string")
+    .map((w) => ({ start: Math.round(w.start * 10) / 10, end: Math.round(w.end * 10) / 10, word: w.word.trim() }))
+    .filter((w) => w.word.length > 0)
+    .slice(0, 3000);
+}
+
+// `vocabulary`: names from the workspace's approved brand profile, passed to the recogniser as a spelling hint (Whisper's prompt), so a
+// brand is more likely to be written as the brand writes it. A hint only: what was heard is still what is stored, never rewritten.
+export async function transcribeSpeech(filePath: string, hasAudio: boolean, vocabulary: string[] = []): Promise<SpeechEvidenceV3> {
   if (!hasAudio) return { status: "not_measured", reason: "The file has no audible sound to transcribe." };
   const key = optionalServerKey("GROQ_API_KEY");
   if (!key) return { status: "not_measured", reason: "Transcription is not configured on this server, so speech was not measured." };
@@ -39,12 +52,18 @@ export async function transcribeSpeech(filePath: string, hasAudio: boolean): Pro
     form.append("file", new Blob([new Uint8Array(buffer)], { type: "audio/mpeg" }), "audio.mp3");
     form.append("model", TRANSCRIBE_MODEL);
     form.append("response_format", "verbose_json");
+    // Word times as well as segments, in the same request (no extra cost).
+    form.append("timestamp_granularities[]", "segment");
+    form.append("timestamp_granularities[]", "word");
+    const hint = [...new Set(vocabulary.map((v) => v.trim()).filter((v) => v.length > 1 && v.length < 40))].slice(0, 12).join(", ");
+    if (hint) form.append("prompt", hint);
     const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: form });
     if (!res.ok) return { status: "not_measured", reason: `Transcription failed (${res.status}), so speech was not measured.` };
-    const data = (await res.json()) as { language?: string; segments?: { start?: number; end?: number; text?: string; no_speech_prob?: number }[] };
+    const data = (await res.json()) as { language?: string; segments?: { start?: number; end?: number; text?: string; no_speech_prob?: number }[]; words?: unknown };
     const segments = cleanSegments(data.segments ?? []);
     if (segments.length === 0) return { status: "no_speech", model: TRANSCRIBE_MODEL };
-    return { status: "transcribed", model: TRANSCRIBE_MODEL, language: data.language ?? null, segments: segments.slice(0, 200) };
+    const words = cleanWords(data.words);
+    return { status: "transcribed", model: TRANSCRIBE_MODEL, language: data.language ?? null, segments: segments.slice(0, 200), ...(words.length ? { words } : {}) };
   } catch {
     return { status: "not_measured", reason: "Transcription could not be completed, so speech was not measured." };
   } finally {

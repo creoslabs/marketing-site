@@ -44,7 +44,8 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
   // Same client, method, objective and placements (comparablePeers); fewer than enough and no benchmark is shown.
   const peers = comparablePeers(scores, { clientId: live.asset.clientId, methodologyVersion: live.asset.methodologyVersion, objective: live.asset.objective ?? null, platforms: live.asset.platforms });
   const benchmarks = live.access.advancedBenchmarking;
-  const percentile = benchmarks ? percentileWithin(live.asset.score, live.asset.format, peers) : null;
+  // An analysis that could not be scored has no place in a ranking.
+  const percentile = benchmarks && live.completeness?.scored !== false ? percentileWithin(live.asset.score, live.asset.format, peers) : null;
 
   // Which branding treatments the export dialog offers: what the workspace's
   // plan includes, starting from the one it last chose.
@@ -57,6 +58,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
   return (
     <FigmaReport
       v3={live.v3 ?? null}
+      completeness={live.completeness ?? null}
       asset={live.asset}
       assessments={live.assessments}
       exec={live.exec}

@@ -5,7 +5,7 @@ import { OBJECTIVES } from "./methodology";
 import { PLATFORM_LABEL, type Platform } from "./data";
 import { useDismiss } from "./library-grid";
 import { SelectInput } from "@/components/signal/signal-ui";
-import { BAND_LABEL, SORT_LABEL, type Band, type LibraryFilter, type Sort } from "@/lib/signal/library-filter";
+import { BAND_LABEL, CLASSIFICATION_LABEL, SORT_LABEL, type Band, type LibraryFilter, type Sort } from "@/lib/signal/library-filter";
 import l from "./library-view.module.css";
 
 // The library's secondary filters, behind one compact control so the toolbar stays a search box, a sort and the platform chips. Native
@@ -60,7 +60,7 @@ export function FiltersButton({ filter, options, count, onChange }: { filter: Li
           {options.placements.length > 1 && sel("Placement", filter.placement ?? "", options.placements.map((p) => ({ value: p, label: PLATFORM_LABEL[p] })), (v) => onChange({ placement: v as Platform | null }))}
           {options.formats.length > 1 && sel("Format", filter.format ?? "", options.formats.map((f) => ({ value: f, label: f === "static" ? "Static image" : f === "video" ? "Video" : "Carousel" })), (v) => onChange({ format: v as LibraryFilter["format"] }))}
           {options.types.length > 0 && sel("Creative type", filter.type ?? "", options.types, (v) => onChange({ type: v }))}
-          {sel("Classification", filter.classified ?? "", [{ value: "yes", label: "Classified" }, { value: "no", label: "Not classified" }], (v) => onChange({ classified: v as LibraryFilter["classified"] }))}
+          {sel("Classification", filter.classified ?? "", (["full", "partial", "none", "incomplete"] as const).map((v) => ({ value: v, label: CLASSIFICATION_LABEL[v] })), (v) => onChange({ classified: v as LibraryFilter["classified"] }))}
         </div>
       )}
     </div>

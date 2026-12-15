@@ -593,3 +593,10 @@
     right: 12px;
   }
 }
+
+/* An analysis that could not be scored: a quiet word where the number would be, never a zero. */
+.scoreNone {
+  flex: none;
+  font: var(--sg-type-label);
+  color: var(--ws-ink-60);
+}

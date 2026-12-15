@@ -277,6 +277,8 @@ export type Asset = {
   classification?: Partial<Record<string, import("@/lib/signal/taxonomy").Resolved>>;
   conceptId?: string | null;
   versionLabel?: string | null;
+  // Whether this analysis carries a readiness score (lib/signal/completeness.ts). Absent: read as scored (older fixtures, other readers).
+  completeness?: { state: "complete" | "limited" | "incomplete" | "failed"; scored: boolean };
 };
 
 // A placement beyond the primary one this asset was scored against — its

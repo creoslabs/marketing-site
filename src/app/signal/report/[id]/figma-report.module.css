@@ -477,10 +477,31 @@
   color: var(--ws-ink-60);
 }
 
+/* A limitation beside the score: ink on the card's chip tint with a warning mark, never amber text on cream (which fails contrast). */
 .ovWarn {
-  margin: 8px 0 0;
-  font: var(--sg-type-caption);
-  color: var(--ws-amber);
+  margin: 12px 0 0;
+  padding: 8px 10px 8px 30px;
+  position: relative;
+  border-radius: var(--sg-radius-item);
+  background: var(--sg-surface-feature-chip);
+  font: var(--sg-type-body);
+  color: var(--ws-ink);
+}
+
+.ovWarn::before {
+  content: "!";
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--sg-radius-round);
+  background: var(--ws-ink);
+  color: var(--sg-surface-feature);
+  font: var(--sg-type-caption-strong);
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
 }
 
 @media (max-width: 560px) {
@@ -2367,4 +2388,89 @@ button.timeBtn:hover {
 /* On the cream card a link is ink, underlined: the accent's yellow does not read on cream. */
 .card .timeLink {
   color: var(--ws-ink);
+}
+
+/* An analysis that could not be scored: the score card's place, with no number or gauge. */
+.incTitle {
+  margin: 6px 0 8px;
+  font: var(--sg-type-section);
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+  color: var(--ws-ink);
+}
+
+.incActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 16px;
+}
+
+/* The action on the cream card is the black pill (skill: buttons inside a feature card). */
+.incRetry {
+  height: 38px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--sg-radius-pill);
+  background: var(--sg-surface-inverse);
+  color: var(--sg-ink-on-inverse);
+  font: var(--sg-type-button-lg);
+  cursor: pointer;
+}
+
+.incRetry:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.incRetry:focus-visible {
+  outline: 2px solid var(--ws-ink);
+  outline-offset: 2px;
+}
+
+.incList {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ws-ink);
+}
+
+.incomplete {
+  min-height: 0;
+}
+
+.optionalHead {
+  margin: 14px 0 2px;
+  font: var(--sg-type-overline);
+  letter-spacing: var(--sg-tracking-overline);
+  text-transform: uppercase;
+  color: var(--sg-ink-label);
+}
+
+/* The readiness panel is as tall as what it holds, not stretched to the frame viewer beside it (owner brief, second sprint). */
+.hero {
+  align-items: flex-start;
+}
+
+.hero > .card {
+  min-height: 0;
+}
+
+/* A disabled header action reads as unavailable (its title says why). */
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* A finding's recorded region on a still creative: a dashed outline, with the frame darkened around it so it stands out in both themes. */
+.region {
+  position: absolute;
+  border: 2px dashed var(--ws-accent);
+  border-radius: var(--sg-radius-xs);
+  box-shadow: 0 0 0 9999px color-mix(in srgb, var(--sg-scrim) 45%, transparent);
+  pointer-events: none;
 }

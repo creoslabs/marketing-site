@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { assess, overallReadinessOf } from "@/app/signal/methodology";
 import type { Criterion, Platform } from "@/app/signal/data";
-import { compare, compareSummary, type Side } from "./compare";
+import { compare, compareDetail, compareSummary, type Side } from "./compare";
 import { explainScore, scoreModel } from "./score-model";
 import { assembleV3 } from "./v3/assemble";
 import { fixtureEvidence, fixtureJudgements } from "./v3/fixtures";
@@ -100,8 +100,29 @@ describe("compare", () => {
     const b = { ...side("b", BASE, [STORIES]), score: a.score + 1 };
     const cmp = compare(a, b);
     expect(cmp.wording).toBe("unmeasured");
-    expect(compareSummary(cmp)).toMatch(/a difference of 1 point\./);
+    // 76 against 75 (same readiness band): similarly rated, with the exact difference in the supporting line.
+    expect(compareSummary(cmp)).toBe("These creatives are similarly rated.");
+    expect(compareDetail(cmp)).toMatch(/a difference of 1 point\./);
     expect(compareSummary(cmp)).not.toMatch(/better|wins|outperform/i);
+  });
+});
+
+describe("compare interpretation", () => {
+  it("never lists a category as both a material difference and a shared strength, and refuses incomplete analyses", () => {
+    const a = side("a", BASE, [STORIES, REELS]);
+    const b = side("b", BASE.map((x) => (x.name === "Product first appearance" ? { ...x, verdict: "pass" as const } : x)), [STORIES, REELS]);
+    const cmp = compare(a, b);
+    const material = new Set(cmp.material.map((r) => r.key));
+    expect(cmp.sharedStrengthRows.some((r) => material.has(r.key))).toBe(false);
+    expect(compare(a, { ...b, scored: false }).compatible).toBe(false);
+    expect(compare(a, { ...b, scored: false }).incompatibilities[0].code).toBe("incomplete");
+  });
+  it("names the largest weighted contributor in the leader's favour", () => {
+    const a = side("a", BASE, [STORIES]);
+    const b = side("b", BASE.map((x) => (x.name === "Text legibility & hold time" ? { ...x, verdict: "pass" as const } : x)), [STORIES]);
+    const cmp = compare(a, b);
+    if (cmp.delta && cmp.delta > 0) expect(cmp.biggestReason).not.toBeNull();
+    expect(cmp.contributions.every((c) => Number.isFinite(c.points))).toBe(true);
   });
 });
 

@@ -1,3 +1,4 @@
+import { completenessOfV2, type Completeness } from "./completeness";
 import { applyCorrection, type Correction } from "./context-correction";
 import { planFrameTimes } from "./hook-evidence";
 import { analyseShots, CUT_DETECTOR_VALIDATED } from "./shots";
@@ -36,11 +37,18 @@ export type PlatformResult = {
   // The two parts of the readiness score. Technical is null when no requirement could be verified.
   strategicScore: number;
   technicalScore: number | null;
+  // Whether this placement's assessment was supported well enough to be scored (lib/signal/completeness.ts).
+  completeness?: Completeness;
 };
 
 // Facts about how an analysis was produced, kept with it so a result can be
 // explained later and two runs compared like for like.
 export type AnalysisMeta = {
+  // Whether the analysis could be scored, and why not (lib/signal/completeness.ts). Read by every surface; absent on older analyses,
+  // which are judged from their stored assessment instead.
+  completeness?: Completeness;
+  // True when the analysis is not charged: it could not be scored, which is never the customer's cost (lib/signal/usage.ts).
+  creditRefunded?: boolean;
   methodologyVersion: string;
   aiVersion: string;
   // True when the AI judgement was reused from an earlier run of the same file.
@@ -141,6 +149,11 @@ export async function hashFile(filePath: string): Promise<string> {
   return hash.digest("hex");
 }
 
+// The completeness fields an analysis is saved with: what it is, and whether the credit is given back (never charged when unscored).
+export function completenessMeta(c: Completeness | undefined): Pick<AnalysisMeta, "completeness" | "creditRefunded"> {
+  return c ? { completeness: c, ...(c.scored ? {} : { creditRefunded: true }) } : {};
+}
+
 function toPlatformResult(
   platform: Platform,
   criteria: Criterion[],
@@ -152,7 +165,7 @@ function toPlatformResult(
 ): PlatformResult {
   const a: Assessment = assess({ platform, format, objective, criteria, width: m.width, height: m.height, durationSeconds: m.durationSeconds, unverified, context });
   const failedNames = [...a.technical.filter((t) => t.status === "fail").map((t) => t.name), ...a.strategic.filter((s) => s.status === "weak").map((s) => s.name)];
-  return { platform, score: a.readiness, failedChecks: failedNames.length, failedNames, criteria, strategicScore: a.strategicScore, technicalScore: a.technicalPassRate };
+  return { platform, score: a.readiness, failedChecks: failedNames.length, failedNames, criteria, strategicScore: a.strategicScore, technicalScore: a.technicalPassRate, completeness: completenessOfV2(a) };
 }
 
 // The headline numbers of an analysis from its placements' results (methodology 2.3.0): the overall readiness and its parts (see
@@ -274,6 +287,7 @@ export async function runVideoPipeline(filePath: string, platforms: Platform[], 
     frames,
     contentHash,
     meta: {
+      ...completenessMeta(platformResults[0]?.completeness),
       methodologyVersion: METHODOLOGY_VERSION,
       aiVersion: AI_VERSION,
       cached: fromCache,
@@ -341,6 +355,7 @@ export async function runStaticPipeline(filePath: string, platforms: Platform[],
     fixPlan: judged.fixPlan,
     contentHash,
     meta: {
+      ...completenessMeta(platformResults[0]?.completeness),
       methodologyVersion: METHODOLOGY_VERSION,
       aiVersion: AI_VERSION,
       cached: fromCache,

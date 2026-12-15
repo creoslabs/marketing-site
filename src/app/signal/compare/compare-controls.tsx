@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/app/ui";
 import { SelectInput } from "@/components/signal/signal-ui";
 
-type Option = { id: string; filename: string; score: number };
+type Option = { id: string; filename: string; score: number | null };
 
 // Pick a different creative for one side (same format only: the options passed in are already filtered). A native select, so it is
 // keyboard and screen-reader friendly; a creative already on the other side is disabled.
@@ -20,7 +20,7 @@ export function AssetPicker({ current, position, ids, options, className }: { cu
     <SelectInput className={className} value={current} aria-label={`Creative ${position + 1}`} onChange={(e) => choose(e.target.value)}>
       {options.map((o) => (
         <option key={o.id} value={o.id} disabled={taken.has(o.id) && o.id !== current}>
-          {o.filename} · {Math.round(o.score)}
+          {o.filename} · {o.score === null ? "incomplete" : Math.round(o.score)}
         </option>
       ))}
     </SelectInput>

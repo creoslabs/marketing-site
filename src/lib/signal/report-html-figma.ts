@@ -1,7 +1,6 @@
 import { isV3 } from "./v3/config";
 import fs from "node:fs";
 import path from "node:path";
-import { placementState } from "@/lib/signal/placement-state";
 import { placementStatus, readySummary, type PlacementTone } from "@/lib/signal/report-facts";
 import { timestampLabel } from "@/app/signal/presentation";
 import type { ReportModel } from "./report-data";
@@ -9,7 +8,7 @@ import { SAFE_ZONE_SIDES, SAFE_ZONE_THRESHOLDS } from "@/app/signal/data";
 import { fitInPlacement } from "@/app/signal/placements";
 import { displayName } from "@/app/signal/labels";
 
-const FIT = ["Aspect ratio fit", "Safe-zone overlap across full runtime", "Safe-zone overlap", "Duration"];
+const FIT = ["Aspect ratio fit", "Safe-zone overlap across full runtime", "Safe-zone overlap", "Duration", "Placement framing and safe zones", "Pacing and duration suitability", "Opening window and timing"];
 
 // The PDF as drawn in the Signal Design File: three A4 pages (Executive summary, Creative findings, Technical & platform checks), each
 // with the dark masthead, the yellow rule and the footer. The file draws each page at 595 x 842; the pages are laid out at that size and
@@ -43,7 +42,21 @@ function wordmarkUri(): string | null {
   return wordmark;
 }
 
-const IMPACT = { high: ["HIGH IMPACT", "#faf7e9", "#675509"], medium: ["MEDIUM IMPACT", "#f6f7f9", "#384550"], low: ["LOW IMPACT", "#f6f7f9", "#384550"] } as const;
+// A recommendation's badge says what it is, from the same tiers as the report (lib/signal/rec-refine.ts): an optional refinement is never
+// shown as a high-impact correction. Older briefs without tiers fall back to priority.
+const TIER_BADGE: Record<number, [string, string, string]> = {
+  1: ["TECHNICAL BLOCKER", "#fbe9e7", "#8a2c1d"],
+  2: ["MATERIAL WEAKNESS", "#faf7e9", "#675509"],
+  3: ["PLACEMENT", "#faf7e9", "#675509"],
+  4: ["REFINEMENT", "#f6f7f9", "#384550"],
+  5: ["OPTIONAL", "#f6f7f9", "#53616c"],
+};
+const PRIORITY_BADGE = { high: ["HIGH PRIORITY", "#faf7e9", "#675509"], medium: ["MEDIUM PRIORITY", "#f6f7f9", "#384550"], low: ["LOW PRIORITY", "#f6f7f9", "#384550"] } as const;
+const badgeOf = (r: ReportModel["recs"][number]): readonly [string, string, string] => (r.optional ? TIER_BADGE[5] : r.tier ? TIER_BADGE[r.tier] : PRIORITY_BADGE[r.priority]);
+// A long name gets a smaller heading and wraps between words (never a lone character on its own line).
+const titleSize = (t: string) => (t.length <= 26 ? 37 : t.length <= 40 ? 30 : t.length <= 60 ? 24 : 20);
+// White-label: no product name in any sentence the analysis wrote (evidence lines can mention it), applied to text only.
+const neutralise = (html: string) => html.replace(/>([^<]+)</g, (_m, txt: string) => `>${txt.replace(/\bSignal(?:'s|’s)\b/g, "the assessment's").replace(/\bCreos Labs\b/g, "").replace(/\bSignal\b/g, "the assessment")}<`);
 
 function arc(value: number): string {
   const v = Math.max(0, Math.min(100, Math.round(value)));
@@ -60,15 +73,68 @@ function mastheadHtml(m: ReportModel): string {
   return `<header class="mast">${mark}<div class="ident"><span class="identKicker">CREATIVE ANALYSIS REPORT</span><span class="identName">${esc(who)}</span></div></header><div class="rule"></div>`;
 }
 
+// The page number is filled in after the pages are laid out (PAGINATE below), so it is the real count: never "01 / 03" on a six-page file.
 function footerHtml(m: ReportModel, n: number): string {
-  return `<footer class="foot"><div class="footRule"></div><div class="footRow"><span>${esc(m.title)}</span><b>0${n} / 03</b></div></footer>`;
+  return `<footer class="foot"><div class="footRule"></div><div class="footRow"><span class="footTitle">${esc(m.title)}</span><b class="footNum">${String(n).padStart(2, "0")}</b></div></footer>`;
 }
 
-const page = (m: ReportModel, n: number, body: string) => `<section class="page">${mastheadHtml(m)}<div class="body">${body}</div>${footerHtml(m, n)}</section>`;
+const page = (m: ReportModel, n: number, body: string, kicker: string) => `<section class="page" id="p${n}" data-kicker="${esc(kicker)}">${mastheadHtml(m)}<div class="body">${body}</div>${footerHtml(m, n)}</section>`;
 
 function intro(kicker: string, title: string, size: number, sub?: string, extra = ""): string {
-  return `<div class="intro"><p class="kick">${esc(kicker)}</p>${extra ? `<div class="introRow"><h1 style="font-size:${size}px;line-height:${size + 6}px">${esc(title)}</h1>${extra}</div>` : `<h1 style="font-size:${size}px;line-height:${size + 6}px">${esc(title)}</h1>`}${sub ? `<p class="lede">${esc(sub)}</p>` : ""}</div>`;
+  return `<div class="intro" data-stay><p class="kick">${esc(kicker)}</p>${extra ? `<div class="introRow"><h1 style="font-size:${size}px;line-height:${size + 6}px">${esc(title)}</h1>${extra}</div>` : `<h1 style="font-size:${size}px;line-height:${size + 6}px">${esc(title)}</h1>`}${sub ? `<p class="lede">${esc(sub)}</p>` : ""}</div>`;
 }
+
+// Content-aware pagination, run in the page before it is printed. Each sheet is exactly one A4 page; when a page's body overflows, its
+// last blocks move to a continuation page after it (a list moves item by item, and a heading never stays alone at the foot of a page),
+// then every footer is numbered from the real count. The printed file has exactly as many pages as were laid out.
+const PAGINATE = `(function () {
+  function over(b) { return b.scrollHeight > b.clientHeight + 1; }
+  function cont(page) {
+    var next = page.nextElementSibling;
+    if (next && next.getAttribute('data-cont-of') === page.id) return next;
+    var p = page.cloneNode(true);
+    p.id = page.id + 'c';
+    p.setAttribute('data-cont-of', page.id);
+    var b = p.querySelector('.body');
+    b.innerHTML = '<p class="kick contKick" data-stay>' + (page.getAttribute('data-kicker') || '') + ' (continued)</p>';
+    page.after(p);
+    return p;
+  }
+  function moveInto(nb, el) { nb.insertBefore(el, nb.children[1] || null); }
+  var pages = Array.prototype.slice.call(document.querySelectorAll('.page'));
+  for (var i = 0; i < pages.length; i++) {
+    var page = pages[i], body = page.querySelector('.body'), guard = 0;
+    while (over(body) && guard++ < 300) {
+      var last = body.lastElementChild;
+      if (!last || last.hasAttribute('data-stay')) break;
+      // Something said elsewhere in the report (a summary step repeated on page 2, closing notes) is left out rather than given a page.
+      if (last.hasAttribute('data-drop')) { last.remove(); continue; }
+      if (last.hasAttribute('data-split')) {
+        var droppable = Array.prototype.filter.call(last.children, function (c) { return c.hasAttribute('data-drop'); });
+        if (droppable.length) { droppable[droppable.length - 1].remove(); continue; }
+      }
+      var next = cont(page); var nb = next.querySelector('.body');
+      if (pages.indexOf(next) < 0) pages.splice(i + 1, 0, next);
+      var items = last.hasAttribute('data-split') ? Array.prototype.filter.call(last.children, function (c) { return !c.hasAttribute('data-keep'); }) : [];
+      if (items.length > 1) {
+        var target = nb.children[1];
+        if (!target || target.getAttribute('data-split-of') !== last.id) {
+          target = last.cloneNode(false); target.removeAttribute('id'); target.setAttribute('data-split-of', last.id); target.setAttribute('data-split', '');
+          moveInto(nb, target);
+        }
+        target.insertBefore(items[items.length - 1], target.firstChild);
+      } else {
+        moveInto(nb, last);
+      }
+      // A heading, or a list left with only its heading, goes with what follows it.
+      var tail = body.lastElementChild;
+      if (tail && !tail.hasAttribute('data-stay') && (/^H[1-3]$/.test(tail.tagName) || (tail.hasAttribute('data-split') && Array.prototype.every.call(tail.children, function (c) { return c.hasAttribute('data-keep'); })))) moveInto(nb, tail);
+    }
+  }
+  pages = Array.prototype.slice.call(document.querySelectorAll('.page'));
+  pages.forEach(function (p, k) { var n = p.querySelector('.footNum'); if (n) n.textContent = String(k + 1).padStart(2, '0') + ' / ' + String(pages.length).padStart(2, '0'); });
+  document.body.setAttribute('data-paginated', String(pages.length));
+})();`;
 
 // The same state, in the same words, as the report on screen and the client page (lib/signal/report-facts.ts).
 const TONE: Record<PlacementTone, { bg: string; ink: string }> = {
@@ -84,8 +150,9 @@ function statusOf(a: ReportModel["platforms"][number]): { word: string; bg: stri
 
 export function renderFigmaReportHtml(m: ReportModel): string {
   const readiness = Math.round(m.exec.readiness);
-  const primary = m.platforms[0];
-  const state = primary ? placementState(primary.assessment) : null;
+  const limited = m.completeness?.state === "limited";
+  const component = (key: string) => (m.components ?? []).find((c) => c.key === key)?.score ?? null;
+  const creativeScore = component("strategy") ?? component("best_practice");
   const creative = m.recs.filter((r) => r.kind !== "technical");
   const technical = m.recs.filter((r) => r.kind === "technical");
   const cover = m.hero?.dataUrl ?? m.cover?.dataUrl ?? null;
@@ -96,13 +163,19 @@ export function renderFigmaReportHtml(m: ReportModel): string {
   const pct = m.comparison?.percentile ?? null;
 
   // ---- 1. Executive summary ----
-  const bars = m.bars.slice(0, 4);
-  const steps = m.recs.slice(0, 2);
-  const label = (r: ReportModel["recs"][number]) => (r.timestamps.length ? `${(r.criteria[0] ?? "Full creative").toUpperCase()} · ${timestampLabel(r.timestamps)}` : (r.criteria[0] ?? "Full creative").toUpperCase());
+  // Scores are never drawn from a missing value: a bar whose score was not assessed is left out (report-data filters them).
+  const bars = m.bars.filter((b) => Number.isFinite(b.score)).slice(0, 4);
+  // Up to three priority changes, never an optional one.
+  const fixes = m.recs.filter((r) => !r.optional);
+  const steps = fixes.slice(0, 3);
+  const label = (r: ReportModel["recs"][number]) => {
+    const what = (r.criteria[0] ?? "Full creative").toUpperCase();
+    return m.file.kind === "video" && r.timestamps.length ? `${what} · ${timestampLabel(r.timestamps)}` : what;
+  };
   const p1 = page(
     m,
     1,
-    `${intro("01 / EXECUTIVE SUMMARY", m.title, 37, undefined)}
+    `${intro("01 / EXECUTIVE SUMMARY", m.title, titleSize(m.title), undefined)}
     <p class="line1">${esc([m.file.platforms, m.file.summaryLine].filter(Boolean).join("  ·  "))}</p>
     <p class="line2">Platform guidance verified ${esc(m.specsVerifiedOn)}</p>
     <div class="summary">
@@ -111,15 +184,17 @@ export function renderFigmaReportHtml(m: ReportModel): string {
         <p class="scoreKick">${isV3(m.exec.methodologyVersion ?? m.file.methodologyVersion) ? "CREATIVE READINESS" : "OVERALL READINESS"}</p>
         <div class="scoreRow"><div class="arc">${arc(readiness)}<b>${readiness}</b><i>/ 100</i></div><div class="assess"><p class="tier">${esc(m.exec.tier)}</p><p class="assessText">${esc(m.exec.assessment)}</p>${m.overall?.note ? `<p class="assessText">${esc(m.overall.note)}.</p>` : ""}</div></div>
         <div class="hr"></div>
-        ${pct !== null ? `<div class="bench"><div class="benchRow"><b>Performance benchmark</b><span class="top">Top ${Math.max(1, 100 - pct)}%</span></div><p>Higher than ${pct}% of the ${esc(m.file.kind)} creatives in this workspace.</p></div>` : `<div class="bench"><p>${esc(m.file.objective)}</p></div>`}
+        ${pct !== null ? `<div class="bench"><div class="benchRow"><b>Readiness within this workspace</b><span class="top">Top ${Math.max(1, 100 - pct)}%</span></div><p>Readier than ${pct}% of comparable ${esc(m.file.kind)} creatives analysed in this workspace. A rating, not a prediction of results.</p></div>` : `<div class="bench"><p>${esc(m.file.objective)}</p></div>`}
       </div>
     </div>
+    ${limited && m.completeness ? `<div class="limit"><b>Limited assessment</b><span>${esc(m.completeness.reasons.map((r) => r.text).join(" "))} The score covers what could be assessed.</span></div>` : ""}
     ${bars.length ? `<div class="cats"><p class="kick">CATEGORY SCORES</p><div class="catRow">${bars.map((b) => `<div class="cat"><b>${esc(b.label)}</b><strong>${Math.round(b.score)}</strong><span>${esc(b.note)}</span></div>`).join("")}</div></div>` : ""}
-    <div class="steps"><div><p class="kick">NEXT STEPS</p><h2>What to improve before launch</h2></div>${
+    <div class="steps" id="steps1" data-split><div data-keep><p class="kick">NEXT STEPS</p><h2>What to change first</h2></div>${
       steps.length
-        ? steps.map((r, i) => `<div class="step"><span class="stepNum">0${i + 1}</span><div><p class="kick small">${esc(label(r))}</p><p class="stepTitle">${esc(r.title)}</p><p class="stepBody">${esc(r.summary)}</p></div></div>`).join("")
-        : `<p class="lede">Nothing to improve before launch.</p>`
+        ? steps.map((r, i) => `<div class="step"${i > 0 ? " data-drop" : ""}><span class="stepNum">0${i + 1}</span><div><p class="kick small">${esc(label(r))}</p><p class="stepTitle">${esc(r.title)}</p><p class="stepBody">${esc(r.summary || r.edit)}</p></div></div>`).join("")
+        : `<p class="lede">No scored weakness needs changing before launch.</p>`
     }</div>`,
+    "01 / EXECUTIVE SUMMARY",
   );
 
   // ---- 2. Creative findings ----
@@ -142,24 +217,27 @@ export function renderFigmaReportHtml(m: ReportModel): string {
           })
           .join("")}</div></div>`
       : "";
-  const strength = m.exec.strengths[0];
+  const strengths = m.exec.strengths.slice(0, 2);
+  const corrections = creative.filter((r) => !r.optional);
+  const optional = creative.filter((r) => r.optional);
+  const recRow = (r: ReportModel["recs"][number]) => {
+    const [w, bg, ink] = badgeOf(r);
+    const when = m.file.kind === "video" && r.timestamps.length ? ` · ${timestampLabel(r.timestamps)}` : "";
+    const evidence = r.evidenceRefs.find((e) => e.evidence && e.evidence !== r.summary)?.evidence;
+    return `<div class="rec"><span class="badge" style="background:${bg};color:${ink}">${w}</span><div class="recText"><p class="recTitle">${esc(r.title)}<span class="recWhen">${esc(when)}</span></p>${r.summary ? `<p class="recBody">${esc(r.summary)}</p>` : ""}${r.edit && r.edit !== r.summary ? `<p class="recBody"><b>Edit:</b> ${esc(r.edit)}</p>` : ""}${evidence ? `<p class="recEvidence">Evidence: ${esc(evidence)}</p>` : ""}</div></div>`;
+  };
   const p2 = page(
     m,
     2,
-    `${intro("02 / CREATIVE REVIEW", "Creative findings", 34, "Review the opening, strongest moment, and the midpoint edit.", state ? `<span class="pill"><i>CREATIVE</i><b>${Math.round(state.strategicScore)} / 100</b></span>` : "")}
+    `${intro("02 / CREATIVE REVIEW", "Creative findings", 34, m.file.kind === "video" ? "The opening, the strongest moment and the edits that matter most." : "Visual hierarchy, message clarity and how clearly the creative communicates its offer.", creativeScore !== null ? `<span class="pill"><i>CREATIVE</i><b>${Math.round(creativeScore)} / 100</b></span>` : "")}
     ${timeline}${slideStrip}
-    <div class="recs"><h2 class="h2b">Recommended changes</h2>${
-      creative.length || strength
-        ? creative
-            .slice(0, 3)
-            .map((r) => {
-              const [w, bg, ink] = IMPACT[r.priority];
-              return `<div class="rec"><span class="badge" style="background:${bg};color:${ink}">${w}</span><div><p class="recTitle">${esc(r.title)}</p><p class="recBody">${esc(r.summary)}</p></div></div>`;
-            })
-            .join("") + (strength ? `<div class="rec"><span class="badge" style="background:#e6f4ec;color:#17614a">KEEP</span><div><p class="recTitle">${esc(strength.name)}</p><p class="recBody">${esc(strength.detail)}</p></div></div>` : "")
-        : `<p class="lede">Nothing to change in the creative.</p>`
+    <div class="recs" id="recs2" data-split><h2 class="h2b" data-keep>Recommended changes</h2>${
+      corrections.length ? corrections.map(recRow).join("") : `<p class="lede">No creative change addresses a scored weakness.</p>`
     }</div>
-    ${m.fixChanges[0] ? `<div class="test"><p class="kick" style="color:#675509">NEXT CREATIVE TEST</p><p class="testTitle">${esc(m.fixChanges[0].target)}</p><p class="recBody">${esc(m.fixChanges[0].instruction)}</p></div>` : ""}`,
+    ${strengths.length ? `<div class="recs" id="keep2" data-split><h2 class="h2b" data-keep>Working well</h2>${strengths.map((x, i) => `<div class="rec"${i > 0 ? " data-drop" : ""}><span class="badge" style="background:#e6f4ec;color:#17614a">KEEP</span><div class="recText"><p class="recTitle">${esc(x.name)}</p><p class="recBody">${esc(x.detail)}</p></div></div>`).join("")}</div>` : ""}
+    ${optional.length ? `<div class="recs" id="opt2" data-split><h2 class="h2b" data-keep>Optional refinements <span class="h2note">Not tied to a scored weakness</span></h2>${optional.map(recRow).join("")}</div>` : ""}
+    ${(m.testIdeas ?? []).length ? `<div class="test" id="tests2" data-split data-drop><p class="kick" style="color:#675509" data-keep>CREATIVE EXPERIMENTS TO TEST</p>${(m.testIdeas ?? []).slice(0, 3).map((t) => `<p class="recBody testIdea">${esc(t)}</p>`).join("")}<p class="recEvidence" data-keep>Separate versions to test. Not corrections, and never counted in the score.</p></div>` : ""}`,
+    "02 / CREATIVE REVIEW",
   );
 
   // ---- 3. Technical & platform checks ----
@@ -172,15 +250,22 @@ export function renderFigmaReportHtml(m: ReportModel): string {
     // The same rule as the on-screen report: a requirement not met, then how well the creative fits this placement, then one that could not be checked.
     const fit = a.strategic.filter((x) => FIT.includes(x.name) && (x.status === "weak" || x.status === "opportunity")).sort((x, y) => (x.status === y.status ? 0 : x.status === "weak" ? -1 : 1))[0];
     const issue = a.technical.find((t) => t.status === "fail") ?? fit ?? a.technical.find((t) => t.status === "unverified");
-    return `<div class="trow"><b class="tname">${esc(p.label)}</b><div class="tguide"><b>${esc(issue ? displayName(issue.name) : "Requirements met")}</b><span>${esc(issue ? issue.evidence : "Meets the requirements that could be checked.")}</span></div><span class="status" style="background:${st.bg};color:${st.ink}">${st.word}</span></div>`;
+    // The first sentence of the finding (its rating and what was seen); the full evidence is in the report.
+    const said = issue ? (issue.evidence.match(/^.*?[.!?](?:\s|$)(?:.*?[.!?](?:\s|$))?/)?.[0] ?? issue.evidence).trim() : "Meets the requirements that could be checked.";
+    return `<div class="trow"><b class="tname">${esc(p.label)}</b><div class="tguide"><b>${esc(issue ? displayName(issue.name) : "Requirements met")}</b><span>${esc(said)}</span></div><span class="status" style="background:${st.bg};color:${st.ink}">${st.word}</span></div>`;
   });
   // The placement preview shows this creative itself (a carousel's first slide), never a stock picture. With no picture there is a plain dark screen.
-  const illo = m.cover?.dataUrl ?? m.hero?.dataUrl ?? m.frames[0]?.dataUrl ?? null;
+  // The safe-zone picture is the evidence frame: the sampled frame nearest the safe-zone finding's own moment, with its time, never the
+  // opening thumbnail standing in for a later problem.
+  const safeRec = m.recs.find((r) => /safe[- ]?zone|framing/i.test(`${r.criteria.join(" ")} ${r.title}`) && r.timestamps.length > 0);
+  const safeT = m.file.kind === "video" && safeRec ? safeRec.primaryTimestamps[0] ?? safeRec.timestamps[0] : null;
+  const safeFrame = safeT != null && m.frames.length ? m.frames.reduce((b, f) => (Math.abs(f.t - safeT) < Math.abs(b.t - safeT) ? f : b), m.frames[0]) : null;
+  const illo = safeFrame?.dataUrl ?? m.cover?.dataUrl ?? m.hero?.dataUrl ?? m.frames[0]?.dataUrl ?? null;
   const readings = (techFirst?.rows ?? []).slice(0, 3);
   const notes = [...technical.slice(0, 2).map((r) => ({ t: r.title, b: r.summary })), ...m.exec.priorities.slice(0, 2).map((r) => ({ t: r.name, b: r.detail }))].slice(0, 2);
   // The first assessed placement's frame with the creative drawn whole inside it (never cropped) and that placement's margins shaded:
   // the same geometry as the report's placement preview.
-  const firstPlatform = m.platforms[0]?.assessment.platform;
+  const firstPlatform = (safeRec?.placements[0] && m.platforms.some((p) => p.assessment.platform === safeRec.placements[0]) ? safeRec.placements[0] : null) ?? m.platforms[0]?.assessment.platform;
   const diagram = (() => {
     if (!firstPlatform) return "";
     const fit = m.size ? fitInPlacement(firstPlatform, m.size.width, m.size.height) : null;
@@ -194,7 +279,9 @@ export function renderFigmaReportHtml(m: ReportModel): string {
     const covered = side ? `the top ${sz.topPct}%, the bottom ${sz.bottomPct}% and ${side}% at each side, which` : `the top ${sz.topPct}% and bottom ${sz.bottomPct}%`;
     const pic = illo ? (fit ? `<img src="${esc(illo)}" alt="" style="position:absolute;top:${fit.contentTopPct}%;left:${fit.contentLeftPct}%;width:${fit.contentWidthPct}%;height:${fit.contentHeightPct}%;object-fit:contain">` : `<img src="${esc(illo)}" alt="">`) : "";
     const others = m.platforms.length > 1 ? ` The other ${m.platforms.length - 1} placement${m.platforms.length === 2 ? "" : "s"} are previewed in the report.` : "";
-    return `<div class="diagram"><div class="phone" style="width:${fw.toFixed(1)}px;height:${fh.toFixed(1)}px">${pic}<i style="left:0;right:0;top:0;height:${sz.topPct}%;background:rgba(18,14,10,.45)"></i><i style="left:0;right:0;bottom:0;height:${sz.bottomPct}%;background:rgba(18,14,10,.45)"></i>${sideBands}<i style="left:${side}%;right:${side}%;top:${sz.topPct}%;bottom:${sz.bottomPct}%;border:.6px dashed #8eddb0"></i></div><div class="diagText"><b>${esc(m.platforms[0].label)}</b><span>Shaded: ${covered} the interface may cover (Signal's guideline).${others}</span>${fit?.note ? `<em>${esc(fit.note)}</em>` : ""}</div></div>`;
+    const shown = m.platforms.find((p) => p.assessment.platform === firstPlatform) ?? m.platforms[0];
+    const frameNote = safeFrame ? `Sampled frame at ${fmt(safeFrame.t)}${safeT != null && Math.abs(safeFrame.t - safeT) >= 0.5 ? ` (nearest to ${fmt(safeT)})` : ""}. Positions are estimated from sampled frames.` : m.file.kind === "video" ? "Opening frame." : "";
+    return `<div class="diagram"><div class="phone" style="width:${fw.toFixed(1)}px;height:${fh.toFixed(1)}px">${pic}<i style="left:0;right:0;top:0;height:${sz.topPct}%;background:rgba(18,14,10,.45)"></i><i style="left:0;right:0;bottom:0;height:${sz.bottomPct}%;background:rgba(18,14,10,.45)"></i>${sideBands}<i style="left:${side}%;right:${side}%;top:${sz.topPct}%;bottom:${sz.bottomPct}%;border:.6px dashed #8eddb0"></i></div><div class="diagText"><b>${esc(shown.label)}</b><span>Shaded: ${covered} the interface may cover (${m.brand.showSignal ? "Signal's guideline" : "published guidance"}).${others}</span>${frameNote ? `<em>${esc(frameNote)}</em>` : ""}${fit?.note ? `<em>${esc(fit.note)}</em>` : ""}</div></div>`;
   })();
   const p3 = page(
     m,
@@ -211,10 +298,13 @@ export function renderFigmaReportHtml(m: ReportModel): string {
             : `<div class="reading"><p>No technical readings were recorded.</p></div>`
         }</div>
       </div></div>
-    ${notes.length ? `<div class="notes">${notes.map((n) => `<div class="note"><b>${esc(n.t)}</b><span>${esc(n.b)}</span></div>`).join("")}</div>` : ""}`,
+    ${notes.length ? `<div class="notes" data-drop>${notes.map((n) => `<div class="note"><b>${esc(n.t)}</b><span>${esc(n.b)}</span></div>`).join("")}</div>` : ""}
+    <p class="method" data-drop>Scoring method v${esc(m.file.methodologyVersion)}. A readiness score describes the creative against published platform requirements and creative best practice; it is not a prediction of advertising results or an approval.</p>`,
+    "03 / PUBLISHING REVIEW",
   );
 
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(m.title)}</title><style>${CSS}</style></head><body>${p1}${p2}${p3}</body></html>`;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(m.title)}</title><style>${CSS}</style></head><body>${p1}${p2}${p3}<script>window.addEventListener('load', function () { ${PAGINATE} });</script></body></html>`;
+  return m.brand.showSignal ? html : neutralise(html);
 }
 
 const CSS = `
@@ -224,7 +314,9 @@ html, body { margin: 0; padding: 0; }
 body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #171a1e; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 p, h1, h2 { margin: 0; }
 /* A page is at least one A4 page and grows with what it holds, so nothing is cut off: content that does not fit continues on the next sheet. */
-.page { width: 595px; min-height: 842px; zoom: 1.3333; background: #fff; display: flex; flex-direction: column; break-after: page; page-break-after: always; }
+/* One sheet per page, exactly: 841.5px at 1.3333 is 1121.99px, just inside A4's 1122.5px (842px would be 1122.66px and spill onto a blank
+   sheet). What does not fit is moved to a continuation page by PAGINATE, never cut off or left to overflow. */
+.page { width: 595px; height: 841.5px; zoom: 1.3333; background: #fff; display: flex; flex-direction: column; break-after: page; page-break-after: always; overflow: hidden; }
 .page:last-child { break-after: auto; page-break-after: auto; }
 .mast { height: 74px; background: #171a1e; display: flex; align-items: center; justify-content: space-between; padding: 0 36px; flex: none; }
 .lock { display: flex; align-items: center; gap: 7px; }
@@ -236,8 +328,21 @@ p, h1, h2 { margin: 0; }
 .identKicker { font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: 1px; color: #f2dd55; }
 .identName { font-size: 11px; line-height: 15px; font-weight: 500; color: #dfe3e8; }
 .rule { height: 3px; background: #f2dd55; flex: none; }
-.body { flex: 1; padding: 26px 36px 17px; display: flex; flex-direction: column; gap: 14px; }
-.step, .rec, .trow, .reading, .note, .cat, .test, .diagram { break-inside: avoid; page-break-inside: avoid; }
+.body { flex: 1; min-height: 0; overflow: hidden; padding: 26px 36px 17px; display: flex; flex-direction: column; gap: 14px; }
+/* Blocks keep their own height: in a fixed-height page a shrinking block would overlap its neighbour instead of moving on. */
+.body > * { flex-shrink: 0; }
+.contKick { margin-bottom: 2px; }
+.limit { break-inside: avoid; background: #faf7e9; border: 1px solid #e6dfc9; border-radius: 6px; padding: 9px 11px; display: flex; flex-direction: column; gap: 3px; }
+.limit b { font-size: 12px; line-height: 16px; color: #675509; }
+.limit span { font-size: 11px; line-height: 15px; color: #384550; }
+.recText { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.recWhen { font-weight: 500; color: #53616c; }
+.recEvidence { font-size: 10px; line-height: 14px; color: #53616c; }
+.h2note { font-size: 11px; line-height: 14px; font-weight: 500; color: #53616c; margin-left: 6px; }
+.testIdea { padding-top: 2px; }
+.method { font-size: 9px; line-height: 13px; color: #53616c; margin-top: auto; }
+.footTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 12px; }
+.step, .rec, .trow, .reading, .note, .cat, .test, .diagram, .limit { break-inside: avoid; page-break-inside: avoid; }
 .foot { height: 54px; padding: 0 36px; flex: none; display: flex; flex-direction: column; gap: 10px; }
 .footRule { height: 1px; background: #dadee4; }
 .footRow { display: flex; justify-content: space-between; align-items: center; font-size: 10px; line-height: 14px; color: #4c5762; }
@@ -245,7 +350,7 @@ p, h1, h2 { margin: 0; }
 .intro { display: flex; flex-direction: column; gap: 5px; }
 .kick { font-size: 10px; line-height: 14px; font-weight: 700; letter-spacing: .85px; color: #53616c; }
 .kick.small { margin-bottom: 0; }
-h1 { font-weight: 700; color: #171a1e; overflow-wrap: anywhere; }
+h1 { font-weight: 700; color: #171a1e; overflow-wrap: break-word; word-break: normal; hyphens: none; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .introRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .lede { font-size: 13px; line-height: 18px; color: #384550; }
 .line1 { font-size: 13px; line-height: 18px; font-weight: 500; color: #384550; margin-top: -9px; }
@@ -253,8 +358,8 @@ h1 { font-weight: 700; color: #171a1e; overflow-wrap: anywhere; }
 .pill { display: inline-flex; align-items: center; gap: 5px; background: #faf7e9; padding: 6px 10px; border-radius: 5px; flex: none; }
 .pill i { font-style: normal; font-size: 9px; line-height: 12px; font-weight: 700; color: #675509; }
 .pill b { font-size: 13px; line-height: 17px; font-weight: 700; color: #171a1e; }
-.summary { display: flex; gap: 15px; min-height: 220px; }
-.still { position: relative; width: 124px; height: 220px; flex: none; border-radius: 8px; overflow: hidden; background: #171a1e; display: flex; align-items: center; justify-content: center; }
+.summary { display: flex; gap: 15px; min-height: 196px; }
+.still { position: relative; width: 124px; height: 196px; flex: none; border-radius: 8px; overflow: hidden; background: #171a1e; display: flex; align-items: center; justify-content: center; }
 .still img { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
 .slideStrip { display: flex; flex-direction: column; gap: 8px; }
 .slideRow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
@@ -270,7 +375,7 @@ h1 { font-weight: 700; color: #171a1e; overflow-wrap: anywhere; }
 .arc b { position: absolute; left: 0; right: 0; top: 25px; text-align: center; font-size: 30px; line-height: 34px; font-weight: 700; color: #fff; }
 .arc i { position: absolute; left: 0; right: 0; top: 60px; text-align: center; font-style: normal; font-size: 10px; line-height: 13px; font-weight: 500; color: #d3d9e0; }
 .assess { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.tier { font-size: 22px; line-height: 26px; font-weight: 700; }
+.tier { font-size: 18px; line-height: 22px; font-weight: 700; }
 .assessText { font-size: 12px; line-height: 16px; color: #384550; }
 .hr { height: 1px; background: #dde2e7; }
 .bench { display: flex; flex-direction: column; gap: 5px; }

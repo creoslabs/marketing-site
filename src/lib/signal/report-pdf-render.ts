@@ -39,6 +39,10 @@ export async function htmlToPdf(html: string): Promise<Buffer> {
     // The template is self-contained (inline SVGs, system font stack, no
     // external images or fonts) — "load" is enough, no network to idle on.
     await page.setContent(html, { waitUntil: "load" });
+    // The page lays itself out into A4 sheets once loaded (report-html-figma.ts PAGINATE) and numbers them from the real count; fonts
+    // and images must be ready first, so measurements are of what is printed.
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await page.waitForFunction(() => document.body.hasAttribute("data-paginated"), { timeout: 15000 }).catch(() => undefined);
     // Size, margins, background, header, footer and page numbers all come from
     // the document's own @page rule (A4), so the page counts stay consistent.
     const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });

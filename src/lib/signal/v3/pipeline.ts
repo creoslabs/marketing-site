@@ -17,7 +17,9 @@ import { detectAudioEvidence } from "../criteria";
 import { extractFrames, imageToDataUrl } from "../media";
 import { hashFile, type AnalysisMeta, type PipelineResult } from "../pipeline";
 import { analyseShots, CUT_DETECTOR_VALIDATED } from "../shots";
-import { ASSESS_AI_VERSION, assessWithModel, keyFrameTimes, type BrandContext } from "./assess-prompt";
+import { ASSESS_AI_VERSION, assessWithModel, keyFrameTimes, strategyAssessed, type BrandContext } from "./assess-prompt";
+import { completenessOfV3 } from "../completeness";
+import { completenessMeta } from "../pipeline";
 import { CATEGORIES, EVIDENCE_VERSION, LEVEL_LABEL, V3_VERSION, categoryDef } from "./config";
 import { coverageOf, emptyMoments, planFrameTimesV3, type AssetEvidence, type SpeechEvidenceV3 } from "./evidence";
 import { EVIDENCE_AI_VERSION, extractEvidence } from "./evidence-prompt";
@@ -53,8 +55,12 @@ export function assessmentKey(args: { contentHash: string; placements: Platform[
   return { key: createHash("sha256").update(JSON.stringify(context)).digest("hex"), context };
 }
 
-const isUsableEvidence = (e: unknown): e is AssetEvidence => !!e && typeof e === "object" && (e as AssetEvidence).evidenceVersion === EVIDENCE_VERSION && (e as AssetEvidence).aiVersion === EVIDENCE_AI_VERSION && Array.isArray((e as AssetEvidence).frames);
-const isUsableJudgements = (j: unknown): j is Judgements => !!j && typeof j === "object" && Array.isArray((j as Judgements).items);
+// Cached evidence or judgements are reused only when they can support an assessment. An empty reading (no frame described, no idea
+// what is advertised, no creative-strategy judgement) was once cached like any other and so served to every re-run of the same file;
+// it is now treated as absent, so a re-run reads the creative again.
+const isUsableEvidence = (e: unknown): e is AssetEvidence =>
+  !!e && typeof e === "object" && (e as AssetEvidence).evidenceVersion === EVIDENCE_VERSION && (e as AssetEvidence).aiVersion === EVIDENCE_AI_VERSION && Array.isArray((e as AssetEvidence).frames) && (e as AssetEvidence).frames.length > 0 && !!(e as AssetEvidence).understanding && !(e as AssetEvidence).problem;
+const isUsableJudgements = (j: unknown): j is Judgements => !!j && typeof j === "object" && Array.isArray((j as Judgements).items) && strategyAssessed(j as Judgements) > 0;
 
 type Input =
   | { format: "video"; filePath: string }
@@ -111,7 +117,9 @@ export async function runV3Pipeline(input: Input, placements: Platform[], option
     let facts = "";
     if (input.format === "video") {
       const tS = now();
-      speech = await transcribeSpeech(input.filePath, audio?.status === "detected" || audio?.status === "too_quiet");
+      // The approved brand profile's own names, as a spelling hint for the recogniser (verified workspace context only).
+      const vocabulary = options.brand ? [...options.brand.fields.productsServices, ...options.brand.fields.categories].slice(0, 12) : [];
+      speech = await transcribeSpeech(input.filePath, audio?.status === "detected" || audio?.status === "too_quiet", vocabulary);
       transcriptionMs = now() - tS;
       // Frames planned over the longest window Signal assesses (not only the chosen placements'), so cached evidence serves any placement.
       frameTimes = planFrameTimesV3(file.durationSeconds ?? 0, Math.max(hookWindow, 5), cuts?.times ?? []);
@@ -148,8 +156,10 @@ export async function runV3Pipeline(input: Input, placements: Platform[], option
       context: extracted.context,
       classification: extracted.classification,
       tokens: extracted.tokens,
+      ...(extracted.problem ? { problem: extracted.problem } : {}),
     };
-    await options.cache?.setEvidence(contentHash, evidence).catch(() => {});
+    // Only a reading that can support an assessment is kept for the next run of the same file.
+    if (isUsableEvidence(evidence)) await options.cache?.setEvidence(contentHash, evidence).catch(() => {});
   }
   const evidenceCached = isUsableEvidence(cachedEvidence);
   const evidenceMs = now() - tE;
@@ -165,7 +175,7 @@ export async function runV3Pipeline(input: Input, placements: Platform[], option
     ? cachedJudgements
     : await assessWithModel({ evidence: evidenceForScoring, keyFrames: images.filter((i) => keyFrameTimes(evidenceForScoring).includes(i.t)), objective, placements, brand, ai: options.ai });
   const assessmentCached = isUsableJudgements(cachedJudgements);
-  if (!assessmentCached) await options.cache?.setAssessment(key, judgements, context).catch(() => {});
+  if (!assessmentCached && isUsableJudgements(judgements)) await options.cache?.setAssessment(key, judgements, context).catch(() => {});
   const assessmentMs = now() - tA;
 
   // ---- 4. Score --------------------------------------------------------------------------------------------------------------------
@@ -182,6 +192,8 @@ export async function runV3Pipeline(input: Input, placements: Platform[], option
   const result = toPipelineResult(v3, evidenceForScoring, images, contentHash, objective, placements, stats);
   // The validated judgements are kept with the analysis so its score can be re-derived and checked on every read (view.ts).
   (result.meta as Record<string, unknown>).v3Judgements = judgements;
+  // Whether it could be scored at all (lib/signal/completeness.ts). An unscored analysis is recorded, shown honestly, and not charged.
+  Object.assign(result.meta, completenessMeta(completenessOfV3(v3, { evidenceProblem: evidence.problem ?? null, framesRead: evidence.frames.length })));
   (result.meta as Record<string, unknown>).v3Brand = brand ? { version: brand.version, audiences: brand.fields.audiences } : null;
   return { ...result, v3, evidence, judgements, stats };
 }

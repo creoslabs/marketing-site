@@ -10,6 +10,7 @@ import { assetTitle } from "../presentation";
 import { filterByClient } from "../data";
 import { getLibrary, getRecurringPasses, getWeaknessIndex } from "../live-data";
 import { strategicItems } from "@/lib/signal/strategic-insights";
+import { scoredOnly } from "@/lib/signal/completeness";
 import { InsightsScreen } from "./insights-screen";
 
 export const metadata: Metadata = {
@@ -31,7 +32,8 @@ export default async function InsightsPage(props: PageProps<"/signal/insights">)
   const [live, weaknessIndex, strengths] = await Promise.all([getLibrary("none"), getWeaknessIndex(filter.clientId), getRecurringPasses(filter.clientId)]);
   const assets = filterByClient(live.assets, filter.clientId);
 
-  const insightAssets: InsightAsset[] = assets.map((a) => ({
+  // Only analyses that carry a score enter a median, a range, a trend or a revision delta (lib/signal/completeness.ts).
+  const insightAssets: InsightAsset[] = scoredOnly(assets).map((a) => ({
     id: a.id,
     score: a.score,
     format: a.format,

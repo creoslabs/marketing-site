@@ -18,7 +18,7 @@ import { AccentTitle } from "@/components/signal/accent-title";
 import { BAND_COLOUR } from "./band-colour";
 import { RenameDialog } from "./rename-asset";
 import { FiltersButton, SortSelect, type FilterOptions } from "./library-filters";
-import { activeFilters, applyLibraryFilter, filterToQuery, type LibraryFilter } from "@/lib/signal/library-filter";
+import { activeFilters, applyLibraryFilter, filterToQuery, isScored, placementOptions, type LibraryFilter } from "@/lib/signal/library-filter";
 import { objectiveLabel } from "./methodology";
 import { PLATFORM_LABEL } from "./data";
 import l from "./library-view.module.css";
@@ -114,12 +114,14 @@ function Card({ asset, canDelete, canRename, picking, onCompare }: { asset: Asse
   const title = assetTitle(asset);
   const score = Math.round(asset.score);
   const band = bandOf(score);
+  // An analysis that could not be scored shows its state, never a number (lib/signal/completeness.ts).
+  const scored = isScored(asset);
   return (
     <div className={l.cardWrap}>
     <Link
       href={picking && picking !== asset.id ? `/signal/compare?ids=${picking},${asset.id}` : `/signal/report/${asset.id}`}
       className={`${l.card} ${picking === asset.id ? l.cardPicked : ""}`}
-      aria-label={picking && picking !== asset.id ? `Compare with ${title}` : `${title}, readiness ${score}, ${band.label}. Open report`}
+      aria-label={picking && picking !== asset.id ? `Compare with ${title}` : `${title}, ${scored ? `readiness ${score}, ${band.label}` : "analysis incomplete"}. Open report`}
     >
       <div className={`${l.cardHead} ${l.cardHeadActions}`}>
         <span className={l.ratio}>{ratioLabel(asset)}</span>
@@ -139,16 +141,16 @@ function Card({ asset, canDelete, canRename, picking, onCompare }: { asset: Asse
             <span title={platformFacts(asset).names.length > 1 ? platformFacts(asset).names.join(", ") : undefined}>{metaLine(asset)}</span>
           </div>
         </div>
-        <span className={l.score}>{score}</span>
+        {scored ? <span className={l.score}>{score}</span> : <span className={l.scoreNone}>No score</span>}
       </div>
       <div className={l.barWrap}>
         <div className={l.bar} aria-hidden="true">
-          <i style={{ width: `${Math.max(0, Math.min(100, score))}%`, background: SCORE_COLOUR[band.tone] }} />
+          {scored && <i style={{ width: `${Math.max(0, Math.min(100, score))}%`, background: SCORE_COLOUR[band.tone] }} />}
         </div>
       </div>
       <div className={l.foot}>
         <span>{asset.postedAt}</span>
-        <span title={band.label}>{band.short}</span>
+        <span title={scored ? band.label : "Analysis incomplete: not enough could be assessed for a readiness score"}>{scored ? band.short : "Analysis incomplete"}</span>
       </div>
     </Link>
     <AssetActions asset={asset} title={title} canDelete={canDelete} canRename={canRename} onCompare={onCompare} />
@@ -178,6 +180,7 @@ function ListRows({ assets, deleter, canRename, picking, onCompare }: { assets: 
         {assets.map((a) => {
           const score = Math.round(a.score);
           const band = bandOf(score);
+          const scored = isScored(a);
           return (
             // With actions the row is not one link (a button cannot sit inside a link): the name is the link, stretched over the row.
             <TableRow key={a.id}>
@@ -202,13 +205,9 @@ function ListRows({ assets, deleter, canRename, picking, onCompare }: { assets: 
                 <span title={platformFacts(a).names.length > 1 ? platformFacts(a).names.join(", ") : undefined}>{platformFacts(a).placement ?? "—"}</span>
               </Cell>
               <Cell>
-                <span className={l.rowScore}>
-                  {score}
-                </span>
+                <span className={l.rowScore}>{scored ? score : "—"}</span>
               </Cell>
-              <Cell>
-                <Pill tone={BAND_PILL[band.tone]}>{band.short}</Pill>
-              </Cell>
+              <Cell>{scored ? <Pill tone={BAND_PILL[band.tone]}>{band.short}</Pill> : <Pill tone="neutral">Incomplete</Pill>}</Cell>
               <Cell>{a.postedAt}</Cell>
               <Cell>
                 <AssetActions asset={a} title={assetTitle(a)} canDelete={mayDelete(deleter, a)} canRename={canRename} onCompare={onCompare} />
@@ -263,7 +262,7 @@ export function LibraryView({ rows, clientNames, deleter = null, initial, weakne
   const visible = applyLibraryFilter(live, filter, { issueIds, groupOf: (p) => platformGroup(p) ?? "", nameOf: assetTitle, clientName: (a) => (a.clientId ? (clientNames[a.clientId] ?? "") : "") });
 
   const options: FilterOptions = {
-    placements: [...new Set(live.flatMap((a) => a.platforms))],
+    placements: placementOptions(live.flatMap((a) => a.platforms)),
     formats: [...new Set(live.map((a) => a.format))],
     types: [...new Map(live.map((a) => a.classification?.visualFormat).filter((x): x is NonNullable<typeof x> => !!x).map((x) => [x.value, { value: x.value, label: x.value.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()) }])).values()],
     weaknesses: weaknesses.map((w) => ({ label: w.label, count: w.ids.filter((id) => live.some((a) => a.id === id)).length })).filter((w) => w.count > 0),

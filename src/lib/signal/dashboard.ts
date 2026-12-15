@@ -2,6 +2,7 @@ import { LEGACY_METHODOLOGY_VERSION, MIN_PEERS_FOR_COMPARISON } from "@/app/sign
 import { distribution, labelFor } from "./taxonomy";
 import { normaliseStatus } from "./review";
 import type { Asset } from "@/app/signal/data";
+import { scoredOnly } from "./completeness";
 
 // What the workspace overview shows, worked out from analyses already stored. No model is called, and every figure comes with
 // the number of analyses it rests on. Where there is too little to say anything, nothing is said: an insight is only produced
@@ -11,7 +12,9 @@ const DAY = 86_400_000;
 
 // Scores from different scoring methods are not averaged together. The overview uses the newest method with enough analyses
 // (the same rule the benchmarks use), and says which.
-export function currentCohort(assets: Asset[]): { assets: Asset[]; method: string; mixed: boolean } {
+// Only analyses that carry a score count (lib/signal/completeness.ts): an incomplete analysis is never averaged, as zero or otherwise.
+export function currentCohort(all: Asset[]): { assets: Asset[]; method: string; mixed: boolean } {
+  const assets = scoredOnly(all);
   const version = (a: Asset) => a.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION;
   const count = new Map<string, number>();
   for (const a of assets) count.set(version(a), (count.get(version(a)) ?? 0) + 1);
@@ -45,6 +48,8 @@ export type Health = {
   readyToTest: number;
   needRevision: number;
   complete: number;
+  // Unique creatives whose latest analysis could not be scored: listed, never counted as ready or needing revision.
+  incomplete: number;
 };
 
 export function health(all: Asset[]): Health {
@@ -53,6 +58,7 @@ export function health(all: Asset[]): Health {
   const cohort = currentCohort(unique);
   const avg = mean(cohort.assets.map((a) => a.score));
   const status = (a: Asset) => normaliseStatus(a.reviewStatus);
+  const scored = scoredOnly(unique);
   return {
     analyses: live.length,
     unique: unique.length,
@@ -61,10 +67,11 @@ export function health(all: Asset[]): Health {
     method: cohort.method,
     mixedMethods: cohort.mixed,
     // "Ready" is the assessment (85 or more); it is not an approval.
-    readyToTest: unique.filter((a) => Math.round(a.score) >= 85).length,
+    readyToTest: scored.filter((a) => Math.round(a.score) >= 85).length,
     // Still open and under 70. A creative marked complete was judged good enough as it is.
-    needRevision: unique.filter((a) => Math.round(a.score) < 70 && status(a) !== "analysis_complete").length,
+    needRevision: scored.filter((a) => Math.round(a.score) < 70 && status(a) !== "analysis_complete").length,
     complete: unique.filter((a) => status(a) === "analysis_complete").length,
+    incomplete: unique.length - scored.length,
   };
 }
 
@@ -125,6 +132,8 @@ export function revisionImprovement(all: Asset[]): { pairs: number; meanDelta: n
   for (const a of all) {
     const parent = a.revisionOf ? byId.get(a.revisionOf) : undefined;
     if (!parent || a.archivedAt || parent.archivedAt) continue;
+    // A change can only be measured between two scored analyses.
+    if (a.completeness?.scored === false || parent.completeness?.scored === false) continue;
     if ((a.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION) !== (parent.methodologyVersion ?? LEGACY_METHODOLOGY_VERSION)) continue;
     deltas.push(Math.round(a.score) - Math.round(parent.score));
   }

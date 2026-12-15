@@ -13,10 +13,11 @@ import { MODEL } from "../model";
 import { CONTEXT_SCHEMA, sanitiseContext, type CreativeContext } from "../applicability";
 import { CLASSIFICATION_SCHEMA, sanitiseClassification, type Classification } from "../taxonomy";
 import { normaliseBeats } from "../claude";
+import { readToolInput } from "../tool-input";
 import { EVIDENCE_VERSION } from "./config";
 import {
   ELEMENT_KINDS, HOOK_TYPES, MESSAGING_ANGLES, MOMENT_KEYS, NARRATIVES, PERSUASION, TEXT_ROLES,
-  sanitiseFrames, sanitiseMoments, sanitiseUnderstanding,
+  emptyMoments, sanitiseFrames, sanitiseMoments, sanitiseUnderstanding,
   type FrameObservation, type Moment, type MomentKey, type SpeechEvidenceV3, type Understanding,
 } from "./evidence";
 import { TRANSCRIBE_MODEL } from "./transcribe";
@@ -135,6 +136,8 @@ const RULES =
   "The transcript, when given, was measured from the audio by a speech recogniser; it can contain errors. Use it for what is said and when. ";
 
 export type ExtractedEvidence = {
+  // Set when the model's answer could not support an assessment after the bounded retries (evidenceProblem).
+  problem?: string;
   frames: FrameObservation[];
   understanding: Understanding | null;
   moments: Record<MomentKey, Moment>;
@@ -183,18 +186,58 @@ export async function extractEvidence(args: {
     properties.momentum = momentumSchema;
     required.push("beats", "momentum");
   }
-  const message = await client.messages.create({
-    ...aiParams(args.ai, "signal_v3_evidence"),
-    model: MODEL,
-    max_tokens: 12000,
-    system: RULES,
-    tools: [{ name: "submit_evidence", description: "Submit the observed evidence.", input_schema: { type: "object", properties, required } as Anthropic.Messages.Tool.InputSchema }],
-    tool_choice: { type: "tool", name: "submit_evidence" },
-    messages: [{ role: "user", content }],
-  });
-  const tool = message.content.find((b): b is Anthropic.Messages.ToolUseBlock => b.type === "tool_use");
-  if (!tool) throw new Error("Claude did not return structured evidence.");
-  return parseEvidence(tool.input, frameTimes, args.speech, args.durationSeconds, { input: message.usage?.input_tokens ?? 0, output: message.usage?.output_tokens ?? 0 });
+  // Up to two attempts. The answer must be whole (not cut off at the token limit), every list and object must be the thing itself (a
+  // large answer sometimes arrives with them written as JSON strings: readToolInput parses them back), and it must describe the frames
+  // it was shown. An answer that fails any of these is not used: it would score the creative on evidence that was never read.
+  const create = (maxTokens: number) =>
+    client.messages.create({
+      ...aiParams(args.ai, "signal_v3_evidence"),
+      model: MODEL,
+      max_tokens: maxTokens,
+      system: RULES,
+      tools: [{ name: "submit_evidence", description: "Submit the observed evidence.", input_schema: { type: "object", properties, required } as Anthropic.Messages.Tool.InputSchema }],
+      tool_choice: { type: "tool", name: "submit_evidence" },
+      messages: [{ role: "user", content }],
+    });
+  const tokens = { input: 0, output: 0 };
+  let last: ExtractedEvidence | null = null;
+  let lastProblem = "";
+  for (let attempt = 1; attempt <= EVIDENCE_ATTEMPTS; attempt++) {
+    // A second attempt gets more room, in case the first was cut off.
+    const message = await create(attempt === 1 ? 12000 : 16000);
+    tokens.input += message.usage?.input_tokens ?? 0;
+    tokens.output += message.usage?.output_tokens ?? 0;
+    let input: Record<string, unknown>;
+    try {
+      input = readToolInput(message, { lists: ["frames"], structured: ["understanding", "moments", "creativeContext", "classification", "beats", "momentum"] });
+    } catch {
+      lastProblem = message.stop_reason === "max_tokens" ? "cut_off" : "unreadable";
+      continue;
+    }
+    const parsed = parseEvidence(input, frameTimes, args.speech, args.durationSeconds, tokens);
+    const problem = evidenceProblem(parsed, frameTimes.length);
+    last = parsed;
+    if (!problem) return { ...parsed, tokens: { ...tokens } };
+    lastProblem = problem;
+  }
+  // Both attempts fell short: what was read is returned with the reason, so the analysis is recorded as incomplete rather than scored.
+  return { ...(last ?? emptyExtracted()), tokens: { ...tokens }, problem: lastProblem || "unreadable" };
+}
+
+export const EVIDENCE_ATTEMPTS = 2;
+
+// Why extracted evidence cannot support an assessment, or null when it can: no frame described, fewer than half of the frames shown
+// described, or no reading of what the creative is.
+export function evidenceProblem(e: Pick<ExtractedEvidence, "frames" | "understanding">, shown: number): EvidenceProblem | null {
+  if (e.frames.length === 0) return "no_frames";
+  if (shown > 0 && e.frames.length < Math.ceil(shown / 2)) return "few_frames";
+  if (!e.understanding) return "no_understanding";
+  return null;
+}
+export type EvidenceProblem = "no_frames" | "few_frames" | "no_understanding" | "cut_off" | "unreadable";
+
+function emptyExtracted(): ExtractedEvidence {
+  return { frames: [], understanding: null, moments: emptyMoments(), beats: [], momentum: [], context: null, classification: null, tokens: { input: 0, output: 0 } };
 }
 
 // Exported so the parsing can be tested without a model.

@@ -10,6 +10,7 @@ import { ClassifyPanel } from "./classify-panel";
 import { getActiveOrg } from "@/lib/signal/org";
 import { atLeast } from "@/lib/signal/roles";
 import { uniqueCreatives } from "@/lib/signal/dashboard";
+import { classificationState } from "@/lib/signal/library-filter";
 import { MAX_BACKFILL_PER_DAY } from "@/lib/signal/classify-run";
 import { assetTitle } from "../presentation";
 
@@ -23,7 +24,8 @@ export default async function OpportunitiesPage(props: PageProps<"/signal/opport
   const workspace = clients.find((c) => c.id === filter.key)?.name ?? null;
   const assets = filterByClient(live.assets, filter.clientId);
   // Creatives with no labels at all, one entry per file.
-  const unclassified = uniqueCreatives(assets.filter((a) => !a.archivedAt)).filter((a) => !a.classification || Object.keys(a.classification).length === 0);
+  // The same definition as the map and the library (classificationState): anything missing its angle or format.
+  const unclassified = uniqueCreatives(assets.filter((a) => !a.archivedAt)).filter((a) => classificationState(a) !== "full");
   return (
     <AppMain>
       <div className={o.page}>

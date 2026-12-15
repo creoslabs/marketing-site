@@ -63,8 +63,8 @@ export function ClassifyPanel({ items, limit, canEdit }: { items: Item[]; limit:
               Stop
             </ActionButton>
           )}
-          <ActionButton variant="link" href="/signal?classified=no">
-            View the unclassified creative
+          <ActionButton variant="link" href="/signal?classified=incomplete">
+            View the creatives missing an angle or format
           </ActionButton>
         </div>
       )}

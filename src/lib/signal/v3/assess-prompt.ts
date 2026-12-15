@@ -15,6 +15,7 @@ import { formatClock } from "@/app/signal/format";
 import { objectiveLabel, type Objective } from "@/app/signal/methodology";
 import type { BrandFields } from "../brand";
 import { MODEL } from "../model";
+import { INCOMPLETE_ANALYSIS, readToolInput } from "../tool-input";
 import { RECOMMENDATION_SAFEGUARDS } from "../prompt-safeguards";
 import {
   ANCHORS, ASSESS_PROMPT_VERSION, FORMAT_RUBRIC, LEVEL_MEANING, NEVER_PENALISE_ABSENCE_OF, OBJECTIVE_RUBRIC, TYPE_RUBRIC, V3_VERSION,
@@ -171,10 +172,10 @@ export async function assessWithModel(args: {
       { type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: k.buffer.toString("base64") } },
     ]),
   ];
-  const message = await client.messages.create({
+  const create = (maxTokens: number) => client.messages.create({
     ...aiParams(args.ai, "signal_v3_assess"),
     model: MODEL,
-    max_tokens: 8000,
+    max_tokens: maxTokens,
     system: SYSTEM,
     tools: [
       {
@@ -214,9 +215,33 @@ export async function assessWithModel(args: {
     tool_choice: { type: "tool", name: "submit_assessment" },
     messages: [{ role: "user", content }],
   });
-  const tool = message.content.find((b): b is Anthropic.Messages.ToolUseBlock => b.type === "tool_use");
-  if (!tool) throw new Error("Claude did not return a structured assessment.");
-  return validateJudgements(tool.input, { evidence: e, placements, objective: args.objective }, { input: message.usage?.input_tokens ?? 0, output: message.usage?.output_tokens ?? 0 });
+  // Up to two attempts. An answer cut off at the token limit, or with its lists written as JSON strings, is read safely
+  // (readToolInput); one that assesses no creative-strategy category at all from evidence that was read is asked once more, because a
+  // score built only from measurements would not be a readiness score.
+  const tokens = { input: 0, output: 0 };
+  let best: Judgements | null = null;
+  for (let attempt = 1; attempt <= ASSESS_ATTEMPTS; attempt++) {
+    const message = await create(attempt === 1 ? 8000 : 12000);
+    tokens.input += message.usage?.input_tokens ?? 0;
+    tokens.output += message.usage?.output_tokens ?? 0;
+    let input: Record<string, unknown>;
+    try {
+      input = readToolInput(message, { lists: ["judgements"], structured: ["alternativeTests"] });
+    } catch {
+      continue;
+    }
+    const j = validateJudgements(input, { evidence: e, placements, objective: args.objective }, tokens);
+    if (!best || strategyAssessed(j) > strategyAssessed(best)) best = j;
+    if (strategyAssessed(j) > 0) break;
+  }
+  if (!best) throw new Error(INCOMPLETE_ANALYSIS);
+  return { ...best, tokens: { ...tokens } };
+}
+
+export const ASSESS_ATTEMPTS = 2;
+// How many creative-strategy judgements (not platform-native) were assessed.
+export function strategyAssessed(j: Judgements): number {
+  return j.items.filter((x) => x.key !== "platform_native" && !["text_legibility", "sound_off", "sound_on", "pacing"].includes(x.key) && x.status === "assessed").length;
 }
 
 // The frames the assessor sees: the opening, the first hook, and the close.

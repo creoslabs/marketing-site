@@ -63,7 +63,13 @@ export function OpportunityView({ assets }: { assets: Asset[] }) {
           </Field>
         </div>
         <p className={o.sample}>
-          {creatives(map.sample)} labelled with an angle and a format{map.unclassified > 0 ? `; ${map.unclassified} not yet` : ""}
+          {creatives(map.sample)} labelled with an angle and a format
+          {map.unclassified > 0 && (
+            <>
+              {"; "}
+              <Link href="/signal?classified=incomplete">{map.unclassified} not yet</Link>
+            </>
+          )}
         </p>
       </div>
 
@@ -199,7 +205,13 @@ export function OpportunityView({ assets }: { assets: Asset[] }) {
               <dl className={o.brief}>
                 <div>
                   <dt>Concept to test</dt>
-                  <dd>{brief.concept}</dd>
+                  <dd>
+                    <b>{brief.title}</b>. {brief.concept.replace(`${brief.title}: `, "")}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Hypothesis</dt>
+                  <dd>{brief.hypothesis}</dd>
                 </div>
                 <div>
                   <dt>Suggested hook</dt>
@@ -212,6 +224,10 @@ export function OpportunityView({ assets }: { assets: Asset[] }) {
                 <div>
                   <dt>What changes</dt>
                   <dd>{brief.variable}</dd>
+                </div>
+                <div>
+                  <dt>What stays the same</dt>
+                  <dd>{brief.constant}</dd>
                 </div>
                 {(brief.sameFormat.length > 0 || brief.sameAngle.length > 0) && (
                   <div>
@@ -228,6 +244,10 @@ export function OpportunityView({ assets }: { assets: Asset[] }) {
                     <dd>{brief.evidenceNeeded}</dd>
                   </div>
                 )}
+                <div>
+                  <dt>How to measure it</dt>
+                  <dd>{brief.measure}</dd>
+                </div>
               </dl>
             );
           })()}

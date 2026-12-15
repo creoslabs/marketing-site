@@ -212,3 +212,53 @@ One scoring change, owner brief "comprehensive product refinement": the safe-zon
 - Not validated against human ratings, like the rest of 3.x.
 
 Read-time changes that do not move any score (they apply to stored 3.0.0 analyses too): file size, bitrate, file format and encoding with no recorded requirement read "Not applicable" with the measurement shown, instead of "Unable to verify"; a Meta Stories video in 9:16 passes the aspect check because every Meta page Signal has read accepts 9:16 (`specs.ts consensusAspect`, from 2.5.0). Technical status remains outside the 3.x score.
+
+## Assessment completeness, version 1 (2026-12-15, second sprint)
+
+Applies to every analysis of every methodology, at read time and from now on at write time (`analysis_meta.completeness`).
+`src/lib/signal/completeness.ts`.
+
+| State | Rule | Score shown |
+|---|---|---|
+| Complete | 80% or more of the readiness weight that applies was assessed, and nothing critical missing | Yes |
+| Limited | 60-79% assessed (2.x: below 60% too, see below) | Yes, with the limitation beside it |
+| Incomplete | under 60% (3.x), or no creative-strategy category assessed, or what is advertised could not be established | No |
+| Failed | the model's description of the frames was empty or unreadable after the bounded retries | No |
+
+- Coverage counts only what applies: not-applicable categories are out of the denominator; unverified ones count as not assessed and
+  never as met. The 60/40 split is unchanged for supported analyses.
+- The scoring calculation itself is unchanged (no methodology version bump): an unscored analysis keeps its stored number for the
+  record, and every surface reads completeness first. Unscored analyses are excluded from averages, medians, distributions, trends,
+  percentiles, benchmarks, ready/needs-revision counts, revision deltas, Compare and integration scorecards, and are listed in the
+  library as "Analysis incomplete" (filter: Readiness → Analysis incomplete). They are never shown as 0 or as their stored number.
+- 2.x analyses judged every check in one answer that had to be whole, so low coverage there is shown as Limited; a 2.x analysis with
+  nothing assessed is Incomplete.
+- Thresholds are starting values (owner brief) and need validation with rated creative.
+
+### Root causes of the two audited incomplete analyses (from the code; the stored analyses were not inspected)
+
+1. 3.x read the model's evidence and assessment answers without the guard the 2.x calls use (`tool-input.ts`): a large answer
+   sometimes arrives with its lists written as JSON strings. `frames` as a string read as no frames (no text observed, offering not
+   established); `judgements` as a string read as no judgements (0 of 8 strategy categories) while measured platform categories scored.
+2. A frame description was kept only when its time was exactly a planned frame time as a number; a string or a near miss dropped it,
+   and every judgement citing that frame was then discarded as unsupported.
+3. Neither call checked for an answer cut off at the token limit.
+4. Empty evidence and empty judgements were cached against the file, so re-running repeated the failure.
+5. Readiness fell back to platform suitability alone when creative strategy was null, turning "0 of 7" into 100.
+
+Fixed: both calls now use `readToolInput`, retry once (with more room) when the answer is cut off, unreadable, describes fewer than half
+the frames, or assesses no strategy category; frame times are matched tolerantly; unusable readings are never cached; and completeness
+withholds the score. These fixes have been verified with synthetic responses, not with live model calls.
+
+### Recovery and credits
+
+- Analyses that cannot be scored are not charged (`analysis_meta.creditRefunded`, subtracted in `usage.ts`).
+- "Retry analysis" (POST `/api/signal/assets/[id]/retry`, `recover-run.ts`) re-runs the same row: claimed atomically (done → processing),
+  child rows replaced (never duplicated), at most two manual retries, charged once only if the retry can be scored. A video's original
+  is deleted after analysis, so a video must be uploaded again (as a revision); this is said plainly rather than claimed recoverable.
+
+### Transcription timing
+
+Groq Whisper is now asked for word timestamps in the same request (no extra cost) and given the approved brand profile's product and
+category names as a spelling hint. The stored transcript is what was heard (never rewritten). A brand or product mention is timed to its
+word when word times exist; otherwise the report says it was heard within a line and gives the line's span.
