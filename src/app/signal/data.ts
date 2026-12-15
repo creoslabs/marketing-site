@@ -229,6 +229,8 @@ export type { Objective } from "./methodology";
 
 export type Asset = {
   id: string;
+  // Who uploaded it (the library decides who may delete it from this; the server checks again). Absent where not read.
+  uploadedBy?: string | null;
   filename: string;
   format: AssetFormat;
   // How many slides, for a carousel.

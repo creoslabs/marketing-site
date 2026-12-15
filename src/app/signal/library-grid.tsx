@@ -51,7 +51,7 @@ function Select({ label, value, onChange, options }: { label: string; value: str
   );
 }
 
-function useDismiss(ref: React.RefObject<HTMLElement | null>, open: boolean, close: () => void) {
+export function useDismiss(ref: React.RefObject<HTMLElement | null>, open: boolean, close: () => void) {
   useEffect(() => {
     if (!open) return;
     const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && close();

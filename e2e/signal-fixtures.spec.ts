@@ -186,6 +186,34 @@ test("the library switches between thumbnails and a list", async ({ page }, info
   await expect(page.getByRole("table", { name: "Creatives" })).toHaveCount(0);
 });
 
+test("the library offers Delete only on the creatives the person may delete, and asks first", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  // A viewer (no `delete`): no actions anywhere, and the list rows stay whole links.
+  await page.goto("/qa/library", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Grid view" }).click();
+  await expect(page.getByRole("button", { name: /^Actions for/ })).toHaveCount(0);
+  // A member: only on what they uploaded (every other fixture creative); an admin: on all.
+  await page.goto("/qa/library?delete=member", { waitUntil: "networkidle" });
+  const cards = page.getByRole("link", { name: /Open report$/ });
+  const total = await cards.count();
+  await expect(page.getByRole("button", { name: /^Actions for/ })).toHaveCount(Math.ceil(total / 2));
+  await page.goto("/qa/library?delete=admin", { waitUntil: "networkidle" });
+  await expect(page.getByRole("button", { name: /^Actions for/ })).toHaveCount(total);
+  // Delete asks first, naming the creative; cancelling changes nothing.
+  await page.getByRole("button", { name: "Actions for Fixture testimonial 9x16" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  const confirm = page.getByRole("dialog", { name: 'Delete "Fixture testimonial 9x16"?' });
+  await expect(confirm).toBeVisible();
+  await expect(confirm.getByText(/can't be undone/)).toBeVisible();
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirm).toHaveCount(0);
+  // The list has the same action, and the name still opens the report.
+  await page.getByRole("button", { name: "List view" }).click();
+  const table = page.getByRole("table", { name: "Creatives" });
+  await expect(table.getByRole("button", { name: /^Actions for/ })).toHaveCount(total);
+  await expect(table.getByRole("link", { name: "Fixture testimonial 9x16" })).toHaveAttribute("href", "/signal/report/fx-1");
+});
+
 test("dialogs take focus, keep it, return it and close on Escape; a confirm names the action", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "content is checked once");
   await page.goto("/qa/dialogs?view=rename", { waitUntil: "networkidle" });

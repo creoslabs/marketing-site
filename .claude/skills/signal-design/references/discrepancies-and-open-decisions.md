@@ -290,3 +290,19 @@ The review workflow (eight statuses, reviewers, approval for testing) is replace
 - **Copy:** the media filter is "Media type" (Video and static / Video / Static), so "format" means only the visual format; "Assessed" is "Analysed"; the map's title is "What has been made". The selected-cell list shows each score as a status pill with its band ("74 · Minor fixes").
 - **Open (owner's call):** whether the "Not tried yet" panel should be the cream feature card (it is the screen's focal point, but no frame draws this screen, so it stays a plain panel).
 - Fixture: `/qa/opportunities` (a skewed mix with frequent cells and gaps), `?state=sparse`, `?state=empty`. Checked dark and light at 1280 and 390.
+
+## Creative library: Delete on a creative (2026-12-15, owner request)
+
+- **Not drawn in the file.** The library frames (`1:3735`, mixed `2018:2`) draw no actions on a creative. Delete now sits behind a small "more" button (24px mark, 36px target, 44px under 760px): on a grid card at the right of the head row (the head row keeps 37px on its right so the format word is never under it), and in the list as a last 36px column (top right of a stacked row on phones). It opens the shared Signal menu with one item, Delete, in `--ws-error`, which asks first with the shared confirm (names the creative, says it is removed everywhere in Signal with its share links, and cannot be undone). Closest patterns: the old library card menu and Settings' red Delete.
+- The button is shown only where the delete route would accept it: an admin on every creative, a member on the ones they uploaded, a viewer on none. The page decides from the role and the creative's uploader (`Asset.uploadedBy`, now read with the library); the route checks again.
+- **Layout change in the list when actions are shown:** a row can no longer be one link (a button cannot sit inside a link), so the name is the link, stretched over the row; clicking anywhere on the row still opens the report. A viewer's list is unchanged.
+- **Open (owner's call):** whether the menu should also hold Rename (the dialog exists) or Archive, and whether Delete belongs on the report page too.
+- Fixture: `/qa/library?delete=admin|member` (none without it). Checked grid and list, dark and light, at 1280 and 390; spec in `e2e/signal-fixtures.spec.ts`.
+
+## Creative library: thumbnails in the creative's own shape (2026-12-15, owner request)
+
+- **Deviation from the library frames (owner request, "like Outlier's post cards, keeping the original size"):** the grid card's preview is no longer the drawn 190px dark stage. It is the card's full width at the creative's measured ratio (`aspectOf`, the same ratio the card's "9:16" pill names), radius 9, so a 9:16 card is tall (282 by 501 at 1280), a 1:1 square, a 16:9 short; the card is as tall as its creative and the grid aligns cards to the top of their row (`align-items: start`), so a row of mixed shapes leaves space under the shorter ones. Before, the stored preview image was fitted (`contain`) into the fixed stage, so a frame stored at another shape showed that shape.
+- **Columns (owner request, same day):** the grid fits as many cards as the width allows at 180px or more (`repeat(auto-fill, minmax(180px, 1fr))`, as Outlier's feed): 4 at a 1280 window, 5 at 1440, 7 at 1920, one on a phone. The drawn three columns and the 1000px two-column rule are gone.
+- **Open (owner's call):** a masonry layout (CSS columns) would close the gaps in mixed rows but reads top to bottom per column instead of newest first across the row. In the list the thumbnail is 44px high and as wide as its ratio (25px for 9:16, 44 for 1:1, 78 for 16:9) in a 79px slot, left-aligned, instead of every creative cropped to 72 by 44.
+- The image fills its box (`cover`): uncropped when the stored preview has the creative's shape, trimmed at the edges (never stretched) when it does not.
+- Fixture: `/qa/library?carousel=1`, grid and list, dark and light, 1280 and 390.

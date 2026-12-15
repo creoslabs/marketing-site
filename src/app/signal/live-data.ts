@@ -86,6 +86,7 @@ export function computeScoreTrend(scoresMostRecentFirst: number[]): number | nul
 
 type LibraryRow = {
   id: string;
+  user_id?: string | null;
   filename: string;
   format: AssetFormat;
   platforms: Platform[] | null;
@@ -135,7 +136,7 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
 
   const supabase = await createClient();
   const orgId = await activeOrgId();
-  const LIBRARY_COLUMNS = "id, filename, format, platforms, score, failed_checks, duration_seconds, created_at, status, storage_path";
+  const LIBRARY_COLUMNS = "id, user_id, filename, format, platforms, score, failed_checks, duration_seconds, created_at, status, storage_path";
   // client_id and campaign arrive with migration 0024; if they aren't there yet
   // the first query errors and the original columns are used.
   const build = (columns: string) => {
@@ -233,6 +234,7 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
 
   const assets: Asset[] = doneRows.map((row) => ({
     id: row.id,
+    uploadedBy: row.user_id ?? null,
     filename: row.filename,
     format: row.format,
     ...(row.format === "carousel" ? { slideCount: slideCounts.get(row.id) ?? 0 } : {}),

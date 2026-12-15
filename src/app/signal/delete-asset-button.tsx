@@ -18,7 +18,7 @@ export function useDeleteAsset(assetId: string, filename: string) {
   async function remove() {
     const confirmed = await confirm({
       title: `Delete "${filename}"?`,
-      description: "This removes the analysis and the stored preview. This can't be undone.",
+      description: "This removes the analysis, its stored preview and any share links to it, everywhere in Signal: the library, Creative opportunities, Insights and Compare. This can't be undone.",
       confirmLabel: "Delete",
       danger: true,
     });
