@@ -102,7 +102,7 @@ const ANGLE_BRIEF: Record<string, { title: string; tension: string; hook: string
   convenience: { title: "The effort it saves", tension: "the effort it takes", hook: "Open on the hassle, shown rather than said.", structure: "The hassle → the product removing it → how easy it is → call to action." },
   social_proof: { title: "People who already use it", tension: "doubt that it works for people like them", hook: "Open on a real customer's own words.", structure: "A real customer → what changed for them → the product → call to action.", evidence: "Reviews, ratings and customer counts must be real, attributable and permitted for use, with any commercial relationship disclosed." },
   problem_solution: { title: "The everyday problem, solved", tension: "the problem the viewer lives with", hook: "Open on the problem as the viewer feels it.", structure: "Problem → the product as the answer → demonstration → call to action." },
-  product_benefits: { title: "The one benefit that matters", tension: "what the product does for them", hook: "Open on the single biggest benefit, shown.", structure: "Benefit → how the product delivers it → proof → call to action." },
+  product_benefits: { title: "The one benefit that matters", tension: "what the product does for the viewer", hook: "Open on the single biggest benefit, shown.", structure: "Benefit → how the product delivers it → proof → call to action." },
   product_features: { title: "The feature that sets it apart", tension: "how it differs", hook: "Open on the one feature that sets it apart.", structure: "Feature → what it does for the viewer → demonstration → call to action." },
   quality: { title: "How it is made", tension: "concern about quality", hook: "Open on a close-up that shows how it is made.", structure: "Detail of quality → why it matters → the product in use → call to action.", evidence: "Quality claims (materials, testing, durability) need verified substantiation." },
   trust_credibility: { title: "The sceptical first-time user", tension: "scepticism about whether it works", hook: "Open on someone questioning whether the product delivers what it promises.", structure: "Initial doubt → how it is used → an honestly documented result → a fair verdict → call to action.", evidence: "Use genuine demonstrations, verified claims and appropriate disclosures. No fabricated testimonials or results." },
@@ -163,6 +163,16 @@ function hookFor(angle: string, format: string, product: string, fallback: strin
 }
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+// A product as the analyses read it is lower case ("hismile v34 whitening strips"). Its leading word takes the capitals the workspace's
+// own creative gives it ("Hismile – 1508…"); nothing else is changed.
+function withNameCase(offering: string | null, assets: Asset[]): string | null {
+  if (!offering) return offering;
+  const cased = new Map<string, string>();
+  for (const a of assets) for (const w of a.filename.match(/\b[A-Z][A-Za-z0-9]+\b/g) ?? []) if (!cased.has(w.toLowerCase())) cased.set(w.toLowerCase(), w);
+  // Only the leading word, where a brand name sits ("hismile v34 whitening strips"); a model code ("v34") is written as one.
+  return offering.replace(/^[a-z][a-z0-9]*\b/, (w) => cased.get(w) ?? w).replace(/\b(v\d+)\b/gi, (v) => v.toUpperCase());
+}
+
 export function testBrief(angle: string, format: string, assets: Asset[]): TestBrief {
   const angleLabel = DIMENSIONS.find((d) => d.key === "messagingAngle")!.values.find((v) => v.value === angle)?.label ?? angle;
   const formatLabel = DIMENSIONS.find((d) => d.key === "visualFormat")!.values.find((v) => v.value === format)?.label ?? format;
@@ -181,7 +191,7 @@ export function testBrief(angle: string, format: string, assets: Asset[]): TestB
   const placement = count(base.flatMap((a) => a.platforms.slice(0, 1)));
   const objective = count(base.map((a) => a.objective ?? undefined)) ?? "general";
   // The product, as this workspace's own analyses read it: the one most of the related creatives advertise.
-  const offering = count(base.concat(full).map((a) => (a.offering ?? undefined)?.toLowerCase()));
+  const offering = withNameCase(count(base.concat(full).map((a) => (a.offering ?? undefined)?.toLowerCase())), live);
   const product = offering ?? "the product";
   const withAngle = full.filter((a) => a.classification?.messagingAngle?.value === angle).length;
   const withFormat = full.filter((a) => a.classification?.visualFormat?.value === format).length;
@@ -193,7 +203,7 @@ export function testBrief(angle: string, format: string, assets: Asset[]): TestB
     concept: `${article} ${inSentence(formatLabel)} creative${offering ? ` for ${offering}` : ""}, led by ${inSentence(angleLabel)}.`,
     title: ANGLE_BRIEF[angle] && CONCEPT_NAME[angle] ? CONCEPT_NAME[angle](product) : b.title,
     pattern: `This workspace has ${plural(withAngle, `${inSentence(angleLabel)}-led creative`)} and ${plural(withFormat, `${inSentence(formatLabel)} creative`)}, but none that combines them.${dominantLabel && dominantAngle !== angle ? ` Most of its classified creative is led by ${inSentence(dominantLabel)} (${dominantCount} of ${full.length}).` : ""}`,
-    hypothesis: `A ${inSentence(angleLabel)}-led ${inSentence(formatLabel)} version may address ${b.tension} differently from ${dominantLabel && dominantAngle !== angle ? `the workspace's current ${inSentence(dominantLabel)} creative` : "the current creative"}. A hypothesis to test, not a prediction.`,
+    hypothesis: `Leading ${/^[aeiou]/i.test(formatLabel) && !/^U[A-Z]/.test(formatLabel) ? "an" : "a"} ${inSentence(formatLabel)} creative with ${inSentence(angleLabel)} may answer ${b.tension} more directly than ${dominantLabel && dominantAngle !== angle ? `the workspace's current ${inSentence(dominantLabel)} creative` : "the current creative"}. A hypothesis to test, not a prediction.`,
     hook: hookFor(angle, format, product, b.hook),
     structure: b.structure,
     variable: `The messaging angle: a ${inSentence(angleLabel)}-led opening against ${dominantLabel && dominantAngle !== angle ? `the current ${inSentence(dominantLabel)}-led approach` : "the current approach"}, in the same ${inSentence(formatLabel)} format.`,

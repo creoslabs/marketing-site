@@ -81,11 +81,15 @@ const INTERNAL = /\b(hook window|detected|onset|vs platform|across full runtime)
 
 // What a customer reads. An unregistered name is shown in plain sentence case
 // and never as the raw identifier.
+const ACRONYMS = new Set(["cta", "ugc", "ui", "ai", "url", "qr"]);
 export function criterionLabel(name: string): string {
   const def = BY_NAME.get(name);
   if (def) return def.label;
   const plain = name.replace(/[_-]+/g, " ").replace(INTERNAL, "").replace(/\s+/g, " ").trim();
-  return plain ? `${plain.charAt(0).toUpperCase()}${plain.slice(1).toLowerCase()}` : "Assessment check";
+  if (!plain) return "Assessment check";
+  // Sentence case, but an acronym stays one ("CTA and objective alignment", never "Cta and objective alignment").
+  const words = plain.split(" ").map((w, i) => (/^[A-Z0-9]{2,}$/.test(w) || ACRONYMS.has(w.toLowerCase()) ? w.toUpperCase() : i === 0 ? `${w.charAt(0).toUpperCase()}${w.slice(1).toLowerCase()}` : w.toLowerCase()));
+  return words.join(" ");
 }
 
 export const criteriaFor = (format: CriterionFormat): CriterionDef[] => CRITERION_REGISTRY.filter((c) => c.formats.includes(format));

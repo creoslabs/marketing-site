@@ -31,7 +31,9 @@ export function brandEntities(candidates: (string | null | undefined)[], onScree
 export function normaliseBrandMentions(text: string, entities: string[]): { text: string; changed: { heard: string; brand: string }[] } {
   const changed: { heard: string; brand: string }[] = [];
   if (!text || entities.length === 0) return { text, changed };
-  const tokens = [...text.matchAll(/[A-Za-z][\w'’-]*/g)].map((m) => ({ word: m[0], start: m.index!, end: m.index! + m[0].length }));
+  // A word keeps an apostrophe only as "'s" ("Smile's"). A closing quotation mark after a name ("'hismile'") is not part of it, and a
+  // plural possessive's apostrophe ("Smiles'") is read after the word, below.
+  const tokens = [...text.matchAll(/[A-Za-z][\w-]*(?:['’]s\b)?/g)].map((m) => ({ word: m[0], start: m.index!, end: m.index! + m[0].length }));
   const edits: { start: number; end: number; to: string }[] = [];
   for (let i = 0; i < tokens.length; ) {
     let hit = 0;
@@ -43,11 +45,13 @@ export function normaliseBrandMentions(text: string, entities: string[]): { text
       for (const brand of entities) {
         if (soundKey(heard) !== soundKey(brand)) continue;
         // "High Smile's" and "High Smiles'" are both the brand's possessive.
-        const possessive = /['’]s$/i.test(heard) && !/['’]s$/i.test(brand) ? heard.slice(-2) : /s['’]$/i.test(heard) ? `${heard.slice(-1)}s` : "";
-        const bare = /['’]s$/i.test(heard) ? heard.slice(0, -2) : /s['’]$/i.test(heard) ? heard.slice(0, -2) : heard;
+        const end = span[n - 1].end;
+        const plural = /s$/i.test(heard) && !/s$/i.test(brand) && /^['’](?![A-Za-z])/.test(text.slice(end));
+        const possessive = /['’]s$/i.test(heard) && !/['’]s$/i.test(brand) ? heard.slice(-2) : plural ? `${text[end]}s` : "";
+        const bare = /['’]s$/i.test(heard) ? heard.slice(0, -2) : heard;
         // Already the brand's spelling, or only its capitals differ: left as heard.
         if (bare.replace(/\s+/g, "").toLowerCase() === brand.replace(/\s+/g, "").toLowerCase()) { hit = n; break; }
-        edits.push({ start: span[0].start, end: span[n - 1].end, to: `${brand}${possessive}` });
+        edits.push({ start: span[0].start, end: plural ? end + 1 : end, to: `${brand}${possessive}` });
         changed.push({ heard, brand });
         hit = n;
         break;

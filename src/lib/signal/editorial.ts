@@ -66,8 +66,53 @@ const TRAILING_CONNECTIVE = /\s+(?:and|or|but|with|without|to|the|a|an|of|for|in
 
 // Stored text that was cut mid-sentence, made into a finished sentence without inventing words: the finished sentences when there are
 // any; otherwise the fragment closed at its last clause (the possibly broken last word dropped, a dangling connective removed).
+// Moment references left behind in stored text by earlier versions: "( (at 0:57), (at 1:00))", "(- (at 0:23))", "at S5", "S2/S3",
+// "0:60". Each is rewritten as a plain moment, or removed when it named only an internal segment id.
+export function tidyRefs(text: string): string {
+  let s = text;
+  // "(at 0:57)" inside another bracket loses its own brackets.
+  for (let i = 0; i < 6; i++) {
+    let depth = 0;
+    let out = "";
+    let changed = false;
+    for (let j = 0; j < s.length; j++) {
+      const c = s[j];
+      if (c === "(" && depth >= 1 && /^\(at \d{1,2}:\d{2}\)/.test(s.slice(j))) {
+        const end = s.indexOf(")", j);
+        out += s.slice(j + 1, end);
+        j = end;
+        changed = true;
+        continue;
+      }
+      if (c === "(") depth++;
+      if (c === ")") depth = Math.max(0, depth - 1);
+      out += c;
+    }
+    s = out;
+    if (!changed) break;
+  }
+  s = s
+    .replace(/\(\s*[-–,]?\s*(?=at \d)/g, "(")
+    .replace(/\(at (\d{1,2}:\d{2})\s*[-–]\s*(?:at )?(\d{1,2}:\d{2})\)/g, "($1 to $2)")
+    .replace(/\bat (\d{1,2}:\d{2})((?:,\s*at \d{1,2}:\d{2})+)/g, (_m, first: string, rest: string) => {
+      const times = [...new Set([first, ...(rest.match(/\d{1,2}:\d{2}/g) ?? [])])];
+      return `at ${times.length === 1 ? times[0] : `${times.slice(0, -1).join(", ")} and ${times[times.length - 1]}`}`;
+    })
+    // Internal transcript segment ids ("at S5", "S2/S3") mean nothing to a reader.
+    .replace(/\s*\(S\d{1,2}(?:\s*[/,–-]\s*S\d{1,2})*\)/g, "")
+    .replace(/\s+(?:at\s+)?\bS\d{1,2}(?:\s*[/,–-]\s*S\d{1,2})*\b/g, "")
+    // A moment whose id was removed leaves "at" with nothing after it ("the closing comment at arrives sooner").
+    .replace(/\s+(?:at|from)\s+(?=(?:arrives?|appears?|lands?|is|are|was|comes?|plays?|starts?|ends?)\b)/gi, " ")
+    // "0:60" is "1:00".
+    .replace(/\b(\d{1,2}):([6-9]\d)\b/g, (_m, mm: string, ss: string) => `${Number(mm) + 1}:${String(Number(ss) - 60).padStart(2, "0")}`)
+    .replace(/\(\s*\)/g, "")
+    .replace(/\s+([,.;:)])/g, "$1")
+    .replace(/\s{2,}/g, " ");
+  return s.trim();
+}
+
 export function repairedText(text: string | null | undefined): string {
-  const t = (text ?? "").replace(/\s+/g, " ").trim();
+  const t = tidyRefs((text ?? "").replace(/\s+/g, " ").trim());
   if (!t || isFinished(t)) return t;
   const done = finishedText(t);
   if (done) return done;

@@ -50,7 +50,7 @@ describe("test briefs", () => {
     expect(b.hook).toBe("A creator questions whether whitening strips really work, before trying them on camera.");
     expect(b.variable).toBe("The messaging angle: a trust and credibility-led opening against the current product benefits-led approach, in the same UGC format.");
     expect(b.concept).not.toMatch(/\bugc\b/);
-    expect(b.hypothesis).toMatch(/product benefits creative/);
+    expect(b.hypothesis).toBe("Leading a UGC creative with trust and credibility may answer scepticism about whether it works more directly than the workspace's current product benefits creative. A hypothesis to test, not a prediction.");
     expect(b.hypothesis).toMatch(/not a prediction/);
     expect(b.constant).toMatch(/^Keep the product \(whitening strips\), any current offer, a length of about \d+ seconds, the Meta Reels placement and the closing call to action/);
     expect(b.measure).toMatch(/conversion rate/);

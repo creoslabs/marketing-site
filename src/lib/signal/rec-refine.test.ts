@@ -241,9 +241,25 @@ describe("spatial reconciliation", () => {
       ctx()
     );
     expect(recs).toHaveLength(1);
-    expect(recs[0].title).toBe("Rework the lower part of the layout");
+    expect(recs[0].title).toBe("Add a call to action above the bottom safe zone");
     expect(recs[0].actions[0].text).toMatch(/call to action inside the safe area/);
+    // One instruction, not the originals listed beneath it: "add a CTA near the bottom" never sits beside "keep the bottom clear".
+    expect(recs[0].actions).toHaveLength(1);
+    expect(recs[0].edit).not.toMatch(/near the bottom of the frame/);
     expect(notes.some((n) => n.code === "SPATIAL")).toBe(true);
+  });
+
+  it("keeps safety and label text when the bottom of a static is reworked (live 1804728437481065)", () => {
+    const { recs } = refineRecommendations(
+      [
+        rec({ id: "cta", text: "Add a short direct CTA line near the bottom of the frame (e.g., 'Shop Now' or 'Get Yours Today') below the product, so the close asks for the purchase action." }),
+        rec({ id: "sz", criteriaRaw: ["Placement framing and safe zones"], criteria: ["Placement framing and safe zones"], text: "Move the key text, logo or product inward so it clears the interface margins; the tightest moment is named in the evidence." }),
+        rec({ id: "busy", text: "Simplify the bottom portion of the image to a single clean callout line (e.g., '6% Hydrogen Peroxide') instead of the dense label text block." }),
+      ],
+      ctx()
+    );
+    expect(recs).toHaveLength(1);
+    expect(recs[0].edit).toBe("Rework the bottom of the frame as one change: move key content up out of the bottom interface margin, and add a short call to action (such as “Shop Now”) inside the safe area, above that margin rather than at the very bottom. Clear decorative clutter from that area so what remains reads at a glance. Keep any safety, label or disclosure text complete and legible.");
   });
 });
 
@@ -363,5 +379,61 @@ describe("semantic consolidation, conflicts and headings (third pass)", () => {
     const { recs } = refineRecommendations([a, b], ctx());
     expect(recs).toHaveLength(1);
     expect(recs[0].evidenceRefs).toHaveLength(2);
+  });
+});
+
+// Regressions taken from the live HiSmile reports checked on 2026-12-15 (the stored strings, not invented ones).
+describe("live regressions", () => {
+  it("rewrites an in-house-lab claim the creative never makes, sourcing the research reference it does make (1508351223712889)", () => {
+    // The corpus is only what the creative showed or said: here it mentions "hismile research", never a lab.
+    const corpus = "Backed by hismile research \n PAP+ for deep stain removal";
+    const { recs } = refineRecommendations([rec({ id: "lab", text: "At 0:17, add a short caption naming what 'hismile research' tested (e.g. 'tested in our in-house lab') to substantiate the authority cue." })], ctx({ corpus }));
+    expect(recs[0].edit).toBe("If supporting research is available, identify the test method or source alongside the existing research reference.");
+    expect(recs[0].title).toBe("Source the existing research reference");
+    expect(`${recs[0].title} ${recs[0].edit}`).not.toMatch(/in-house lab/i);
+  });
+
+  it("never suggests inventing study details such as how many patients were tested (809976442137003)", () => {
+    const corpus = "These are the only purple strips I've tried and tested in clinic.";
+    const { recs } = refineRecommendations([rec({ id: "n", text: "At 0:48 where the dentist holds the product, add a brief on-screen reference to what 'tested in clinic' involved (e.g. number of patients or a simple before/after split-screen) to back the spoken claim." })], ctx({ corpus }));
+    expect(recs[0].edit).toBe("If supporting research is available, identify the test method or source alongside the existing research reference.");
+    expect(recs[0].edit).not.toMatch(/number of patients/);
+  });
+
+  it("writes complete headings from the instruction, never a cut fragment or a generic object", () => {
+    const cases: [string, string][] = [
+      ["Add a brand name overlay or verbal mention so view", "Add a brand name overlay or verbal mention (e.g. during the product box shots at 0:04-0:05 or 0:34) so viewers can identify who makes the product."],
+      ["Add a sequence showing the before and", "Insert a brief side-by-side or split-screen comparison frame around 0:52-0:58 showing before and after teeth together to substantiate the whitening claim more concretely."],
+      ["Move a condensed version", "Move a condensed version of the hydrogen-peroxide-free/PAP claim earlier, around 0:10-0:12 during the strip application, so the core message lands sooner."],
+      ["Add a CTA", "At the close (around 0:58-1:01), add an on-screen and/or spoken CTA such as 'link in bio' or a product name plus purchase prompt."],
+      ["Add a sequence", "Within 0:10-0:21, insert a brief cutaway (e.g. a close-up of the fake vs real packaging side by side) partway through the explanation to match the quicker visual rhythm Reels viewers expect."],
+      ["Add a text overlay", "Add a text overlay at 0:00 such as 'Fruit stands in for teeth — whitening strip test' to anchor the curiosity-gap immediately."],
+      ["Add a logo", "Add a small persistent Hismile logo in the top corner from 0:00 so the brand is recognisable before 0:52."],
+    ];
+    for (const [title, edit] of cases) {
+      const { recs } = refineRecommendations([rec({ title, text: edit, edit })], ctx());
+      const t = recs[0].title;
+      expect(isGoodTitle(t), t).toBe(true);
+      expect(t).not.toMatch(/\b(?:so view|before and|andor)\b|^Add a (?:text overlay|logo|sequence|CTA)$|^Move a condensed version$/);
+      expect(t).not.toMatch(/\bcta\b/);
+    }
+  });
+
+  it("never heads a recommendation with only the name of its scoring check", () => {
+    const { recs } = refineRecommendations([rec({ title: "Improve platform-native execution", text: "For a Stories cut, trim or compress the 0:00-0:30 setup to reach the first visible whitening result faster.", criteria: ["Platform-native execution"], criteriaRaw: ["Platform-native execution"] })], ctx());
+    expect(recs[0].title).not.toBe("Improve platform-native execution");
+    expect(isGoodTitle(recs[0].title)).toBe(true);
+  });
+
+  it("merges the Reels and Stories cutaway into one recommendation (809976442137003)", () => {
+    const { recs } = refineRecommendations(
+      [
+        rec({ id: "reels", type: "refinement", placements: ["Meta"], timestamps: [10, 16], title: "Add a sequence", text: "Within 0:10-0:21, insert a brief cutaway (e.g. a close-up of the fake vs real packaging side by side) partway through the explanation to match the quicker visual rhythm Reels viewers expect." }),
+        rec({ id: "stories", type: "refinement", placements: ["Meta Stories"], timestamps: [10, 16], title: "Improve platform-native execution", text: "Within 0:10-0:21, add a quick visual insert (e.g. side-by-side fake vs real packaging graphic) to break up the single static shot for Stories' faster tapping behaviour." }),
+      ],
+      ctx()
+    );
+    expect(recs).toHaveLength(1);
+    expect(recs[0].placements).toEqual(expect.arrayContaining(["Meta", "Meta Stories"]));
   });
 });

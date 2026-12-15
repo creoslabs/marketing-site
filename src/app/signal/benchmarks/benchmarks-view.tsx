@@ -2,11 +2,11 @@ import { filterByClient, type Asset } from "../data";
 import { MIN_PEERS_FOR_COMPARISON, PLACEMENTS_SINCE, versionAtLeast } from "../methodology";
 import { getClientScope } from "@/lib/signal/scope";
 import { scoredOnly, type Scored } from "@/lib/signal/completeness";
-import { getLibrary, getClients, comparableByMethod, medianOf, computeScoreTrend, getFailureThemes, getRecurringPasses, getFailureStreaks } from "../live-data";
+import { getLibrary, getClients, comparableByMethod, medianOf, computeScorePointTrend, getFailureThemes, getRecurringPasses, getFailureStreaks } from "../live-data";
 import { BenchmarksScreen } from "./benchmarks-screen";
 
 // assets arrives most-recent-first (getLibrary orders by created_at desc),
-// which is exactly the order computeScoreTrend needs. Grouped by each
+// which is exactly the order computeScorePointTrend needs. Grouped by each
 // asset's primary platform (platforms[0]): an asset targeting more than
 // one platform is only counted once here, under its primary.
 function platformMediansFor(assets: Scored<Asset>[]) {
@@ -51,8 +51,8 @@ export async function BenchmarksView(props: PageProps<"/signal/benchmarks">) {
     video: medianOf(videoAssets.map((a) => a.score)),
   };
   const trends = {
-    static: computeScoreTrend(staticAssets.map((a) => a.score)),
-    video: computeScoreTrend(videoAssets.map((a) => a.score)),
+    static: computeScorePointTrend(staticAssets.map((a) => a.score)),
+    video: computeScorePointTrend(videoAssets.map((a) => a.score)),
   };
 
   return (

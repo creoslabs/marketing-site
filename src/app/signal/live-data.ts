@@ -89,6 +89,13 @@ export function computeScoreTrend(scoresMostRecentFirst: number[]): number | nul
   return Math.round(((recentMedian - olderMedian) / olderMedian) * 100);
 }
 
+// The same comparison in readiness points, as Insights shows it ("+2"), so the two screens never give one trend in two units.
+export function computeScorePointTrend(scoresMostRecentFirst: number[]): number | null {
+  if (scoresMostRecentFirst.length < 6) return null;
+  const half = Math.floor(scoresMostRecentFirst.length / 2);
+  return medianOf(scoresMostRecentFirst.slice(0, half)) - medianOf(scoresMostRecentFirst.slice(half));
+}
+
 type LibraryRow = {
   id: string;
   user_id?: string | null;
@@ -873,14 +880,14 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
     completeness,
     ...(assetRow.format === "static" && storedV3 ? { boxOf: boxLookupOf(assetRow.analysis_meta?.v3Evidence) } : {}),
     brandNames,
-    claimCorpus: corpusOf([
-      assetRow.assessment,
-      topFix.body,
-      ...assessments.flatMap((a) => [...a.strategic.map((r) => r.evidence), ...a.technical.map((r) => r.evidence)]),
-      ...(findingRows ?? []).map((r: { body?: string | null }) => r.body),
-      ...beats.map((b) => b.summary),
-      ...observedText(assetRow.analysis_meta?.v3Evidence),
-    ]),
+    // Only what was observed in the creative. Signal's own writing (the summary, recommendations, the top fix) never counts: a claim a
+    // recommendation suggested would otherwise read as one the creative already makes, and pass. Before 3.0.0 no transcript or
+    // on-screen text was kept, so the recorded evidence lines stand in for it.
+    claimCorpus: corpusOf(
+      observedText(assetRow.analysis_meta?.v3Evidence).length > 0
+        ? observedText(assetRow.analysis_meta?.v3Evidence)
+        : [...assessments.flatMap((a) => [...a.strategic.map((r) => r.evidence), ...a.technical.map((r) => r.evidence)]), ...beats.map((b) => b.summary)],
+    ),
   };
 }
 

@@ -21,3 +21,11 @@ describe("brand-name spelling in transcripts", () => {
     expect(normaliseBrandMentions("anything", []).text).toBe("anything");
   });
 });
+
+describe("brand names inside quotations", () => {
+  // Live 809976442137003: "'@hismile' brand tag" lost its closing quote and read "'@Hismile brand tag".
+  it("keeps the closing quotation mark after a name", () => {
+    expect(normaliseBrandMentions("the '@hismile' brand tag", ["Hismile"]).text).toBe("the '@hismile' brand tag");
+    expect(normaliseBrandMentions("a wordmark (e.g. 'High Smile') outside the phone", ["HiSmile"]).text).toBe("a wordmark (e.g. 'HiSmile') outside the phone");
+  });
+});

@@ -284,7 +284,18 @@ function placementsPhrase(ps: Platform[]): string {
 export function specificMeasured(f: Pick<FindingV3, "id" | "edit" | "title" | "evidence" | "timestamps" | "placements">): { title: string; edit: string } | null {
   const where = placementsPhrase(f.placements);
   const at = f.timestamps.length ? f.timestamps[0] : null;
-  const onScreen = f.evidence.map((ev) => ev.match(/^On-screen text(?: at (\d{1,2}:\d{2}))?: [“"](.+?)[”"]$/)).find(Boolean);
+  // The words on screen at the moment: recorded as on-screen text, or named in the sampled frame's description ("text overlay reads
+  // 'I recommend trying'").
+  const frameText = (() => {
+    const when = at != null ? clock(at) : null;
+    for (const ev of f.evidence) {
+      const m = ev.match(/^Frame at (\d{1,2}:\d{2}):.*?\b(?:text|overlay|caption|headline)[^.]{0,30}?\breads\s+['‘“"]([^'’”"]{2,60})['’”"]/i);
+      if (m && (!when || m[1] === when)) return [ev, m[1], m[2]] as RegExpMatchArray;
+    }
+    return null;
+  })();
+  const onScreen = f.evidence.map((ev) => ev.match(/^On-screen text(?: at (\d{1,2}:\d{2}))?: [“"](.+?)[”"]$/)).find(Boolean) ?? frameText;
+  const side = f.evidence.map((ev) => ev.match(/\b\d+% from the (top|bottom|left|right)\b/i)?.[1]?.toLowerCase()).find(Boolean);
   if (/-safe_zone$/.test(f.id)) {
     if (onScreen) {
       const words = onScreen[2].trim();
@@ -296,12 +307,30 @@ export function specificMeasured(f: Pick<FindingV3, "id" | "edit" | "title" | "e
         edit: `Move ${what}${time} up and inward so it sits inside the ${where ? `${where} ` : ""}safe zone, clear of the placement's interface.`,
       };
     }
+    if (at != null && side) {
+      const away = side === "bottom" ? "up" : side === "top" ? "down" : "inward";
+      return { title: `Move content clear of the ${side} interface margin`, edit: `Move the content closest to the ${side} edge at ${clock(at)} ${away} so it sits inside the ${where ? `${where} ` : ""}safe zone, clear of the placement's interface.` };
+    }
     if (at != null) return { title: "Move key content inside the safe zone", edit: `Move the text, logo or product at ${clock(at)} up and inward so it sits inside the ${where ? `${where} ` : ""}safe zone, clear of the placement's interface.` };
     return null;
   }
   if (/-hook_timing$/.test(f.id) && at != null && at > 0) return { title: `Bring the hook at ${clock(at)} into the opening`, edit: `Open on the moment at ${clock(at)}, or move it forward, so the hook lands inside the opening window${where ? ` for ${where}` : ""}.` };
-  if (/-message_timing$/.test(f.id) && at != null && at > 0) return { title: "State the main message in the opening seconds", edit: `The main message first appears at ${clock(at)}. State it earlier, on screen or in the first spoken line${where ? `, for ${where}` : ""}.` };
-  if (/-duration$/.test(f.id) && where) return { title: `Cut a shorter version for ${where}`, edit: `Cut a shorter version for ${where}, shortening the middle while keeping the opening hook, the core message and the closing call to action.` };
+  // Placements are listed in their own field, so the sentence does not end on them (a list removed later would leave ",.").
+  if (/-message_timing$/.test(f.id) && at != null && at > 0) return { title: "State the main message in the opening seconds", edit: `The main message first appears at ${clock(at)}. State it in the opening seconds, on screen or in the first spoken line.` };
+  if (/-duration$/.test(f.id)) {
+    // "1:18; Signal's guideline for Meta Stories is 15s or less, and up to 60s is workable."
+    const g = f.evidence.map((ev) => ev.match(/^(\d{1,2}:\d{2});.*?guideline for (.+?) is (\d+)s or less(?:, and up to (\d+)s is workable)?/i)).find(Boolean);
+    if (g) {
+      const [, length, placement, ideal, workable] = g;
+      const target = workable ? Number(workable) : Number(ideal);
+      const guide = workable ? `works best at ${ideal} seconds or less, and up to ${workable} is workable` : `works best at ${ideal} seconds or less`;
+      return {
+        title: `Cut a version of ${target} seconds or less`,
+        edit: `The creative runs ${length}; ${placement} ${guide}. Cut a version of ${target} seconds or less by shortening the middle, keeping the opening hook, the core message and the closing call to action.`,
+      };
+    }
+    if (where) return { title: "Cut a shorter version", edit: `Cut a shorter version, shortening the middle while keeping the opening hook, the core message and the closing call to action.` };
+  }
   return null;
 }
 

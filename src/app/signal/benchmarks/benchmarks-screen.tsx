@@ -22,7 +22,7 @@ export type FormatBlock = {
 function FormatColumn({ title, format, assets, median, platformMedians, trend }: FormatBlock) {
   const sorted = [...assets].sort((a, c) => c.score - a.score);
   const sub = [
-    trend !== null ? `${trend >= 0 ? "+" : "−"}${Math.abs(trend)}% vs earlier` : null,
+    trend !== null ? `${trend >= 0 ? "+" : "−"}${Math.abs(trend)} ${Math.abs(trend) === 1 ? "point" : "points"} vs earlier` : null,
     platformMedians.length > 1 ? platformMedians.map((p) => `${p.platform} median ${p.median}`).join(" · ") : null,
   ].filter(Boolean).join(" · ");
   return (

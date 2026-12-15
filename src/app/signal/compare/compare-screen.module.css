@@ -53,12 +53,15 @@
   color: var(--sg-ink-on-feature-soft);
 }
 
-.picker {
+/* Doubled class: the shared field style (.input, signal-ui.module.css) has the same specificity, and in the production build its
+   stylesheet loads after this one, so its dark control fill won and the card's dark ink sat on it at 1.14:1. Only the colour is set,
+   so the field's chevron image stays. */
+.picker.picker {
   /* The card is cream in both themes, so the control and the list it opens are drawn light: browsers that ignore option colours still
      put dark text on a light list, never the theme's dark list behind the card's dark ink. */
   color-scheme: light;
   border-radius: var(--sg-radius-pill);
-  background: var(--sg-surface-feature-chip);
+  background-color: var(--sg-surface-feature-chip);
   border-color: var(--sg-line-feature);
   color: var(--ws-ink);
   width: auto;

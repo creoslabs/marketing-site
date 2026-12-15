@@ -18,6 +18,22 @@ describe("specific measured instructions", () => {
   it("says where the hook and message currently arrive, and which placements need a shorter cut", () => {
     expect(specificMeasured({ ...base, id: "m-opening_window-hook_timing", evidence: [], timestamps: [4], placements: ["TikTok"] })?.title).toBe("Bring the hook at 0:04 into the opening");
     expect(specificMeasured({ ...base, id: "m-opening_window-message_timing", evidence: [], timestamps: [9], placements: [] })?.edit).toMatch(/^The main message first appears at 0:09\./);
-    expect(specificMeasured({ ...base, id: "m-pacing_duration-duration", evidence: [], timestamps: [], placements: ["Instagram Stories", "Facebook Stories"] })?.title).toBe("Cut a shorter version for Instagram Stories and Facebook Stories");
+    // Placements are listed beside the instruction; a sentence ending on them read ",." once the list was taken out.
+    expect(specificMeasured({ ...base, id: "m-opening_window-message_timing", evidence: [], timestamps: [9], placements: ["Meta Stories"] })?.edit).toBe("The main message first appears at 0:09. State it in the opening seconds, on screen or in the first spoken line.");
+    expect(specificMeasured({ ...base, id: "m-pacing_duration-duration", evidence: [], timestamps: [], placements: ["Instagram Stories", "Facebook Stories"] })?.title).toBe("Cut a shorter version");
+  });
+
+  // From the live 984539801068114 and 809976442137003 reports.
+  it("cuts to the length the evidence names, and names the on-screen words or the edge a frame recorded", () => {
+    expect(specificMeasured({ ...base, id: "m-pacing_duration-duration", evidence: ["1:18; Signal's guideline for Meta Stories is 15s or less, and up to 60s is workable."], timestamps: [], placements: ["Meta Stories", "Meta", "TikTok"] })).toEqual({
+      title: "Cut a version of 60 seconds or less",
+      edit: "The creative runs 1:18; Meta Stories works best at 15 seconds or less, and up to 60 is workable. Cut a version of 60 seconds or less by shortening the middle, keeping the opening hook, the core message and the closing call to action.",
+    });
+    const at53 = specificMeasured({ ...base, id: "m-framing_safe_zones-safe_zone", evidence: ["Closest key content is 10% from the bottom (frame at 0:53), 25 points inside the 35% margin.", "Frame at 0:53: Extreme close-up of a patient's mouth, text overlay reads 'I recommend trying'."], timestamps: [53], placements: ["Meta Stories"] });
+    expect(at53?.title).toBe("Move “I recommend trying” inside the safe zone");
+    expect(at53?.edit).toMatch(/^Move the on-screen text “I recommend trying” at 0:53 up and inward/);
+    const edge = specificMeasured({ ...base, id: "m-framing_safe_zones-safe_zone", evidence: ["Closest key content is 3% from the bottom (frame at 0:00), 32 points inside the 35% margin.", "Frame at 0:00: Close-up of an older woman holding a purple product."], timestamps: [0], placements: ["Meta Stories"] });
+    expect(edge?.title).toBe("Move content clear of the bottom interface margin");
+    expect(edge?.edit).toBe("Move the content closest to the bottom edge at 0:00 up so it sits inside the Meta Stories safe zone, clear of the placement's interface.");
   });
 });

@@ -304,3 +304,27 @@ Lines are half-open: a phrase that starts where one line ends belongs to the nex
 lines; a quoted phrase is timed by its first word when word timing exists. The report says which: word timing, transcript line, or the
 range of a long line. A brand written as it sounds ("High Smiles") is spelled as the creative shows it on screen, by an exact sound key
 (no fuzzy matching, no case-only changes); the stored transcript is unchanged and a corrected line keeps what was heard.
+
+## Fourth pass (2026-12-15, after the live HiSmile check)
+
+A read-only check of the deployed third pass against the 20 HiSmile analyses confirmed the eligibility counts (20 / 3 incomplete / 14
+videos / 2 statics / 1 legacy, video median 65) and found these, fixed here:
+
+- **Claim corpus.** A claim counts as the creative's own only when the creative was observed making it (transcript, on-screen text,
+  frame descriptions, the claims the evidence read). Signal's own summary, recommendations and top fix are no longer part of it: a
+  suggested "tested in our in-house lab" had been passing as already made. Suggestions to add study details (number of patients,
+  sample size, trial data) or "a stat" are claims too.
+- **Headings.** A stored title cut at a character limit ("...so view"), one ending on a connective or participle, a generic object
+  ("Add a text overlay", "Add a logo", "Move a condensed version") or only the check's name ("Improve platform-native execution") is
+  passed over for the instruction's own first clause, then the instruction's stated purpose. Acronyms keep their capitals and "and/or"
+  is never glued into one word.
+- **Consolidation.** The verb that decides the kind of edit is read after any lead-in ("Within 0:10-0:21, insert..."), so the Reels and
+  Stories cutaway is one recommendation. A disclosure-legibility edit joins "Keep the disclosure fully legible". The bottom-of-frame
+  resolution is one instruction written from what was asked, never the original instructions listed beneath it, and keeps safety and
+  label text.
+- **Measured findings.** Safe-zone edits name the on-screen words a frame recorded, or the edge content is closest to; length edits
+  name the creative's length and the target the guideline gives ("Cut a version of 60 seconds or less").
+- **Stored text.** Left-over reference fragments ("( (at 0:57), (at 1:00))", "at S5", "0:60") are tidied when read.
+- **Incomplete reports.** The Creative tab shows no category numbers or bands for an analysis without a readiness score.
+- **Compare.** The picker's light fill is set with a doubled class: in the production build the shared field style loaded later and
+  overrode it.

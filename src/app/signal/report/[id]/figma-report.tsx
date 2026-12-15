@@ -704,7 +704,7 @@ export function FigmaReport(p: FigmaReportProps) {
               <p className={r.ovBand}>{exec.tier}</p>
               {/* One placement: the counts of its assessment. Several: how the headline was made, since the counts below are the first placement's. */}
               <p className={r.ovLine}>{averaged && overall.note ? `${overall.note}.` : overviewSummary(counts)}</p>
-              {p.percentile !== null && <p className={r.ovMuted}>{ordinal(p.percentile)} percentile within this workspace</p>}
+              {p.percentile !== null && <p className={r.ovMuted}>{p.percentile === 0 ? "Lowest of the comparable analyses in this workspace" : `${ordinal(p.percentile)} percentile within this workspace`}</p>}
             </div>
           </div>
 
@@ -801,7 +801,8 @@ export function FigmaReport(p: FigmaReportProps) {
           exec.strengths[0] ? { where: "Full creative", title: exec.strengths[0].name, body: exec.strengths[0].detail } : null,
           scored ? "OVERVIEW FINDINGS" : "PARTIAL FINDINGS",
           scored ? "What to change first" : "What could be assessed",
-          `${count(open.length)}${open.some((x) => x.optional) ? ` · ${open.filter((x) => x.optional).length} optional` : ""}`,
+          // "8 recommended changes · 5 optional": the optional ones are counted apart, never inside the recommended number.
+          `${count(open.filter((x) => !x.optional).length)}${open.some((x) => x.optional) ? ` · ${open.filter((x) => x.optional).length} optional` : ""}`,
           shared ? undefined : 3,
         )}
         <div className={r.side}>
@@ -879,17 +880,18 @@ export function FigmaReport(p: FigmaReportProps) {
               <p className={r.kicker}>CREATIVE STRATEGY</p>
               <h2 className={r.h2}>How each part of the creative scored</h2>
             </div>
-            <p className={r.count}>{creativeCats.length} categories scored</p>
+            {/* An incomplete analysis has no category scores either: what was observed stays readable, with no number or band. */}
+            <p className={r.count}>{scored ? `${creativeCats.length} categories scored` : "Not scored: analysis incomplete"}</p>
           </div>
           <div className={r.list}>
             {creativeCats.length === 0 && <p className={r.empty}>No creative category could be scored.</p>}
             {creativeCats.map((c) => (
               <details key={c.key} className={r.finding}>
                 <summary className={r.findSummary}>
-                  <span className={r.num}>{c.score ?? "—"}</span>
+                  <span className={r.num}>{scored ? (c.score ?? "—") : "—"}</span>
                   <span className={r.findText}>
                     <span className={r.meta}>
-                      <span className={r.impact}>{bandWord(c.score)}</span>
+                      <span className={r.impact}>{scored ? bandWord(c.score) : "Not scored"}</span>
                       <span className={r.where2}>{c.scope === "creative" ? "Whole creative" : c.byPlacement.length > 1 ? `Average of ${c.byPlacement.length} placements` : "This placement"}{c.weight != null ? ` · ${c.weight}% of ${c.weightBasis === "readiness" ? "readiness" : "best practice"}` : ""}</span>
                     </span>
                     <h3 className={r.findTitle}>{c.label}</h3>
@@ -901,16 +903,14 @@ export function FigmaReport(p: FigmaReportProps) {
                 <dl className={r.findDetail}>
                   {c.checks.map((ck) => (
                     <div key={ck.name} className={r.field}>
-                      <dt>
-                        {ck.name} · {ck.word}
-                      </dt>
+                      <dt>{scored ? `${ck.name} · ${ck.word}` : "What was observed"}</dt>
                       <dd>{ck.evidence || "No evidence recorded."}</dd>
                     </div>
                   ))}
                   {c.byPlacement.length > 1 && (
                     <div className={r.field}>
                       <dt>By placement</dt>
-                      <dd>{c.byPlacement.map((b) => `${b.label} ${b.score ?? "not scored"}`).join(" · ")}</dd>
+                      <dd>{c.byPlacement.map((b) => `${b.label} ${scored ? (b.score ?? "not scored") : "not scored"}`).join(" · ")}</dd>
                     </div>
                   )}
                 </dl>
