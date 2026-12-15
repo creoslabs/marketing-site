@@ -257,7 +257,8 @@ const CLAIMS: ClaimRule[] = [
   { kind: "ingredient", re: /\b(?:peroxide|bleach|sulfate|paraben|fluoride|gluten|cruelty|sensitivity)[- ]free\b|\benamel[- ](?:safe|friendly|strengthening)\b|\bnon[- ]toxic\b|\b(?:vegan|organic|all[- ]natural)\b|\b(?:contains?|formulated with|made with|infused with|powered by|with)\s+(?:no\s+)?(?:hydrogen peroxide|carbamide peroxide|peroxide|pap\+?|phthalimidoperoxycaproic acid|fluoride|charcoal|hydroxyapatite|nano-hydroxyapatite|xylitol|hyaluronic acid|retinol|niacinamide|collagen|vitamin [a-e]\\d?|spf ?\\d+|cbd|probiotics?)\b/i, inCorpus: (m, corpus) => { const key = m.toLowerCase().match(/(?:hydrogen peroxide|carbamide peroxide|peroxide|pap\+?|phthalimidoperoxycaproic acid|fluoride|charcoal|hydroxyapatite|nano-hydroxyapatite|xylitol|hyaluronic acid|retinol|niacinamide|collagen|vitamin [a-e]\\d?|spf ?\\d+|cbd|probiotics?)|peroxide|bleach|sulfate|paraben|fluoride|gluten|cruelty|sensitivity|enamel|toxic|vegan|organic|natural/)?.[0] ?? m; return new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(corpus); } },
 ];
 // Instructions that introduce words into the creative. Positional or visual edits ("move", "enlarge") only handle what is there.
-const INTRODUCES = /\b(?:add|insert|include|state|say|mention|cite|claim|call out|lead with|open with|overlay|feature|write|use|swap in|replace|change|rewrite|reword|introduce|show|display|highlight|support|back)\b/i;
+// Any form of the verb: "add", "adding", "consider adding", "added".
+const INTRODUCES = /\b(?:add|insert|includ|stat|say|said|mention|cit|claim|call(?:ing)? out|lead(?:ing)? with|open(?:ing)? with|overlay|featur|writ|wrote|us|swap(?:ping)? in|replac|chang|rewrit|reword|introduc|show|display|highlight|support|back)(?:e|es|ed|ing|s|d)?\b/i;
 const POSITIONAL_ONLY = /^\s*(?:move|reposition|raise|lower|enlarge|resize|hold|keep|align|place|shift|nudge|centre|center|crop|scale)\b/i;
 
 function claimIn(text: string, corpus: string): { phrase: string; kind: ClaimKind } | null {
@@ -572,9 +573,10 @@ export function sameEdit(m: Recommendation, r: Recommendation): boolean {
 // ---------------------------------------------------------------------
 
 const MAX_TITLE = 70;
-const BREAKS = [/\s+(?:so that|so|because|which|to make|to keep|to give|to help|in order to)\s+/i, /,\s+(?!(?:\w+\s+){0,2}or\b)/, /\s+(?:and|while|before|after|until|by|with|for|of)\s+/i];
+const BREAKS = [/\s+(?:so that|so|because|since|given that|which|to make|to keep|to give|to help|in order to)\s+/i, /,\s+(?!(?:\w+\s+){0,2}or\b)/, /\s+(?:and|while|before|after|until|by|with|for|of)\s+/i];
 const TITLE_TRAIL = /(?:[,;:–—(-]|\b(?:and|or|but|then|so|to|of|for|with|in|on|at|by|the|a|an|than|into|its|their|your|this|that|so it|it|before|after|until|while|when|where|from|over|under|e\.?g|i\.?e|such as|like|including|showing|naming|stating|explaining|introducing|highlighting|featuring|using|making|giving|supporting|saying|reading|such|during|within|alongside|leading)\b)\.?\s*$/i;
 const SUBORDINATE = /^(?:where|if|when|while|although|though|because|since|unless|once|as)\b/i;
+const PARTICIPLE_BREAK = /^(?:showing|naming|stating|featuring|using|including|explaining|highlighting|supporting|reinforcing|summari[sz]ing|reading|saying|leading)$/i;
 const OBJECT_END = /^(?:during|while|when|so|that|which|to|in|on|at|over|under|after|before|between|from|by|with|across|until|throughout|alongside|instead|rather|leading)$/i;
 // A quotation left open (a title cut inside a quote) loses the quoted fragment and the words that introduced it.
 function withoutBrokenQuote(t: string): string {
@@ -589,18 +591,20 @@ function withoutBrokenQuote(t: string): string {
 const E_VERBS = /^(?:us|mov|replac|reduc|remov|mak|introduc|plac|shap|sav|prov|includ|tak|reus|rescal|resiz|fram|declutter|captur|stat|separat|simplif|reposition|cut|shorten)$/i;
 function baseVerb(stem: string): string {
   const s = stem.toLowerCase();
-  if (/^(trimm|cutt|dropp|swapp|stopp|cropp|spott|sett|lett)$/.test(s)) return s.slice(0, -1);
+  // "splitting" split, "trimming" trim: a doubled final consonant (not ll, ss, ff or zz) is one.
+  if (/([b-df-hj-km-np-tv-z])\1$/.test(s) && !/(?:ll|ss|ff|zz)$/.test(s)) return s.slice(0, -1);
   if (E_VERBS.test(s) && !/(?:cut|shorten|reposition|declutter|simplif)$/.test(s)) return `${s}e`;
   return s;
 }
 
 // A short editorial title: the action and its object, no placement list, no leading moment, never cut mid-phrase.
 // Phrases that are one noun: a title is never cut inside them ("call to action" is not "call" + "to action").
-const FIXED_PHRASES: [RegExp, string][] = [[/\bcalls? to action\b/gi, "call\u2060to\u2060action"], [/\bbefore[- ]and[- ]after\b/gi, "before\u2060and\u2060after"], [/\bside[- ]by[- ]side\b/gi, "side\u2060by\u2060side"], [/\bpoint of sale\b/gi, "point\u2060of\u2060sale"], [/\bvoice[- ]over\b/gi, "voiceover"]];
+const FIXED_PHRASES: RegExp[] = [/\bcalls? to action\b/gi, /\bbefore[- ]and[- ]after\b/gi, /\bside[- ]by[- ]side\b/gi, /\bpoint of sale\b/gi];
 export function shortTitle(raw: string): string {
   let s = (raw ?? "").replace(/\s+/g, " ").trim();
-  for (const [re, to] of FIXED_PHRASES) s = s.replace(re, to);
-  return shortTitleInner(s).replace(/\u2060/g, " ");
+  // Held together with joiners that are put back exactly as written (a space stays a space, a hyphen a hyphen).
+  for (const re of FIXED_PHRASES) s = s.replace(re, (m) => m.replace(/ /g, "\u2060").replace(/-/g, "\u2011"));
+  return shortTitleInner(s).replace(/\u2060/g, " ").replace(/\u2011/g, "-");
 }
 function shortTitleInner(raw: string): string {
   let s = raw;
@@ -609,14 +613,15 @@ function shortTitleInner(raw: string): string {
   s = s.replace(/\s*(?:…|\.\.\.)\s*$/, "");
   s = withoutBrokenQuote(s);
   // A leading moment or location is shown beside the title, not in it.
-  s = s.replace(/^(?:at|from|between|around|by|after|before|within|until)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to|and)\s*\d{1,2}:\d{2})?,?\s+/i, "").replace(/^(?:at|in|during|near|towards?|by) the (?:opening|close|end|start|beginning|finish|first \w+ seconds?|last \w+ seconds?|closing \w+|end card|final \w+)(?:\s*\([^)]*\))?,?\s+/i, "");
+  s = s.replace(/^(?:at|from|between|around|by|after|before|within|until)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to|and|or)\s*(?:\d{1,2}:)?\d{2})?,?\s+/i, "").replace(/^(?:at|in|during|near|towards?|by) the (?:opening|close|end|start|beginning|finish|first \w+ seconds?|last \w+ seconds?|closing \w+|end card|final \w+)(?:\s*\([^)]*\))?,?\s+/i, "");
   // A placement-specific lead ("For a Stories cut,", "For Reels,") is shown in the placements field.
   s = s.replace(/^for (?:a |the )?(?:(?:Meta|TikTok|YouTube|Instagram)\s+)?(?:Stories|Reels|Feed|Shorts|In-feed|In-stream|TikTok)(?:\s+(?:cut|version|edit|placement))?,\s+/i, "");
   // "Consider adding a reveal" is the instruction "Add a reveal".
   s = s.replace(/^(?:consider|try|look at)\s+(\w+?)(?:ing)\b/i, (_m, stem: string) => baseVerb(stem));
   // A conditional opening ("Where the CTA is spoken, add it on screen") is context: the title is the instruction after it.
   if (SUBORDINATE.test(s)) {
-    const comma = s.indexOf(", ");
+    // The first comma outside a quotation ("where the 'Temporary results, results may vary' caption appears, add ...").
+    const comma = (() => { let q = false; for (let i = 0; i < s.length - 1; i++) { const c = s[i]; if (/["“”]/.test(c) || ((c === "'" || c === "‘" || c === "’") && (i === 0 || /[\s(]/.test(s[i - 1]) || /[\s),.;:]/.test(s[i + 1] ?? " ")))) q = !q; if (!q && c === "," && s[i + 1] === " ") return i; } return -1; })();
     s = comma > 0 ? s.slice(comma + 2) : "";
   }
   // "Consider adding a reveal" is "Add a reveal"; "consider a shorter cut" is "Make a shorter cut".
@@ -624,7 +629,7 @@ function shortTitleInner(raw: string): string {
   // Placement lists live in their own field.
   s = s.replace(/\s+(?:for|on|of|in|across)\s+(?:(?:Meta|TikTok|YouTube|Snapchat|Pinterest|LinkedIn|Instagram|Facebook)[^.;,]*?)(?:(?:,\s*|\s+and\s+)(?:Meta|TikTok|YouTube|Snapchat|Pinterest|LinkedIn|Instagram|Facebook)[^.;,]*?)*(?=[.;,]|$)/g, "");
   // Moments mid-sentence ("from 0:00") are shown beside the title.
-  s = s.replace(/\s+(?:at|from|between|by|around|after|before|until|during|within)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to|and)\s*\d{1,2}:\d{2})?/gi, "");
+  s = s.replace(/\s+(?:at|from|between|by|around|after|before|until|during|within)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to|and)\s*\d{1,2}:\d{2})?(?:\s+onwards?)?/gi, "");
   // A bare range naming which part ("compress the 0:00-0:30 setup") is shown beside the title too.
   s = s.replace(/\s+\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?(?=\s+[a-z])/gi, "");
   // First sentence or clause, and nothing bracketed or given as an example.
@@ -642,10 +647,11 @@ function shortTitleInner(raw: string): string {
     }
   }
   // Still long: end the title where the instruction's object ends (before "during", "while", "so", "that", ...), never mid-phrase.
+  // The last such break that still fits, so the title keeps as much of the object as it can ("...comparison frame" before "showing").
   if (s.length > MAX_TITLE) {
     const words = s.split(" ");
-    const at = words.findIndex((w, i) => i >= 4 && OBJECT_END.test(w));
-    if (at > 0 && words.slice(0, at).join(" ").length <= MAX_TITLE) s = words.slice(0, at).join(" ");
+    const breaks = words.map((w, i) => (i >= 4 && (OBJECT_END.test(w) || PARTICIPLE_BREAK.test(w)) && words.slice(0, i).join(" ").length <= MAX_TITLE ? i : -1)).filter((i) => i > 0);
+    if (breaks.length) s = words.slice(0, breaks[breaks.length - 1]).join(" ");
   }
   if (s.length > MAX_TITLE) s = "";
   for (let i = 0; i < 5 && TITLE_TRAIL.test(s); i++) s = s.replace(TITLE_TRAIL, "").trim();
@@ -655,7 +661,7 @@ function shortTitleInner(raw: string): string {
 
 // Whether a title can be shown: an instruction of 3 to 12 words, under 70 characters, beginning with an action, naming what it acts
 // on, with nothing left open (no trailing connective, unclosed bracket, example or conditional fragment).
-const TITLE_VERB = /^(?:vary|diversify|rephrase|insert|compress|condense|break up|overlay|layer|put|caption|subtitle|support|source|clear|lift|add|adjust|align|bring|build|change|clarify|crop|cut|delay|enlarge|extend|feature|give|hold|improve|include|increase|introduce|keep|lead|lengthen|lift|lower|make|move|name|open|place|position|raise|re-?\w+|reduce|remove|replace|reposition|resize|rework|separate|set|shorten|show|simplify|slow|speed|split|start|state|strengthen|swap|test|tighten|trim|use|cite|close|end|frame|highlight|lighten|darken|brighten|soften|sharpen|space|stack|centre|center|anchor|pair|cap|land|front-load|declutter|balance|export|cut down|try|film|shoot|record|hold|drop|delete|apply|limit|match|fix|ensure)\b/i;
+const TITLE_VERB = /^(?:vary|diversify|rephrase|insert|compress|condense|break up|overlay|layer|put|caption|subtitle|support|source|clear|lift|add|adjust|align|bring|build|change|clarify|crop|cut|delay|enlarge|extend|feature|give|hold|improve|include|increase|introduce|keep|lead|lengthen|lift|lower|make|move|name|open|place|position|raise|re-?(?:export|record|shoot|film|cut|order|frame|size|position|write|word|place|balance|time|edit|crop|render|encode|phrase|style|colou?r|light|structure|sequence|work|move|duce|move|arrange|build|create|state|label|caption|grade|mix|master|upload|use|vise|visit|tain|inforce)|reduce|remove|replace|reposition|resize|rework|separate|set|shorten|show|simplify|slow|speed|split|start|state|strengthen|swap|test|tighten|trim|use|cite|close|end|frame|highlight|lighten|darken|brighten|soften|sharpen|space|stack|centre|center|anchor|pair|cap|land|front-load|declutter|balance|export|cut down|try|film|shoot|record|hold|drop|delete|apply|limit|match|fix|ensure)\b/i;
 const VAGUE_END = /\b(?:shot|moment|element|thing|things|section|part|bit|piece|content|it|this|that|one)$/i;
 const GENERIC_OBJECT = /^(?:add|include|introduce|insert|show|use|improve|change|fix|move|put|place|cut|make)\s+(?:(?:a|an|the|some|more|key|new|brief|short|small|quick|simple|clear|on-screen|onscreen|text|condensed|shorter|second|single)\s+)*(?:text|texts|sequence|shot|scene|element|visual|graphic|overlay|text overlay|caption|captions|moment|section|part|content|on-screen text|copy|logo|stat|statistic|reference|version|cutaway|insert|tag|wordmark|cta|call to action|card|edit|change)$/i;
 export function isGoodTitle(t: string): boolean {
@@ -768,7 +774,12 @@ function titleFor(r: Recommendation): string {
   // A stored title of three words or fewer ("Shorten the offer") is often a label, not the instruction: the instruction's own words win
   // when they make a good title.
   const fromAction = shortTitle(r.actions[0]?.text ?? "");
-  if ((r.title ?? "").trim().split(/\s+/).length <= 3 && isGoodTitle(fromAction) && !namesOnlyCheck(fromAction) && !GENERIC_OBJECT.test(fromAction)) return fromAction;
+  // So does the instruction's own title when it says everything the stored one does and more ("Add an on-screen brand" against "Add a
+  // small persistent on-screen brand/product name text").
+  const words = (t: string) => new Set(t.toLowerCase().split(/[^a-z0-9-]+/).filter((w) => w.length > 2 && !STOP.has(w)));
+  const stored = words(r.title ?? "");
+  const narrower = stored.size > 0 && [...stored].every((w) => words(fromAction).has(w)) && words(fromAction).size > stored.size;
+  if (((r.title ?? "").trim().split(/\s+/).length <= 3 || narrower) && isGoodTitle(fromAction) && !namesOnlyCheck(fromAction) && !GENERIC_OBJECT.test(fromAction)) return fromAction;
   for (const [i, source] of [r.title, r.actions[0]?.text, r.edit].entries()) {
     const t = shortTitle(source ?? "");
     if (i === 0 && (cutShort(source ?? "", full) || cutMidPhrase(source ?? "", full) || contradictsInstruction(source ?? "", full))) continue;
@@ -777,7 +788,7 @@ function titleFor(r: Recommendation): string {
   // An edit that only makes a disclosure or qualifier easier to read says so.
   // The instruction's first clause, without a long compound modifier ("the hydrogen-peroxide-free/PAP claim" is "the claim").
   {
-    const lead = /^\s*(?:(?:at|from|within|between|around|during|by|until)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to)\s*\d{1,2}:\d{2})?|(?:if|where|when|for)\b[^,]{0,60}),\s*/i;
+    const lead = /^\s*(?:(?:at|from|within|between|around|during|by|until)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to|or|and)\s*(?:\d{1,2}:)?\d{2})?|(?:if|where|when|for)\b[^,]{0,60}),\s*/i;
     const clause = (r.actions[0]?.text || r.edit || "").replace(/\([^)]*\)/g, "").replace(lead, "").split(/[,;.]\s|\s[–—]\s/)[0];
     const t = shortTitle(clause.replace(/\s+[\w-]+\/[\w/+-]+|\s+\w+(?:-\w+){2,}/g, "").replace(/\s{2,}/g, " "));
     if (isGoodTitle(t) && !namesOnlyCheck(t) && !GENERIC_OBJECT.test(t)) return t;
@@ -785,14 +796,24 @@ function titleFor(r: Recommendation): string {
   // A generic action ("Add a text overlay") is completed with what the instruction says it is for ("to anchor the curiosity gap").
   const instruction = r.actions.map((a) => a.text).join(" ") || r.edit || "";
   for (const source of [r.actions[0]?.text, r.edit, r.title]) {
-    const generic = shortTitle(source ?? "");
+    // "Add on-screen text reinforcing" (a title cut after its participle) is the generic "Add on-screen text".
+    const short = shortTitle(source ?? "");
+    const generic = GENERIC_OBJECT.test(short) ? short : short.replace(/\s+\w+ing$/i, "");
     if (!GENERIC_OBJECT.test(generic)) continue;
     // "to anchor the hook", "so the brand is seen": a purpose, not "soften to a first-person observation".
     let purpose = instruction.replace(/\([^)]*\)/g, "").match(/\b(?:(?<!\b(?:soften|change|switch|reduce|cut|trim|shorten|move|swap|add|up|down|close|next|due|according|compared|similar|equivalent|prior|thanks|relative)\s)to\s+(?!(?:a|an|the|this|that|its|their|one|first|second|\d)\b)[a-z]+|so (?:that )?(?:the |viewers?|muted|it|they)\b)[^.,;:–—]{2,60}/i)?.[0] ?? "";
     for (let i = 0; i < 4 && TITLE_TRAIL.test(purpose); i++) purpose = purpose.replace(TITLE_TRAIL, "").trim();
     // The whole purpose clause when it fits; never a clause cut at a word count.
-    const t = `${generic} ${purpose}`.replace(/\s+(?:immediately|instead|here|there)$/i, "");
-    if (purpose && isGoodTitle(t)) return t;
+    // The whole purpose clause when it fits; otherwise the clause up to a natural break ("to give a clear next step" from "... beyond
+    // the verbal mention"), never cut at a word count.
+    let p2 = purpose;
+    for (let k = 0; k < 4 && p2; k++) {
+      const t = `${generic} ${p2}`.replace(/\s+(?:immediately|instead|here|there)$/i, "");
+      if (isGoodTitle(t)) return t;
+      const at = p2.search(/\s+(?:beyond|for|in|on|at|with|by|from|during|within|after|before|than|as|so|instead|rather|without|across)\s+(?!.*\s(?:beyond|for|in|on|at|with|by|from|during|within|after|before|than|as|so|instead|rather|without|across)\s)/i);
+      if (at <= 0 || p2.slice(0, at).split(/\s+/).length < 3) break;
+      p2 = p2.slice(0, at);
+    }
   }
   return fallbackTitle(r);
 }
@@ -808,7 +829,8 @@ const CLAUSE_BOUNDARY = new Set(["|", "to", "so", "because", "which", "that", "d
 export function cutMidPhrase(title: string, full: string): boolean {
   const norm = (t: string) => t.toLowerCase().replace(/[,;:.()\[\]—–!?]+/g, " | ").replace(/[^a-z0-9|'’\s-]/g, " ").replace(/\s+/g, " ").trim();
   const T = norm(title).replace(/(?:\s\|)+$/, "");
-  const F = norm(full);
+  // Moments and bracketed examples sit between a title's words in the instruction ("the explanation at 0:16-0:20 ('...') since").
+  const F = norm(full.replace(/\s*\([^)]*\)/g, "").replace(/\s+(?:at|from|between|around|by|within|during)\s+\d{1,2}:\d{2}(?:\s*[–-]\s*(?:\d{1,2}:)?\d{2})?/gi, ""));
   if (!T || T.split(" ").length < 2) return false;
   const i = F.indexOf(T);
   if (i < 0) return false;
@@ -1143,6 +1165,10 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
       recs = recs.filter((r) => !sameTask.includes(r)).map((r) => (r === keepLegible ? lead : r));
     }
   }
+
+  // An "edit" that says no edit is needed ("No specific edit needed; the disclaimer is standard compliance text") is not a
+  // recommendation: it is dropped, its finding stays on the Creative tab.
+  recs = recs.filter((r) => r.kind === "technical" || !r.actions.every((a) => /^\s*(?:no (?:specific |further )?(?:edit|change|action)s? (?:is |are )?(?:needed|required|necessary)|nothing (?:needs|to) change)/i.test(a.text)));
 
   // Generic advice with no instruction of its own ("Improve X" and nothing more) is not a recommendation: it is the finding, which the
   // Creative tab shows.

@@ -38,3 +38,34 @@ describe("generation artefacts", () => {
     expect(tidyRefs("Hold the shot at 0:21; then cut.")).toBe("Hold the shot at 0:21; then cut.");
   });
 });
+
+describe("sentences around abbreviations (live 6a3961ae: '(e.g.' was all that was left)", () => {
+  it("never ends a sentence at e.g. or Dr.", async () => {
+    const { repairedText, sentencesOf } = await import("./editorial");
+    expect(sentencesOf("Increase the disclaimer (e.g. 'Temporary results, results may vary') so it reads. Then hold it.")).toEqual(["Increase the disclaimer (e.g. 'Temporary results, results may vary') so it reads.", "Then hold it."]);
+    expect(sentencesOf("Ask Dr. Smith. Then cut.")).toEqual(["Ask Dr. Smith.", "Then cut."]);
+    expect(repairedText("From 0:00 through 1:00, increase the size and contrast of the legal/disclaimer line (e.g. 'Temporary results, results may vary') so it is legible")).toBe("From 0:00 through 1:00, increase the size and contrast of the legal/disclaimer line (e.g. 'Temporary results, results may vary') so it is legible.");
+  });
+  it("still repairs text cut at an old storage length", async () => {
+    const { repairedText } = await import("./editorial");
+    const cut = `${"The creator's reactions are genuine and the product is shown early. ".repeat(5)}It leaves little to prompt or support a purchase decision when the offer arrives late in the cut.`.slice(0, 400);
+    expect(repairedText(cut)).not.toMatch(/purchase d\.?$/);
+    expect(repairedText(cut)).toMatch(/\.$/);
+  });
+});
+
+describe("more left-over references (live 6a3961ae)", () => {
+  it("reads as plain moments", () => {
+    expect(tidyRefs("consider opening on the comparison seen later at (at 0:23) to make it distinctive.")).toBe("consider opening on the comparison seen later at 0:23 to make it distinctive.");
+    expect(tidyRefs("the explanation carried in (at 0:17)- (at 0:40).")).toBe("the explanation carried in 0:17 to 0:40.");
+    expect(tidyRefs("The colour wheel at at 0:17 needs sustained viewing.")).toBe("The colour wheel at 0:17 needs sustained viewing.");
+  });
+});
+
+describe("left-over references and absence (live 821b9e34, b63e246b)", () => {
+  it("are tidied", () => {
+    expect(tidyRefs("sparse visual variation, per frames at (at 0:13) (at 0:17) (at 0:20).")).toBe("sparse visual variation, per frames at 0:13, 0:17, 0:20.");
+    expect(tidyRefs("Trim the repeated process narration (e.g., S2 'You gotta dry your teeth' duplicating).")).toBe("Trim the repeated process narration (e.g., 'You gotta dry your teeth' duplicating).");
+    expect(tidyRefs("No dialogue captions are present anywhere in the video.")).toBe("No dialogue captions were found in the sampled frames or transcript.");
+  });
+});

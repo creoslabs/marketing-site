@@ -154,3 +154,46 @@ describe("a report whose frames could not be read claims nothing visual (audit P
     expect(unread.asset.score).toBe(read.asset.score);
   });
 });
+
+describe("live check after deploy (6a3961ae)", () => {
+  it("rewrites a claim introduced with 'consider adding'", () => {
+    const t = "At 0:23 and 0:28, consider adding a brief independent/lab test reference callout (e.g. 'tested in-house' or a specific stain-removal measurement) rather than relying solely on the mouth-model demonstration disclosed as a dramatisation.";
+    const out = refineOne(rec("Add a brief independent/lab test reference callout", t), "Everyone. Temporary results, results may vary, staff results.");
+    expect(out.edit).not.toMatch(/in-house|stain-removal measurement|independent\/lab/i);
+    expect(out.edit).toMatch(/^If verified testing information is available/);
+  });
+  it("writes headings from 'consider splitting' and 'from 0:02 onward'", () => {
+    expect(refineOne(rec("Improve platform-native execution", "For a Stories version, consider splitting the explanation into two sequential Stories cards (claim+teaser, then mechanism) rather than one continuous 63-second piece.", { criteria: ["Platform-native execution"], criteriaRaw: ["Platform-native execution"] })).title).toMatch(/^Split the explanation into two/);
+    expect(refineOne(rec("Add a small persistent brand wordmark or logo overlay onward r", "Add a small persistent brand wordmark or logo overlay from 0:02 onward (alongside the product demo shots) rather than waiting until the packshot at 1:00.")).title).toBe("Add a small persistent brand wordmark or logo overlay");
+  });
+});
+
+describe("headings from the live check (821b9e34, b63e246b)", () => {
+  const t = (title: string, text: string) => refineOne(rec(title, text)).title;
+  it("are specific and complete", () => {
+    const h1 = t("Add on-screen text reinforcing", "At 0:59-1:04 where the CTA is spoken, add on-screen text reinforcing 'Shop HiSmile V34 strips — link in bio/caption' to give a clear next step beyond the verbal mention.");
+    expect(h1).not.toBe("Add on-screen text");
+    expect(isGoodTitle(h1)).toBe(true);
+    expect(t("Add an on-screen brand", "At 0:04 or 0:05, where the 'Temporary results, results may vary' caption first appears, add a small persistent on-screen brand/product name text (e.g., 'HiSmile V34 Whitening Strips') rather than waiting for the box reveal at 1:02")).toBe("Add a small persistent on-screen brand/product name text");
+    expect(t("Trim or condense the explanation since the visual contrast", "Trim or condense the explanation at 0:16-0:20 ('off just so I can see the difference between the color') since the visual contrast of top vs bottom teeth makes the same point more quickly later.")).toBe("Trim or condense the explanation");
+    expect(t("Improve CTA and objective alignment", "At 0:42-45, replace or add to 'work the hype' a direct instruction such as 'link in bio to shop' alongside the box shot (at 0:44).")).not.toBe("Improve CTA and objective alignment");
+  });
+  it("drops an 'edit' that says no edit is needed", () => {
+    expect(refineRecommendations([rec("Improve value proposition", "No specific edit needed; disclaimer is standard compliance text, not a creative issue.")], ctx()).recs).toHaveLength(0);
+  });
+});
+
+describe("dentist creative (8ecfa6c3)", () => {
+  it("gives the summary-line edit a specific heading", () => {
+    const h = refineOne(rec("Add on-screen text", "At 0:10, add a short on-screen text line summarising 'Fake strips ≠ Hismile V34' alongside the existing 'from Hismile' / 'from Temu' captions so the contrast is explicit the moment it appears.")).title;
+    expect(h).not.toBe("Add on-screen text");
+    expect(isGoodTitle(h)).toBe(true);
+  });
+});
+
+describe("reaction creative (8771f77c)", () => {
+  it("never heads the comparison-frame edit 'Add a sequence'", () => {
+    const h = refineOne(rec("Add a sequence", "Insert a brief side-by-side or split-screen comparison frame around 0:52-0:58 showing before and after teeth together to substantiate the whitening claim more concretely.")).title;
+    expect(h).toBe("Insert a brief side-by-side or split-screen comparison frame");
+  });
+});

@@ -7,8 +7,12 @@
 const TERMINAL = /[.!?…]["'’”)\]]*$/;
 const SPLIT = /(?<=[.!?…]["'’”)\]]*)\s+(?=["'‘“(]?[A-Z0-9])/;
 
+// A full stop inside an abbreviation ("e.g. 'Results may vary'", "Dr. Smith") does not end a sentence.
+const ABBREVIATION = /\b(e\.g|i\.e|etc|vs|approx|incl|cf|Dr|Mr|Mrs|Ms|St|No|Fig|Inc|Ltd|Co)\./g;
+const HELD = "\u2024";
 export function sentencesOf(text: string): string[] {
-  return text.replace(/\s+/g, " ").trim().split(SPLIT).filter(Boolean);
+  const held = text.replace(/\s+/g, " ").trim().replace(ABBREVIATION, (m) => m.replace(/\./g, HELD));
+  return held.split(SPLIT).filter(Boolean).map((p) => p.replace(new RegExp(HELD, "g"), "."));
 }
 
 export function isFinished(text: string): boolean {
@@ -92,6 +96,12 @@ export function tidyRefs(text: string): string {
     if (!changed) break;
   }
   s = s
+    .replace(/\(at (\d{1,2}:\d{2})\)\s*[-–]\s*\(at (\d{1,2}:\d{2})\)/g, "$1 to $2")
+    .replace(/\b(at|from|by|until|around)\s+\(at (\d{1,2}:\d{2})\)/gi, "$1 $2")
+    .replace(/\bat\s+at\b/gi, "at")
+    // "at 0:13 (at 0:17) (at 0:20)": one list of moments.
+    .replace(/(\d{1,2}:\d{2})\)?\s*\(at (\d{1,2}:\d{2})\)/g, "$1, $2")
+    .replace(/(\d{1,2}:\d{2})\)?\s*\(at (\d{1,2}:\d{2})\)/g, "$1, $2")
     .replace(/\(\s*[-–,]?\s*(?=at \d)/g, "(")
     .replace(/\(at (\d{1,2}:\d{2})\s*[-–]\s*(?:at )?(\d{1,2}:\d{2})\)/g, "($1 to $2)")
     .replace(/\bat (\d{1,2}:\d{2})((?:,\s*at \d{1,2}:\d{2})+)/g, (_m, first: string, rest: string) => {
@@ -104,6 +114,7 @@ export function tidyRefs(text: string): string {
     .replace(/\s+at\s+S\d{1,2}(?:\s*\/\s*S\d{1,2})*\b/g, "")
     .replace(/\s+S\d{1,2}(?:\s*\/\s*S\d{1,2})+\b/g, "")
     .replace(/\s+S\d{1,2}(?=[),.;])/g, "")
+    .replace(/\s+S\d{1,2}(?=\s+['‘"“])/g, "")
     // A moment whose id was removed leaves "at" with nothing after it ("the closing comment at arrives sooner").
     .replace(/\s+(?:at|from)\s+(?=(?:arrives?|appears?|lands?|is|are|was|comes?|plays?|starts?|ends?)\b)/gi, " ")
     // "0:60" is "1:00".
@@ -126,13 +137,19 @@ export function tidyRefs(text: string): string {
 export function sampledAbsence(text: string): string {
   return text
     .replace(/\b(appears?|is shown|is visible|is present|is mentioned|is said|is heard)\s+anywhere in the (?:creative|video|ad|advert|asset)\b/gi, "was found in the sampled frames or transcript")
+    .replace(/\b(?:are|were) (?:present|shown|visible|used)\s+anywhere in the (?:creative|video|ad|advert|asset)\b/gi, "were found in the sampled frames or transcript")
     .replace(/\bnever (?:appears|is shown|is visible|is mentioned|shows up)\b/gi, "was not found in the sampled frames or transcript")
     .replace(/\bat no point (?:in the (?:creative|video|ad) )?(?:does|is) /gi, "in none of the sampled frames or transcript does ");
 }
 
+// The lengths stored text was once cut at (v3/judgements.ts and evidence.ts before sentence-safe bounds). Text this long that does not
+// finish was cut; shorter text that only lacks its full stop is complete and is given one.
+const CUT_LENGTHS = [160, 200, 240, 300, 400, 500];
 export function repairedText(text: string | null | undefined): string {
   const t = tidyRefs((text ?? "").replace(/\s+/g, " ").trim());
   if (!t || isFinished(t)) return t;
+  const wasCut = CUT_LENGTHS.some((c) => t.length >= c - 3 && t.length <= c);
+  if (!wasCut && !TRAILING_CONNECTIVE.test(t)) return `${t.replace(/[\s,;:–—-]+$/, "")}.`;
   const done = finishedText(t);
   if (done) return done;
   const words = t.split(" ");

@@ -629,12 +629,14 @@ export function FigmaReport(p: FigmaReportProps) {
   // An analysis that could not be scored: what was verified, what is unavailable, and a way to try again. Never a number, a verdict,
   // a gauge or a percentile. Plain words, no engineering detail; neutral wording so a white-label page carries no product name.
   const verifiedChecks = assessments.reduce((t, a) => t + a.technical.filter((x) => x.status === "pass" || x.status === "fail").length, 0);
+  const visualsUnread = (p.completeness?.reasons ?? []).some((x) => x.code === "no_frames" || x.code === "evidence_unreadable");
   const assessedNow = [
     verifiedChecks > 0 ? `${verifiedChecks} technical requirement${verifiedChecks === 1 ? "" : "s"} checked across ${assessments.length} placement${assessments.length === 1 ? "" : "s"}` : null,
     asset.width && asset.height ? `The file measured: ${asset.width} × ${asset.height}${isVideo && duration ? `, ${Math.round(duration)} seconds` : ""}` : null,
-    frames.length > 0 ? `${frames.length} frames sampled and viewable` : null,
+    frames.length > 0 ? (visualsUnread ? `${frames.length} frames sampled and viewable, but not readable for the assessment` : `${frames.length} frames sampled and viewable`) : null,
     p.v3 && p.v3.transcript.length > 0 ? `${p.v3.transcript.length} spoken lines transcribed` : null,
-    ...model.categories.filter((c) => c.score != null).slice(0, 4).map((c) => `${c.label} assessed`),
+    // With the frames unread, only what the file itself measures (its length) counts as assessed; nothing visual does.
+    ...model.categories.filter((c) => c.score != null && (!visualsUnread || /pacing|duration/i.test(c.label))).slice(0, 4).map((c) => `${c.label} assessed`),
   ].filter((x): x is string => !!x);
   const unavailable = [...(p.completeness?.reasons ?? []).map((x) => x.text), ...(p.completeness?.missing ?? []).slice(0, 5).map((m) => `${m}: not assessed`)];
   const incompleteCard = (

@@ -3,6 +3,7 @@ import { readinessTier, type Assessment } from "@/app/signal/methodology";
 import { displayName } from "@/app/signal/presentation";
 import { differenceWording } from "./repeatability";
 import type { ScoreModel } from "./score-model";
+import { BAND_LABEL, bandOfScore } from "@/lib/signal/library-filter";
 
 // Comparing two creatives. The rule behind every line here: scores are only set against each other when they were produced the same way.
 // Otherwise no winner, no difference in points and no improvement is stated, and the reasons are given with what to do next.
@@ -106,6 +107,11 @@ export function incompatibilities(a: Side, b: Side): Incompatibility[] {
 
 // The word for a score, on the same bands a category level uses: 75 and above strong (Good or better), 50 to 74 worth improving
 // (Adequate), below 50 weak.
+// The overall readiness uses the readiness bands every other surface uses (the cards, the library, the report): "Revise", never
+// "Improve", for the same 63.
+export function readinessWord(score: number | null): string {
+  return score == null ? "Not scored" : BAND_LABEL[bandOfScore(score)];
+}
 export function bandWord(score: number | null): string {
   if (score == null) return "Not scored";
   return score >= 75 ? "Strong" : score >= 50 ? "Improve" : "Weak";
@@ -144,7 +150,7 @@ const labelOfCheck = (name: string) => {
 function rowsOf(a: Side, b: Side): CompareRow[] {
   const n = a.model.placements.length;
   const scopeOf = (s: string) => (s === "creative" ? "Whole creative" : s === "placements" ? `Average of ${n} placements` : "This placement");
-  const rows: CompareRow[] = [{ key: "readiness", label: "Readiness", a: a.score === null ? null : Math.round(a.score), b: b.score === null ? null : Math.round(b.score), wordA: bandWord(a.score), wordB: bandWord(b.score), group: "readiness", scope: a.model.basis === "average" && n > 1 ? `Average of ${n} placements` : "This placement" }];
+  const rows: CompareRow[] = [{ key: "readiness", label: "Readiness", a: a.score === null ? null : Math.round(a.score), b: b.score === null ? null : Math.round(b.score), wordA: readinessWord(a.score), wordB: readinessWord(b.score), group: "readiness", scope: a.model.basis === "average" && n > 1 ? `Average of ${n} placements` : "This placement" }];
   for (const c of a.model.components) {
     const other = b.model.components.find((x) => x.key === c.key);
     if (c.score == null && other?.score == null) continue;

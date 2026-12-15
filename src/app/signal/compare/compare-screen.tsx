@@ -54,7 +54,7 @@ function GapPanel({ title, tone, items, empty, names }: { title: string; tone: P
   );
 }
 
-const TONE: Record<string, PillTone> = { Strong: "good", Improve: "amber", Weak: "bad", "Not scored": "neutral" };
+const TONE: Record<string, PillTone> = { Strong: "good", Improve: "amber", Weak: "bad", "Not scored": "neutral", Ready: "good", "Minor fixes": "amber", Revise: "amber", "Major revision": "bad" };
 
 // One value in the aligned table: the number and its word, so the band is never carried by colour alone.
 function Value({ score, word }: { score: number | null; word: string }) {
