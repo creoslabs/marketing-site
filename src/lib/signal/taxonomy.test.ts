@@ -28,3 +28,22 @@ describe("readStoredClassification", () => {
     expect(readStoredClassification("talking_head")).toBeNull();
   });
 });
+
+describe("classification evidence (founder-led)", () => {
+  it("does not call a dentist-led ad founder-led", () => {
+    const c = sanitiseClassification({ visualFormat: { value: "founder_led", confidence: "high", evidence: "A dentist explains the whitening kit; partner endorsement" } });
+    expect(c?.inferred.visualFormat).toMatchObject({ value: "expert_explainer", confidence: "medium" });
+  });
+  it("keeps founder-led when the evidence says so", () => {
+    const c = sanitiseClassification({ visualFormat: { value: "founder_led", confidence: "high", evidence: "Title card: our founder Sam" } });
+    expect(c?.inferred.visualFormat?.value).toBe("founder_led");
+  });
+  it("falls back to the broader talking head with low confidence when there is no evidence", () => {
+    const c = sanitiseClassification({ visualFormat: { value: "founder_led", confidence: "high", evidence: "Person in branded hoodie talks to camera" } });
+    expect(c?.inferred.visualFormat).toMatchObject({ value: "talking_head", confidence: "low" });
+  });
+  it("a person's correction still wins", () => {
+    const c = sanitiseClassification({ visualFormat: { value: "founder_led", confidence: "high", evidence: "Person talks to camera" } });
+    expect(resolveClassification(c, { visualFormat: "founder_led" }).visualFormat).toMatchObject({ value: "founder_led", source: "user" });
+  });
+});

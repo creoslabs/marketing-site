@@ -316,3 +316,45 @@
 .results a {
   color: var(--ws-accent-text);
 }
+
+/* A test brief for an untried combination: label and value rows, hairlines between. */
+.brief {
+  margin: 0;
+  display: grid;
+}
+
+.brief > div {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--ws-line);
+}
+
+.brief dt {
+  font: var(--sg-type-label);
+  color: var(--sg-ink-label);
+}
+
+.brief dd {
+  margin: 0;
+  font: var(--sg-type-body);
+  color: var(--ws-ink);
+}
+
+.briefLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.briefLinks a {
+  color: var(--ws-accent-text);
+}
+
+@media (max-width: 760px) {
+  .brief > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

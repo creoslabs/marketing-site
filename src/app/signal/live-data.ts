@@ -1,5 +1,6 @@
 import { isV3 } from "@/lib/signal/v3/config";
-import { readStoredV3, transcriptOf, v3Assessments, v3Exec, v3Recommendations, v3TestIdeas, type V3Detail } from "@/lib/signal/v3/view";
+import { evidenceExtrasOf, readStoredV3, transcriptOf, v3Assessments, v3Exec, v3Recommendations, v3TestIdeas, type V3Detail } from "@/lib/signal/v3/view";
+import { MOMENT_LABEL } from "@/lib/signal/v3/evidence";
 import { rederiveV3 } from "@/lib/signal/v3/assemble";
 import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -11,11 +12,13 @@ import { applyCorrection, sanitiseStored, type StoredCorrection } from "@/lib/si
 import { normaliseStatus } from "@/lib/signal/review";
 import { readStoredClassification, resolveClassification } from "@/lib/signal/taxonomy";
 import { validateRecommendations, validateReportConsistency, type IntegrityReport } from "@/lib/signal/integrity";
+import { corpusOf, refineRecommendations, safeCopyLines, safeTestIdeas } from "@/lib/signal/rec-refine";
 import { buildRecommendations, reportCounts, styleIsDeliberate, testIdeasOf, topFixView, type Recommendation } from "./presentation";
 import { FULL_ACCESS, gateAssetDetail, type AccessFlags } from "@/lib/signal/entitlements";
 import { getOrgEntitlements, type OrgEntitlements } from "@/lib/signal/entitlements-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatClock } from "./format";
+import { displayName } from "./labels";
 import { scoringFormat } from "./data";
 import { assessCarousel } from "@/lib/signal/carousel-assess";
 import { applyStoredScores, assess, buildExecSummary, hasEnoughPeers, isObjective, LEGACY_METHODOLOGY_VERSION, MIN_PEERS_FOR_COMPARISON, PLACEMENTS_SINCE, versionAtLeast, type Assessment, type ExecSummary, type Objective, type UnverifiedCheck } from "./methodology";
@@ -446,22 +449,33 @@ async function loadAssetDetail(supabase: DbClient, id: string, options: { histor
   return gateAssetDetail(withBrief, resolved.entitlements, resolved.plan);
 }
 
+// A loaded analysis before its brief is built. `claimCorpus` is what the analysis observed the creative saying or showing, used only to
+// tell a claim the creative already makes from one a recommendation would introduce; it never leaves the server.
+type RawAssetDetail = Omit<AssetDetail, "access" | "recommendations" | "integrity" | "testIdeas"> & { claimCorpus?: string };
+
 // Builds and validates the revision brief from a loaded analysis. Pure: no model call, no query.
-export function withRecommendations(detail: Omit<AssetDetail, "access" | "recommendations" | "integrity" | "testIdeas">): Omit<AssetDetail, "access"> {
+export function withRecommendations(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
+  const { claimCorpus = "", ...detail } = raw;
   const primary = detail.assessments[0];
   const objective = detail.asset.objective ?? null;
+  // The last step before anything is shown: safeguards, duplicates, contradictions and ordering (lib/signal/rec-refine.ts).
+  const refine = (recs: Recommendation[]) =>
+    refineRecommendations(recs, { assessment: primary, assessments: detail.assessments, objective, durationSeconds: detail.durationSeconds, corpus: claimCorpus, transcript: detail.v3?.transcript });
+  // Alternative lines and concepts pass the same claim and disclosure safeguards.
+  const fixPlan = detail.fixPlan ? { ...detail.fixPlan, hookLines: safeCopyLines(detail.fixPlan.hookLines, claimCorpus), ctaLines: safeCopyLines(detail.fixPlan.ctaLines, claimCorpus) } : null;
   // 3.0.0: the findings were classified, evidenced and validated when the analysis was made (v3/judgements.ts, recommendations.ts).
   // They are read as they were stored; the 2.x brief builder would re-derive them from 2.x criteria that a 3.0.0 analysis does not have.
   if (detail.v3) {
-    const recs = v3Recommendations(detail.v3.assessment, objective, (detail.frames ?? []).map((f) => f.t));
+    const { recs, notes } = refine(v3Recommendations(detail.v3.assessment, objective, (detail.frames ?? []).map((f) => f.t)));
     const top = recs[0];
     return {
       ...detail,
+      fixPlan,
       topFix: top ? { ...detail.topFix, title: top.title, body: top.summary, criteria: top.criteriaRaw, clears: top.criteriaRaw.length, timestamps: top.timestamps, priority: top.priority } : detail.topFix,
-      exec: { ...detail.exec, highestImpact: top?.title ?? detail.exec.highestImpact },
+      exec: { ...detail.exec, highestImpact: top?.title ?? detail.exec.highestImpact, priorities: recs.filter((r) => !r.optional).slice(0, 3).map((r) => ({ name: r.title, detail: r.summary })) },
       recommendations: recs,
-      testIdeas: v3TestIdeas(detail.v3.assessment),
-      integrity: { issues: [], errors: 0, warnings: 0 },
+      testIdeas: safeTestIdeas(v3TestIdeas(detail.v3.assessment), claimCorpus),
+      integrity: { issues: notes.map((n) => ({ severity: "warning" as const, code: "RECONCILED" as const, message: n.message, recId: n.recId })), errors: 0, warnings: notes.length },
     };
   }
   const built = buildRecommendations({
@@ -477,27 +491,32 @@ export function withRecommendations(detail: Omit<AssetDetail, "access" | "recomm
     silentFile: detail.silentFile,
   });
   const ctx = { assessment: primary, durationSeconds: detail.durationSeconds, platforms: detail.asset.platforms, objective };
-  const { recs, report } = validateRecommendations(built, ctx);
-  const topCard = topFixView(detail.topFix, recs);
-  const consistency = validateReportConsistency({ recs, summaryHighestImpact: detail.exec.highestImpact, topCardTitle: topCard.title, topCardClears: topCard.clears, counts: reportCounts(primary, recs) });
-  const top = recs.find((r) => r.kind === "top");
+  const validated = validateRecommendations(built, ctx);
+  const { recs, notes } = refine(validated.recs);
+  const report = validated.report;
+  // The first recommendation after ordering is the one to do first: the highest-impact card and the summary say what it says.
+  const first = recs[0];
+  const topCard = first ? { ...topFixView(detail.topFix, recs), title: first.title, body: first.issue || first.summary || detail.topFix.body, criteria: first.criteriaRaw, clears: first.criteriaRaw.length, refinement: first.type === "refinement", timestamps: first.timestamps } : topFixView(detail.topFix, recs);
+  const consistency = validateReportConsistency({ recs: first ? [{ ...first, kind: "top" as const }, ...recs.slice(1).map((r) => (r.kind === "top" ? { ...r, kind: "edit" as const } : r))] : recs, summaryHighestImpact: first?.title ?? detail.exec.highestImpact, topCardTitle: topCard.title, topCardClears: topCard.clears, counts: reportCounts(primary, recs) });
+  const reconciled = notes.map((n) => ({ severity: "warning" as const, code: "RECONCILED" as const, message: n.message, recId: n.recId }));
   return {
     ...detail,
+    fixPlan,
     // The highest-impact card and the summary both say what the first recommendation says.
     topFix: topCard,
-    exec: { ...detail.exec, highestImpact: top?.title ?? detail.exec.highestImpact },
+    exec: { ...detail.exec, highestImpact: first?.title ?? detail.exec.highestImpact, priorities: recs.filter((r) => !r.optional).slice(0, 3).map((r) => ({ name: r.title, detail: r.summary })) },
     recommendations: recs,
     // Different concepts to try, kept apart from the revision brief and never scored.
-    testIdeas: testIdeasOf(detail.fixPlan, detail.creativeContext, [
+    testIdeas: safeTestIdeas(testIdeasOf(detail.fixPlan, detail.creativeContext, [
       // Historic readings can still carry these as weak. For a silent or deliberately produced creative they are things to try, not corrections.
       ...(detail.silentFile && primary.strategic.some((r) => r.name === "Hook window audio onset" && (r.status === "weak" || r.status === "opportunity")) ? ["Test a version with music or a voiceover from the first second"] : []),
       ...(styleIsDeliberate(detail.creativeContext) && primary.strategic.some((r) => r.name === "Native feel vs polished ad" && (r.status === "weak" || r.status === "opportunity")) ? ["Test a version with real-world product footage alongside the animation"] : []),
-    ]),
-    integrity: { issues: [...report.issues, ...consistency], errors: report.errors + consistency.filter((i) => i.severity === "error").length, warnings: report.warnings + consistency.filter((i) => i.severity === "warning").length },
+    ]), claimCorpus),
+    integrity: { issues: [...report.issues, ...consistency, ...reconciled], errors: report.errors + consistency.filter((i) => i.severity === "error").length, warnings: report.warnings + consistency.filter((i) => i.severity === "warning").length + reconciled.length },
   };
 }
 
-async function loadRawAssetDetail(supabase: DbClient, id: string, options: { history: boolean }, onOwner?: (orgId: string | null) => void): Promise<Omit<AssetDetail, "access" | "recommendations" | "integrity" | "testIdeas"> | null> {
+async function loadRawAssetDetail(supabase: DbClient, id: string, options: { history: boolean }, onOwner?: (orgId: string | null) => void): Promise<RawAssetDetail | null> {
   const { data: assetRow } = await supabase.from("signal_assets").select("*").eq("id", id).eq("status", "done").single();
   if (!assetRow) return null;
   onOwner?.((assetRow.org_id as string | null | undefined) ?? null);
@@ -697,7 +716,7 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
     exec = v3Exec(storedV3, asset.score);
     const again = rederiveV3(assetRow.analysis_meta, storedV3);
     const spoken = transcriptOf(assetRow.analysis_meta?.v3Evidence);
-    v3 = { assessment: storedV3, transcript: spoken.segments, speechNote: spoken.note, derivedReadiness: again && again.readiness !== storedV3.readiness ? again.readiness : null };
+    v3 = { assessment: storedV3, transcript: spoken.segments, speechNote: spoken.note, derivedReadiness: again && again.readiness !== storedV3.readiness ? again.readiness : null, ...evidenceExtrasOf(assetRow.analysis_meta?.v3Evidence, MOMENT_LABEL) };
     if (v3.derivedReadiness != null && assessments[0]) assessments[0].derivedReadiness = v3.derivedReadiness;
   }
 
@@ -788,7 +807,27 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
       overallBasis: averaged ? "average" : "primary",
     },
     ...(v3 ? { v3 } : {}),
+    claimCorpus: corpusOf([
+      assetRow.assessment,
+      topFix.body,
+      ...assessments.flatMap((a) => [...a.strategic.map((r) => r.evidence), ...a.technical.map((r) => r.evidence)]),
+      ...(findingRows ?? []).map((r: { body?: string | null }) => r.body),
+      ...beats.map((b) => b.summary),
+      ...observedText(assetRow.analysis_meta?.v3Evidence),
+    ]),
   };
+}
+
+// Everything the 3.0.0 evidence recorded the creative itself saying or showing: on-screen text, the transcript, the claims read.
+function observedText(raw: unknown): string[] {
+  const e = (raw ?? {}) as { frames?: { description?: string; text?: { text?: string }[] }[]; speech?: { segments?: { text?: string }[] }; understanding?: { claims?: string[]; valueProposition?: string | null; primaryMessage?: string | null } | null };
+  return [
+    ...(e.frames ?? []).flatMap((f) => [f.description ?? "", ...(f.text ?? []).map((t) => t.text ?? "")]),
+    ...(e.speech?.segments ?? []).map((s) => s.text ?? ""),
+    ...(e.understanding?.claims ?? []),
+    e.understanding?.valueProposition ?? "",
+    e.understanding?.primaryMessage ?? "",
+  ].filter((x) => typeof x === "string" && x.length > 0);
 }
 
 export const getAssetDetail = cache(async (id: string): Promise<AssetDetail | null> => {
@@ -859,6 +898,41 @@ export const getCriterionCoverage = cache(async (name: string, clientId?: string
   const { data } = await q.returns<{ asset_id: string; verdict: string }[]>();
   const rows = data ?? [];
   return { weakIds: rows.filter((r) => r.verdict === "fail").map((r) => r.asset_id), applicable: rows.length };
+});
+
+// Every weakness found in the workspace (and client) being looked at, by the name people read, with the creatives it was found in.
+// One index for every surface: the dashboard's and Insights' counts and the library's ?issue= filter all read it, so "10 creatives" and
+// the creatives the link opens are the same set. Only live (not archived) analyses count, and a criterion is grouped by its display
+// label so the same check stored under two methodologies' names is one weakness. Labels of things that are not creative weaknesses
+// (the file's shape and resolution) are left out.
+export type WeaknessEntry = { label: string; names: string[]; ids: string[]; applicable: number };
+const NOT_A_CREATIVE_WEAKNESS = new Set(["Aspect ratio", "Resolution"]);
+export const getWeaknessIndex = cache(async (clientId?: string | null): Promise<WeaknessEntry[]> => {
+  if (!isSupabaseConfigured()) return [];
+  const supabase = await createClient();
+  const orgId = await activeOrgId();
+  let q = supabase.from("signal_criteria").select("asset_id, name, verdict, signal_assets!inner(org_id, client_id, status, archived_at)").eq("signal_assets.status", "done").is("signal_assets.archived_at", null);
+  if (orgId) {
+    q = q.eq("signal_assets.org_id", orgId);
+    if (clientId === null) q = q.is("signal_assets.client_id", null);
+    else if (typeof clientId === "string") q = q.eq("signal_assets.client_id", clientId);
+  }
+  const { data, error } = await q.returns<{ asset_id: string; name: string; verdict: string }[]>();
+  if (error || !data) return [];
+  const byLabel = new Map<string, { names: Set<string>; ids: Set<string>; assessed: Set<string> }>();
+  for (const r of data) {
+    if (NOT_A_CREATIVE_WEAKNESS.has(r.name)) continue;
+    const label = displayName(r.name);
+    const e = byLabel.get(label) ?? { names: new Set<string>(), ids: new Set<string>(), assessed: new Set<string>() };
+    e.names.add(r.name);
+    e.assessed.add(r.asset_id);
+    if (r.verdict === "fail") e.ids.add(r.asset_id);
+    byLabel.set(label, e);
+  }
+  return [...byLabel.entries()]
+    .map(([label, e]) => ({ label, names: [...e.names], ids: [...e.ids], applicable: e.assessed.size }))
+    .filter((e) => e.ids.length > 0)
+    .sort((a, b) => b.ids.length - a.ids.length || a.label.localeCompare(b.label));
 });
 
 export const getFailureThemes = cache(async (clientId?: string | null): Promise<FailureTheme[]> => {

@@ -78,7 +78,9 @@ export type Classification = {
 export const CLASSIFICATION_SCHEMA = {
   type: "object" as const,
   description:
-    "Describe the creative with the controlled labels. Choose 'unclear' whenever the frames do not support a label; never guess. Give the evidence (what is visible or on screen, in a few words) for the three dimensions that ask for it.",
+    "Describe the creative with the controlled labels. Choose 'unclear' whenever the frames do not support a label; never guess. Give the evidence (what is visible or on screen, in a few words) for the three dimensions that ask for it. " +
+    "visualFormat 'founder_led' needs evidence that the person IS the brand's founder or owner (a title card, 'I started this company', 'our founder'); someone on camera talking about a product, wearing branded clothing or speaking for the brand is not evidence of that. " +
+    "A dentist, doctor, dermatologist or other professional explaining is 'expert_explainer'; a customer describing their own experience is 'testimonial'; a creator filming themselves is 'ugc'.",
   properties: Object.fromEntries(
     DIMENSIONS.map((d) => [
       d.key,
@@ -108,9 +110,25 @@ export function sanitiseClassification(raw: unknown): Classification | null {
     if (typeof o.value !== "string" || o.value === UNCLEAR || !d.values.some((val) => val.value === o.value)) continue;
     const confidence = o.confidence === "high" || o.confidence === "medium" || o.confidence === "low" ? o.confidence : "low";
     const evidence = typeof o.evidence === "string" && o.evidence.trim() ? o.evidence.trim().slice(0, 120) : undefined;
-    inferred[d.key] = { value: o.value, confidence, ...(evidence ? { evidence } : {}) };
+    inferred[d.key] = guardInferred(d.key, { value: o.value, confidence, ...(evidence ? { evidence } : {}) });
   }
   return Object.keys(inferred).length ? { taxonomyVersion: TAXONOMY_VERSION, inferred } : null;
+}
+
+// Labels that need their own evidence. Founder-led is a claim about who the person is: without evidence that they founded or own the
+// brand, the label falls back to what the evidence does support (an expert, a customer, a creator), or to the broader "Talking head",
+// at no more than medium confidence. Applied to new and stored readings alike; a person's correction always wins (resolveClassification).
+const FOUNDER = /\b(?:founder|co-?founder|founded|ceo|owner|i (?:started|created|built|made) (?:this|the|my|our)|my (?:company|brand|business)|our (?:founder|ceo))\b/i;
+const EXPERT = /\b(?:dentist|doctor|dr\.?|dermatologist|clinician|pharmacist|nurse|scientist|specialist|hygienist|orthodontist|expert|professional|physio\w*|nutritionist|surgeon|vet)\b/i;
+const CUSTOMER = /\b(?:customer|review|testimonial|user|client|patient)\b/i;
+const CREATOR = /\b(?:creator|influencer|affiliate|ugc|selfie|filming (?:themselves|herself|himself))\b/i;
+const atMost = (c: Inferred["confidence"], cap: Inferred["confidence"]): Inferred["confidence"] => (c === "high" && cap !== "high" ? cap : c === "medium" && cap === "low" ? "low" : c);
+export function guardInferred(dimension: string, x: Inferred): Inferred {
+  if (dimension !== "visualFormat" || x.value !== "founder_led") return x;
+  const ev = x.evidence ?? "";
+  if (FOUNDER.test(ev)) return x;
+  const value = EXPERT.test(ev) ? "expert_explainer" : CUSTOMER.test(ev) ? "testimonial" : CREATOR.test(ev) ? "ugc" : "talking_head";
+  return { value, confidence: atMost(x.confidence, value === "talking_head" ? "low" : "medium"), evidence: ev ? `${ev} (no evidence the person founded the brand)` : "No evidence the person founded the brand." };
 }
 
 // A saved classification has the shape sanitiseClassification returns ({ taxonomyVersion, inferred: { dimension: label } }), not the model's

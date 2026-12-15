@@ -124,7 +124,7 @@ test("the shared report is read-only and white-label shows no Signal text", asyn
   // One page, not tabs: the overview, then collapsible sections.
   await expect(page.getByRole("tab")).toHaveCount(0);
   await expect(page.locator("summary", { hasText: "Creative review" })).toBeVisible();
-  await expect(page.getByText("What to improve before launch")).toBeVisible();
+  await expect(page.getByText("What to change first")).toBeVisible();
   const text = (await page.locator("body").innerText()).toLowerCase();
   expect(text).not.toContain("creos");
   expect(text).not.toContain("signal");
@@ -136,7 +136,9 @@ test("Compare names both creatives, marks the leader and lists differences as a 
   await page.goto("/qa/compare?mode=two", { waitUntil: "networkidle" });
   await expect(page.getByLabel("Creative 1")).toBeVisible();
   await expect(page.getByLabel("Creative 2")).toBeVisible();
-  await expect(page.getByText("readiness, as stored with this analysis")).toHaveCount(2);
+  // Each creative's readiness is ink on the cream card with its band in words, and every assessment sits on one aligned row.
+  await expect(page.getByText(/^Readiness · /)).toHaveCount(2);
+  await expect(page.getByRole("table", { name: "Side-by-side assessment" })).toBeVisible();
   await page.goto("/qa/compare?mode=incompatible", { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { name: /can.t be compared fairly yet/i })).toBeVisible();
   await expect(page.getByText(/scores higher/i)).toHaveCount(0);
@@ -188,17 +190,22 @@ test("the library switches between thumbnails and a list", async ({ page }, info
 
 test("the library offers Delete only on the creatives the person may delete, and asks first", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "content is checked once");
-  // A viewer (no `delete`): no actions anywhere, and the list rows stay whole links.
+  // Every creative has a menu (Open report, Compare with…); a viewer (no `delete`) sees no Delete in it.
   await page.goto("/qa/library", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Grid view" }).click();
-  await expect(page.getByRole("button", { name: /^Actions for/ })).toHaveCount(0);
-  // A member: only on what they uploaded (every other fixture creative); an admin: on all.
-  await page.goto("/qa/library?delete=member", { waitUntil: "networkidle" });
   const cards = page.getByRole("link", { name: /Open report$/ });
   const total = await cards.count();
-  await expect(page.getByRole("button", { name: /^Actions for/ })).toHaveCount(Math.ceil(total / 2));
-  await page.goto("/qa/library?delete=admin", { waitUntil: "networkidle" });
   await expect(page.getByRole("button", { name: /^Actions for/ })).toHaveCount(total);
+  await page.getByRole("button", { name: "Actions for Fixture testimonial 9x16" }).click();
+  await expect(page.getByRole("menuitem", { name: "Open report" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Compare with…" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Delete" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  // A member: Delete only on what they uploaded (every other fixture creative); an admin: on all.
+  await page.goto("/qa/library?delete=member", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Actions for Fixture testimonial 9x16" }).click();
+  await expect(page.getByRole("menuitem", { name: "Delete" })).toHaveCount(1);
+  await page.goto("/qa/library?delete=admin", { waitUntil: "networkidle" });
   // Delete asks first, naming the creative; cancelling changes nothing.
   await page.getByRole("button", { name: "Actions for Fixture testimonial 9x16" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();

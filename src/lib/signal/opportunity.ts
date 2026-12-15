@@ -71,3 +71,40 @@ export function opportunityMap(all: Asset[], filter: { format?: "video" | "stati
   const unusedAngles = enough ? ANGLES.filter((x) => !usedAngles.some((u) => u.value === x.value)).map((x) => ({ value: x.value, label: x.label })) : [];
   return { sample: both.length, unclassified: pool.length - both.length, angles: usedAngles, formats: usedFormats, cells, frequentAt, gaps, unusedAngles, enough };
 }
+
+// A short test brief for an angle and a format never made together. Deterministic and generic to the angle: it suggests a structure and
+// names the one variable that changes, never a claim, a result or competitor activity. Examples are this workspace's own creatives that
+// already use the format (with another angle) or the angle (in another format), highest readiness first.
+export type TestBrief = { concept: string; hook: string; structure: string; variable: string; evidenceNeeded: string | null; sameFormat: string[]; sameAngle: string[] };
+
+const ANGLE_BRIEF: Record<string, { hook: string; structure: string; evidence?: string }> = {
+  price_value: { hook: "Open on what it costs against what you get.", structure: "Price or value point → what is included → proof it is worth it → call to action.", evidence: "Prices and comparisons must be current and accurate." },
+  convenience: { hook: "Open on the effort it saves, shown rather than said.", structure: "The hassle → the product removing it → how easy it is → call to action." },
+  social_proof: { hook: "Open on a real customer's words or rating.", structure: "Real customer voice → what changed for them → product → call to action.", evidence: "Reviews, ratings and customer counts must be real, attributable and permitted for use." },
+  problem_solution: { hook: "Open on the problem as the viewer feels it.", structure: "Problem → product as the answer → demonstration → call to action." },
+  product_benefits: { hook: "Open on the single biggest benefit, shown.", structure: "Benefit → how the product delivers it → proof → call to action." },
+  product_features: { hook: "Open on the one feature that sets it apart.", structure: "Feature → what it does for the viewer → demonstration → call to action." },
+  quality: { hook: "Open on a close-up that shows how it is made.", structure: "Detail of quality → why it matters → product in use → call to action.", evidence: "Quality claims (materials, testing, durability) need verified substantiation." },
+  trust_credibility: { hook: "Open on who stands behind it and why they can be trusted.", structure: "Source of trust → what they say or checked → product → call to action.", evidence: "Credentials, endorsements, test results and partnerships must be verified, and any commercial relationship disclosed." },
+  education: { hook: "Open on a question the viewer wants answered.", structure: "Question → clear explanation → where the product fits → call to action." },
+  emotional_appeal: { hook: "Open on a moment the audience recognises.", structure: "Relatable moment → feeling → product's role → call to action." },
+  lifestyle: { hook: "Open on the product in the life the audience wants.", structure: "Setting → product in natural use → payoff → call to action." },
+  brand_differentiation: { hook: "Open on what this brand does that others do not.", structure: "Difference → why it matters → proof → call to action.", evidence: "Comparative claims need verified evidence." },
+};
+
+export function testBrief(angle: string, format: string, assets: Asset[]): TestBrief {
+  const angleLabel = DIMENSIONS.find((d) => d.key === "messagingAngle")!.values.find((v) => v.value === angle)?.label ?? angle;
+  const formatLabel = DIMENSIONS.find((d) => d.key === "visualFormat")!.values.find((v) => v.value === format)?.label ?? format;
+  const b = ANGLE_BRIEF[angle] ?? { hook: "Open on the idea in its clearest form.", structure: "Hook → message → proof → call to action." };
+  const live = uniqueCreatives(assets.filter((a) => !a.archivedAt));
+  const top = (xs: Asset[]) => [...xs].sort((x, y) => y.score - x.score).slice(0, 2).map((a) => a.id);
+  return {
+    concept: `A ${formatLabel.toLowerCase()} creative led by ${angleLabel.toLowerCase()}.`,
+    hook: b.hook,
+    structure: b.structure,
+    variable: `The messaging angle. Keep the ${formatLabel.toLowerCase()} format, length and placement the same as your existing ${formatLabel.toLowerCase()} creative, so the angle is the only thing that changes.`,
+    evidenceNeeded: b.evidence ? `${b.evidence} Signal does not verify claims.` : null,
+    sameFormat: top(live.filter((a) => a.classification?.visualFormat?.value === format && a.classification?.messagingAngle?.value !== angle)),
+    sameAngle: top(live.filter((a) => a.classification?.messagingAngle?.value === angle && a.classification?.visualFormat?.value !== format)),
+  };
+}

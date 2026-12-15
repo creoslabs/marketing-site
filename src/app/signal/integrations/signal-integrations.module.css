@@ -17,8 +17,8 @@
 
 .kicker {
   margin: 0;
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 700;
   letter-spacing: 0.9px;
   color: var(--ws-accent-text);
@@ -80,13 +80,13 @@
 }
 
 .tab span:first-child {
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 17px;
 }
 
 .tab span:last-child {
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink-60);
 }
 
@@ -133,8 +133,8 @@
   background: transparent;
   color: var(--sg-ink-strong);
   font: inherit;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 17px;
   outline: none;
 }
 
@@ -192,8 +192,8 @@
   padding: 3px 7px;
   border: 1px solid var(--sg-line-soft);
   border-radius: 4px;
-  font-size: 9px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 500;
   color: var(--ws-ink-60);
 }
@@ -237,8 +237,8 @@
   align-items: center;
   gap: 5px;
   min-width: 0;
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink-60);
 }
 
@@ -273,8 +273,8 @@
   border-radius: var(--sg-radius-pill);
   color: var(--sg-ink-on-inverse);
   font: inherit;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
@@ -313,8 +313,8 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 17px;
 }
 
 .noteText b {

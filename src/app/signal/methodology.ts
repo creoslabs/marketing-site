@@ -279,6 +279,10 @@ export function assessTechnical(platform: Platform, format: Format, m: Measured,
         : ratio >= acc.between[0] * (1 - ASPECT_TOLERANCE) && ratio <= acc.between[1] * (1 + ASPECT_TOLERANCE);
     const accepted = "ratios" in acc ? acc.ratios.map((r) => r.label).join(", ") : acc.label;
     out.push(techResult("Aspect ratio", ok ? "pass" : "fail", `${dimensionsLabel(w, h)}. ${label} accepts ${accepted}.`, platform, version));
+  } else if (spec.consensusAspect && versionAtLeast(version ?? METHODOLOGY_VERSION, "2.5.0") && spec.consensusAspect.some((r) => Math.abs(w / h - r.ratio) / r.ratio <= ASPECT_TOLERANCE)) {
+    // The pages disagree about which other ratios are accepted, but every one of them accepts this one.
+    const agreed = spec.consensusAspect.map((r) => r.label).join(", ");
+    out.push(techResult("Aspect ratio", "pass", `${dimensionsLabel(w, h)}. Every official ${label} page Signal has read accepts ${agreed}; they differ only on which other ratios are accepted.`, platform, version));
   } else {
     out.push(techResult("Aspect ratio", "unverified", `${dimensionsLabel(w, h)}. ${unverified("The accepted ratios")}`, platform, version));
   }

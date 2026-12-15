@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { FORMAT_LABEL, type Asset } from "./data";
 import { platformFacts, platformGroup } from "./platform-info";
 import { PlatformTile } from "./dashboard/platform-tile";
@@ -15,6 +16,11 @@ import { Cell, Panel, Pill, Table, TableHead, TableRow, type PillTone } from "@/
 import { aspectOf, bandOf, ratioLabel } from "./dashboard/overview-helpers";
 import { AccentTitle } from "@/components/signal/accent-title";
 import { BAND_COLOUR } from "./band-colour";
+import { RenameDialog } from "./rename-asset";
+import { FiltersButton, SortSelect, type FilterOptions } from "./library-filters";
+import { activeFilters, applyLibraryFilter, filterToQuery, type LibraryFilter } from "@/lib/signal/library-filter";
+import { objectiveLabel } from "./methodology";
+import { PLATFORM_LABEL } from "./data";
 import l from "./library-view.module.css";
 
 // The Creative library as drawn in the Signal Design File: a search box, a row of platform chips, a view switch and a three-column grid
@@ -27,10 +33,11 @@ export type LibraryRowLite = { asset: Asset };
 export type Deleter = { viewerId: string; any: boolean } | null;
 const mayDelete = (d: Deleter, a: Asset) => !!d && (d.any || (!!a.uploadedBy && a.uploadedBy === d.viewerId));
 
-// The actions on one creative, behind a small "more" button: today only Delete, which asks first. A sibling of the card's link, never
-// inside it, so the card still opens the report.
-function AssetActions({ asset, title }: { asset: Asset; title: string }) {
+// The actions on one creative, behind a small "more" button: open the report, compare it with another, rename it (members), delete it
+// (who may delete decides). A sibling of the card's link, never inside it, so the card still opens the report.
+function AssetActions({ asset, title, canDelete, canRename, onCompare }: { asset: Asset; title: string; canDelete: boolean; canRename: boolean; onCompare: (id: string) => void }) {
   const [open, setOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { remove, pending } = useDeleteAsset(asset.id, title);
   useDismiss(ref, open, () => setOpen(false));
@@ -41,20 +48,34 @@ function AssetActions({ asset, title }: { asset: Asset; title: string }) {
       </button>
       {open && (
         <div className={`${s.menu} ${l.actionsMenu}`} role="menu">
-          <button
-            type="button"
-            role="menuitem"
-            className={s.menuItem}
-            style={{ color: "var(--ws-error)" }}
-            onClick={async () => {
-              setOpen(false);
-              await remove();
-            }}
-          >
-            Delete
+          <Link role="menuitem" className={s.menuItem} href={`/signal/report/${asset.id}`}>
+            Open report
+          </Link>
+          <button type="button" role="menuitem" className={s.menuItem} onClick={() => { setOpen(false); onCompare(asset.id); }}>
+            Compare with…
           </button>
+          {canRename && (
+            <button type="button" role="menuitem" className={s.menuItem} onClick={() => { setOpen(false); setRenaming(true); }}>
+              Rename
+            </button>
+          )}
+          {canDelete && (
+            <button
+              type="button"
+              role="menuitem"
+              className={s.menuItem}
+              style={{ color: "var(--ws-error)" }}
+              onClick={async () => {
+                setOpen(false);
+                await remove();
+              }}
+            >
+              Delete
+            </button>
+          )}
         </div>
       )}
+      {renaming && <RenameDialog assetId={asset.id} current={asset.displayName ?? null} filename={asset.filename} onClose={() => setRenaming(false)} />}
     </div>
   );
 }
@@ -89,14 +110,18 @@ function WhereIt({ asset, size = 14 }: { asset: Asset; size?: number }) {
   return f.platform ? <PlatformTile platform={f.platform} size={size} /> : null;
 }
 
-function Card({ asset, canDelete }: { asset: Asset; canDelete: boolean }) {
+function Card({ asset, canDelete, canRename, picking, onCompare }: { asset: Asset; canDelete: boolean; canRename: boolean; picking: string | null; onCompare: (id: string) => void }) {
   const title = assetTitle(asset);
   const score = Math.round(asset.score);
   const band = bandOf(score);
   return (
     <div className={l.cardWrap}>
-    <Link href={`/signal/report/${asset.id}`} className={l.card} aria-label={`${title}, readiness ${score}, ${band.label}. Open report`}>
-      <div className={`${l.cardHead} ${canDelete ? l.cardHeadActions : ""}`}>
+    <Link
+      href={picking && picking !== asset.id ? `/signal/compare?ids=${picking},${asset.id}` : `/signal/report/${asset.id}`}
+      className={`${l.card} ${picking === asset.id ? l.cardPicked : ""}`}
+      aria-label={picking && picking !== asset.id ? `Compare with ${title}` : `${title}, readiness ${score}, ${band.label}. Open report`}
+    >
+      <div className={`${l.cardHead} ${l.cardHeadActions}`}>
         <span className={l.ratio}>{ratioLabel(asset)}</span>
         <span>{asset.format === "carousel" ? `Carousel${asset.slideCount ? ` · ${asset.slideCount} slides` : ""}` : asset.format === "video" ? "Video" : "Static image"}</span>
       </div>
@@ -126,16 +151,16 @@ function Card({ asset, canDelete }: { asset: Asset; canDelete: boolean }) {
         <span title={band.label}>{band.short}</span>
       </div>
     </Link>
-    {canDelete && <AssetActions asset={asset} title={title} />}
+    <AssetActions asset={asset} title={title} canDelete={canDelete} canRename={canRename} onCompare={onCompare} />
     </div>
   );
 }
 
 // The same creatives as one row each: a small preview, the name, where it runs, its score and readiness, and when it was analysed.
 // No client column: the library is one client workspace, so every row is that client's.
-function ListRows({ assets, deleter }: { assets: Asset[]; deleter: Deleter }) {
-  // A last, narrow column for the actions when anyone here can delete.
-  const columns = `minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1fr) 64px minmax(0, 1.1fr) minmax(0, 0.9fr)${deleter ? " 36px" : ""}`;
+function ListRows({ assets, deleter, canRename, picking, onCompare }: { assets: Asset[]; deleter: Deleter; canRename: boolean; picking: string | null; onCompare: (id: string) => void }) {
+  // A last, narrow column for each creative's actions.
+  const columns = "minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1fr) 64px minmax(0, 1.1fr) minmax(0, 0.9fr) 36px";
   return (
     <Panel flush className={l.listPanel}>
       <Table columns={columns} rowHeight={64} label="Creatives">
@@ -145,33 +170,25 @@ function ListRows({ assets, deleter }: { assets: Asset[]; deleter: Deleter }) {
           <Cell header>Placement</Cell>
           <Cell header>Score</Cell>
           <Cell header>Readiness</Cell>
-          <Cell header>Analyzed</Cell>
-          {deleter && (
-            <Cell header>
-              <span className={l.srOnly}>Actions</span>
-            </Cell>
-          )}
+          <Cell header>Analysed</Cell>
+          <Cell header>
+            <span className={l.srOnly}>Actions</span>
+          </Cell>
         </TableHead>
         {assets.map((a) => {
           const score = Math.round(a.score);
           const band = bandOf(score);
           return (
             // With actions the row is not one link (a button cannot sit inside a link): the name is the link, stretched over the row.
-            <TableRow key={a.id} href={deleter ? undefined : `/signal/report/${a.id}`}>
+            <TableRow key={a.id}>
               <Cell main>
                 <span className={l.rowThumb}>
                   <Shaped asset={a} maxW="100%" maxH={44} />
                 </span>
                 <span className={l.rowText}>
-                  {deleter ? (
-                    <Link href={`/signal/report/${a.id}`} className={`${l.rowName} ${l.rowLink}`} title={a.filename}>
-                      {assetTitle(a)}
-                    </Link>
-                  ) : (
-                    <span className={l.rowName} title={a.filename}>
-                      {assetTitle(a)}
-                    </span>
-                  )}
+                  <Link href={picking && picking !== a.id ? `/signal/compare?ids=${picking},${a.id}` : `/signal/report/${a.id}`} className={`${l.rowName} ${l.rowLink}`} title={a.filename}>
+                    {assetTitle(a)}
+                  </Link>
                   <span className={l.rowMeta}>{FORMAT_LABEL[a.format]}{a.slideCount ? ` · ${a.slideCount} slides` : ""} · {ratioLabel(a)}</span>
                 </span>
               </Cell>
@@ -193,7 +210,9 @@ function ListRows({ assets, deleter }: { assets: Asset[]; deleter: Deleter }) {
                 <Pill tone={BAND_PILL[band.tone]}>{band.short}</Pill>
               </Cell>
               <Cell>{a.postedAt}</Cell>
-              {deleter && <Cell>{mayDelete(deleter, a) && <AssetActions asset={a} title={assetTitle(a)} />}</Cell>}
+              <Cell>
+                <AssetActions asset={a} title={assetTitle(a)} canDelete={mayDelete(deleter, a)} canRename={canRename} onCompare={onCompare} />
+              </Cell>
             </TableRow>
           );
         })}
@@ -202,11 +221,14 @@ function ListRows({ assets, deleter }: { assets: Asset[]; deleter: Deleter }) {
   );
 }
 
-export function LibraryView({ rows, clientNames, deleter = null }: { rows: LibraryRowLite[]; clientNames: Record<string, string>; deleter?: Deleter }) {
-  const [query, setQuery] = useState("");
-  const [group, setGroup] = useState<string>("all");
+export function LibraryView({ rows, clientNames, deleter = null, initial, weaknesses = [], canRename = false, clientParam = null }: { rows: LibraryRowLite[]; clientNames: Record<string, string>; deleter?: Deleter; initial: LibraryFilter; weaknesses?: { label: string; ids: string[] }[]; canRename?: boolean; clientParam?: string | null }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [filter, setFilter] = useState<LibraryFilter>(initial);
   const [shown, setShown] = useState(PAGE);
   const [view, setView] = useState<"grid" | "list">("grid");
+  // "Compare with…": the first creative chosen; the next card opened is compared with it.
+  const [picking, setPicking] = useState<string | null>(null);
   // The last view is remembered in this browser, applied after load so the server-rendered page matches the first paint.
   useEffect(() => {
     try {
@@ -225,53 +247,93 @@ export function LibraryView({ rows, clientNames, deleter = null }: { rows: Libra
       // Not remembered.
     }
   }
+  // Every change is written to the URL (replace, so Back leaves the library), keeping the client workspace parameter.
+  function update(patch: Partial<LibraryFilter>) {
+    const next = { ...filter, ...patch };
+    setFilter(next);
+    setShown(PAGE);
+    router.replace(`${pathname}${filterToQuery(next, { client: clientParam })}`, { scroll: false });
+  }
 
   const live = rows.map((r) => r.asset).filter((a) => !a.archivedAt);
   // A creative assessed for several platforms is listed under each of them.
   const onPlatform = (a: (typeof live)[number], g: string) => a.platforms.some((p) => platformGroup(p) === g);
   const groups = GROUP_ORDER.filter((g) => live.some((a) => onPlatform(a, g)));
+  const issueIds = useMemo(() => (filter.issue ? new Set(weaknesses.find((w) => w.label === filter.issue)?.ids ?? []) : null), [filter.issue, weaknesses]);
+  const visible = applyLibraryFilter(live, filter, { issueIds, groupOf: (p) => platformGroup(p) ?? "", nameOf: assetTitle, clientName: (a) => (a.clientId ? (clientNames[a.clientId] ?? "") : "") });
 
-  const q = query.trim().toLowerCase();
-  const visible = live
-    .filter((a) => group === "all" || onPlatform(a, group))
-    .filter((a) => !q || `${a.filename} ${assetTitle(a)} ${a.clientId ? (clientNames[a.clientId] ?? "") : ""}`.toLowerCase().includes(q))
-    .sort((x, y) => new Date(y.createdAtIso).getTime() - new Date(x.createdAtIso).getTime());
+  const options: FilterOptions = {
+    placements: [...new Set(live.flatMap((a) => a.platforms))],
+    formats: [...new Set(live.map((a) => a.format))],
+    types: [...new Map(live.map((a) => a.classification?.visualFormat).filter((x): x is NonNullable<typeof x> => !!x).map((x) => [x.value, { value: x.value, label: x.value.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()) }])).values()],
+    weaknesses: weaknesses.map((w) => ({ label: w.label, count: w.ids.filter((id) => live.some((a) => a.id === id)).length })).filter((w) => w.count > 0),
+  };
+  const chips = activeFilters(filter, { placement: (p) => PLATFORM_LABEL[p], objective: (o) => objectiveLabel(o), type: (t) => options.types.find((x) => x.value === t)?.label ?? t, review: (r) => r.replace(/_/g, " ") });
+  const pickedTitle = picking ? assetTitle(live.find((a) => a.id === picking) ?? live[0]) : null;
 
   return (
     <>
       <div className={l.toolbar}>
         <label className={l.search}>
           <Image src="/brand/signal/icons/search.svg" alt="" width={13.5} height={15} unoptimized />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or client..." aria-label="Search by name or client" />
+          <input type="search" value={filter.q} onChange={(e) => update({ q: e.target.value })} placeholder="Search by name or client..." aria-label="Search by name or client" />
         </label>
         <div className={l.chips} role="group" aria-label="Platform">
           {["all", ...groups].map((g) => (
-            <button key={g} type="button" aria-pressed={group === g} className={`${l.chip} ${group === g ? l.chipOn : ""}`} onClick={() => { setGroup(g); setShown(PAGE); }}>
+            <button key={g} type="button" aria-pressed={filter.group === g} className={`${l.chip} ${filter.group === g ? l.chipOn : ""}`} onClick={() => update({ group: g })}>
               {g === "all" ? "All" : g}
             </button>
           ))}
         </div>
-        <div className={l.views} role="group" aria-label="View">
-          <button type="button" className={`${l.view} ${view === "grid" ? l.viewOn : ""}`} aria-pressed={view === "grid"} aria-label="Grid view" onClick={() => chooseView("grid")}>
-            <Image src="/brand/signal/icons/grid.svg" alt="" width={14} height={14} unoptimized />
-          </button>
-          <button type="button" className={`${l.view} ${view === "list" ? l.viewOn : ""}`} aria-pressed={view === "list"} aria-label="List view" onClick={() => chooseView("list")}>
-            <Image src="/brand/signal/icons/list.svg" alt="" width={14} height={14} unoptimized />
-          </button>
-          <button type="button" className={l.view} aria-disabled="true" aria-label="Folders (not available yet)" title="Folders are not available yet">
-            <Image src="/brand/signal/icons/folder.svg" alt="" width={14} height={14} unoptimized />
-          </button>
+        <div className={l.toolEnd}>
+          <FiltersButton filter={filter} options={options} count={chips.length} onChange={update} />
+          <SortSelect value={filter.sort} onChange={(sort) => update({ sort })} />
+          <div className={l.views} role="group" aria-label="View">
+            <button type="button" className={`${l.view} ${view === "grid" ? l.viewOn : ""}`} aria-pressed={view === "grid"} aria-label="Grid view" onClick={() => chooseView("grid")}>
+              <Image src="/brand/signal/icons/grid.svg" alt="" width={14} height={14} unoptimized />
+            </button>
+            <button type="button" className={`${l.view} ${view === "list" ? l.viewOn : ""}`} aria-pressed={view === "list"} aria-label="List view" onClick={() => chooseView("list")}>
+              <Image src="/brand/signal/icons/list.svg" alt="" width={14} height={14} unoptimized />
+            </button>
+          </div>
         </div>
       </div>
 
+      {(chips.length > 0 || picking) && (
+        <div className={l.activeRow} aria-live="polite">
+          {picking ? (
+            <>
+              <span>Choose a second creative to compare with {pickedTitle}.</span>
+              <button type="button" className={l.chip} onClick={() => setPicking(null)}>
+                Cancel
+              </button>
+            </>
+          ) : (
+            <>
+              <span className={l.resultCount}>
+                {visible.length} of {live.length} creative{live.length === 1 ? "" : "s"}
+              </span>
+              {chips.map((c) => (
+                <button key={c.key} type="button" className={`${l.chip} ${l.chipOn}`} aria-label={`Remove filter ${c.label}`} onClick={() => update({ [c.key]: null } as Partial<LibraryFilter>)}>
+                  {c.label} ×
+                </button>
+              ))}
+              <button type="button" className={l.chip} onClick={() => update({ band: null, objective: null, placement: null, format: null, type: null, issue: null, classified: null, review: null, q: "", group: "all" })}>
+                Clear all
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
       {visible.length === 0 ? (
-        <p className={l.empty}>No creatives match.</p>
+        <p className={l.empty}>{chips.length > 0 || filter.q ? "No creatives match these filters." : "No creatives match."}</p>
       ) : view === "list" ? (
-        <ListRows assets={visible.slice(0, shown)} deleter={deleter} />
+        <ListRows assets={visible.slice(0, shown)} deleter={deleter} canRename={canRename} picking={picking} onCompare={setPicking} />
       ) : (
         <div className={l.grid}>
           {visible.slice(0, shown).map((a) => (
-            <Card key={a.id} asset={a} canDelete={mayDelete(deleter, a)} />
+            <Card key={a.id} asset={a} canDelete={mayDelete(deleter, a)} canRename={canRename} picking={picking} onCompare={setPicking} />
           ))}
         </div>
       )}
@@ -294,12 +356,12 @@ export function LibraryHead({ canUpload, analyseHref }: { canUpload: boolean; an
         <h1 className={l.title}>
           <AccentTitle>Creative library</AccentTitle>
         </h1>
-        <p className={l.sub}>Review, compare, and organize every analyzed creative.</p>
+        <p className={l.sub}>Review, compare and organise every analysed creative.</p>
       </div>
       {canUpload && (
         <Link href={analyseHref} className={l.cta}>
           <Image src="/brand/signal/icons/plus.svg" alt="" width={15} height={15} unoptimized />
-          Analyze creative
+          Analyse creative
         </Link>
       )}
     </div>

@@ -13,6 +13,7 @@ import { runV3Pipeline, type V3Cache } from "@/lib/signal/v3/pipeline";
 import { EVIDENCE_AI_VERSION } from "@/lib/signal/v3/evidence-prompt";
 import { ASSESS_AI_VERSION, type BrandContext } from "@/lib/signal/v3/assess-prompt";
 import { newAnalysisMethodology } from "@/lib/signal/v3/rollout";
+import { V3_VERSION } from "@/lib/signal/v3/config";
 import { approvedProfile } from "@/lib/signal/brand-server";
 import { sanitiseFields } from "@/lib/signal/brand";
 import { errorClassOf, retryDecision, type ErrorClass } from "@/lib/signal/request-guards";
@@ -152,7 +153,7 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
     // Methodology 3.0.0 runs only where the owner has switched it on (v3/rollout.ts); a revision is scored under the same switch.
     const method = await newAnalysisMethodology(admin, org?.id ?? null);
     const result =
-      method.version === "3.0.0"
+      method.version === V3_VERSION
         ? await runV3Pipeline(
             format === "carousel" ? { format, slidePaths: slideTemps } : { format, filePath: tempPath },
             chosen,

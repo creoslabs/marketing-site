@@ -12,7 +12,11 @@
 import type { Format, Platform } from "@/app/signal/data";
 import type { Objective } from "@/app/signal/methodology";
 
-export const V3_VERSION = "3.0.0";
+// 3.0.1 (2026-12-15): safe zones count only meaningful content and a single-frame shortfall no longer decides the level (score.ts
+// safeZoneCheck). 3.0.0 analyses keep their stored scores and are re-derived under 3.0.0's rules.
+export const V3_VERSION = "3.0.1";
+// Every 3.x version the rollout switch accepts as "run methodology 3" (an environment or setting naming an earlier 3.x still runs the current one).
+export const V3_SWITCH_VALUES = ["3", "3.0.0", "3.0.1"];
 
 // True for an analysis scored under 3.0.0 or a later 3.x. Analyses made under 2.x and 1.0.0 are read under their own rules.
 export function isV3(version: string | null | undefined): boolean {
@@ -472,7 +476,8 @@ export const GENERIC_ADVICE = /^(?:make (?:it|the (?:ad|creative|video)) (?:more
 // 2: video frames are decoded at the shape the video is shown (non-square pixels, ../media.ts); evidence read from squashed frames is not reused.
 export const EVIDENCE_VERSION = "2";
 // Bump when the assessment prompt or schema changes in a way that alters judgements.
-export const ASSESS_PROMPT_VERSION = "1";
+// 2: recommendation safeguards and plain-language references (prompt-safeguards.ts).
+export const ASSESS_PROMPT_VERSION = "2";
 
 export function formatRubricKey(format: Format | "carousel"): "video" | "static" | "carousel" {
   return format;

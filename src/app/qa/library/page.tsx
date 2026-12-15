@@ -5,6 +5,7 @@ import { LibraryHead, LibraryView } from "@/app/signal/library-view";
 import l from "@/app/signal/library-view.module.css";
 import { SignalFrame } from "../signal-frame";
 import { FIXTURE_CLIENTS, fixtureAssets } from "../signal-fixture";
+import { parseLibraryFilter } from "@/lib/signal/library-filter";
 
 export const metadata: Metadata = { title: "Library fixture", robots: { index: false, follow: false } };
 
@@ -13,7 +14,8 @@ export const metadata: Metadata = { title: "Library fixture", robots: { index: f
 // every creative, `?delete=member` only on the ones "you" uploaded (every other one). Without it, no actions (as for a viewer).
 export default async function LibraryFixture({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const { carousel, example, delete: del } = await searchParams;
+  const sp = await searchParams;
+  const { carousel, example, delete: del } = sp;
   // `?example=1` names the made-up creatives "Example ...", for the screenshots on the public site.
   const base = fixtureAssets().filter((a) => a.clientId === "c1").map((a) => {
     if (example !== "1") return a;
@@ -29,7 +31,8 @@ export default async function LibraryFixture({ searchParams }: { searchParams: P
       <AppMain>
         <div className={l.page} data-appbar="inset">
           <LibraryHead canUpload analyseHref="/qa/analyze" />
-          <LibraryView rows={rows} clientNames={Object.fromEntries(FIXTURE_CLIENTS.map((c) => [c.id, c.name]))} deleter={deleter} />
+          {/* A made-up weakness index, so ?issue= can be seen filtering (fixture only). */}
+          <LibraryView rows={rows} clientNames={Object.fromEntries(FIXTURE_CLIENTS.map((c) => [c.id, c.name]))} deleter={deleter} canRename initial={parseLibraryFilter(sp)} weaknesses={[{ label: "Placement safe zones", ids: rows.filter((_, i) => i % 2 === 0).map((r) => r.asset.id) }, { label: "Product and brand presence", ids: rows.slice(0, 2).map((r) => r.asset.id) }]} />
         </div>
       </AppMain>
     </SignalFrame>

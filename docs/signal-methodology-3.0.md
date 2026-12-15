@@ -199,3 +199,16 @@ record tokens and time per run from the first live analysis.
 6. File format and encoding are Unable to verify everywhere: no official page Signal has read states them.
 7. The Creative/Technical/Platform tabs show 3.0.0 categories under 2.x display groups until a layout is decided.
 8. Live validation, human agreement and measured cost are outstanding (section 6).
+
+## 3.0.1 (2026-12-15)
+
+One scoring change, owner brief "comprehensive product refinement": the safe-zone check counts only content a viewer would miss.
+
+- Counts: headlines, captions, subtitles, offers, calls to action, brand names, prices and legal lines; products, packshots, logos, brand names and CTA buttons that do not fill most of the frame (`evidence.ts meaningfulBoxes`).
+- No longer counts: text the evidence labels as incidental (`label`, `other`: packaging, signage), faces and people, full-bleed product imagery. Legal lines now count (3.0.0 ignored them): a disclaimer under the interface is a real problem.
+- A shortfall seen in a single sampled frame, when other frames with the same content are clear, no longer decides the level: the level comes from the worst shortfall that recurs in at least two frames (or the only frame measured); a single-frame shortfall alone caps the check at Good (3). The evidence names the element, edge, moment, placement and how many frames are affected.
+- Why: in one pilot workspace 10 of 11 creatives were weak on placement framing. The margins themselves (Meta 14% top / 35% bottom / 6% sides) are Meta's published guidance and are unchanged; the over-flagging came from what counted as key content and from single transient frames.
+- 3.0.0 analyses keep their stored scores and are re-derived under 3.0.0's rule (`safeZoneCheck(e, p, "3.0.0")`). Compare does not set a 3.0.0 score against a 3.0.1 one. The rollout switch accepts "3", "3.0.0" and "3.0.1" and runs 3.0.1.
+- Not validated against human ratings, like the rest of 3.x.
+
+Read-time changes that do not move any score (they apply to stored 3.0.0 analyses too): file size, bitrate, file format and encoding with no recorded requirement read "Not applicable" with the measurement shown, instead of "Unable to verify"; a Meta Stories video in 9:16 passes the aspect check because every Meta page Signal has read accepts 9:16 (`specs.ts consensusAspect`, from 2.5.0). Technical status remains outside the 3.x score.

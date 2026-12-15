@@ -45,7 +45,8 @@ export function outputSummary(d: {
   const ctx = contextRows(d.creativeContext, d.objective);
   return {
     methodologyVersion: primary.methodologyVersion,
-    primary: { platform: primary.platform, label: PLATFORM_LABEL[primary.platform], score: d.storedScore },
+    // The stored score is the headline: with several placements it is their average, so it is not labelled as the first placement's.
+    primary: { platform: primary.platform, label: d.assessments.length > 1 ? `Average of ${d.assessments.length} placements` : PLATFORM_LABEL[primary.platform], score: d.storedScore },
     placements: states.map((s, i) => ({
       platform: s.platform,
       label: PLATFORM_LABEL[s.platform],
@@ -56,8 +57,8 @@ export function outputSummary(d: {
       weighting: s.weighting.effective,
       weightingReason: s.weighting.reason,
     })),
-    headline: strategicHeadline(states[0], d.recommendations.find((r) => r.kind === "top")?.title ?? d.recommendations[0]?.title ?? null),
-    recommendations: { total: d.recommendations.length, scored: d.recommendations.filter((r) => r.type === "scored").length, refinement: d.recommendations.filter((r) => r.type === "refinement").length },
+    headline: strategicHeadline(states[0], d.recommendations.find((r) => !r.optional)?.title ?? null),
+    recommendations: { total: d.recommendations.length, scored: d.recommendations.filter((r) => r.type === "scored" && !r.optional).length, refinement: d.recommendations.filter((r) => r.type === "refinement" || r.optional).length },
     context: ctx.rows.length > 0 ? { rows: ctx.rows, note: adaptationNote(primary.strategic), confidence: ctx.confidence } : null,
     setAside: setAsideCriteria(primary.strategic),
     testIdeas: d.testIdeas,

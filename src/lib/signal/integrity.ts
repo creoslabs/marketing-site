@@ -28,7 +28,8 @@ export type IntegrityIssue = {
     | "OBJECTIVE_ASSUMED"
     | "PLACEMENT_UNKNOWN"
     | "SUMMARY_MISMATCH"
-    | "COUNT_MISMATCH";
+    | "COUNT_MISMATCH"
+    | "RECONCILED";
   message: string;
   recId?: string;
 };

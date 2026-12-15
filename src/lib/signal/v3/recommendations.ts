@@ -13,7 +13,7 @@
 //
 // Pure: no I/O.
 
-import { PLATFORM_LABEL, type Platform } from "@/app/signal/data";
+import type { Platform } from "@/app/signal/data";
 import { formatClock } from "@/app/signal/format";
 import { isConceptShift } from "@/app/signal/presentation";
 import { COMPONENT_WEIGHTS, FINDING_CLASS_ORDER, categoryDef, type CategoryId, type FindingClass } from "./config";
@@ -21,7 +21,7 @@ import { MOMENT_LABEL, timeOfEvidence, type AssetEvidence } from "./evidence";
 import type { Issue, Judgements } from "./judgements";
 import type { Scored } from "./score";
 import type { CategoryResult, FindingV3 } from "./types";
-import { firstSentence } from "./text";
+import { humaniseRefs, shortTitle } from "../rec-refine";
 
 const TECH_EDIT: Record<string, string> = {
   "Aspect ratio": "Re-export in an aspect ratio this placement accepts",
@@ -51,10 +51,8 @@ const sentence = (t: string) => {
   const s = t.trim().replace(/[.\s]+$/, "");
   return s ? `${s.charAt(0).toUpperCase()}${s.slice(1)}.` : "";
 };
-const titleOf = (edit: string) => {
-  const first = firstSentence(edit, /(?<=[.;])\s+/).replace(/[.;,:\s]+$/, "");
-  return first.length > 110 ? `${first.slice(0, 107).trimEnd()}…` : first;
-};
+// A short editorial title (under 70 characters, never cut mid-phrase, no placement list): rec-refine.ts shortTitle.
+const titleOf = (edit: string) => shortTitle(humaniseRefs(edit));
 
 // Readiness points at stake in a category (if it were fully met), averaged over the placements it was assessed for.
 function stakeOf(id: CategoryId, scored: Scored): number {
@@ -76,12 +74,12 @@ function evidenceText(ids: string[], e: AssetEvidence): string[] {
     const t = id.match(/^T@(\d+)#(\d+)$/);
     if (t) {
       const block = e.frames.find((x) => x.t === Number(t[1]))?.text[Number(t[2]) - 1];
-      return block ? `On-screen text${e.format === "video" ? ` at ${formatClock(Number(t[1]))}` : ""}: “${block.text}”` : id;
+      return block ? `On-screen text${e.format === "video" ? ` at ${formatClock(Number(t[1]))}` : ""}: “${block.text}”` : humaniseRefs(id);
     }
     const s = id.match(/^S(\d+)$/);
     if (s && e.speech.status === "transcribed") {
       const seg = e.speech.segments[Number(s[1]) - 1];
-      return seg ? `Said at ${seg.start.toFixed(1)}s: “${seg.text}”` : id;
+      return seg ? `Said at ${formatClock(seg.start)}: “${seg.text}”` : "The transcript";
     }
     const m = id.match(/^M:(\w+)$/);
     if (m) {
@@ -89,7 +87,7 @@ function evidenceText(ids: string[], e: AssetEvidence): string[] {
       const label = (MOMENT_LABEL as Record<string, string>)[m[1]] ?? m[1];
       return `${label}${at != null ? ` at ${e.format === "carousel" ? `card ${at}` : formatClock(at)}` : ": not observed"}`;
     }
-    return id;
+    return humaniseRefs(id);
   });
 }
 
@@ -116,14 +114,12 @@ function measuredFindings(scored: Scored, e: AssetEvidence): FindingV3[] {
     for (const [checkId, hits] of byCheck) {
       const c = [...hits].sort((a, b) => (a.check.level ?? 4) - (b.check.level ?? 4))[0].check;
       const where = hits.map((h) => h.placement);
-      const labels = where.map((p) => PLATFORM_LABEL[p]);
-      const names = labels.length > 1 ? `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}` : labels[0];
       const edit =
-        checkId === "safe_zone" ? `Move the key text, logo or product inward so it clears the interface margins of ${names}; the tightest moment is named in the evidence.`
-        : checkId === "shape_fit" ? `Export a version in the shape recommended for ${names} rather than relying on bars or an accepted-but-not-recommended ratio.`
-        : checkId === "hook_timing" ? `Bring the first meaningful hook forward so it lands inside the opening window of ${names}: open on the moment that currently arrives later.`
-        : checkId === "message_timing" ? `State the primary message earlier (on screen or in the first spoken line) so it is established inside the opening seconds of ${names}.`
-        : checkId === "duration" ? `Cut a shorter version for ${names}, keeping the hook, the core message and the close.`
+        checkId === "safe_zone" ? "Move the affected text, logo or product inward so it sits inside the placement's safe zone; the evidence names the tightest moment and edge."
+        : checkId === "shape_fit" ? "Export a version in the recommended shape rather than relying on bars or an accepted-but-not-recommended ratio."
+        : checkId === "hook_timing" ? "Bring the first meaningful hook forward so it lands inside the opening window: open on the moment that currently arrives later."
+        : checkId === "message_timing" ? "State the primary message earlier, on screen or in the first spoken line, so it is established inside the opening seconds."
+        : checkId === "duration" ? "Cut a shorter version, keeping the hook, the core message and the close."
         : null;
       if (!edit) continue;
       out.push({ id: `m-${id}-${checkId}`, class: "execution", title: titleOf(edit), edit, problem: sentence(c.evidence), category: id, requirement: null, evidenceIds: c.evidenceIds, evidence: evidenceText(c.evidenceIds, e), timestamps: timesOf(c.evidenceIds, e), placements: where, impact: stakeOf(id, scored), priority: (c.level ?? 4) <= 1 ? "high" : "medium", source: "measured" });
@@ -146,7 +142,7 @@ export function buildFindings(scored: Scored, judgements: Judgements, e: AssetEv
         continue;
       }
       const edit = `${TECH_EDIT[t.name] ?? "Correct the file to meet this placement's requirement"} (${t.evidence.replace(/\.$/, "")}).`;
-      fails.set(key, { id: `t-${t.name.toLowerCase().replace(/\s+/g, "-")}-${p.placement.toLowerCase().replace(/[^a-z]+/g, "-")}`, class: "mandatory", title: `${t.name}: fails ${PLATFORM_LABEL[p.placement]}'s requirement`, edit, problem: sentence(t.evidence), category: null, requirement: t.name, evidenceIds: ["X:file"], evidence: [t.evidence], timestamps: [], placements: [p.placement], impact: null, priority: "high", source: "requirement" });
+      fails.set(key, { id: `t-${t.name.toLowerCase().replace(/\s+/g, "-")}-${p.placement.toLowerCase().replace(/[^a-z]+/g, "-")}`, class: "mandatory", title: `${t.name} does not meet the requirement`, edit, problem: sentence(t.evidence), category: null, requirement: t.name, evidenceIds: ["X:file"], evidence: [t.evidence], timestamps: [], placements: [p.placement], impact: null, priority: "high", source: "requirement" });
     }
   }
   findings.push(...fails.values());

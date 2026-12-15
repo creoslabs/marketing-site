@@ -46,6 +46,9 @@ export type PlatformSpec = {
   sources: SpecSource[];
   // Shown beside "Unable to verify".
   note?: string;
+  // Where official pages disagree on the full list of accepted ratios, the ratios EVERY one of them accepts. An asset in one of these
+  // satisfies every documented interpretation, so it passes; any other ratio stays "Unable to verify". Applies from 2.5.0.
+  consensusAspect?: { label: string; ratio: number }[];
 };
 
 const R = (w: number, h: number) => ({ label: w === 191 ? "1.91:1" : `${w}:${h}`, ratio: w / h });
@@ -202,6 +205,7 @@ export const PLATFORM_SPECS: Record<Platform, PlatformSpec> = {
     // The Ads Guide requires 9:16 (1% tolerance); the help centre's table also lists 1.91:1, 16:9, 1:1 and 4:5 as accepted. Meta's
     // pages disagree, so the accepted ratios are not enforced (9:16 stays the strategic recommendation).
     acceptedAspect: null,
+    consensusAspect: [R(9, 16)],
     minResolution: null,
     minWidth: { video: 250, static: 500 },
     duration: { minSeconds: 1, maxSeconds: 3 * 60 },
@@ -212,6 +216,7 @@ export const PLATFORM_SPECS: Record<Platform, PlatformSpec> = {
     verified: true,
     formats: ["video", "static"],
     acceptedAspect: null,
+    consensusAspect: [R(9, 16)],
     minResolution: null,
     minWidth: { video: 250, static: 500 },
     duration: { minSeconds: 1, maxSeconds: 60 * 60 },
@@ -263,6 +268,7 @@ export const PLATFORM_SPECS: Record<Platform, PlatformSpec> = {
     formats: ["video", "static"],
     // As for each app: the Ads Guide requires 9:16 but the help centre also lists 1.91:1, 16:9, 1:1 and 4:5, so ratios are not enforced.
     acceptedAspect: null,
+    consensusAspect: [R(9, 16)],
     minResolution: null,
     minWidth: { video: 250, static: 500 },
     // Facebook Stories up to 3 minutes, Instagram up to 60: the shorter applies.

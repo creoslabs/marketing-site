@@ -23,8 +23,8 @@
 
 .setupLabel {
   margin: 0;
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 700;
   letter-spacing: 1.1px;
   color: var(--ws-ink-60);
@@ -68,8 +68,8 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 500;
   color: var(--ws-ink-60);
   white-space: nowrap;
@@ -104,8 +104,8 @@
 
 .kicker {
   margin: 0;
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 700;
   letter-spacing: 1.1px;
   color: var(--ws-accent-text);
@@ -171,8 +171,8 @@
 
 .hint {
   margin: 0;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink-60);
 }
 
@@ -274,8 +274,8 @@
 
 .summaryTitle {
   margin: 0;
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 700;
   letter-spacing: 1.1px;
   color: var(--ws-ink-60);
@@ -394,8 +394,8 @@
 
 .previewKicker {
   margin: 0;
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 700;
   letter-spacing: 1px;
   color: var(--sg-ink-accent-on-feature);
@@ -464,15 +464,15 @@
 }
 
 .rowBody {
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink-60);
 }
 
 .rowNum {
   flex: none;
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 700;
   letter-spacing: 1px;
   color: var(--ws-ink-60);
@@ -540,8 +540,8 @@
   border-radius: 4px;
   background: var(--sg-surface-feature-accent);
   color: var(--sg-ink-accent-on-feature);
-  font-size: 9px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 500;
 }
 
@@ -602,15 +602,15 @@
 }
 
 .checkBody {
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink-60);
 }
 
 .caption {
   margin: 0;
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink-60);
 }
 
@@ -647,8 +647,8 @@
 }
 
 .scoreLabel {
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 700;
   letter-spacing: 1px;
   color: var(--ws-ink-60);
@@ -662,7 +662,7 @@
 }
 
 .scoreName {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 17px;
   color: var(--ws-ink-60);
 }
@@ -685,15 +685,15 @@
 }
 
 .cat b {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 17px;
   font-weight: 500;
   color: var(--sg-ink-strong);
 }
 
 .cat span {
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink-60);
 }
 

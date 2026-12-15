@@ -16,6 +16,8 @@ import { categoryDef, isV3, LEVEL_LABEL, type CategoryId } from "./config";
 import type { SpeechSegment } from "./evidence";
 import type { CategoryResult, FindingV3, V3Assessment } from "./types";
 import { firstSentence as firstSentenceOf } from "./text";
+import { humaniseRefs } from "../rec-refine";
+import { reconcileStoredTechnical, technicalStatusOf } from "./technical";
 
 export type V3Detail = {
   assessment: V3Assessment;
@@ -24,14 +26,40 @@ export type V3Detail = {
   speechNote: string | null;
   // Set when today's re-derivation of the stored evidence and judgements gives a different readiness (it never replaces the stored one).
   derivedReadiness: number | null;
+  // The file as measured (ffprobe / sharp), and each moment's first appearance kept apart by how it was observed: in a sampled frame or
+  // in the transcript. Absent on analyses that did not store them.
+  file?: { width: number; height: number; durationSeconds: number | null; sizeBytes: number | null; container: string | null; videoCodec: string | null; audioCodec: string | null; frameRate: number | null; bitrateKbps: number | null } | null;
+  moments?: { key: string; label: string; seenAt: number | null; heardAt: number | null; what: string }[];
 };
+
+// Reads the stored evidence's file facts and moments for the report. Tolerant of anything missing.
+export function evidenceExtrasOf(raw: unknown, labels: Record<string, string>): Pick<V3Detail, "file" | "moments"> {
+  const e = (raw ?? {}) as { file?: V3Detail["file"]; moments?: Record<string, { frameT?: number | null; speechAt?: number | null; what?: string } | undefined> };
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const file = e.file && typeof e.file.width === "number" ? { width: e.file.width, height: e.file.height, durationSeconds: num(e.file.durationSeconds), sizeBytes: num(e.file.sizeBytes), container: e.file.container ?? null, videoCodec: e.file.videoCodec ?? null, audioCodec: e.file.audioCodec ?? null, frameRate: num(e.file.frameRate), bitrateKbps: num(e.file.bitrateKbps) } : null;
+  const moments = e.moments ? Object.entries(labels).map(([key, label]) => ({ key, label, seenAt: num(e.moments?.[key]?.frameT), heardAt: num(e.moments?.[key]?.speechAt), what: humaniseRefs(e.moments?.[key]?.what ?? "") })) : [];
+  return { file, moments };
+}
 
 // Accepts what was stored only if it is a 3.x assessment with the parts every reader relies on.
 export function readStoredV3(raw: unknown): V3Assessment | null {
   if (!raw || typeof raw !== "object") return null;
   const v = raw as V3Assessment;
   if (!isV3(v.methodologyVersion) || !Array.isArray(v.placements) || !Array.isArray(v.strategy) || !Array.isArray(v.findings) || typeof v.readiness !== "number") return null;
-  return v;
+  // Technical states are read under today's rules (technical.ts reconcileStoredTechnical); they never changed the stored score.
+  const placements = v.placements.map((p) => {
+    const technical = reconcileStoredTechnical(p.placement, Array.isArray(p.technical) ? p.technical : []);
+    return { ...p, technical, technicalStatus: technicalStatusOf(technical) };
+  });
+  return {
+    ...v,
+    placements,
+    technical: {
+      ready: placements.filter((p) => p.technicalStatus === "ready").map((p) => p.placement),
+      notReady: placements.filter((p) => p.technicalStatus === "not_ready").map((p) => p.placement),
+      unverified: placements.filter((p) => p.technicalStatus === "unverified").map((p) => p.placement),
+    },
+  };
 }
 
 export function transcriptOf(raw: unknown): { segments: SpeechSegment[]; note: string | null } {
@@ -66,8 +94,8 @@ function statusOf(k: CategoryResult): StrategicStatus {
 }
 
 function evidenceLine(k: CategoryResult): string {
-  if (k.status !== "assessed") return k.reason ?? "";
-  return `${LEVEL_LABEL[k.level!]}. ${[k.observation, k.rationale].filter(Boolean).join(" ")}`.trim();
+  if (k.status !== "assessed") return humaniseRefs(k.reason ?? "");
+  return humaniseRefs(`${LEVEL_LABEL[k.level!]}. ${[k.observation, k.rationale].filter(Boolean).join(" ")}`.trim());
 }
 
 function asStrategic(k: CategoryResult): StrategicResult {
@@ -121,7 +149,7 @@ const firstSentence = (t: string) => firstSentenceOf(t, /(?<=[.!?])\s+/).slice(0
 
 export function v3Exec(v3: V3Assessment, storedScore: number): ExecSummary {
   const cats = [...v3.strategy, ...(v3.placements[0]?.platform ?? [])];
-  const strengths = cats.filter((k) => k.status === "assessed" && (k.level ?? 0) >= 3).sort((a, b) => b.effectiveWeight * (b.points ?? 0) - a.effectiveWeight * (a.points ?? 0)).slice(0, 3).map((k) => ({ name: k.label, detail: firstSentence(k.rationale || k.observation) }));
+  const strengths = cats.filter((k) => k.status === "assessed" && (k.level ?? 0) >= 3).sort((a, b) => b.effectiveWeight * (b.points ?? 0) - a.effectiveWeight * (a.points ?? 0)).slice(0, 3).map((k) => ({ name: k.label, detail: firstSentence(humaniseRefs(k.rationale || k.observation)) }));
   const actionable = v3.findings.filter((f) => f.class !== "alternative");
   const mandatory = v3.findings.filter((f) => f.class === "mandatory").length;
   const tier = readinessTier(storedScore);
@@ -129,7 +157,7 @@ export function v3Exec(v3: V3Assessment, storedScore: number): ExecSummary {
   return {
     readiness: storedScore,
     tier,
-    assessment: v3.summary.trim() || fallback,
+    assessment: humaniseRefs(v3.summary.trim()) || fallback,
     strengths,
     priorities: actionable.slice(0, 3).map((f) => ({ name: f.title, detail: firstSentence(f.problem) })),
     highestImpact: actionable[0]?.title ?? "No changes needed",

@@ -1,7 +1,6 @@
 "use client";
 
 import type { V3Detail } from "@/lib/signal/v3/view";
-import { FINDING_CLASS_LABEL } from "@/lib/signal/v3/config";
 import NextImage from "next/image";
 import { UPLOAD_ACCEPT } from "@/lib/signal/upload-types";
 import Link from "next/link";
@@ -32,6 +31,12 @@ import type { ShareState } from "@/lib/signal/shares";
 import type { ReviewStatus } from "@/lib/signal/review";
 import type { CreativeLabels } from "@/lib/signal/label-edits";
 import { LabelsCard } from "./report-labels";
+import { FrameViewer, nearestFrameIndex, type FrameOverlay } from "@/components/signal/frame-viewer";
+import { REC_TIER_LABEL } from "@/lib/signal/rec-refine";
+import { scoreModel } from "@/lib/signal/score-model";
+import { bandWord } from "@/lib/signal/compare";
+import { ScoreExplainer } from "./score-explainer";
+import { SAFE_ZONE_SIDES } from "../../data";
 import r from "./figma-report.module.css";
 
 // The report as drawn in the Signal Design File: a header, four tabs (Overview, Creative, Technical, Platform), and in each a hero above a
@@ -125,39 +130,119 @@ function slidesOf(rec: Recommendation, findings: StaticFinding[]): number[] {
 }
 const slideWhere = (slides: number[]) => (slides.length === 0 ? "Full sequence" : slides.length === 1 ? `Slide ${String(slides[0]).padStart(2, "0")}` : `Slides ${slides.map((n) => String(n).padStart(2, "0")).join(", ")}`);
 
-function Finding({ index, rec, passed, where, selected }: { index: number; rec?: Recommendation; passed?: { where: string; title: string; body: string }; where?: string; selected?: boolean }) {
-  const detail = passed ? passed.body : rec!.summary;
-  return (
-    <details className={r.finding} data-selected={selected ? "true" : undefined}>
-      <summary className={r.findSummary}>
-        {passed ? (
+// A recommendation as an editorial instruction: a short title with its priority and where it applies; opened, the evidence, the edit, the
+// moments (each opens the sampled frame), the placements, the scoring check it addresses (or that it is optional) and how Signal
+// reconciled it. Native <details>: keyboard and screen-reader operable without script.
+function Finding({ index, rec, passed, where, selected, onSeek }: { index: number; rec?: Recommendation; passed?: { where: string; title: string; body: string }; where?: string; selected?: boolean; onSeek?: (t: number) => void }) {
+  if (passed) {
+    return (
+      <details className={r.finding}>
+        <summary className={r.findSummary}>
           <span className={`${r.num} ${r.passedNum}`}>
             <Icon name="check" w={15} h={15} />
           </span>
-        ) : (
-          <span className={r.num}>{index}</span>
-        )}
+          <span className={r.findText}>
+            <span className={r.meta}>
+              <span className={`${r.impact} ${r.impactPassed}`}>Working well</span>
+              <span className={r.where2}>{passed.where}</span>
+            </span>
+            <h3 className={r.findTitle}>{passed.title}</h3>
+          </span>
+          <span className={r.findTrail}>
+            <span className={r.chev} aria-hidden="true" />
+          </span>
+        </summary>
+        <div className={r.findDetail}>
+          <p className={r.findBody}>{passed.body}</p>
+        </div>
+      </details>
+    );
+  }
+  const x = rec!;
+  const label = x.optional ? "Optional" : x.tier ? REC_TIER_LABEL[x.tier] : IMPACT[x.priority];
+  const times = (x.primaryTimestamps.length ? x.primaryTimestamps : x.timestamps).concat(x.supportingTimestamps.filter((t) => !x.primaryTimestamps.includes(t))).slice(0, 6);
+  const evidence = x.summary || x.issue;
+  return (
+    <details className={r.finding} data-selected={selected ? "true" : undefined}>
+      <summary className={r.findSummary}>
+        <span className={r.num}>{index}</span>
         <span className={r.findText}>
           <span className={r.meta}>
-            <span className={passed ? `${r.impact} ${r.impactPassed}` : r.impact}>{passed ? "Passed" : IMPACT[rec!.priority]}</span>
-            <span className={r.where2}>{passed ? passed.where : where ?? whereOf(rec!)}</span>
+            <span className={`${r.impact} ${x.optional ? r.impactOptional : ""}`}>{label}</span>
+            <span className={r.where2}>{where ?? whereOf(x)}</span>
           </span>
-          <h3 className={r.findTitle}>{passed ? passed.title : rec!.title}</h3>
+          <h3 className={r.findTitle}>{x.title}</h3>
         </span>
         <span className={r.findTrail}>
-          {passed && <span className={`${r.pts} ${r.ptsPassed}`}>Passed</span>}
           <span className={r.chev} aria-hidden="true" />
         </span>
       </summary>
-      <div className={r.findDetail}>
-        <p className={r.findBody}>{detail}</p>
-        {rec?.findingClass && rec.edit && rec.edit !== detail && <p className={r.findBody}><b>Edit:</b> {rec.edit}</p>}
-        {rec?.findingClass && rec.evidenceRefs.length > 0 && (
-          <ul className={r.v3Evidence} aria-label="Evidence">
-            {rec.evidenceRefs.slice(0, 3).map((e) => <li key={e.evidence}>{e.evidence}</li>)}
-          </ul>
+      <dl className={r.findDetail}>
+        {evidence && (
+          <div className={r.field}>
+            <dt>Evidence</dt>
+            <dd>{evidence}</dd>
+          </div>
         )}
-      </div>
+        {x.edit && x.edit !== evidence && (
+          <div className={r.field}>
+            <dt>Recommended edit</dt>
+            <dd>{x.edit}</dd>
+          </div>
+        )}
+        {times.length > 0 && (
+          <div className={r.field}>
+            <dt>{times.length === 1 ? "Timestamp" : "Timestamps"}</dt>
+            <dd className={r.timeRow}>
+              {times.map((t) =>
+                onSeek ? (
+                  <button key={t} type="button" className={r.timeBtn} onClick={() => onSeek(t)} aria-label={`Show the sampled frame at ${formatClock(t)}`}>
+                    {formatClock(t)}
+                  </button>
+                ) : (
+                  <span key={t} className={r.timeBtn}>{formatClock(t)}</span>
+                )
+              )}
+            </dd>
+          </div>
+        )}
+        {x.placements.length > 0 && (
+          <div className={r.field}>
+            <dt>Affected placements</dt>
+            <dd>{x.placements.map((pl) => PLATFORM_LABEL[pl]).join(", ")}</dd>
+          </div>
+        )}
+        <div className={r.field}>
+          <dt>{x.optional ? "Type" : "Scoring check"}</dt>
+          <dd>{x.optional ? "Optional refinement. It does not address a scored weakness, so it is not expected to change the score." : x.criteria.join(", ") || "Not tied to a single check"}</dd>
+        </div>
+        {x.evidenceRefs.length > 0 && x.evidenceRefs.some((e) => e.evidence !== evidence) && (
+          <div className={r.field}>
+            <dt>What the analysis recorded</dt>
+            <dd>
+              <ul className={r.v3Evidence}>
+                {x.evidenceRefs.filter((e) => e.evidence !== evidence).slice(0, 4).map((e) => <li key={e.evidence}>{e.evidence}</li>)}
+              </ul>
+            </dd>
+          </div>
+        )}
+        {(x.notes?.length ?? 0) > 0 && (
+          <div className={r.field}>
+            <dt>Note</dt>
+            <dd>
+              <ul className={r.v3Evidence}>
+                {x.notes!.map((n) => <li key={n}>{n}</li>)}
+              </ul>
+            </dd>
+          </div>
+        )}
+        {x.review.length > 0 && (
+          <div className={r.field}>
+            <dt>Check before relying on it</dt>
+            <dd>{x.review.join(" ")}</dd>
+          </div>
+        )}
+      </dl>
     </details>
   );
 }
@@ -173,8 +258,10 @@ function stateOf(a: Assessment): { label: string; cls: string; reason: string } 
 function v3TechnicalNote(a: Assessment): string {
   const failed = a.technical.filter((t) => t.status === "fail").length;
   const met = a.technical.filter((t) => t.status === "pass").length;
-  if (failed > 0) return `not technically ready: ${failed} requirement${failed === 1 ? "" : "s"} not met`;
-  return met > 0 ? `technically ready (${met} verified requirement${met === 1 ? "" : "s"} met)` : "technical requirements not verified";
+  const unverified = a.technical.filter((t) => t.status === "unverified").length;
+  if (failed > 0) return `${failed} technical requirement${failed === 1 ? "" : "s"} not met`;
+  if (met > 0 && unverified > 0) return `technical requirements partly verified (${met} met, ${unverified} unable to verify)`;
+  return met > 0 ? `technical requirements met (${met} verified)` : "technical requirements not verified";
 }
 
 // 3.0.0: the findings by class, in the order they are listed.
@@ -222,11 +309,30 @@ export function FigmaReport(p: FigmaReportProps) {
     return `${cats.filter((k) => k.status === "assessed").length} of ${cats.filter((k) => k.status !== "not_applicable").length} categories scored`;
   };
   const counts = headlineCounts(primary, p.recommendations, status);
+  // The canonical reading of the score (lib/signal/score-model.ts): its explanation, the Creative tab's categories and Compare all use it.
+  const model = scoreModel({ score: exec.readiness, methodologyVersion: asset.methodologyVersion ?? primary?.methodologyVersion ?? "1.0.0", assessments, v3, derivedV3: p.v3?.derivedReadiness ?? null });
+  // The sampled frames, and which one is shown: recommendations and the timeline choose it from anywhere in the report.
+  const frames = p.frames ?? [];
+  const [frameIdx, setFrameIdx] = useState(0);
+  const [requestedT, setRequestedT] = useState<number | null>(null);
+  const [overlay, setOverlay] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const overlays: FrameOverlay[] = assessments.map((a) => ({ id: a.platform, label: PLATFORM_LABEL[a.platform], topPct: SAFE_ZONE_THRESHOLDS[a.platform].topPct, bottomPct: SAFE_ZONE_THRESHOLDS[a.platform].bottomPct, sidePct: SAFE_ZONE_SIDES[a.platform] }));
+  const seek = (t: number) => {
+    if (frames.length === 0) return;
+    const { index, exact } = nearestFrameIndex(frames, t);
+    setFrameIdx(index);
+    setRequestedT(exact ? null : t);
+    if (tab === "technical" || tab === "platform") setTab("overview");
+    requestAnimationFrame(() => document.getElementById("sampled-frames")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+  };
 
-  const open = p.recommendations.filter((x) => !["resolved", "dismissed"].includes(status[x.id] ?? "outstanding")).sort((a, b) => ORDER[a.priority] - ORDER[b.priority]);
+  // Already ordered by tier, priority and evidence (lib/signal/rec-refine.ts); an older brief without tiers falls back to priority.
+  const open = p.recommendations.filter((x) => !["resolved", "dismissed"].includes(status[x.id] ?? "outstanding")).sort((a, b) => (a.tier && b.tier ? 0 : ORDER[a.priority] - ORDER[b.priority]));
   const technicalRecs = open.filter((x) => x.kind === "technical");
   const creativeRecs = open.filter((x) => x.kind !== "technical");
-  const platformRecs = open.filter((x) => x.placements.length > 0);
+  // Placement-specific changes: those tied to some placements and not others, or to a placement's own checks (tier 3).
+  const platformRecs = open.filter((x) => x.kind !== "technical" && (x.tier === 3 || (x.placements.length > 0 && x.placements.length < assessments.length)));
 
   async function uploadRevision(file: File | undefined) {
     if (!file) return;
@@ -256,7 +362,7 @@ export function FigmaReport(p: FigmaReportProps) {
   const peak = (p.momentum ?? []).reduce<MomentumPoint | null>((best, m) => (!best || m.momentum > best.momentum ? m : best), null);
   const weak = (p.findings ?? []).find((f) => f.failure);
   const editRec = creativeRecs.find((x) => x.timestamps.length > 0);
-  const frameUrl = (p.frames ?? [])[0]?.url ?? slides[0]?.url ?? p.assetUrl ?? asset.assetUrl ?? null;
+  const frameUrl = frames[Math.min(frameIdx, Math.max(0, frames.length - 1))]?.url ?? slides[0]?.url ?? p.assetUrl ?? asset.assetUrl ?? null;
   const pct = (t: number) => (duration ? `${Math.max(0, Math.min(100, (t / duration) * 100))}%` : "0%");
   const strip = (() => {
     const f = p.frames ?? [];
@@ -266,12 +372,14 @@ export function FigmaReport(p: FigmaReportProps) {
 
   const strategicChecks = state.strategic.scored;
   const sevenNote = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const passedStrategic = state.strengths[0];
   const passedTechnical = primary.technical.find((t) => t.status === "pass");
 
   // The preview takes the asset's own ratio (Figma: Analysis overview, one frame per format): tall assets keep the 250 x 405 box, wider ones are as wide as their ratio allows at that height.
   const ratio = aspectOf(asset);
-  const hero = (
+  const frameViewer = isVideo && frames.length > 0 ? (
+    <FrameViewer frames={frames} index={Math.min(frameIdx, frames.length - 1)} onIndex={(i) => { setFrameIdx(i); setRequestedT(null); }} requested={requestedT} duration={duration} ratio={ratio} overlays={overlays} overlay={overlay} onOverlay={setOverlay} caption={title} />
+  ) : null;
+  const hero = frameViewer ?? (
     <div className={r.preview} data-fit={ratio < 0.66 ? "tall" : "native"} style={{ "--r": ratio } as React.CSSProperties}>
       <div className={r.previewImg}>
         {frameUrl ? (
@@ -279,15 +387,8 @@ export function FigmaReport(p: FigmaReportProps) {
           <img src={frameUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
         ) : null}
       </div>
-      <span className={r.previewShade} aria-hidden="true" />
-      {isVideo && (
-        <>
-          <span className={r.play} aria-hidden="true">
-            <Icon name="play" w={20} h={20} />
-          </span>
-          <span className={r.time}>0:00 / {formatClock(duration ?? 0)}</span>
-        </>
-      )}
+      {/* A still: no play control is drawn, because nothing here plays. A video with no stored frames says what this image is. */}
+      {isVideo && <span className={r.time}>Preview image · {formatClock(duration ?? 0)}</span>}
     </div>
   );
 
@@ -297,7 +398,7 @@ export function FigmaReport(p: FigmaReportProps) {
   const sectionHero = shared ? null : viewer ?? hero;
   const slideFindings = p.slideFindings ?? [];
   const count = (n: number) => `${n} recommended ${n === 1 ? "change" : "changes"}`;
-  const list = (items: Recommendation[], passed: { where: string; title: string; body: string } | null, kicker: string, heading: string, countText: string) => {
+  const list = (items: Recommendation[], passed: { where: string; title: string; body: string } | null, kicker: string, heading: string, countText: string, limit?: number) => {
     // On the shared page every finding is in the overview list; the sections add only what the overview does not say.
     if (shared && kicker !== "OVERVIEW FINDINGS") return null;
     return (
@@ -311,12 +412,16 @@ export function FigmaReport(p: FigmaReportProps) {
       </div>
       <div className={r.list}>
         {items.length === 0 && !passed && <p className={r.empty}>Nothing to improve here.</p>}
-        {items.map((rec, i) => {
+        {(limit && !showAll ? items.slice(0, limit) : items).map((rec, i) => {
           // A carousel's finding says which slides it is about; the one about the slide on screen is outlined.
           const on = isCarousel ? slidesOf(rec, slideFindings) : null;
-          const cls = rec.findingClass ? FINDING_CLASS_LABEL[rec.findingClass] : undefined;
-          return <Finding key={rec.id} index={i + 1} rec={rec} where={on ? slideWhere(on) : cls} selected={!!on && !!slide && on.includes(slide.position)} />;
+          return <Finding key={rec.id} index={i + 1} rec={rec} where={on ? slideWhere(on) : undefined} selected={!!on && !!slide && on.includes(slide.position)} onSeek={isVideo && frames.length > 0 ? seek : undefined} />;
         })}
+        {limit && items.length > limit && (
+          <button type="button" className={r.moreBtn} aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+            {showAll ? "Show the top 3 only" : `Show ${items.length - limit} more recommendation${items.length - limit === 1 ? "" : "s"}${items.slice(limit).every((x) => x.optional) ? " (optional)" : ""}`}
+          </button>
+        )}
         {passed && <Finding index={0} passed={passed} />}
       </div>
     </div>
@@ -349,6 +454,14 @@ export function FigmaReport(p: FigmaReportProps) {
     </aside>
   );
 
+  // First appearances, with what was seen and what was heard kept apart. Stored separately on newer analyses; older ones have only the
+  // earliest of the two, labelled by how it was observed. A moment with neither is left out.
+  const SEEN_LABEL: Record<string, string> = { firstHook: "First hook", firstProduct: "Product", firstBrand: "Brand", primaryMessage: "Primary message", valueProposition: "Value proposition", offer: "Offer", cta: "Call to action" };
+  const moments = (p.v3?.moments?.length
+    ? p.v3.moments.map((m) => ({ key: m.key, label: SEEN_LABEL[m.key] ?? m.label, seenAt: m.seenAt, heardAt: m.heardAt }))
+    : (v3?.timeline ?? []).map((m) => ({ key: m.key, label: SEEN_LABEL[m.key] ?? m.label, seenAt: m.basis === "frames" ? m.at : null, heardAt: m.basis === "speech" ? m.at : null }))
+  ).filter((m) => m.seenAt != null || m.heardAt != null);
+
   const timelineCard = isVideo && strip.length > 0 && (
     <aside className={`${r.sideCard} ${r.timeline}`} aria-label="Attention timeline">
       <div className={r.sideHead}>
@@ -359,10 +472,10 @@ export function FigmaReport(p: FigmaReportProps) {
       </div>
       <div className={r.strip}>
         {strip.map((f) => (
-          <span key={f.t} className={r.thumbBtn}>
+          <button key={f.t} type="button" className={r.thumbBtn} onClick={() => seek(f.t)} aria-label={`Show the sampled frame at ${formatClock(f.t)}`}>
             {/* eslint-disable-next-line @next/next/no-img-element -- a signed storage URL or a data URL */}
             <img src={f.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-          </span>
+          </button>
         ))}
         {weak && duration && (
           <span className={r.mark} style={{ left: `calc(${pct(weak.t)} - 7px)` }} aria-label={`Weak moment at ${formatClock(weak.t)}`}>
@@ -379,19 +492,27 @@ export function FigmaReport(p: FigmaReportProps) {
         </div>
       )}
       {peak && (
-        <div className={r.strongest}>
+        <button type="button" className={r.strongest} onClick={() => seek(peak.t)}>
           <b aria-hidden="true">✦</b>
           Strongest visual moment at {formatClock(peak.t)}
-        </div>
+        </button>
       )}
-      {v3 && v3.timeline.length > 0 && (
+      {moments.length > 0 && (
         <ul className={r.v3Timeline} aria-label="When each part of the message first appears">
-          {v3.timeline.map((m) => (
+          {moments.map((m) => (
             <li key={m.key}>
-              <span className={r.v3TimelineAt}>{m.at === null ? "—" : formatClock(m.at)}</span>
               <span>
                 {m.label}
-                <span className={r.v3TimelineBasis}>{m.at === null ? "not observed" : m.basis === "speech" ? "heard in the transcript" : "first seen in a sampled frame"}</span>
+                {/* Seen and heard are separate observations: a spoken mention is never reported as something shown. */}
+                <span className={r.v3TimelineBasis}>
+                  {m.seenAt != null && (
+                    <button type="button" className={r.timeLink} onClick={() => seek(m.seenAt!)}>
+                      seen {formatClock(m.seenAt)} (sampled frame)
+                    </button>
+                  )}
+                  {m.seenAt != null && m.heardAt != null && " · "}
+                  {m.heardAt != null && <span>heard {formatClock(m.heardAt)} (transcript)</span>}
+                </span>
               </span>
             </li>
           ))}
@@ -501,11 +622,17 @@ export function FigmaReport(p: FigmaReportProps) {
             </div>
           </div>
           )}
+          <ScoreExplainer model={model} />
           <div className={r.ovRule} />
           <div className={r.ovFacts}>
             <div className={r.ovFact}>
               <p className={r.ovLabel}>FIX FIRST</p>
-              <p className={r.ovFactTitle}>{exec.highestImpact || "Nothing to fix first"}</p>
+              <p className={r.ovFactTitle}>{open[0]?.optional ? "No scored weakness to fix" : (open[0]?.title ?? exec.highestImpact) || "Nothing to fix first"}</p>
+              {open[0] && !open[0].optional && (open[0].primaryTimestamps[0] ?? open[0].timestamps[0]) != null && isVideo && frames.length > 0 && (
+                <button type="button" className={r.timeLink} onClick={() => seek(open[0].primaryTimestamps[0] ?? open[0].timestamps[0])}>
+                  See the frame at {formatClock(open[0].primaryTimestamps[0] ?? open[0].timestamps[0])}
+                </button>
+              )}
               <p className={r.ovMuted}>
                 {v3 ? v3CountsText(p.recommendations) : `${counts.technicalText ? `${counts.technicalText} · ` : ""}${counts.findingsText}`}
               </p>
@@ -542,8 +669,9 @@ export function FigmaReport(p: FigmaReportProps) {
           open,
           exec.strengths[0] ? { where: "Full creative", title: exec.strengths[0].name, body: exec.strengths[0].detail } : null,
           "OVERVIEW FINDINGS",
-          "What to improve before launch",
-          count(open.length),
+          "What to change first",
+          `${count(open.length)}${open.some((x) => x.optional) ? ` · ${open.filter((x) => x.optional).length} optional` : ""}`,
+          shared ? undefined : 3,
         )}
         <div className={r.side}>
           {placementCard}
@@ -554,6 +682,17 @@ export function FigmaReport(p: FigmaReportProps) {
     </>
   );
 
+  // The creative's categories over the headline's scope (score model), each with the checks behind it from the primary assessment.
+  const STATUS_WORD: Record<string, string> = { strong: "Strong", opportunity: "Opportunity", weak: "Weak", na: "Not applicable", unverified: "Unable to verify" };
+  const creativeCats = model.categories
+    .filter((c) => c.component !== "platform" && c.key !== "Platform fit")
+    .map((c) => ({
+      ...c,
+      checks: primary.strategic
+        .filter((x) => (v3 ? x.name === c.label : x.category === c.key))
+        .filter((x) => x.status !== "na")
+        .map((x) => ({ name: v3 ? "Assessment" : displayName(x.name), word: STATUS_WORD[x.status] ?? x.status, evidence: x.evidence })),
+    }));
   const creative = (
     <>
       <div className={r.hero}>
@@ -600,22 +739,93 @@ export function FigmaReport(p: FigmaReportProps) {
         </div>
       </div>
       <div className={r.body}>
-        {list(
-          creativeRecs,
-          passedStrategic ? { where: "Brand system", title: passedStrategic.name, body: passedStrategic.evidence } : null,
-          "CREATIVE FINDINGS",
-          "Creative analysis",
-          count(creativeRecs.length),
-        )}
+        <div>
+          <div className={r.listHead}>
+            <div>
+              <p className={r.kicker}>CREATIVE STRATEGY</p>
+              <h2 className={r.h2}>How each part of the creative scored</h2>
+            </div>
+            <p className={r.count}>{creativeCats.length} categories scored</p>
+          </div>
+          <div className={r.list}>
+            {creativeCats.length === 0 && <p className={r.empty}>No creative category could be scored.</p>}
+            {creativeCats.map((c) => (
+              <details key={c.key} className={r.finding}>
+                <summary className={r.findSummary}>
+                  <span className={r.num}>{c.score ?? "—"}</span>
+                  <span className={r.findText}>
+                    <span className={r.meta}>
+                      <span className={r.impact}>{bandWord(c.score)}</span>
+                      <span className={r.where2}>{c.scope === "creative" ? "Whole creative" : c.byPlacement.length > 1 ? `Average of ${c.byPlacement.length} placements` : "This placement"}{c.weight != null ? ` · ${c.weight}% of its component` : ""}</span>
+                    </span>
+                    <h3 className={r.findTitle}>{c.label}</h3>
+                  </span>
+                  <span className={r.findTrail}>
+                    <span className={r.chev} aria-hidden="true" />
+                  </span>
+                </summary>
+                <dl className={r.findDetail}>
+                  {c.checks.map((ck) => (
+                    <div key={ck.name} className={r.field}>
+                      <dt>
+                        {ck.name} · {ck.word}
+                      </dt>
+                      <dd>{ck.evidence || "No evidence recorded."}</dd>
+                    </div>
+                  ))}
+                  {c.byPlacement.length > 1 && (
+                    <div className={r.field}>
+                      <dt>By placement</dt>
+                      <dd>{c.byPlacement.map((b) => `${b.label} ${b.score ?? "not scored"}`).join(" · ")}</dd>
+                    </div>
+                  )}
+                </dl>
+              </details>
+            ))}
+            {creativeRecs.length > 0 && (
+              <p className={r.empty}>
+                {creativeRecs.length} creative change{creativeRecs.length === 1 ? " is" : "s are"} listed on the Overview, in priority order.{" "}
+                <button type="button" className={r.timeLink} onClick={() => setTab("overview")}>
+                  Open the Overview
+                </button>
+              </p>
+            )}
+          </div>
+        </div>
         <div className={r.side}>
-          {p.testIdeas[0] && (
+          {p.v3 && p.v3.transcript.length > 0 && (
+            <aside className={`${r.sideCard} ${r.note2}`} aria-label="Transcript">
+              <p className={r.sideKicker}>TRANSCRIPT</p>
+              <details>
+                <summary className={r.explainSummary}>{p.v3.transcript.length} spoken lines, with their times</summary>
+                <ol className={r.transcript}>
+                  {p.v3.transcript.map((t) => (
+                    <li key={`${t.start}-${t.text}`}>
+                      {isVideo && frames.length > 0 ? (
+                        <button type="button" className={r.timeBtn} onClick={() => seek(t.start)}>
+                          {formatClock(t.start)}
+                        </button>
+                      ) : (
+                        <span className={r.timeBtn}>{formatClock(t.start)}</span>
+                      )}
+                      <span>{t.text}</span>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+              <p className={r.noteRule}>Transcribed automatically; it may contain errors.</p>
+            </aside>
+          )}
+          {p.testIdeas.length > 0 && (
             <aside className={`${r.sideCard} ${r.note2}`}>
               <p className={r.sideKicker} style={{ color: "var(--ws-accent-text)" }}>
-                NEXT CREATIVE TEST
+                CREATIVE EXPERIMENTS
               </p>
               <p className={r.noteTitle}>{p.testIdeas[0]}</p>
-              {p.testIdeas[1] && <p className={r.noteBody}>{p.testIdeas[1]}</p>}
-              {p.testIdeas[2] && <p className={r.noteRule}>{p.testIdeas[2]}</p>}
+              {p.testIdeas.slice(1, 3).map((t) => (
+                <p key={t} className={r.noteBody}>{t}</p>
+              ))}
+              <p className={r.noteRule}>Separate versions to test. Not corrections, and never counted in the score.</p>
             </aside>
           )}
         </div>
@@ -625,15 +835,37 @@ export function FigmaReport(p: FigmaReportProps) {
 
   // What each assessed placement most needs looked at: a requirement not met, then how well the creative fits that placement (shape,
   // safe zone, length), then a requirement that could not be checked.
-  const FIT = ["Aspect ratio fit", "Safe-zone overlap across full runtime", "Safe-zone overlap", "Duration"];
+  const FIT = ["Aspect ratio fit", "Safe-zone overlap across full runtime", "Safe-zone overlap", "Duration", "Placement framing and safe zones", "Pacing and duration suitability", "Opening window and timing"];
   const platformNotes = assessments.map((a) => {
     const failed = a.technical.find((t) => t.status === "fail");
     const fit = a.strategic.filter((x) => FIT.includes(x.name) && (x.status === "weak" || x.status === "opportunity")).sort((x, y) => (x.status === y.status ? 0 : x.status === "weak" ? -1 : 1))[0];
     const unverified = a.technical.find((t) => t.status === "unverified");
     const s = stateOf(a);
     const pick = failed ?? fit ?? unverified;
-    return { a, s, title: pick ? displayName(pick.name) : "Requirements met", body: pick ? pick.evidence : `${PLATFORM_LABEL[a.platform]} meets the requirements that could be checked.` };
+    // What is strongest for this placement, among its own (placement-specific) checks.
+    const strength = a.strategic.find((x) => x.tier === 1 && x.status === "strong");
+    return { a, s, title: pick ? displayName(pick.name) : "Requirements met", body: pick ? pick.evidence : `${PLATFORM_LABEL[a.platform]} meets the requirements that could be checked.`, weakness: fit ? displayName(fit.name) : null, strength: strength ? displayName(strength.name) : null };
   });
+
+  // The file as measured, beside each placement's requirements. 3.0.x analyses stored the full probe; earlier ones only the size and length.
+  const file = p.v3?.file ?? null;
+  const mb = (b: number) => `${(b / (1024 * 1024)).toFixed(1)} MB`;
+  const specRows: [string, string][] = [
+    ["Dimensions", asset.width && asset.height ? `${asset.width} × ${asset.height} (${ratioLabel(asset)}, ${asset.width === asset.height ? "square" : asset.width > asset.height ? "landscape" : "portrait"})` : "Not recorded"],
+    ...(isVideo ? ([["Duration", duration ? `${duration.toFixed(1)} s` : "Not recorded"]] as [string, string][]) : []),
+    ["File size", file?.sizeBytes ? mb(file.sizeBytes) : "Not recorded for this analysis"],
+    ["Container", file?.container ? file.container.split(",")[0].toUpperCase() : "Not recorded for this analysis"],
+    ...(isVideo
+      ? ([
+          ["Video codec", file?.videoCodec ?? "Not recorded for this analysis"],
+          ["Audio", file ? (file.audioCodec ? file.audioCodec : "No audio track") : "Not recorded for this analysis"],
+          ["Frame rate", file?.frameRate ? `${Math.round(file.frameRate * 100) / 100} fps` : "Not recorded for this analysis"],
+          ["Bitrate", file?.bitrateKbps ? `${file.bitrateKbps} kbps` : "Not recorded for this analysis"],
+        ] as [string, string][])
+      : []),
+  ];
+  const TECH_WORD: Record<string, string> = { pass: "Passed", fail: "Failed", unverified: "Unable to verify", na: "Not applicable" };
+  const TECH_CLS: Record<string, string> = { pass: r.stateReady, fail: r.stateRisk, unverified: r.stateInfo, na: r.stateInfo };
 
   const technical = (
     <>
@@ -660,6 +892,61 @@ export function FigmaReport(p: FigmaReportProps) {
             In the preview: dashed is where key content should stay; shaded is what the interface may cover.
           </div>
         </div>
+      </div>
+      <div className={r.specs}>
+        <section className={r.specPanel} aria-label="File as measured">
+          <p className={r.overlayKicker}>FILE AS MEASURED</p>
+          <dl className={r.specList}>
+            {specRows.filter(([, v]) => !v.startsWith("Not recorded for")).map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+          {specRows.some(([, v]) => v.startsWith("Not recorded for")) && (
+            <p className={r.noteRule}>{specRows.filter(([, v]) => v.startsWith("Not recorded for")).map(([k]) => k.toLowerCase()).join(", ").replace(/^./, (c) => c.toUpperCase())} were not recorded for this analysis (they are recorded from methodology 3.0).</p>
+          )}
+          <p className={r.noteRule}>Read from the file, not estimated.</p>
+        </section>
+        <section className={r.specPanel} aria-label="Requirements by placement">
+          <p className={r.overlayKicker}>REQUIREMENTS BY PLACEMENT</p>
+          {assessments.map((a) => (
+            <details key={a.platform} className={r.reqGroup} open={assessments.length === 1}>
+              <summary className={r.explainSummary}>
+                {PLATFORM_LABEL[a.platform]} · {a.technical.filter((t) => t.status === "pass").length} passed
+                {a.technical.some((t) => t.status === "fail") ? ` · ${a.technical.filter((t) => t.status === "fail").length} failed` : ""}
+                {a.technical.some((t) => t.status === "unverified") ? ` · ${a.technical.filter((t) => t.status === "unverified").length} unable to verify` : ""}
+              </summary>
+              <ul className={r.reqList}>
+                {a.technical.map((t) => (
+                  <li key={t.name}>
+                    <span className={r.reqHead}>
+                      <b>{displayName(t.name)}</b>
+                      <span className={`${r.state} ${TECH_CLS[t.status]}`}>{TECH_WORD[t.status]}</span>
+                    </span>
+                    <span className={r.reqBody}>{t.evidence}</span>
+                    {t.references.length > 0 && (
+                      <span className={r.reqSource}>
+                        Source:{" "}
+                        {t.references.slice(0, 2).map((ref, i) => (
+                          <Fragment key={ref.url}>
+                            {i > 0 && ", "}
+                            <a href={ref.url} target="_blank" rel="noreferrer">
+                              {ref.label}
+                            </a>
+                          </Fragment>
+                        ))}
+                        {t.verifiedOn ? ` · checked ${t.verifiedOn}` : ""}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+          <p className={r.noteRule}>Passed and failed are against published platform requirements. Not applicable means no requirement is recorded; unable to verify is never counted as a pass or a failure.</p>
+        </section>
       </div>
       <div className={r.body}>
         {list(
@@ -738,17 +1025,18 @@ export function FigmaReport(p: FigmaReportProps) {
           <div className={r.table} role="table" aria-label="Placement readiness">
             <div className={`${r.tr} ${r.th}`} role="row">
               <span role="columnheader">PLACEMENT</span>
-              <span role="columnheader">FORMAT / GUIDANCE</span>
+              <span role="columnheader">FOR THIS PLACEMENT</span>
               <span role="columnheader">STATUS</span>
             </div>
-            {platformNotes.map(({ a, s, title, body }) => (
+            {platformNotes.map(({ a, s, weakness, strength }) => (
               <div key={a.platform} className={r.tr} role="row">
                 <span className={r.trName} role="cell">
                   {PLATFORM_LABEL[a.platform]}
+                  <span className={r.trScore}>Readiness {Math.round(a.readiness)}</span>
                 </span>
                 <span className={r.trGuide} role="cell">
-                  <b>{title}</b>
-                  <span>{body}</span>
+                  <b>{weakness ? `Improve: ${weakness}` : "No placement-specific weakness"}</b>
+                  <span>{strength ? `Strongest here: ${strength}` : "No placement-specific strength recorded"}</span>
                 </span>
                 <span role="cell">
                   <span className={`${r.state} ${s.cls}`}>
@@ -758,17 +1046,11 @@ export function FigmaReport(p: FigmaReportProps) {
               </div>
             ))}
           </div>
-          <p className={r.matrixNote}>Placement status and publishing recommendations are listed separately.</p>
+          <p className={r.matrixNote}>Readiness is creative suitability for the placement. Hard requirements (file, shape, length) are on the Technical tab.</p>
         </div>
       </div>
       <div className={r.body}>
-        {list(
-          platformRecs.length ? platformRecs : technicalRecs,
-          null,
-          "PLATFORM FINDINGS",
-          "Platform analysis",
-          count(platformRecs.length ? platformRecs.length : technicalRecs.length),
-        )}
+        {list(platformRecs, null, "PLATFORM FINDINGS", "Placement-specific edits", count(platformRecs.length))}
         <div className={r.side}>
           <aside className={`${r.sideCard} ${r.note2}`}>
             <p className={r.sideKicker} style={{ color: "var(--ws-accent-text)" }}>
@@ -842,7 +1124,7 @@ export function FigmaReport(p: FigmaReportProps) {
           <h1 className={r.h1} title={shared ? undefined : asset.filename}>
             <AccentTitle>{title}</AccentTitle>
           </h1>
-          <p className={r.sub}>Analyzed {asset.postedAt} · {band.label}{complete ? " · Analysis complete" : ""}</p>
+          <p className={r.sub}>Analysed {asset.postedAt} · {band.label}{complete ? " · Analysis complete" : ""}</p>
         </div>
         {!shared && (
         <div className={r.actions}>

@@ -12,12 +12,12 @@ import type { V3Assessment } from "./types";
 
 // The canonical assessment from evidence and judgements. Pure: the same inputs always give the same assessment, which is what lets a
 // stored analysis be re-derived and checked.
-export function assembleV3(args: { evidence: AssetEvidence; judgements: Judgements; placements: Platform[]; objective: Objective; brand: BrandContext; keys: { evidence: string; assessment: string } }): V3Assessment {
+export function assembleV3(args: { evidence: AssetEvidence; judgements: Judgements; placements: Platform[]; objective: Objective; brand: BrandContext; keys: { evidence: string; assessment: string }; methodologyVersion?: string }): V3Assessment {
   const audiences = args.brand?.fields.audiences ?? [];
-  const scored = scoreV3({ evidence: args.evidence, judgements: args.judgements, placements: args.placements, objective: args.objective, brand: args.brand ? { profileVersion: args.brand.version, audiences } : null });
+  const scored = scoreV3({ evidence: args.evidence, judgements: args.judgements, placements: args.placements, objective: args.objective, brand: args.brand ? { profileVersion: args.brand.version, audiences } : null, methodologyVersion: args.methodologyVersion });
   const findings = buildFindings(scored, args.judgements, args.evidence);
   return {
-    methodologyVersion: V3_VERSION,
+    methodologyVersion: args.methodologyVersion ?? V3_VERSION,
     objective: args.objective,
     format: args.evidence.format,
     placements: scored.placements,
@@ -55,7 +55,7 @@ export function rederiveV3(meta: Record<string, unknown> | null | undefined, sto
     context: (meta?.creativeContext as AssetEvidence["context"]) ?? null, classification: null, tokens: { input: 0, output: 0 },
   };
   const brand: BrandContext = brandMeta ? { version: brandMeta.version, fields: { description: "", productsServices: [], positioning: "", colours: [], toneOfVoice: "", valuePropositions: [], differentiators: [], audiences: brandMeta.audiences ?? [], categories: [], websiteClaims: [], requirements: [], prohibited: [], logoUrl: "" } } : null;
-  return assembleV3({ evidence, judgements: j, placements: stored.placements.map((p) => p.placement), objective: stored.objective, brand, keys: stored.keys });
+  return assembleV3({ evidence, judgements: j, placements: stored.placements.map((p) => p.placement), objective: stored.objective, brand, keys: stored.keys, methodologyVersion: stored.methodologyVersion });
 }
 
 export { V3_VERSION };

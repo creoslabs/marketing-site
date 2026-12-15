@@ -4,6 +4,8 @@ import { Disclosure } from "@/components/app/controls";
 import { Cell, ItemList, Panel, PanelHead, Table, TableHead, TableRow } from "@/components/signal/signal-ui";
 import { UpgradeCard } from "../upgrade-card";
 import type { Cohort } from "@/lib/signal/insights";
+import type { StrategicItem } from "@/lib/signal/strategic-insights";
+import { Pill } from "@/components/signal/signal-ui";
 import i from "./insights-screen.module.css";
 
 type Theme = { name: string; label: string; count: number };
@@ -13,6 +15,7 @@ export type InsightsProps =
   | {
       state: "ready";
       assetCount: number;
+      strategic?: { items: StrategicItem[]; withheld: string[] };
       cohorts: Cohort[];
       themes: Theme[];
       strengths: Theme[];
@@ -45,13 +48,43 @@ export function InsightsScreen(props: InsightsProps) {
       </AppMain>
     );
   }
-  const { assetCount, cohorts, themes, strengths, revisions, activity, marked, minPeers, minTrend } = props;
+  const { assetCount, cohorts, themes, strengths, revisions, activity, marked, minPeers, minTrend, strategic } = props;
   const peak = Math.max(1, ...activity.map((w) => w.count));
   const noBenchmark = assetCount > 0 && cohorts.every((c) => c.median === null);
   return (
     <AppMain>
       <div className={i.page}>
         <PageHeader eyebrow="Workspace" line1="Insights" sub={`${assetCount} analysed creative${assetCount === 1 ? "" : "s"}. Scores are only compared with analyses made the same way.`} actions={HEADER_ACTIONS} />
+
+        {strategic && strategic.items.length > 0 && (
+          <Panel>
+            <PanelHead overline="Worth acting on" title="What this workspace's creative suggests" sub="Observed in this workspace's own creative. A test is a hypothesis to learn from, not a prediction of results." />
+            <ul className={i.strategic}>
+              {strategic.items.map((it) => (
+                <li key={it.id} className={i.strategicItem}>
+                  <p className={i.strategicObserved}>
+                    <Pill tone={it.kind === "weakness" ? "amber" : "neutral"}>Observed</Pill> {it.observed}
+                  </p>
+                  <p className={i.note}>{it.why}</p>
+                  <p className={i.strategicNext}>
+                    <Pill tone={it.nextKind === "test" ? "accent" : "good"}>{it.nextKind === "test" ? "Hypothesis to test" : "Next edits"}</Pill> {it.next}
+                  </p>
+                  <p className={i.foot}>
+                    Based on {it.basis} creative{it.basis === 1 ? "" : "s"}
+                    {it.href && (
+                      <>
+                        {" · "}
+                        <Link href={it.href} className={i.itemLink}>
+                          View these creatives
+                        </Link>
+                      </>
+                    )}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
 
         {noBenchmark && (
           <Panel>

@@ -217,6 +217,19 @@ export function clearanceOf(f: FrameObservation): { top: number; bottom: number;
   return { top: c(top), bottom: c(bottom), left: c(left), right: c(right) };
 }
 
+// From 3.0.1: only content a viewer would miss if the interface covered it. Headlines, captions, subtitles, offers, calls to action,
+// brand names, prices and legal lines count (a disclaimer under the interface is a real problem); incidental text read off packaging or
+// signage ("label", "other") does not. Products, packshots, logos, brand names and CTA buttons count, unless they fill most of the frame
+// (intentional full-bleed imagery stays recognisable when an edge is covered). A face or person is framing, not content at risk.
+const MEANINGFUL_TEXT = new Set(["headline", "caption", "subtitle", "offer", "cta", "brand", "price", "legal"]);
+const MEANINGFUL_KINDS: ElementKind[] = ["product", "packshot", "logo", "brand_name", "cta_button"];
+export type KeyBox = { box: Box; what: string };
+export function meaningfulBoxes(f: FrameObservation): KeyBox[] {
+  const text = f.text.filter((t) => MEANINGFUL_TEXT.has(t.role) && t.text.trim().length > 0).map((t) => ({ box: t.box, what: `the ${t.role === "cta" ? "call to action" : t.role === "legal" ? "disclaimer" : t.role} “${t.text.trim().slice(0, 40)}”` }));
+  const els = f.elements.filter((e) => MEANINGFUL_KINDS.includes(e.kind) && e.box.w * e.box.h < 5000).map((e) => ({ box: e.box, what: `the ${e.label ? e.label : e.kind.replace("_", " ")}` }));
+  return [...text, ...els];
+}
+
 export function hasOnScreenText(e: AssetEvidence): boolean {
   return e.frames.some((f) => f.text.some((t) => t.role !== "legal" && t.text.trim().length > 0));
 }

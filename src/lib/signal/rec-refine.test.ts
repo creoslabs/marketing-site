@@ -1,0 +1,207 @@
+import { describe, expect, it } from "vitest";
+import type { Assessment, StrategicResult } from "@/app/signal/methodology";
+import type { Recommendation } from "@/app/signal/presentation";
+import {
+  humaniseRefs, intentsOf, makesClaimAbsolute, refineRecommendations, safeCopyLines, shortTitle, textSimilarity, unsupportedClaim, weakensDisclosure,
+} from "./rec-refine";
+
+// Synthetic recommendations shaped like the ones the 2.x builder and the 3.0.0 view produce. No real analysis.
+let n = 0;
+function rec(over: Partial<Recommendation> & { text?: string }): Recommendation {
+  const { text: given, ...rest } = over;
+  const text = given ?? over.edit ?? over.title ?? "Move the caption higher.";
+  n++;
+  return {
+    id: over.id ?? `r${n}`,
+    type: "scored",
+    kind: "edit",
+    title: text,
+    priority: "medium",
+    timestamps: [],
+    frameT: null,
+    primaryTimestamps: [],
+    supportingTimestamps: [],
+    summary: "",
+    issue: "",
+    actions: [{ id: `a${n}`, text, timestamps: over.timestamps ?? [], criteria: [], source: "model" }],
+    edit: text,
+    benefit: "",
+    criteria: over.criteriaRaw ?? ["Message clarity"],
+    criteriaRaw: ["Message clarity"],
+    evidence: ["ai"],
+    evidenceRefs: [],
+    placements: [],
+    objective: null,
+    review: [],
+    ...rest,
+  };
+}
+const strat = (name: string, status: StrategicResult["status"], tier: 1 | 2 = 2): StrategicResult => ({ kind: "strategic", name, status, category: "Message", evidence: "", source: "ai", tier, weight: 1 });
+function assessment(strategic: StrategicResult[] = [strat("Message clarity", "weak"), strat("Placement framing and safe zones", "weak", 1), strat("Hook", "strong")]): Assessment {
+  return { platform: "Facebook & Instagram Stories", objective: "general", methodologyVersion: "3.0.0", technical: [], strategic, strategicScore: 50, technicalPassRate: null, readiness: 60, evidence: { assessed: 3, unverified: 0, notApplicable: 0, completeness: 1, insufficient: false, provisional: false, reasons: [] } } as Assessment;
+}
+const ctx = (over: Partial<Parameters<typeof refineRecommendations>[1]> = {}) => ({ assessment: assessment(), ...over });
+
+describe("disclosure safeguards", () => {
+  it("never recommends making a legal disclaimer smaller or less prominent", () => {
+    expect(weakensDisclosure("Make the legal disclaimer smaller so it doesn't compete with the product.")).not.toBeNull();
+    expect(weakensDisclosure("Reduce the disclaimer to a single short line.")).not.toBeNull();
+    expect(weakensDisclosure("Move the T&Cs off-screen after the first second.")).not.toBeNull();
+    expect(weakensDisclosure("Fade out the qualifying statement earlier.")).not.toBeNull();
+  });
+  it("allows improving a disclaimer's position, contrast or legibility", () => {
+    expect(weakensDisclosure("Increase the disclaimer's contrast and move it above the safe-zone boundary.")).toBeNull();
+    expect(weakensDisclosure("Change the disclaimer colour to white for contrast.")).toBeNull();
+    expect(weakensDisclosure("Remove the background clutter behind the disclaimer.")).toBeNull();
+  });
+  it("never removes or replaces a commercial-relationship disclosure", () => {
+    expect(weakensDisclosure('Replace "TikTok Affiliate Testimonial" with "Customer Review" for a cleaner look.')).not.toBeNull();
+    expect(weakensDisclosure("Remove the paid partnership label from the opening.")).not.toBeNull();
+    // Rewording that keeps the disclosure is allowed.
+    expect(weakensDisclosure('Replace "TikTok Affiliate" with "Paid partnership with HiSmile" in larger type.')).toBeNull();
+  });
+  it("replaces a weakening instruction and the recommendation keeps the disclosure", () => {
+    const { recs, notes } = refineRecommendations([rec({ id: "d", text: "Make the legal disclaimer smaller and less prominent so the product stands out." })], ctx());
+    expect(recs[0].actions[0].text).toMatch(/^Keep the disclaimer at its current size/);
+    expect(recs[0].edit).not.toMatch(/smaller/);
+    expect(recs[0].title).toBe("Keep the disclosure fully legible");
+    expect(notes.some((x) => x.code === "DISCLOSURE_PROTECTED")).toBe(true);
+    expect(recs[0].notes?.join(" ")).toMatch(/does not cover legal compliance/);
+  });
+  it("a smaller-disclaimer and a more-visible-disclaimer recommendation never both survive as opposites", () => {
+    const { recs } = refineRecommendations(
+      [rec({ id: "a", text: "Make the disclaimer smaller so it doesn't distract." }), rec({ id: "b", text: "Increase the disclaimer's contrast so it is legible." })],
+      ctx()
+    );
+    const all = recs.flatMap((r) => r.actions.map((a) => a.text)).join(" ");
+    expect(all).not.toMatch(/smaller/);
+  });
+});
+
+describe("claim safeguards", () => {
+  it("makes an unobserved lab claim conditional on verified evidence", () => {
+    expect(unsupportedClaim("Add 'tested in our in-house lab' under the product shot.")).toBe("tested in our in-house lab");
+    const { recs, notes } = refineRecommendations([rec({ text: "Add a line saying it was tested in our in-house lab." })], ctx());
+    expect(recs[0].actions[0].text).toMatch(/^If you can substantiate it with verified evidence, add/);
+    expect(recs[0].actions[0].conditional).toBe(true);
+    expect(notes[0].code).toBe("CLAIM_CONDITIONAL");
+  });
+  it("does not flag a claim the creative already makes", () => {
+    expect(unsupportedClaim("Add 'clinically proven' as on-screen text at 0:03.", "The presenter says it is clinically proven to whiten.")).toBeNull();
+  });
+  it("flags invented credentials and statistics but not offers", () => {
+    expect(unsupportedClaim("State that it is dentist-recommended in the opening.")).not.toBeNull();
+    expect(unsupportedClaim("Add '93% saw whiter teeth' to the end card.")).not.toBeNull();
+    expect(unsupportedClaim("Add the 20% off offer to the end card.")).toBeNull();
+    // Moving existing text introduces nothing.
+    expect(unsupportedClaim("Move 'Clinically proven' text above the caption.")).toBeNull();
+  });
+  it("does not make a claim more absolute", () => {
+    expect(makesClaimAbsolute("Remove 'may help' so the whitening claim reads stronger.")).toBe(true);
+    const { recs } = refineRecommendations([rec({ text: "Remove 'may help' so the whitening claim reads stronger." })], ctx());
+    expect(recs[0].actions[0].text).toMatch(/Keep the claim's qualifying wording/);
+  });
+  it("drops alternative copy lines that invent claims", () => {
+    expect(safeCopyLines(["Whiter teeth in minutes", "Clinically proven whitening", "Dentist recommended shade"])).toEqual(["Whiter teeth in minutes"]);
+  });
+});
+
+describe("internal references", () => {
+  it("turns evidence ids into readable moments", () => {
+    const tx = [{ start: 1, end: 2, text: "a" }, { start: 43.2, end: 45, text: "b" }];
+    expect(humaniseRefs("The caption sits low [F@60].")).toBe("The caption sits low (at 1:00).");
+    expect(humaniseRefs("The claim is made (S2, T@3#1).", tx)).toBe("The claim is made (at 0:03, 0:43).");
+    expect(humaniseRefs("Evidence: X:file")).toBe("Evidence: the file measurements");
+    expect(humaniseRefs("Shown at M:firstProduct with {{brand}} visible")).toBe("Shown at the product's first appearance with visible");
+    expect(humaniseRefs("Samsung S24 Ultra in frame")).toBe("Samsung S24 Ultra in frame");
+  });
+  it("leaves no id in any recommendation field", () => {
+    const { recs } = refineRecommendations([rec({ text: "At 0:53 move the caption up [F@53].", summary: "Caption is low (F@53, T@53#1).", evidenceRefs: [{ criterion: "x", label: "x", evidence: "X:file" }] })], ctx());
+    const all = JSON.stringify(recs[0]);
+    expect(all).not.toMatch(/F@\d|T@\d|X:file|\[S\d/);
+  });
+});
+
+describe("titles", () => {
+  it("writes a short editorial title without the placement list or an ellipsis", () => {
+    const t = shortTitle("Move the key text, logo or product inward so it clears the interface margins of Meta Stories, Meta Reels and TikTok; the tightest moment is named in the evidence.");
+    expect(t.length).toBeLessThanOrEqual(70);
+    expect(t).not.toMatch(/…|Meta|TikTok/);
+    expect(t).toMatch(/^Move the key text, logo or product inward/);
+  });
+  it("never ends on a dangling word", () => {
+    const t = shortTitle("At 0:04 replace the headline 'Quality you can trust' with the specific benefit said at 0:07 so the opening states what the product does for the viewer");
+    expect(t.length).toBeLessThanOrEqual(70);
+    expect(t).not.toMatch(/\b(and|the|to|of|with|so)$/);
+    expect(t).toMatch(/^Replace the headline/);
+  });
+  it("gives measured findings a fixed title", () => {
+    const { recs } = refineRecommendations([rec({ id: "v3-m-framing_safe_zones-safe_zone", criteriaRaw: ["Placement framing and safe zones"], text: "Move the key text, logo or product inward so it clears the interface margins of Meta Stories and Meta Reels; the tightest moment is named in the evidence.", placements: ["Facebook & Instagram Stories", "Facebook & Instagram Reels"] })], ctx());
+    expect(recs[0].title).toBe("Move key content inside the safe zone");
+    expect(recs[0].edit).not.toMatch(/Meta Stories/);
+  });
+});
+
+describe("duplicates", () => {
+  it("merges the same edit written once per placement", () => {
+    const a = rec({ id: "reels", text: "Add a packaging comparison cutaway between 0:10 and 0:21 for Reels.", timestamps: [10, 21], placements: ["Facebook & Instagram Reels"] });
+    const b = rec({ id: "stories", text: "Add a packaging comparison graphic between 0:10 and 0:21 for Stories.", timestamps: [10, 21], placements: ["Facebook & Instagram Stories"] });
+    expect(textSimilarity(a.edit, b.edit)).toBeGreaterThanOrEqual(0.7);
+    const { recs, notes } = refineRecommendations([a, b], ctx());
+    expect(recs).toHaveLength(1);
+    expect(recs[0].placements.sort()).toEqual(["Facebook & Instagram Reels", "Facebook & Instagram Stories"]);
+    expect(notes.some((x) => x.code === "MERGED")).toBe(true);
+  });
+  it("keeps edits at different moments apart", () => {
+    const { recs } = refineRecommendations([rec({ text: "Add a caption at 0:02 naming the product.", timestamps: [2] }), rec({ text: "Add a caption at 0:40 naming the product.", timestamps: [40] })], ctx());
+    expect(recs).toHaveLength(2);
+  });
+});
+
+describe("contradictions", () => {
+  it("reads what an instruction changes", () => {
+    expect(intentsOf("Add captions and remove the music.")).toEqual(expect.arrayContaining([{ element: "caption", dir: "add" }, { element: "music", dir: "remove" }]));
+    expect(intentsOf("Make the logo larger.")).toEqual([{ element: "logo", dir: "increase" }]);
+  });
+  it("never shows add and remove of the same element at the same moment", () => {
+    const { recs, notes } = refineRecommendations([rec({ id: "x", text: "Add the logo to the opening frame.", priority: "high" }), rec({ id: "y", text: "Remove the logo from the opening frame.", priority: "low" })], ctx());
+    expect(recs).toHaveLength(1);
+    expect(recs[0].id).toBe("x");
+    expect(notes.some((x) => x.code === "CONTRADICTION")).toBe(true);
+    expect(recs[0].notes?.join(" ")).toMatch(/opposing suggestion/);
+  });
+  it("keeps legitimate placement differences as one recommendation with per-placement guidance", () => {
+    const { recs } = refineRecommendations(
+      [
+        rec({ id: "s", text: "Shorten the demo scene to fit the faster pace.", placements: ["Facebook & Instagram Stories"] }),
+        rec({ id: "f", text: "Extend the demo scene so the feature is clear.", placements: ["Facebook & Instagram Feed"] }),
+      ],
+      ctx()
+    );
+    expect(recs).toHaveLength(1);
+    expect(recs[0].actions.map((a) => a.text).join(" ")).toMatch(/For Meta Stories:.*For Meta Feed:/);
+  });
+});
+
+describe("priority", () => {
+  it("orders technical blockers, then weaknesses, and marks unscored advice optional", () => {
+    const { recs } = refineRecommendations(
+      [
+        rec({ id: "opt", type: "refinement", criteriaRaw: [], criteria: [], text: "Try a warmer colour grade on the closing shot." }),
+        rec({ id: "weak", criteriaRaw: ["Message clarity"], text: "State the benefit in the first line of on-screen text." }),
+        rec({ id: "tech", kind: "technical", criteriaRaw: ["Aspect ratio"], criteria: ["Aspect ratio"], text: "Re-export in an aspect ratio the placement accepts.", priority: "high" }),
+        rec({ id: "strong", criteriaRaw: ["Hook"], text: "Tighten the first two seconds of the hook." }),
+      ],
+      ctx()
+    );
+    expect(recs.map((r) => r.id)).toEqual(["tech", "weak", "strong", "opt"]);
+    expect(recs[0].tier).toBe(1);
+    expect(recs.find((r) => r.id === "opt")?.optional).toBe(true);
+    expect(recs.find((r) => r.id === "strong")?.optional).toBe(true);
+    expect(recs.find((r) => r.id === "weak")?.optional).toBe(false);
+  });
+  it("makes a hard-sell CTA conditional on an awareness campaign", () => {
+    const { recs } = refineRecommendations([rec({ text: "Add a 'Shop now' end card." })], ctx({ objective: "awareness" }));
+    expect(recs[0].actions[0].text).toMatch(/^If this creative should also prompt a direct response/);
+  });
+});

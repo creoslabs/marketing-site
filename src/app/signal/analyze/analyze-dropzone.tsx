@@ -387,6 +387,9 @@ export function AnalyzeDropzone({
   const [runs, setRuns] = useState<Record<string, Run>>({});
   const [running, setRunning] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  // Shown when Run analysis is pressed with nothing to analyse: the button says why instead of doing nothing.
+  const [needFile, setNeedFile] = useState(false);
+  const dropRef = useRef<HTMLDivElement>(null);
   const [scorecardSort, setScorecardSort] = useState<ScorecardSort>("score");
   // Several images can be analysed one by one (the default) or together as one carousel.
   const [asCarousel, setAsCarousel] = useState(fixture?.carousel ?? false);
@@ -607,14 +610,17 @@ export function AnalyzeDropzone({
     e.preventDefault();
     setDragOver(false);
     void addFiles(e.dataTransfer.files);
+    setNeedFile(false);
   }
 
   // At least one confirmed placement for every file before anything starts.
   const placementProblem = staged.length > 0 && toRun.length > 0 && staged.every((i) => i.problem || i.meta) ? (selected.length === 0 ? (noPlacementRuns(fileSpecs) ?? "Choose at least one placement.") : withoutPlacement.length > 0 ? `No chosen placement runs ${withoutPlacement.length === 1 ? withoutPlacement[0].file.name : `${withoutPlacement.length} of these files`}. Choose one that does, or remove ${withoutPlacement.length === 1 ? "it" : "them"}.` : null) : null;
   const canRun = !(toRun.length === 0 || running || overAllowance || Boolean(countProblem) || Boolean(placementProblem) || staged.some((i) => !i.problem && !i.meta));
   const empty = staged.length === 0;
-  // Upload until something is chosen, Configure while it waits to run, Analyze once it is running or done.
-  const step = running || finished ? 3 : empty ? 1 : 2;
+  // What is in place, not a sequence: the creative and the placements can be set in either order, so each marker lights when its part is
+  // done, and the last when the analysis is running or finished.
+  const done = { creative: !empty, placements: selected.length > 0 && !placementProblem, analysis: running || finished };
+  const firstOpen = !done.creative ? 1 : !done.placements ? 2 : 3;
 
   function pickFiles() {
     if (!running) inputRef.current?.click();
@@ -623,10 +629,10 @@ export function AnalyzeDropzone({
   return (
     <>
       <ol className={a.steps} aria-label="Progress">
-        {["Upload", "Configure", "Analyze"].map((name, i) => (
+        {([["Creative", done.creative], ["Placements", done.placements], ["Analyse", done.analysis]] as const).map(([name, on], i) => (
           <Fragment key={name}>
             {i > 0 && <li className={a.stepLine} aria-hidden="true" />}
-            <li className={cx(a.step, i + 1 <= step && a.stepOn)} aria-current={i + 1 === step ? "step" : undefined}>
+            <li className={cx(a.step, on && a.stepOn)} aria-current={i + 1 === firstOpen ? "step" : undefined} aria-label={`${name}: ${on ? "done" : "not yet"}`}>
               <span className={a.stepNum}>{i + 1}</span>
               <span className={a.stepLabel}>{name}</span>
             </li>
@@ -638,7 +644,8 @@ export function AnalyzeDropzone({
         {/* Left: the creative */}
         <div className={a.left}>
           <div
-            className={cx(a.drop, !empty && a.dropSmall, dragOver && a.dropOver)}
+            ref={dropRef}
+            className={cx(a.drop, !empty && a.dropSmall, dragOver && a.dropOver, needFile && empty && a.dropNeed)}
             role="button"
             tabIndex={0}
             aria-label={empty ? "Drop your creative here, or choose a file" : "Add more creative"}
@@ -759,15 +766,35 @@ export function AnalyzeDropzone({
           <div className={a.note}>
             <NextImage className={a.noteIcon} src="/brand/signal/icons/sparkle.svg" alt="" width={14.5078} height={15} unoptimized />
             <div>
-              <p className={a.noteTitle}>Platform intelligence included</p>
-              <p className={a.noteBody}>Scored against each chosen placement’s current specifications and delivery best practices, and nothing else.</p>
+              <p className={a.noteTitle}>How it is scored</p>
+              <p className={a.noteBody}>Readiness combines Signal’s assessment of the creative with its fit for each chosen placement. Published platform requirements are checked and reported separately where they exist.</p>
             </div>
           </div>
 
-          <button type="button" className={a.run} disabled={running || (!empty && !canRun)} onClick={() => (empty ? pickFiles() : void runItems(toRun))}>
+          <button
+            type="button"
+            className={a.run}
+            disabled={running || (!empty && !canRun)}
+            aria-disabled={empty ? "true" : undefined}
+            aria-describedby={empty && needFile ? "run-need-file" : undefined}
+            onClick={() => {
+              // With nothing added the button explains itself and points at the drop zone, rather than silently opening a picker.
+              if (empty) {
+                setNeedFile(true);
+                dropRef.current?.focus();
+                return;
+              }
+              void runItems(toRun);
+            }}
+          >
             {running ? "Analysing…" : failedCount > 0 && toRun.length === failedCount ? "Retry failed" : "Run analysis"}
             <NextImage src="/brand/signal/icons/arrow-right.svg" alt="" width={15} height={15} unoptimized />
           </button>
+          {empty && needFile && (
+            <p id="run-need-file" className={a.error} role="alert">
+              Add a creative first: drop a video or image into the box, or choose a file. MP4, MOV, JPG, PNG or GIF, up to 500 MB.
+            </p>
+          )}
           {overAllowance && remaining !== null && (
             <p className={a.error}>
               This would use {credits} {credits === 1 ? "credit" : "credits"} but only {remaining} {remaining === 1 ? "is" : "are"} left this month. Remove some files, or contact us to raise the limit.

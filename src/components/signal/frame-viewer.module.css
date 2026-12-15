@@ -1,0 +1,120 @@
+/* The sampled-frame viewer: the carousel viewer's anatomy (slide-viewer.module.css) with a frame-time strip. Layout and tokens only. */
+.viewer {
+  width: 316px;
+  align-self: flex-start;
+}
+
+/* A landscape or square video gets a wider viewer, as the report's preview did: as wide as its shape allows at a 342px-high frame,
+   never so wide that the score card falls under 350px. */
+.viewer[data-wide="true"] {
+  width: min(calc(342px * var(--r) + 32px), calc(100% - 366px));
+}
+
+.stage {
+  height: auto;
+  min-height: 200px;
+  max-height: 420px;
+  padding: 0;
+}
+
+/* The frame at the video's own shape, never cropped; margins are drawn inside it. */
+.frame {
+  position: relative;
+  display: block;
+  width: min(100%, calc(420px * var(--r)));
+  aspect-ratio: var(--r);
+}
+
+.img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: color-mix(in srgb, var(--sg-scrim) 55%, transparent);
+}
+
+.top {
+  top: 0;
+}
+
+.bottom {
+  bottom: 0;
+}
+
+.safe {
+  position: absolute;
+  border: 1px dashed var(--sg-success-soft);
+}
+
+.notice {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--sg-radius-item);
+  background: var(--sg-surface-inset);
+  font: var(--sg-type-body);
+  color: var(--ws-ink);
+}
+
+.overlays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.overlayBtn {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--sg-radius-pill);
+  background: transparent;
+  color: var(--sg-ink-label);
+  font: var(--sg-type-label);
+  cursor: pointer;
+}
+
+.overlayBtn[aria-pressed="true"] {
+  background: var(--ws-accent-tint);
+  border-color: var(--sg-line-selected);
+  color: var(--ws-accent-text);
+}
+
+.overlayBtn:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+/* A horizontal strip: a long video has many frames. */
+.thumbs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scroll-snap-type: x proximity;
+}
+
+.thumb {
+  flex: 0 0 72px;
+  scroll-snap-align: start;
+}
+
+.foot {
+  margin: 0;
+  font: var(--sg-type-caption);
+  color: var(--sg-ink-muted);
+}
+
+@media (max-width: 760px) {
+  .viewer {
+    width: 100%;
+  }
+
+  .viewer[data-wide="true"] {
+    width: 100%;
+  }
+}

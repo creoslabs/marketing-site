@@ -4,8 +4,8 @@ import { clearanceOf, coverageOf, planFrameTimesV3 } from "./evidence";
 import { fixtureEvidence, fixtureJudgements } from "./fixtures";
 import { isAbsenceOnly, validateJudgements, withoutForbiddenClaims } from "./judgements";
 import { assembleV3, assessmentKey } from "./pipeline";
-import { readinessFrom, scoreV3 } from "./score";
-import { technicalCompliance } from "./technical";
+import { readinessFrom, safeZoneCheck, scoreV3 } from "./score";
+import { reconcileStoredTechnical, technicalCompliance, technicalStatusOf } from "./technical";
 import type { Platform } from "@/app/signal/data";
 
 const REELS: Platform = "Facebook & Instagram Reels";
@@ -199,14 +199,38 @@ describe("findings per placement", () => {
 });
 
 describe("technical compliance", () => {
-  it("enforces TikTok's documented file limits and leaves undocumented ones unverified", () => {
+  it("enforces TikTok's documented file limits and never presents an undocumented one as a gap or a pass", () => {
     const e = fixtureEvidence();
     const t = technicalCompliance("TikTok", "video", { ...e.file, sizeBytes: 600 * 1024 * 1024, bitrateKbps: 400 });
     expect(t.find((r) => r.name === "File size")!.status).toBe("fail");
     expect(t.find((r) => r.name === "Bitrate")!.status).toBe("fail");
-    expect(t.find((r) => r.name === "File format")!.status).toBe("unverified");
+    expect(t.find((r) => r.name === "File format")!.status).toBe("na");
     const m = technicalCompliance(REELS, "video", e.file);
-    expect(m.find((r) => r.name === "File size")!.status).toBe("unverified");
+    const size = m.find((r) => r.name === "File size")!;
+    expect(size.status).toBe("na");
+    // The measurement is still shown.
+    expect(size.evidence).toMatch(/MB/);
+  });
+  it("a measured 1080×1920, 35 MB, 56 s MP4 has no fundamental property reported as uncertain", () => {
+    const file = { ...fixtureEvidence().file, width: 1080, height: 1920, durationSeconds: 56, sizeBytes: 35 * 1024 * 1024 };
+    const stories = technicalCompliance("Facebook & Instagram Stories", "video", file);
+    const reels = technicalCompliance(REELS, "video", file);
+    const tiktok = technicalCompliance("TikTok", "video", file);
+    expect(stories.find((r) => r.name === "Aspect ratio")!.status).toBe("pass");
+    expect(reels.find((r) => r.name === "File size")!.status).not.toBe("unverified");
+    expect(tiktok.find((r) => r.name === "File format")!.status).not.toBe("unverified");
+    for (const list of [stories, reels, tiktok]) expect(list.filter((r) => r.status === "unverified")).toEqual([]);
+    expect(technicalStatusOf(stories)).toBe("ready");
+  });
+  it("reads analyses stored under the old rules with today's technical states", () => {
+    const stored = [
+      { kind: "technical" as const, name: "Aspect ratio", status: "unverified" as const, evidence: "1080×1920 (9:16). The accepted ratios could not be checked: Meta's Ads Guide requires 9:16 …", source: "measured" as const, references: [], verifiedOn: null },
+      { kind: "technical" as const, name: "File size", status: "unverified" as const, evidence: "35.0 MB. No official Meta Reels page Signal has read states a file size limit.", source: "measured" as const, references: [], verifiedOn: null },
+    ];
+    const out = reconcileStoredTechnical("Facebook & Instagram Stories", stored);
+    expect(out[0].status).toBe("pass");
+    expect(out[1].status).toBe("na");
+    expect(out[1].evidence).toMatch(/^35\.0 MB\./);
   });
 });
 
@@ -219,5 +243,30 @@ describe("cache keys", () => {
     expect(assessmentKey({ ...base, placements: [REELS] }).key).not.toBe(k);
     expect(assessmentKey({ ...base, brandVersion: 3 }).key).not.toBe(k);
     expect(assessmentKey({ ...base, contentHash: "other" }).key).not.toBe(k);
+  });
+});
+
+describe("safe zones (3.0.1)", () => {
+  const fr = (t: number, text: { text: string; role: "caption" | "label" | "other" | "headline"; y: number }[]) => ({ t, description: "fixture", text: text.map((x) => ({ text: x.text, role: x.role, box: { x: 20, y: x.y, w: 60, h: 5 }, sizePct: 3, contrast: "high" as const })), elements: [], brandVisible: false, productVisible: false });
+  const ev = (frames: ReturnType<typeof fr>[]) => fixtureEvidence({ frames });
+  it("does not penalise incidental text on packaging or signage", () => {
+    const c = safeZoneCheck(ev([fr(0, [{ text: "net wt 30g", role: "label", y: 92 }]), fr(1, [{ text: "street sign", role: "other", y: 93 }])]), REELS);
+    expect(c.level).toBe(4);
+  });
+  it("flags a caption that sits under the interface in several frames, naming it", () => {
+    const c = safeZoneCheck(ev([fr(10, [{ text: "Shop the kit", role: "caption", y: 85 }]), fr(11, [{ text: "Shop the kit", role: "caption", y: 85 }])]), REELS);
+    expect(c.level).toBeLessThanOrEqual(1);
+    expect(c.evidence).toMatch(/caption “Shop the kit”/);
+    expect(c.evidence).toMatch(/Meta Reels/);
+    expect(c.evidence).toMatch(/2 of 2 sampled frames/);
+  });
+  it("treats a shortfall in a single sampled frame as a minor risk", () => {
+    const c = safeZoneCheck(ev([fr(0, [{ text: "Hi", role: "headline", y: 40 }]), fr(5, [{ text: "Quick flash", role: "caption", y: 88 }]), fr(9, [{ text: "Hi", role: "headline", y: 40 }])]), REELS);
+    expect(c.level).toBeGreaterThanOrEqual(3);
+    expect(c.evidence).toMatch(/single sampled frame/);
+  });
+  it("keeps 3.0.0's rule for analyses scored under it", () => {
+    const e = ev([fr(0, [{ text: "net wt 30g", role: "label", y: 92 }])]);
+    expect(safeZoneCheck(e, REELS, "3.0.0").level).toBeLessThan(4);
   });
 });

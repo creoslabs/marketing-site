@@ -15,8 +15,8 @@
 
 .kicker {
   margin: 0;
-  font-size: 9px;
-  line-height: 13.5px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 700;
   letter-spacing: 1px;
   color: var(--sg-ink-label);
@@ -37,7 +37,7 @@
 
 .sub {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 20px;
   color: var(--ws-ink-60);
 }
@@ -54,8 +54,8 @@
   background: var(--ws-accent);
   box-shadow: var(--ws-btn-glow);
   color: var(--ws-accent-ink);
-  font-size: 11px;
-  line-height: 16.5px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 500;
   text-decoration: none;
 }
@@ -101,8 +101,8 @@
   background: transparent;
   color: var(--ws-ink);
   font: inherit;
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   outline: none;
 }
 
@@ -126,8 +126,8 @@
   background: transparent;
   color: var(--sg-ink-label);
   font: inherit;
-  font-size: 10px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 500;
   cursor: pointer;
 }
@@ -138,8 +138,66 @@
   color: var(--ws-accent-text);
 }
 
-.views {
+.toolEnd {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sortSelect {
+  width: auto;
+  height: 29px;
+  border-radius: var(--sg-radius-pill);
+  font: var(--sg-type-label);
+}
+
+.filterWrap {
+  position: relative;
+}
+
+/* The secondary filters: a small panel under its button (an overlay, so it may carry the pop shadow). */
+.filterPanel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 10px;
+  width: 260px;
+  padding: 14px;
+  background: var(--sg-surface-panel);
+  border: 1px solid var(--ws-hairline);
+  border-radius: var(--sg-radius-panel);
+  box-shadow: var(--ws-shadow-pop);
+}
+
+.filterField {
+  display: grid;
+  gap: 4px;
+  font: var(--sg-type-label);
+  color: var(--sg-ink-label);
+}
+
+.activeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font: var(--sg-type-body);
+  color: var(--ws-ink-60);
+}
+
+.resultCount {
+  margin-right: 6px;
+}
+
+.cardPicked {
+  border-color: var(--ws-accent);
+}
+
+.views {
   display: flex;
   gap: 2px;
   padding-left: 10px;
@@ -201,8 +259,8 @@
   justify-content: space-between;
   gap: 8px;
   padding: 10px 11px 8px;
-  font-size: 9px;
-  line-height: 13px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--sg-ink-label);
 }
 
@@ -211,8 +269,8 @@
   border-radius: var(--sg-radius-pill);
   background: var(--sg-surface-feature-chip);
   color: var(--ws-ink);
-  font-size: 9px;
-  line-height: 13px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 500;
 }
 
@@ -263,8 +321,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 9px;
-  line-height: 13px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--sg-ink-label);
 }
 
@@ -301,8 +359,8 @@
   box-sizing: border-box;
   min-height: 30.5px;
   padding: 8px 13px 12px;
-  font-size: 8px;
-  line-height: 11px;
+  font-size: 11px;
+  line-height: 15px;
   color: var(--sg-ink-label);
 }
 

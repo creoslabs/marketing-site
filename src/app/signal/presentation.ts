@@ -375,6 +375,13 @@ export type Recommendation = {
   // estimate from Signal's own scoring). Absent on earlier analyses.
   findingClass?: "mandatory" | "strategic" | "execution" | "alternative";
   impact?: number | null;
+  // Set by the last step before display (lib/signal/rec-refine.ts): 1 technical blocker, 2 material weakness, 3 placement
+  // improvement, 4 refinement, 5 optional. `optional` marks anything that does not address a scored weakness, so it never reads as a
+  // route to a higher score. `notes` say how it was reconciled with the rest of the analysis (merged, a disclosure kept, a claim made
+  // conditional, an opposing suggestion set aside).
+  tier?: 1 | 2 | 3 | 4 | 5;
+  optional?: boolean;
+  notes?: string[];
 };
 
 type RecommendationBase = Omit<Recommendation, "type" | "primaryTimestamps" | "supportingTimestamps" | "evidence" | "evidenceRefs" | "placements" | "objective" | "review" | "edit" | "summary"> & { review?: string[] };

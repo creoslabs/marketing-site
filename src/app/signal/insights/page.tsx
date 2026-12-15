@@ -8,7 +8,8 @@ import { MIN_PEERS_FOR_COMPARISON } from "../methodology";
 import { displayName } from "../presentation";
 import { assetTitle } from "../presentation";
 import { filterByClient } from "../data";
-import { getFailureThemes, getLibrary, getRecurringPasses } from "../live-data";
+import { getLibrary, getRecurringPasses, getWeaknessIndex } from "../live-data";
+import { strategicItems } from "@/lib/signal/strategic-insights";
 import { InsightsScreen } from "./insights-screen";
 
 export const metadata: Metadata = {
@@ -27,7 +28,7 @@ export default async function InsightsPage(props: PageProps<"/signal/insights">)
   if (org && entitlements && !entitlements.advancedBenchmarking) return <InsightsScreen state="upgrade" />;
 
   const filter = await getClientScope(clientParam);
-  const [live, themes, strengths] = await Promise.all([getLibrary("none"), getFailureThemes(filter.clientId), getRecurringPasses(filter.clientId)]);
+  const [live, weaknessIndex, strengths] = await Promise.all([getLibrary("none"), getWeaknessIndex(filter.clientId), getRecurringPasses(filter.clientId)]);
   const assets = filterByClient(live.assets, filter.clientId);
 
   const insightAssets: InsightAsset[] = assets.map((a) => ({
@@ -64,9 +65,11 @@ export default async function InsightsPage(props: PageProps<"/signal/insights">)
   return (
     <InsightsScreen
       state="ready"
-      assetCount={assets.length}
+      assetCount={assets.filter((a) => !a.archivedAt).length}
+      strategic={strategicItems({ assets, weaknesses: weaknessIndex })}
       cohorts={cohorts}
-      themes={themes.map((t) => ({ name: t.name, label: displayName(t.name), count: t.count }))}
+      // The same weakness index as the dashboard and the library filter: a count here is the number of creatives its link opens.
+      themes={weaknessIndex.filter((w) => w.ids.length >= 2).map((w) => ({ name: w.label, label: w.label, count: w.ids.length }))}
       strengths={strengths.map((t) => ({ name: t.name, label: displayName(t.name), count: t.count }))}
       revisions={revisions.map((r) => ({ id: r.id, title: titleOf.get(r.id) ?? "Revision", delta: r.delta, reason: r.reason }))}
       activity={activity}

@@ -6,7 +6,8 @@ import { getActiveOrg } from "@/lib/signal/org";
 import { getUser } from "@/lib/supabase/data";
 import { track } from "@/lib/analytics";
 import { atLeast } from "@/lib/signal/roles";
-import { compare, type Side } from "@/lib/signal/compare";
+import { compare, compareSummary, type Side } from "@/lib/signal/compare";
+import { scoreModel } from "@/lib/signal/score-model";
 import { pickCompare } from "@/lib/signal/compare-select";
 import { getClientScope } from "@/lib/signal/scope";
 import { CompareScreen, type CompareSideView } from "./compare-screen";
@@ -45,7 +46,8 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
     platforms: d.asset.platforms,
     createdAtIso: d.asset.createdAtIso,
     revisionOf: byId.get(d.asset.id)?.revisionOf ?? d.asset.revisionOf ?? null,
-    assessment: d.assessments[0],
+    assessments: d.assessments,
+    model: scoreModel({ score: d.asset.score, methodologyVersion: d.asset.methodologyVersion ?? "1.0.0", assessments: d.assessments, v3: d.v3?.assessment ?? null, derivedV3: d.v3?.derivedReadiness ?? null }),
   });
   const cmp = compare(toSide(details[0]), toSide(details[1]));
   // A comparison someone actually looked at (counted once per person, pair and day).
@@ -56,18 +58,10 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
   const options = sameFormat.map((a) => ({ id: a.id, filename: assetTitle(a), score: a.score }));
   const revision = cmp.relationship === "revision";
 
-  const summary = !cmp.compatible
-    ? null
-    : revision
-      ? cmp.delta === 0
-        ? `The revision scores the same as the original (${Math.round(cmp.a.score)}).`
-        : `The revision scores ${Math.abs(cmp.delta!)} point${Math.abs(cmp.delta!) === 1 ? "" : "s"} ${cmp.delta! > 0 ? "higher" : "lower"} than the original.`
-      : cmp.delta === 0
-        ? `${cmp.a.title} and ${cmp.b.title} score the same.`
-        : `${cmp.leader === cmp.b.id ? cmp.b.title : cmp.a.title} scores ${Math.abs(cmp.delta!)} point${Math.abs(cmp.delta!) === 1 ? "" : "s"} higher than ${cmp.leader === cmp.b.id ? cmp.a.title : cmp.b.title}.`;
+  const summary = compareSummary(cmp);
 
   const csv = cmp.compatible
-    ? [["Check", cmp.a.title, cmp.b.title], ...[...cmp.resolved, ...cmp.remaining, ...cmp.introduced, ...cmp.sharedStrengths].map((g) => [g.label, g.a, g.b])]
+    ? [["Assessment", "Scope", cmp.a.title, cmp.b.title], ...cmp.rows.map((r) => [r.label, r.scope, r.a == null ? "Not scored" : String(r.a), r.b == null ? "Not scored" : String(r.b)]), [], ["Check", "", cmp.a.title, cmp.b.title], ...[...cmp.resolved, ...cmp.remaining, ...cmp.introduced, ...cmp.sharedStrengths].map((g) => [g.label, "", g.a, g.b])]
     : [["Check", "Not exported: these assessments are not comparable"]];
 
   const views = sides.map((side, i): CompareSideView => {
@@ -92,7 +86,6 @@ export async function CompareView(props: PageProps<"/signal/compare">) {
       ratio: d.asset.width && d.asset.height ? d.asset.width / d.asset.height : 16 / 9,
       meta,
       score: side.score,
-      categories: cmp.categories ? cmp.categories.map((cat) => ({ label: cat.label, value: i === 0 ? cat.a : cat.b })) : null,
       displayName: d.asset.displayName ?? null,
       filename: d.asset.filename,
     };

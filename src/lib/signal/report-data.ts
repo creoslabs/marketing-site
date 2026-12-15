@@ -1,5 +1,6 @@
 import { outputSummary, type OutputSummary } from "./output-summary";
 import sharp from "sharp";
+import { scoreModel } from "./score-model";
 import { PLATFORM_LABEL, scoringFormat, type Asset, type StaticFinding, type VideoFinding } from "@/app/signal/data";
 import type { AssetDetail } from "@/app/signal/live-data";
 import { formatClock, ratioLabel } from "@/app/signal/format";
@@ -17,7 +18,6 @@ import { SPECS_VERIFIED_ON } from "@/app/signal/specs";
 import { placementContextOf } from "@/app/signal/placements";
 import { overallReadiness } from "./report-facts";
 import {
-  categoryScores,
   reportCounts,
   type ReportCounts,
   estimateAfter,
@@ -227,7 +227,8 @@ export async function buildReportModel(args: {
       ]
     : isVideo && detail.beats.length > 0
       ? detail.beats.map((b) => ({ label: b.name, score: b.score, note: formatClock(b.start) }))
-      : categoryScores(primary).map((c) => ({ label: c.label, score: c.score, note: `${c.strong}/${c.total} strong` }));
+      : // The same categories, over the same placements as the headline, as the report and Compare (lib/signal/score-model.ts).
+        scoreModel({ score: exec.readiness, methodologyVersion: detail.asset.methodologyVersion ?? primary.methodologyVersion, assessments }).categories.filter((c) => c.score != null).map((c) => ({ label: c.label, score: c.score as number, note: c.scope === "placements" ? `Average of ${c.byPlacement.length} placements` : "This placement" }));
 
   const techByPlatform = assessments.map((a) => ({
     label: PLATFORM_LABEL[a.platform],

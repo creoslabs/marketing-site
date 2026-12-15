@@ -16,7 +16,7 @@ import {
   categoryDef, durationLevel, profileOf, safeZoneLevel, timingLevel,
   type CategoryId, type Component, type Level,
 } from "./config";
-import { clearanceOf, hasOnScreenText, isSilentFile, momentAt, MOMENT_KEYS, MOMENT_LABEL, type AssetEvidence, type MomentKey } from "./evidence";
+import { clearanceOf, meaningfulBoxes, hasOnScreenText, isSilentFile, momentAt, MOMENT_KEYS, MOMENT_LABEL, type AssetEvidence, type MomentKey } from "./evidence";
 import type { Judgement, JudgementKey, Judgements } from "./judgements";
 import { technicalCompliance, technicalStatusOf } from "./technical";
 import type { CategoryResult, CategoryStatus, CheckResult, PlacementResultV3, TimelineEntry } from "./types";
@@ -28,6 +28,8 @@ export type ScoreContext = {
   objective: Objective;
   // Verified audience context from the workspace's approved brand profile (null when there is none).
   brand: { profileVersion: number; audiences: string[] } | null;
+  // The 3.x version the analysis is scored under; a stored analysis is re-derived under its own. Defaults to the current one.
+  methodologyVersion?: string;
 };
 
 const round = (n: number) => Math.round(n);
@@ -108,7 +110,44 @@ function openingWindow(e: AssetEvidence, p: Platform): CategoryResult {
   return fromChecks("opening_window", [timingCheck(e, "firstHook", window, "The first meaningful hook", p), timingCheck(e, "primaryMessage", Math.max(MESSAGE_WINDOW_MIN_SECONDS, window), "The primary message", p)]);
 }
 
-export function safeZoneCheck(e: AssetEvidence, p: Platform): CheckResult {
+// 3.0.1: only meaningful content counts (evidence.ts meaningfulBoxes), and a shortfall seen in a single sampled frame does not decide the
+// level when other frames with the same content are clear: the level comes from the worst shortfall that recurs in at least two frames
+// (or the only frame measured). The evidence names the element, the edge, the moment and the placement.
+export function safeZoneCheck(e: AssetEvidence, p: Platform, version: string = V3_VERSION): CheckResult {
+  if (version === "3.0.0") return safeZoneCheck300(e, p);
+  const { topPct, bottomPct } = SAFE_ZONE_THRESHOLDS[p];
+  const side = SAFE_ZONE_SIDES[p];
+  const fit = fitInPlacement(p, e.file.width, e.file.height);
+  type Hit = { short: number; edge: string; t: number; clear: number; need: number; what: string };
+  const hits: Hit[] = [];
+  let measuredFrames = 0;
+  for (const f of e.frames) {
+    const boxes = meaningfulBoxes(f);
+    if (boxes.length === 0) continue;
+    measuredFrames++;
+    for (const k of boxes) {
+      const inFrame = clearanceInPlacement(fit, k.box.y, 100 - (k.box.y + k.box.h));
+      const edges: [string, number, number][] = [["top", inFrame.topPct, topPct], ["bottom", inFrame.bottomPct, bottomPct]];
+      if (side != null) edges.push(["left", k.box.x, side], ["right", 100 - (k.box.x + k.box.w), side]);
+      for (const [edge, clear, need] of edges) if (need - clear > 0) hits.push({ short: need - clear, edge, t: f.t, clear: Math.max(0, Math.round(clear * 10) / 10), need, what: k.what });
+    }
+  }
+  const guide = `Signal's guideline for ${PLATFORM_LABEL[p]} is ${topPct}% top, ${bottomPct}% bottom${side != null ? `, ${side}% each side` : ""} clear.`;
+  if (measuredFrames === 0) return { id: "safe_zone", label: "Safe zones", status: "assessed", level: 4, evidence: `No text, product or logo a viewer would need was observed in any sampled frame, so nothing meaningful sits under the interface. ${guide}`, evidenceIds: e.frames.slice(0, 1).map((f) => `F@${f.t}`), source: "guideline" };
+  if (hits.length === 0) return { id: "safe_zone", label: "Safe zones", status: "assessed", level: 4, evidence: `Meaningful text, products and logos stay clear of every margin in all ${measuredFrames} sampled frames that show them. ${guide}`, evidenceIds: e.frames.slice(0, 1).map((f) => `F@${f.t}`), source: "guideline" };
+  const framesAt = (edge: string) => new Set(hits.filter((h) => h.edge === edge).map((h) => h.t)).size;
+  const recurring = hits.filter((h) => framesAt(h.edge) >= 2 || measuredFrames === 1);
+  const decide = (recurring.length ? recurring : hits).reduce((a, b) => (b.short > a.short ? b : a));
+  const worst = hits.reduce((a, b) => (b.short > a.short ? b : a));
+  const level = recurring.length ? safeZoneLevel(decide.short) : Math.max(3, safeZoneLevel(decide.short)) as Level;
+  const at = (t: number) => (e.format === "video" ? ` at ${formatClock(t)}` : e.format === "carousel" ? ` on card ${t}` : "");
+  const frames = framesAt(decide.edge);
+  const what = decide.what.charAt(0).toUpperCase() + decide.what.slice(1);
+  const evidence = `${what} sits ${decide.clear}% from the ${decide.edge}${at(decide.t)}, ${Math.round(decide.short * 10) / 10} points inside ${PLATFORM_LABEL[p]}'s ${decide.need}% margin${frames > 1 ? ` (${frames} of ${measuredFrames} sampled frames are affected)` : ""}.${!recurring.length ? " It appears in a single sampled frame only, so it is treated as a minor risk." : ""}${worst !== decide ? ` A larger single-frame shortfall${at(worst.t)} is not repeated in other frames.` : ""} Positions are estimated from sampled frames. ${guide}`;
+  return { id: "safe_zone", label: "Safe zones", status: "assessed", level, evidence, evidenceIds: [`F@${decide.t}`], source: "guideline" };
+}
+
+function safeZoneCheck300(e: AssetEvidence, p: Platform): CheckResult {
   const { topPct, bottomPct } = SAFE_ZONE_THRESHOLDS[p];
   const side = SAFE_ZONE_SIDES[p];
   const fit = fitInPlacement(p, e.file.width, e.file.height);
@@ -192,7 +231,7 @@ function platformCategories(c: ScoreContext, p: Platform): CategoryResult[] {
 
   return [
     openingWindow(e, p),
-    fromChecks("framing_safe_zones", [safeZoneCheck(e, p), shapeCheck(e, p)]),
+    fromChecks("framing_safe_zones", [safeZoneCheck(e, p, c.methodologyVersion), shapeCheck(e, p)]),
     text,
     sound,
     pacing,

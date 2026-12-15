@@ -4,6 +4,7 @@ import { describeAudioEvidence, type AudioEvidence } from "./criteria";
 import { CONTEXT_SCHEMA, sanitiseContext, type CreativeContext } from "./applicability";
 import { CLASSIFICATION_SCHEMA, sanitiseClassification, type Classification } from "./taxonomy";
 import { requireServerKey } from "@/lib/server-keys";
+import { RECOMMENDATION_SAFEGUARDS } from "./prompt-safeguards";
 import { aiParams, createAnthropicClient, type AiContext } from "@/lib/posthog-server";
 import { formatClock } from "@/app/signal/format";
 import { BEAT_NAMES, type Beat, type Criterion, type FixPlan, type MomentumPoint, type StaticFinding, type VideoFinding } from "@/app/signal/data";
@@ -85,7 +86,8 @@ const STATIC_TIER: Record<string, 1 | 2> = {
 // Bump when the prompt or tool schema changes in a way that alters results:
 // it invalidates cached analyses so a changed prompt is never served stale.
 // 9: video frames are decoded at the shape the video is shown (non-square pixels, media.ts), so judgements of squashed frames are not reused.
-export const PROMPT_VERSION = "9";
+// 10: recommendation safeguards (disclosures, unobserved claims, opposite changes, objective-fit CTAs; prompt-safeguards.ts).
+export const PROMPT_VERSION = "10";
 export const AI_VERSION = `${MODEL}/p${PROMPT_VERSION}`;
 
 export type TopFixResult = {
@@ -532,6 +534,7 @@ export async function judgeVideoCriteria({
       "specific — every evidence string must be something you could point to, never a vague impression. " +
       formatDescription(dimensions?.width, dimensions?.height) +
       UNTRUSTED_DATA_RULES +
+      RECOMMENDATION_SAFEGUARDS +
       CONTEXT_RULES +
       SAMPLING_RULES +
       GROUNDING_RULES +
@@ -675,6 +678,7 @@ export async function judgeStaticCriteria({
       "you could point to, never a vague impression. " +
       formatDescription(dimensions?.width, dimensions?.height) +
       UNTRUSTED_DATA_RULES +
+      RECOMMENDATION_SAFEGUARDS +
       CONTEXT_RULES +
       GROUNDING_RULES +
       "Do not describe safe-zone problems in the findings: that check is computed from your measurement. Platform UI chrome overlays the margins (mostly top and bottom, and on some placements the sides), but " +
@@ -790,7 +794,8 @@ export async function judgeStaticCriteria({
 // ---------------------------------------------------------------------
 
 // Bump when the carousel prompt or schema changes in a way that alters results; it is part of the carousel's cache key.
-export const CAROUSEL_PROMPT_VERSION = "1";
+// 2: recommendation safeguards (prompt-safeguards.ts).
+export const CAROUSEL_PROMPT_VERSION = "2";
 
 // Judged across the slides in order.
 export const CAROUSEL_SEQUENCE_CRITERIA = ["Opening slide", "Sequence flow", "Closing action", "Visual consistency"] as const;
@@ -858,6 +863,7 @@ export async function judgeCarouselCriteria({
       "not_assessed for a slide that does not show it and does not need to). Judge each slide on its own merits; do not copy one slide's verdict to another. " +
       "Do not judge slide count, image sizes, aspect ratios or resolution: the app measures those. " +
       UNTRUSTED_DATA_RULES +
+      RECOMMENDATION_SAFEGUARDS +
       CONTEXT_RULES +
       GROUNDING_RULES +
       "Do not describe safe-zone problems in the findings: that check is computed from your measurement. For each slide measure how much clear space " +

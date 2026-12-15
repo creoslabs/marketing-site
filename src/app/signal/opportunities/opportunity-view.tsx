@@ -4,7 +4,7 @@ import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { Callout, Field, ItemList, Panel, PanelHead, Pill, SelectInput } from "@/components/signal/signal-ui";
 import { labelFor } from "@/lib/signal/taxonomy";
-import { MIN_CLASSIFIED, opportunityMap } from "@/lib/signal/opportunity";
+import { MIN_CLASSIFIED, opportunityMap, testBrief } from "@/lib/signal/opportunity";
 import { assetTitle, readinessTone } from "../presentation";
 import { bandOf } from "../dashboard/overview-helpers";
 import type { Asset } from "../data";
@@ -185,6 +185,52 @@ export function OpportunityView({ assets }: { assets: Asset[] }) {
             title={selected.assetIds.length === 0 ? (map.enough ? "Not tried yet" : "None so far") : creatives(selected.assetIds.length)}
             sub={selected.assetIds.length === 0 ? "No creative combines these. That is a gap in what has been made, not evidence it would work." : undefined}
           />
+          {selected.assetIds.length === 0 && map.enough && (() => {
+            const brief = testBrief(selected.angle, selected.format, assets);
+            const link = (id: string) => {
+              const a = byId.get(id);
+              return a ? (
+                <Link key={id} href={`/signal/report/${id}`}>
+                  {assetTitle(a)}
+                </Link>
+              ) : null;
+            };
+            return (
+              <dl className={o.brief}>
+                <div>
+                  <dt>Concept to test</dt>
+                  <dd>{brief.concept}</dd>
+                </div>
+                <div>
+                  <dt>Suggested hook</dt>
+                  <dd>{brief.hook}</dd>
+                </div>
+                <div>
+                  <dt>Structure</dt>
+                  <dd>{brief.structure}</dd>
+                </div>
+                <div>
+                  <dt>What changes</dt>
+                  <dd>{brief.variable}</dd>
+                </div>
+                {(brief.sameFormat.length > 0 || brief.sameAngle.length > 0) && (
+                  <div>
+                    <dt>Your creatives to start from</dt>
+                    <dd className={o.briefLinks}>
+                      {brief.sameFormat.map(link)}
+                      {brief.sameAngle.map(link)}
+                    </dd>
+                  </div>
+                )}
+                {brief.evidenceNeeded && (
+                  <div>
+                    <dt>Evidence needed</dt>
+                    <dd>{brief.evidenceNeeded}</dd>
+                  </div>
+                )}
+              </dl>
+            );
+          })()}
           {selected.assetIds.length > 0 && (
             <ul className={o.picked}>
               {selected.assetIds.map((id) => {

@@ -9,7 +9,7 @@
 //   workspace, or { "version": "2.5.0", "pilotOrgs": ["<org id>", ...] } to run 3.0.0 only for named workspaces while it is validated.
 //   With neither, or if the setting cannot be read, 2.5.0.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { V3_VERSION } from "./config";
+import { V3_SWITCH_VALUES, V3_VERSION } from "./config";
 
 export const METHODOLOGY_SETTING_KEY = "signal_methodology";
 export type NewAnalysisMethodology = { version: "2.5.0" | typeof V3_VERSION; source: "environment" | "setting" | "pilot" | "default" };
@@ -19,10 +19,10 @@ type Admin = Pick<SupabaseClient<any>, "from">;
 
 export function methodologyFrom(env: string | undefined, setting: unknown, orgId: string | null): NewAnalysisMethodology {
   const e = env?.trim();
-  if (e === "3" || e === V3_VERSION) return { version: V3_VERSION, source: "environment" };
+  if (e && V3_SWITCH_VALUES.includes(e)) return { version: V3_VERSION, source: "environment" };
   if (e === "2" || e === "2.5.0") return { version: "2.5.0", source: "environment" };
   const v = (setting ?? {}) as { version?: unknown; pilotOrgs?: unknown };
-  if (v.version === V3_VERSION) return { version: V3_VERSION, source: "setting" };
+  if (typeof v.version === "string" && V3_SWITCH_VALUES.includes(v.version)) return { version: V3_VERSION, source: "setting" };
   if (orgId && Array.isArray(v.pilotOrgs) && v.pilotOrgs.includes(orgId)) return { version: V3_VERSION, source: "pilot" };
   return { version: "2.5.0", source: "default" };
 }

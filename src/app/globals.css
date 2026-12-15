@@ -442,6 +442,8 @@ button:hover .cta-arrow {
   --sg-type-eyebrow: 700 8px/12px var(--sg-font); /* uppercase, tracking 1px to 1.3px; the smallest text new work may use */
   --sg-type-section: 700 18px/24px var(--sg-font); /* section titles and a feature card's title (Overview "RECENT ANALYSES"); capitals, -0.035em */
   --sg-type-score: 700 40px/44px var(--sg-font); /* the one score numeral on a score card (report score card); tabular figures */
+  --sg-type-score-xl: 700 52px/56px var(--sg-font); /* derived: the report's readiness numeral (owner brief 2026-12-15: 48-56px on desktop) */
+  --sg-type-score-compare: 700 44px/48px var(--sg-font); /* derived: each creative's readiness in Compare (owner brief: 40-48px) */
   --sg-tracking-display: -0.8px;
   --sg-tracking-title: -0.5px;
   --sg-tracking-overline: 1px;
@@ -752,6 +754,19 @@ button:hover .cta-arrow {
 .ws.ws-signal {
   --ws-cmdk-scrim: var(--sg-scrim);
   --ws-cmdk-shadow: var(--ws-shadow-pop);
+
+  /* Signal's reading floor (owner brief 2026-12-15): body 14, labels and controls 13, captions and small metadata 12, overlines 11.
+     Theme-independent, so one block serves dark and light. Scoped to Signal: Outlier and /workspace keep the shared scale above.
+     Replaces the file's 7-10px text (discrepancy D3), which the owner has now asked to raise. */
+  --sg-type-body: 400 14px/21px var(--sg-font);
+  --sg-type-body-strong: 500 14px/21px var(--sg-font);
+  --sg-type-label: 500 13px/18px var(--sg-font);
+  --sg-type-control: 500 13px/18px var(--sg-font);
+  --sg-type-caption: 400 12px/17px var(--sg-font);
+  --sg-type-caption-strong: 700 12px/17px var(--sg-font);
+  --sg-type-micro: 400 11px/15px var(--sg-font);
+  --sg-type-overline: 700 11px/15px var(--sg-font);
+  --sg-type-eyebrow: 700 10px/14px var(--sg-font);
 }
 
 .ws.ws-signal .ws-cmdk {

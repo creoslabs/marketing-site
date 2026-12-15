@@ -10,8 +10,8 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
 }
 
 .crumbs a {
@@ -49,8 +49,8 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--sg-ink-label);
 }
 
@@ -58,8 +58,8 @@
   padding: 2px 5px;
   border: 1px solid var(--ws-hairline-strong);
   border-radius: 4px;
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink-45);
 }
 
@@ -78,8 +78,8 @@
 .sub {
   margin: 0;
   padding-top: 4px;
-  font-size: 11px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink-60);
 }
 
@@ -181,8 +181,8 @@
   border-radius: 8px;
   background: var(--ws-accent-tint);
   color: var(--ws-accent-text);
-  font-size: 8px;
-  line-height: 12px;
+  font-size: 11px;
+  line-height: 15px;
   font-weight: 400;
 }
 
@@ -260,8 +260,8 @@
   border-radius: 4px;
   background: rgba(9, 9, 9, 0.65);
   color: var(--ws-ink);
-  font-size: 8px;
-  line-height: 12px;
+  font-size: 11px;
+  line-height: 15px;
 }
 
 .card {
@@ -295,7 +295,7 @@
 
 .ovRing {
   position: relative;
-  width: 112px;
+  width: 156px;
   flex: none;
 }
 
@@ -309,11 +309,10 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 22px;
+  top: 26px;
   text-align: center;
-  font-size: 32px;
-  line-height: 40px;
-  font-weight: 700;
+  font: var(--sg-type-score-xl);
+  letter-spacing: var(--sg-tracking-display);
   color: var(--ws-ink);
   font-variant-numeric: tabular-nums;
 }
@@ -342,8 +341,9 @@
 
 .ovBand {
   margin: 0;
-  font-size: 26px;
-  line-height: 30px;
+  /* The verdict supports the number; it no longer outweighs it (owner brief 2026-12-15). */
+  font-size: 18px;
+  line-height: 24px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: -0.035em;
@@ -539,8 +539,8 @@
 
 .kicker {
   margin: 0;
-  font-size: 8px;
-  line-height: 12px;
+  font-size: 11px;
+  line-height: 15px;
   font-weight: 700;
   letter-spacing: 1.25px;
   color: var(--sg-ink-label);
@@ -561,8 +561,8 @@
 
 .count {
   margin: 0;
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink-60);
 }
 
@@ -637,7 +637,7 @@
   border-radius: 13.5px;
   background: var(--sg-surface-raised);
   color: var(--ws-ink);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 15px;
   font-weight: 700;
 }
@@ -654,8 +654,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 8px;
-  line-height: 12px;
+  font-size: 12px;
+  line-height: 17px;
 }
 
 .impact {
@@ -678,8 +678,8 @@
 .findTitle {
   margin: 0;
   padding-top: 4px;
-  font-size: 14px;
-  line-height: 18px;
+  font-size: 15px;
+  line-height: 20px;
   font-weight: 700;
   color: var(--ws-ink);
 }
@@ -687,8 +687,8 @@
 .findBody {
   margin: 0;
   max-width: 610px;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 19px;
   color: var(--ws-ink-60);
 }
 
@@ -702,8 +702,8 @@
   border: 0;
   color: var(--ws-ink);
   font: inherit;
-  font-size: 10px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 500;
   cursor: pointer;
 }
@@ -715,8 +715,8 @@
   border-radius: 5px;
   background: var(--ws-accent-tint);
   color: var(--ws-accent-text);
-  font-size: 9px;
-  line-height: 13.5px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 700;
 }
 
@@ -770,16 +770,16 @@
 
 .sideKicker {
   margin: 0;
-  font-size: 8px;
-  line-height: 12px;
+  font-size: 11px;
+  line-height: 15px;
   font-weight: 700;
   letter-spacing: 1.25px;
   color: var(--ws-ink-45);
 }
 
 .sideCount {
-  font-size: 8px;
-  line-height: 12px;
+  font-size: 11px;
+  line-height: 15px;
   color: var(--ws-ink-45);
 }
 
@@ -816,7 +816,7 @@
   border-radius: 6px;
   background: var(--sg-surface-raised);
   color: var(--ws-ink);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -827,16 +827,16 @@
 
 .plName {
   display: block;
-  font-size: 9px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 700;
   color: var(--ws-ink);
 }
 
 .plNote {
   display: block;
-  font-size: 7px;
-  line-height: 11px;
+  font-size: 11px;
+  line-height: 15px;
   color: var(--ws-ink-45);
 }
 
@@ -854,8 +854,8 @@
   background: var(--ws-success-tint);
   box-shadow: inset 0 0 0 1px var(--sg-success-line);
   color: var(--sg-success-soft);
-  font-size: 7px;
-  line-height: 11px;
+  font-size: 11px;
+  line-height: 15px;
   font-weight: 500;
 }
 
@@ -916,8 +916,8 @@
   border-radius: 7.5px;
   background: var(--ws-accent);
   color: var(--ws-accent-ink);
-  font-size: 8px;
-  line-height: 12px;
+  font-size: 11px;
+  line-height: 15px;
   font-weight: 700;
 }
 
@@ -925,9 +925,9 @@
   display: flex;
   justify-content: space-between;
   margin-top: 9px;
-  font-size: 7px;
-  line-height: 10px;
-  color: var(--ws-ink-45);
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--sg-ink-muted);
 }
 
 .strongest {
@@ -935,14 +935,19 @@
   align-items: center;
   gap: 8px;
   margin-top: 10px;
-  font-size: 8px;
-  line-height: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 500;
   color: var(--sg-ink-label);
 }
 
 .strongest b {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ws-accent-text);
   font-weight: 700;
 }
@@ -962,8 +967,8 @@
 
 .noteBody {
   margin: 7px 0 0;
-  font-size: 9px;
-  line-height: 13.95px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink-45);
 }
 
@@ -971,8 +976,8 @@
   margin: 12px 0 0;
   padding-top: 12px;
   border-top: 1px solid var(--ws-rule-soft);
-  font-size: 9px;
-  line-height: 13.5px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--sg-ink-label);
 }
 
@@ -999,8 +1004,8 @@
 
 .reviewKicker {
   margin: 0;
-  font-size: 10px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 700;
   letter-spacing: 1px;
   color: var(--sg-ink-label);
@@ -1048,8 +1053,8 @@
 }
 
 .scoreBox span {
-  font-size: 9px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 500;
 }
 
@@ -1063,15 +1068,15 @@
   display: flex;
   justify-content: space-between;
   margin-top: 20px;
-  font-size: 11px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 500;
   color: var(--ws-ink-60);
 }
 
 .tlHead b {
-  font-size: 10px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 700;
   letter-spacing: 1px;
   color: var(--sg-ink-label);
@@ -1106,8 +1111,8 @@
   display: flex;
   justify-content: space-between;
   margin: 11px 4px 0;
-  font-size: 10px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 500;
   color: var(--ws-ink-60);
 }
@@ -1140,8 +1145,8 @@
   border-radius: var(--sg-radius-pill);
   background: var(--sg-surface-feature);
   color: var(--ws-ink);
-  font-size: 10px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 500;
 }
 
@@ -1184,8 +1189,8 @@
 
 .overlayKicker {
   margin: 0;
-  font-size: 10px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 700;
   letter-spacing: 1px;
   color: var(--ws-ink-60);
@@ -1270,8 +1275,8 @@
   top: 369px;
   margin: 0;
   text-align: center;
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink-60);
 }
 
@@ -1328,8 +1333,8 @@
 
 .placementNote .pk {
   margin: 0;
-  font-size: 10px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 700;
   letter-spacing: 1px;
   color: var(--ws-ink-60);
@@ -1346,8 +1351,8 @@
 
 .placementNote .pb {
   margin: 3px 0 0;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink-60);
 }
 
@@ -1361,8 +1366,8 @@
   width: 97px;
   height: 22px;
   padding: 4px 0;
-  font-size: 9px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 17px;
 }
 
 .legend {
@@ -1370,8 +1375,8 @@
   align-items: center;
   gap: 8px;
   margin-top: 14px;
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink-60);
 }
 
@@ -1436,8 +1441,8 @@
   background: var(--sg-surface-feature);
   box-shadow: inset 0 0 0 1px var(--sg-line-feature);
   color: var(--ws-ink);
-  font-size: 10px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 500;
 }
 
@@ -1474,8 +1479,8 @@
   min-height: 37px;
   border-top: 0;
   border-bottom: 1px solid var(--sg-line-strong);
-  font-size: 10px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 17px;
   font-weight: 700;
   letter-spacing: 1px;
   color: var(--sg-ink-label);
@@ -1502,8 +1507,8 @@
 
 .trGuide span {
   display: block;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink-60);
 }
 
@@ -1518,14 +1523,14 @@
   width: 100px;
   height: 24px;
   padding: 0;
-  font-size: 10px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 17px;
 }
 
 .matrixNote {
   margin: 20px 0 0;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink-60);
 }
 
@@ -1863,11 +1868,11 @@
 /* Methodology 3.0.0: the evidence behind a finding, and when each part of the message first appears (timeline card).
    New work, so it keeps the 10px floor for secondary text (skill, section 4) rather than the side card's drawn 7-8px. */
 .v3Evidence {
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0 0 0 16px;
   max-width: 610px;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 19px;
   color: var(--sg-ink-muted);
 }
 
@@ -1882,10 +1887,9 @@
 
 .v3Timeline li {
   display: grid;
-  grid-template-columns: 34px 1fr;
-  gap: 8px;
-  font-size: 10px;
-  line-height: 14px;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 17px;
   color: var(--ws-ink);
 }
 
@@ -1988,4 +1992,379 @@
   .labelsForm {
     grid-template-columns: 1fr;
   }
+}
+
+
+/* ---------- 2026-12-15: structured recommendations, score explanation, technical measurements, mobile order ---------- */
+
+/* A recommendation opened: labelled fields, one per line. */
+.findDetail {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.field {
+  display: grid;
+  gap: 2px;
+}
+
+.field dt {
+  font: var(--sg-type-caption-strong);
+  font-size: 12px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--sg-ink-label);
+}
+
+.field dd {
+  margin: 0;
+  max-width: 640px;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--ws-ink);
+}
+
+.impactOptional {
+  color: var(--sg-ink-label);
+}
+
+.timeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A moment that opens its sampled frame: a small pill. */
+.timeBtn {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--sg-radius-pill);
+  background: var(--sg-surface-raised);
+  color: var(--ws-ink);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+button.timeBtn:hover {
+  border-color: var(--ws-accent-text);
+}
+
+.timeBtn:focus-visible,
+.timeLink:focus-visible,
+.moreBtn:focus-visible,
+.strongest:focus-visible,
+.explainSummary:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+.timeLink {
+  align-self: flex-start;
+  padding: 0;
+  font-size: 13px;
+  border: 0;
+  background: transparent;
+  color: var(--ws-accent-text);
+  font-family: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.moreBtn {
+  align-self: flex-start;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--sg-line-control);
+  border-radius: var(--sg-radius-pill);
+  background: var(--sg-surface-raised);
+  color: var(--ws-ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* "How this score is calculated": quiet, under the scores, inside the feature card. */
+.explain {
+  margin-top: 16px;
+}
+
+.explainSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ws-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.explainSummary::-webkit-details-marker {
+  display: none;
+}
+
+.explainBody {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--ws-ink);
+}
+
+.explainBody p {
+  margin: 0;
+}
+
+.explainHead {
+  font-weight: 700;
+  padding-top: 4px;
+}
+
+.explainList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.explainList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border-top: 1px solid var(--ws-hairline);
+}
+
+.explainFormula {
+  font-variant-numeric: tabular-nums;
+  color: var(--ws-ink-60);
+  text-align: right;
+}
+
+.explainNotes {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  color: var(--ws-ink-60);
+}
+
+.explainNote {
+  color: var(--ws-ink-60);
+}
+
+.transcript {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--ws-ink);
+}
+
+.transcript li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+/* Technical: the file as measured, and each placement's requirements. Two panels, then the export recommendations. */
+.specs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.specPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--sg-panel-pad);
+  background: var(--sg-surface-panel);
+  border: 1px solid var(--ws-hairline);
+  border-radius: var(--sg-radius-panel);
+  min-width: 0;
+}
+
+.specList {
+  margin: 0;
+  display: grid;
+  gap: 0;
+}
+
+.specList div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--ws-hairline);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.specList dt {
+  color: var(--sg-ink-label);
+}
+
+.specList dd {
+  margin: 0;
+  color: var(--ws-ink);
+  overflow-wrap: anywhere;
+}
+
+.reqGroup {
+  border-top: 1px solid var(--ws-hairline);
+  padding-top: 10px;
+}
+
+.reqList {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.reqList li {
+  display: grid;
+  gap: 3px;
+}
+
+.reqHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ws-ink);
+}
+
+.reqBody {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ws-ink-60);
+}
+
+.reqSource {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--sg-ink-muted);
+}
+
+.reqSource a {
+  color: var(--ws-accent-text);
+}
+
+.trScore {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ws-ink-60);
+}
+
+@media (max-width: 1000px) {
+  .specs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Phones: the answer first. Name, score, verdict and the first change, then the evidence, then the findings; actions last. */
+@media (max-width: 760px) {
+  .page {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .titleRow {
+    display: contents;
+  }
+
+  .titleBlock {
+    padding-top: 12px;
+  }
+
+  .actions {
+    order: 99;
+    margin-top: 24px;
+  }
+
+  .hero {
+    flex-direction: column;
+  }
+
+  .hero > .card {
+    order: -1;
+    min-height: 0;
+    padding: 20px;
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ovTop {
+    gap: 16px;
+  }
+
+  .ovRing {
+    width: 128px;
+  }
+
+  .ovFacts {
+    order: 1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--ws-hairline);
+    margin-top: 16px;
+  }
+
+  .ovSubs {
+    order: 2;
+    padding-top: 16px;
+    border-top: 1px solid var(--ws-hairline);
+    margin-top: 16px;
+  }
+
+  .explain {
+    order: 3;
+  }
+
+  .ovMeta,
+  .card > .ovMuted,
+  .ovWarn {
+    order: 4;
+    margin-top: 12px;
+  }
+
+  .ovRule {
+    display: none;
+  }
+
+  .findDetail {
+    padding-left: 17px;
+  }
+}
+
+/* On the cream card a link is ink, underlined: the accent's yellow does not read on cream. */
+.card .timeLink {
+  color: var(--ws-ink);
 }

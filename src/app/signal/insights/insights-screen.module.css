@@ -117,3 +117,36 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* "Worth acting on": one row per observation, separated by hairlines. */
+.strategic {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.strategicItem {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 0;
+  border-top: 1px solid var(--ws-line);
+}
+
+.strategicItem:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.strategicObserved,
+.strategicNext {
+  margin: 0;
+  font: var(--sg-type-body-strong);
+  color: var(--ws-ink);
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
