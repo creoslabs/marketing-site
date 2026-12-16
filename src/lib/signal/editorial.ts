@@ -112,15 +112,14 @@ export function tidyRefs(text: string): string {
       const times = [...new Set([first, ...(rest.match(/\d{1,2}:\d{2}/g) ?? [])])];
       return `at ${times.length === 1 ? times[0] : `${times.slice(0, -1).join(", ")} and ${times[times.length - 1]}`}`;
     })
-    // Internal transcript segment ids ("at S5", "S2/S3") mean nothing to a reader.
-    .replace(/\s*\(S\d{1,2}(?:\s*[/,–-]\s*S\d{1,2})*\)/g, "")
-    // Only where it is plainly an id: "at S5", a list "S2/S3", or one standing before punctuation. "Samsung S24 Ultra" is a name.
-    .replace(/\s+at\s+S\d{1,2}(?:\s*\/\s*S\d{1,2})*\b/g, "")
-    .replace(/\s+S\d{1,2}(?:\s*\/\s*S\d{1,2})+\b/g, "")
-    .replace(/\s+S\d{1,2}(?=[),.;])/g, "")
-    .replace(/\s+S\d{1,2}(?=\s+['‘"“])/g, "")
+    // Transcript segment ids ("S5", "S13-S17") are resolved to moments where the transcript is known (rec-refine.ts
+    // resolveSegmentRefs), not deleted here: this repair runs before the transcript is at hand.
     // A moment whose id was removed leaves "at" with nothing after it ("the closing comment at arrives sooner").
     .replace(/\s+(?:at|from)\s+(?=(?:arrives?|appears?|lands?|is|are|was|comes?|plays?|starts?|ends?)\b)/gi, " ")
+    // "0:19.3" is "0:19": moments are given to the second the sampling supports.
+    .replace(/\b(\d{1,2}:\d{2})\.\d+\b/g, "$1")
+    // A moment named twice in a row ("until 0:06 at 0:06", "at 0:23 (at 0:23)") is named once.
+    .replace(/\b(\d{1,2}:\d{2})(\s+at\s+|\s*\((?:at\s+)?)\1\)?/g, "$1")
     // "0:60" is "1:00".
     .replace(/\b(\d{1,2}):([6-9]\d)\b/g, (_m, mm: string, ss: string) => `${Number(mm) + 1}:${String(Number(ss) - 60).padStart(2, "0")}`)
     .replace(/\(\s*\)/g, "")
@@ -149,6 +148,15 @@ export function sampledAbsence(text: string): string {
 // The lengths stored text was once cut at (v3/judgements.ts and evidence.ts before sentence-safe bounds). Text this long that does not
 // finish was cut; shorter text that only lacks its full stop is complete and is given one.
 const CUT_LENGTHS = [160, 200, 240, 300, 400, 500];
+// The summary without an opening sentence that only repeats the heading above it ("Minor improvements recommended." under "Minor
+// improvements recommended"). Compared ignoring case and punctuation; anything more than the heading is kept.
+export function withoutLeadingSentence(text: string, heading: string | null | undefined): string {
+  if (!text || !heading) return text;
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const [first, ...rest] = sentencesOf(text);
+  return first && norm(first) === norm(heading) && rest.length > 0 ? rest.join(" ") : text;
+}
+
 export function repairedText(text: string | null | undefined): string {
   const t = tidyRefs((text ?? "").replace(/\s+/g, " ").trim());
   if (!t || isFinished(t)) return t;

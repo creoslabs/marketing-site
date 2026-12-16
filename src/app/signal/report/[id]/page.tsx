@@ -59,6 +59,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
     <FigmaReport
       v3={live.v3 ?? null}
       completeness={live.completeness ?? null}
+      availability={live.availability ?? null}
       asset={live.asset}
       assessments={live.assessments}
       exec={live.exec}
@@ -81,7 +82,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
       clientName={clientName}
       placementInfo={live.placementInfo}
       // Labels are inferred from the frames: none when the frames could not be read (lib/signal/completeness.ts reasons).
-      labels={live?.completeness?.reasons.some((r) => r.code === "no_frames" || r.code === "evidence_unreadable") ? null : labels}
+      labels={live?.availability && !live.availability.frames ? null : labels}
     />
   );
 }

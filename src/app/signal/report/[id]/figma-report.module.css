@@ -809,12 +809,14 @@
   min-height: 206px;
 }
 
+/* At least the Figma row height, and taller when the note wraps: in a narrow side column (tablet landscape, small laptops) the note runs
+   to two or three lines, and a fixed height let it spill over the next placement's name. */
 .pl {
   position: relative;
   display: flex;
   align-items: center;
   gap: 11px;
-  height: 41px;
+  min-height: 41px;
   margin-top: 8px;
 }
 

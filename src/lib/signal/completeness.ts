@@ -244,3 +244,26 @@ export function scoredOnly<T extends { score?: number | null; completeness?: { s
 export function readinessOf(x: { score?: number | null; completeness?: { scored: boolean } | null }): number | null {
   return isScoredItem(x) ? x.score : null;
 }
+
+// ---------------------------------------------------------------------
+// What evidence an analysis had: one answer for every surface
+// ---------------------------------------------------------------------
+
+// Each finding needs a source that can support it: the file's own measurements (size, shape, length), the sampled frames (anything on
+// screen: text, product, framing, pacing between shots), the transcript (anything said) and the audio track. The report, the brief, the
+// timeline, the labels, the PDF and Insights read this one answer instead of deciding it again.
+export type Availability = { file: boolean; duration: boolean; frames: boolean; transcript: boolean; audio: boolean };
+
+export function availabilityOf(args: { completeness: Pick<Completeness, "reasons"> | null | undefined; width?: number | null; height?: number | null; durationSeconds?: number | null; isVideo: boolean; transcriptLines: number; silentFile: boolean }): Availability {
+  const framesUnread = (args.completeness?.reasons ?? []).some((r) => r.code === "no_frames" || r.code === "evidence_unreadable");
+  return {
+    file: !!(args.width && args.height),
+    duration: !args.isVideo || !!(args.durationSeconds && args.durationSeconds > 0),
+    frames: !framesUnread,
+    transcript: args.transcriptLines > 0,
+    audio: args.isVideo && !args.silentFile,
+  };
+}
+
+// Whether a completeness record says the frames were read. The same rule as availabilityOf, for callers holding only the record.
+export const framesWereRead = (c: Pick<Completeness, "reasons"> | null | undefined) => !(c?.reasons ?? []).some((r) => r.code === "no_frames" || r.code === "evidence_unreadable");

@@ -30,7 +30,7 @@ import { formatClock } from "@/app/signal/format";
 import type { Assessment, StrategicStatus } from "@/app/signal/methodology";
 import type { Recommendation, RecommendationAction } from "@/app/signal/presentation";
 import { CATEGORIES } from "@/lib/signal/v3/config";
-import { tidyRefs } from "@/lib/signal/editorial";
+import { sentencesOf, tidyRefs } from "@/lib/signal/editorial";
 import { CRITERION_REGISTRY } from "@/lib/signal/criterion-registry";
 
 // ---------------------------------------------------------------------
@@ -120,15 +120,66 @@ function phraseOfId(id: string, transcript?: RefineContext["transcript"]): strin
 }
 
 // Removes every internal reference from text a person reads. A bracketed list of ids becomes the moments they point to, or nothing.
+// Transcript segment ids ("S3", "S13-S17", "S20/S12", "fruit-S15") as the moments they point to. Only with the transcript in hand: a
+// call without it (an early repair) leaves them for the one that has it. A segment that cannot be found is removed, never guessed. A
+// model or product name ("Galaxy S23 Ultra", "Samsung S24") is not an id: an S-number after a capitalised word, or before one, stays.
+const SEG_LEAD = /(?:^|[^\w@#.])$/;
+const FUNCTION_WORD = /^(?:At|In|From|During|Around|By|See|After|Before|Between|Line|Lines|Segment|Segments|And|Or|Per|E\.g\.?|I\.e\.?)$/;
+function isModelName(all: string, offset: number, length: number): boolean {
+  const before = all.slice(0, offset).match(/([A-Za-z][\w-]*)\s*$/)?.[1] ?? "";
+  const after = all.slice(offset + length).match(/^\s+([A-Za-z][\w-]*)/)?.[1] ?? "";
+  return (/^[A-Z]/.test(before) && !FUNCTION_WORD.test(before)) || /^(?:Ultra|Plus|Pro|Max|Mini|FE|Edge|Lite|Series)$/.test(after);
+}
+// Marks where an unresolvable id was taken out, so the clean-up below only touches those places.
+const GONE = "\u0000";
+export function resolveSegmentRefs(text: string, transcript: { start: number; end: number }[]): string {
+  const seg = (n: string) => transcript[Number(n) - 1] ?? null;
+  // "explained-S4", "fruit-S15": an id joined to the word before it reads as a moment after that word.
+  text = text.replace(/([a-z])-(S\d{1,3})(?![\w])/g, "$1 at $2");
+  const span = (a: number, b: number) => (a === b ? formatClock(a) : `${formatClock(a)}–${formatClock(b)}`);
+  let s = text.replace(/S(\d{1,3})\s*[-–]\s*S(\d{1,3})(?![\w])/g, (m, a: string, b: string, off: number, all: string) => {
+    if (!SEG_LEAD.test(all.slice(0, off)) || isModelName(all, off, m.length)) return m;
+    const x = seg(a);
+    const y = seg(b);
+    return x && y ? span(Math.min(x.start, y.start), Math.max(x.end, y.end)) : GONE;
+  });
+  s = s.replace(/S\d{1,3}(?:\s*(?:\/|,|&|\band\b)\s*S\d{1,3})+(?![\w])/g, (m, off: number, all: string) => {
+    if (!SEG_LEAD.test(all.slice(0, off)) || isModelName(all, off, m.length)) return m;
+    const times = [...new Set((m.match(/\d{1,3}/g) ?? []).map((n) => seg(n)?.start).filter((t): t is number => t != null))].sort((p, q) => p - q).map(formatClock);
+    return times.length === 0 ? GONE : times.length === 1 ? times[0] : `${times.slice(0, -1).join(", ")} and ${times[times.length - 1]}`;
+  });
+  // A single id, with the preposition before it ("at S40"): kept with the moment, or removed with the id when there is none.
+  s = s.replace(/(\b(?:at|from|in|during|around|by)\s+)?S(\d{1,3})(?![\w])/gi, (m, prep: string | undefined, n: string, off: number, all: string) => {
+    if (!/^(?:\S+\s+)?S/.test(m) || /s\d/.test(m.slice(-n.length - 1, -n.length))) return m;
+    const idAt = off + (prep?.length ?? 0);
+    if (!SEG_LEAD.test(all.slice(0, idAt)) || isModelName(all, idAt, m.length - (prep?.length ?? 0))) return m;
+    const x = seg(n);
+    return x ? `${prep ?? ""}${formatClock(x.start)}` : GONE;
+  });
+  // What removing an unresolvable id can leave: a word that led to it ("the phrasing of."), a possessive ("'s phrasing"), "fruit-",
+  // "at ,", "(, 'quote')", an empty bracket. Only where an id was removed: "what it is made of." elsewhere is left as written.
+  s = s
+    .replace(new RegExp(String.raw`\s*\b(?:of|with|to|than|as|like|for|on|in|at|from|during|around|by|between|and|or)\s*${GONE}(?=\s*(?:[,.;:)]|$))`, "gi"), "")
+    .replace(new RegExp(`${GONE}['’]s\\b\\s*`, "g"), "")
+    .replace(new RegExp(String.raw`\s*${GONE}`, "g"), "");
+  return s.replace(/(\w)-(?=[\s,)])/g, "$1").replace(/\(\s*[,;]\s*/g, "(").replace(/\s+at\s+(?=[,.;)])/g, "").replace(/\(\s*\)/g, "");
+}
+
 export function humaniseRefs(text: string, transcript?: RefineContext["transcript"]): string {
   if (!text) return text;
-  let s = text.replace(GROUP, (group) => {
+  // A range of frames ("F@1-F@5") is one span of time, not two phrases ("the frame at 0:01-the frame at 0:05").
+  let s = text.replace(/(?<![\w@#:])(?:the frame at\s+)?F@(\d+)\s*[-–]\s*(?:the frame at\s+)?F@(\d+)(?![\w@#])/g, (_m, a: string, b: string) => `${formatClock(Number(a))}–${formatClock(Number(b))}`);
+  s = s.replace(GROUP, (group) => {
     const ids = group.match(new RegExp(ID, "g")) ?? [];
+    // Segment ids wait for a call that has the transcript (above), rather than being dropped here.
+    if (!transcript && ids.some((id) => /^S\d+$/.test(id))) return group;
     const times = [...new Set(ids.map((id) => timeOfId(id, transcript)).filter((t): t is number => t != null))].sort((a, b) => a - b);
     const labels = times.map((t) => formatClock(t)).filter((l) => !text.includes(l));
     return labels.length ? ` (at ${labels.join(", ")})` : "";
   });
   s = s.replace(BARE, (id) => phraseOfId(id, transcript));
+  // Segment ids outside a bracketed list: ranges, lists and single ids.
+  if (transcript) s = resolveSegmentRefs(s, transcript);
   // Unresolved template variables and stray internals.
   s = s.replace(/\{\{[^}]*\}\}|\$\{[^}]*\}|<%[^%]*%>/g, "").replace(/\b(?:undefined|NaN)\b/g, "").replace(/\[object Object\]/g, "");
   // Ids resolved one by one inside a bracket leave "( (at 0:57), (at 1:00))": read as one plain moment list.
@@ -317,28 +368,25 @@ export function withoutPerformancePromises(text: string): string {
 }
 
 // An unobserved claim inside descriptive text (a summary, an issue, a benefit) is described, never quoted as copy to publish.
+// Descriptive text (what was observed, why it matters, the summary) is never edited inside a sentence: a replacement spliced into a
+// sentence consumed its neighbours and matched its own wording on the next pass ("verified evidenceenceence", "a sa professional
+// endorsement"). A whole sentence is left out only when it suggests adding a claim the creative does not make; every other sentence,
+// observations of claims the creative does make included, is kept exactly as written. Idempotent: a second pass finds nothing to drop.
+const SUGGESTS = /\b(?:add|adding|insert|inserting|introduce|introducing|overlay|cite|citing|mention|mentioning|highlight|consider|should|could|would (?:add|help|strengthen|build|boost|increase|make|lift|improve|lend)|try (?:adding|including|leading with))\b/i;
 export function withoutUnsupportedClaims(text: string, corpus = ""): string {
-  let out = text;
-  for (let i = 0; i < 4; i++) {
-    const c = claimIn(out, corpus);
-    if (!c) break;
-    const quoted = new RegExp(`["'‘“]?[^"'’”.]{0,40}${c.phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^"'’”.]{0,40}["'’”]?`, "i");
-    out = out.replace(quoted, `a ${CLAIM_NOUN[c.kind]} that would need verified evidence`);
-  }
-  return out;
+  if (!text) return text;
+  const kept = sentencesOf(text).filter((sentence) => !(SUGGESTS.test(sentence) && claimIn(sentence, corpus)));
+  return kept.join(" ").trim();
 }
 
 // Alternative lines (hooks, calls to action) that would introduce an unobserved claim or weaken a disclosure are not offered.
 export function safeCopyLines(lines: string[], corpus = ""): string[] {
   return lines.filter((l) => !weakensDisclosure(l) && !claimIn(l, corpus));
 }
-// Ideas to test are sentences: an unobserved claim makes them conditional, never silently dropped.
+// Ideas to test that would rest on a claim the creative does not make, or weaken a disclosure, are not offered. They are separate
+// versions to try, so nothing is lost that the brief needs; nothing is edited inside an idea.
 export function safeTestIdeas(ideas: string[], corpus = ""): string[] {
-  // A test idea that would introduce an unobserved claim keeps its idea but loses the claim wording.
-  return ideas.filter((i) => !weakensDisclosure(i)).map((i) => {
-    const c = claimIn(i, corpus);
-    return c ? `${i.replace(c.phrase, "verified proof").replace(/[.\s]+$/, "")}, only once that proof is verified.` : i;
-  });
+  return ideas.filter((i) => !weakensDisclosure(i) && !claimIn(i, corpus));
 }
 
 // ---------------------------------------------------------------------
@@ -624,6 +672,8 @@ function shortTitleInner(raw: string): string {
     const comma = (() => { let q = false; for (let i = 0; i < s.length - 1; i++) { const c = s[i]; if (/["“”]/.test(c) || ((c === "'" || c === "‘" || c === "’") && (i === 0 || /[\s(]/.test(s[i - 1]) || /[\s),.;:]/.test(s[i + 1] ?? " ")))) q = !q; if (!q && c === "," && s[i + 1] === " ") return i; } return -1; })();
     s = comma > 0 ? s.slice(comma + 2) : "";
   }
+  // "Replace or add to 'work the hype' a direct instruction" is "Pair 'work the hype' with a direct instruction".
+  s = s.replace(/^(?:replace or add to|add to or replace)\s+(.+?)\s+(an?\s+.+)$/i, "pair $1 with $2");
   // "Consider adding a reveal" is "Add a reveal"; "consider a shorter cut" is "Make a shorter cut".
   s = s.replace(/^(?:consider|try)\s+(\w+?)ing\b/i, (_m, stem: string) => baseVerb(stem)).replace(/^consider\s+(?=(?:a|an)\b)/i, "make ");
   // Placement lists live in their own field.
@@ -661,7 +711,7 @@ function shortTitleInner(raw: string): string {
 
 // Whether a title can be shown: an instruction of 3 to 12 words, under 70 characters, beginning with an action, naming what it acts
 // on, with nothing left open (no trailing connective, unclosed bracket, example or conditional fragment).
-const TITLE_VERB = /^(?:vary|diversify|rephrase|insert|compress|condense|break up|overlay|layer|put|caption|subtitle|support|source|clear|lift|add|adjust|align|bring|build|change|clarify|crop|cut|delay|enlarge|extend|feature|give|hold|improve|include|increase|introduce|keep|lead|lengthen|lift|lower|make|move|name|open|place|position|raise|re-?(?:export|record|shoot|film|cut|order|frame|size|position|write|word|place|balance|time|edit|crop|render|encode|phrase|style|colou?r|light|structure|sequence|work|move|duce|move|arrange|build|create|state|label|caption|grade|mix|master|upload|use|vise|visit|tain|inforce)|reduce|remove|replace|reposition|resize|rework|separate|set|shorten|show|simplify|slow|speed|split|start|state|strengthen|swap|test|tighten|trim|use|cite|close|end|frame|highlight|lighten|darken|brighten|soften|sharpen|space|stack|centre|center|anchor|pair|cap|land|front-load|declutter|balance|export|cut down|try|film|shoot|record|hold|drop|delete|apply|limit|match|fix|ensure)\b/i;
+const TITLE_VERB = /^(?:pair|angle|tilt|turn|rotate|reframe|zoom|pan|film|vary|diversify|rephrase|insert|compress|condense|break up|overlay|layer|put|caption|subtitle|support|source|clear|lift|add|adjust|align|bring|build|change|clarify|crop|cut|delay|enlarge|extend|feature|give|hold|improve|include|increase|introduce|keep|lead|lengthen|lift|lower|make|move|name|open|place|position|raise|re-?(?:export|record|shoot|film|cut|order|frame|size|position|write|word|place|balance|time|edit|crop|render|encode|phrase|style|colou?r|light|structure|sequence|work|move|duce|move|arrange|build|create|state|label|caption|grade|mix|master|upload|use|vise|visit|tain|inforce)|reduce|remove|replace|reposition|resize|rework|separate|set|shorten|show|simplify|slow|speed|split|start|state|strengthen|swap|test|tighten|trim|use|cite|close|end|frame|highlight|lighten|darken|brighten|soften|sharpen|space|stack|centre|center|anchor|pair|cap|land|front-load|declutter|balance|export|cut down|try|film|shoot|record|hold|drop|delete|apply|limit|match|fix|ensure)\b/i;
 const VAGUE_END = /\b(?:shot|moment|element|thing|things|section|part|bit|piece|content|it|this|that|one)$/i;
 const GENERIC_OBJECT = /^(?:add|include|introduce|insert|show|use|improve|change|fix|move|put|place|cut|make)\s+(?:(?:a|an|the|some|more|key|new|brief|short|small|quick|simple|clear|on-screen|onscreen|text|condensed|shorter|second|single)\s+)*(?:text|texts|sequence|shot|scene|element|visual|graphic|overlay|text overlay|caption|captions|moment|section|part|content|on-screen text|copy|logo|stat|statistic|reference|version|cutaway|insert|tag|wordmark|cta|call to action|card|edit|change)$/i;
 export function isGoodTitle(t: string): boolean {
@@ -863,6 +913,18 @@ export function formatTitle(t: string): string {
   return s ? `${s.charAt(0).toUpperCase()}${s.slice(1)}` : s;
 }
 
+export function alignMoments(r: Recommendation, duration: number | null): Recommendation {
+  if (r.timestamps.length === 0) return r;
+  const within = (t: number) => duration == null || t <= duration + 0.5;
+  const ts = r.timestamps.filter(within);
+  const lead = (r.actions[0]?.text ?? r.edit ?? "").match(/^\s*(?:at|from|between|around|by|within|during)\s+(\d{1,2}):(\d{2})\b/i);
+  const named = lead ? Number(lead[1]) * 60 + Number(lead[2]) : null;
+  const primary = named != null && within(named) ? (ts.find((t) => Math.abs(t - named) <= 1) ?? named) : (r.primaryTimestamps.find(within) ?? ts[0]);
+  if (primary == null) return { ...r, timestamps: ts, primaryTimestamps: [], supportingTimestamps: [] };
+  const all = [...new Set([...ts, primary])].sort((a, b) => a - b);
+  return { ...r, timestamps: all, primaryTimestamps: [primary], supportingTimestamps: all.filter((t) => t !== primary) };
+}
+
 // Whether a stored title was cut off mid-word: its last word appears in the instruction only as the start of a longer word.
 export function cutShort(title: string, full: string): boolean {
   const last = (title.trim().split(/\s+/).pop() ?? "").replace(/[^\w'’-]/g, "");
@@ -974,6 +1036,8 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
   const notes: RefineNote[] = [];
   const corpus = ctx.corpus ?? "";
   const tx = ctx.transcript;
+  // The last pass resolves transcript ids or, with no transcript, removes them: none reaches a reader.
+  const txAll = tx ?? [];
   const note = (r: Recommendation, code: RefineNote["code"], message: string) => {
     notes.push({ code, message, recId: r.id });
     r.notes = [...(r.notes ?? []), message];
@@ -983,12 +1047,12 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
   let recs: Recommendation[] = input.map((orig) => {
     const r: Recommendation = {
       ...orig,
-      title: humaniseRefs(orig.title, tx),
-      summary: humaniseRefs(orig.summary, tx),
-      issue: humaniseRefs(orig.issue, tx),
-      benefit: humaniseRefs(orig.benefit, tx),
-      evidenceRefs: orig.evidenceRefs.map((e) => ({ ...e, evidence: humaniseRefs(e.evidence, tx) })),
-      actions: orig.actions.map((a) => ({ ...a, text: humaniseRefs(withoutPlacementList(a.text, orig.kind === "technical" ? [] : orig.placements), tx) })),
+      title: humaniseRefs(orig.title, txAll),
+      summary: humaniseRefs(orig.summary, txAll),
+      issue: humaniseRefs(orig.issue, txAll),
+      benefit: humaniseRefs(orig.benefit, txAll),
+      evidenceRefs: orig.evidenceRefs.map((e) => ({ ...e, evidence: humaniseRefs(e.evidence, txAll) })),
+      actions: orig.actions.map((a) => ({ ...a, text: humaniseRefs(withoutPlacementList(a.text, orig.kind === "technical" ? [] : orig.placements), txAll) })),
       notes: [...(orig.notes ?? [])],
     };
     let disclosure = false;
@@ -1035,7 +1099,7 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
     r.actions = r.actions.map((a) => ({ ...a, text: withoutPerformancePromises(a.text) }));
     r.summary = withoutPerformancePromises(withoutUnsupportedClaims(r.summary, corpus));
     r.benefit = withoutPerformancePromises(withoutUnsupportedClaims(r.benefit, corpus));
-    r.edit = r.actions.map((a) => a.text).join(" ") || humaniseRefs(orig.edit, tx);
+    r.edit = r.actions.map((a) => a.text).join(" ") || humaniseRefs(orig.edit, txAll);
     if (r.actions.some((a) => a.conditional) && r.actions.every((a) => a.conditional || a.source === "standard") && r.type === "refinement") r.optional = true;
     return r;
   });
@@ -1153,17 +1217,32 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
     recs = [lead, ...recs.filter((r) => !groupIds.has(r.id))];
   }
 
-  // One disclosure task: "make the disclaimer easier to read" beside "keep the disclosure fully legible" is the same work twice.
-  const keepLegible = recs.find((r) => r.title === "Keep the disclosure fully legible");
-  if (keepLegible) {
-    const sameTask = recs.filter((r) => r !== keepLegible && r.kind !== "technical" && makesDisclosureLegible(r));
-    if (sameTask.length > 0) {
-      let lead = keepLegible;
-      for (const other of sameTask) lead = merge(lead, other, false, "duplicate");
-      lead = { ...lead, title: "Keep the disclosure fully legible" };
-      note(lead, "MERGED", "Combined with a recommendation to make the same disclosure easier to read.");
-      recs = recs.filter((r) => !sameTask.includes(r)).map((r) => (r === keepLegible ? lead : r));
+  // One disclosure task. Every recommendation whose work is to keep a disclosure or qualifier legible ("increase the disclaimer's size and
+  // contrast", "enlarge and bold the legal text", "keep the disclosure fully legible") at overlapping moments is the same edit: it is
+  // given once, in the highest-priority recommendation (a scored one before an optional one), keeping every check, moment and placement.
+  {
+    const isDisclosureTask = (r: Recommendation) => r.kind !== "technical" && (r.title === "Keep the disclosure fully legible" || makesDisclosureLegible(r));
+    const overlaps = (a: Recommendation, b: Recommendation) => a.timestamps.length === 0 || b.timestamps.length === 0 || timeOverlap(a.timestamps, b.timestamps) > 0 || a.timestamps.some((t) => b.timestamps.some((u) => Math.abs(t - u) <= 2));
+    const tasks = recs.filter(isDisclosureTask).sort(compare);
+    const absorbed = new Set<Recommendation>();
+    const replaced = new Map<Recommendation, Recommendation>();
+    for (const lead of tasks) {
+      if (absorbed.has(lead)) continue;
+      let merged = lead;
+      for (const other of tasks) {
+        if (other === lead || absorbed.has(other) || !overlaps(lead, other)) continue;
+        merged = merge(merged, other, false, "duplicate");
+        absorbed.add(other);
+      }
+      if (merged !== lead) {
+        const optional = merged.type === "scored" ? false : lead.optional;
+        // A scored recommendation never carries an optional one's "already assessed as strong" note.
+        const kept = { ...merged, title: lead.title === "Keep the disclosure fully legible" ? lead.title : "Make the disclosure text easier to read", optional, notes: (merged.notes ?? []).filter((n) => optional || !/^Optional:/.test(n)) };
+        note(kept, "MERGED", "Combined with another recommendation to make the same disclosure easier to read.");
+        replaced.set(lead, kept);
+      }
     }
+    if (absorbed.size > 0 || replaced.size > 0) recs = recs.filter((r) => !absorbed.has(r)).map((r) => replaced.get(r) ?? r);
   }
 
   // An "edit" that says no edit is needed ("No specific edit needed; the disclaimer is standard compliance text") is not a
@@ -1176,6 +1255,11 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
 
   // 7: titles, after merging so a merged recommendation keeps the stronger title.
   recs = recs.map((r) => ({ ...r, title: formatTitle(r.title === "Keep the disclosure fully legible" || r.title === LAYOUT_TITLE_CTA || r.title === LAYOUT_TITLE || Object.values(CLAIM_TITLE).includes(r.title) || r.title === SOURCE_TITLE ? r.title : titleFor(r)) }));
+
+  // Moments: the one an instruction opens with ("At 1:05, vary the line") is the recommendation's primary moment, so its heading and its
+  // frame link name the place the edit is made; the moment it was observed stays among the others. A moment past the creative's end
+  // (a model's rounding, "0:60" in a 58-second video) is dropped, never shown. A still image has no moments at all (handled above).
+  recs = recs.map((r) => alignMoments(r, ctx.durationSeconds ?? null));
 
   // 6: order. Technical blockers first, then the tiers; within a tier, priority and strength of evidence.
   recs.sort(compare);

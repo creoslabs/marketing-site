@@ -47,7 +47,9 @@ describe.skipIf(!run)("PDF export, rendered", () => {
       if (v === "limited") expect(all).toMatch(/Limited assessment/);
       // Every paragraph the client reads finishes: no ellipsis, and the summary never ends mid-word.
       expect(all).not.toMatch(/…/);
-      expect(model.exec.assessment).toMatch(/[.!?]$/);
+      // A summary is either finished or left out; it never repeats the readiness heading above it.
+      if (model.exec.assessment) expect(model.exec.assessment).toMatch(/[.!?]$/);
+      expect(model.exec.assessment.toLowerCase().startsWith(`${model.exec.tier.toLowerCase()}.`)).toBe(false);
       // Every placement that counts towards the score is on the summary page, however many there are.
       if (v === "v3") {
         const { renderFigmaReportHtml } = await import("./report-html-figma");

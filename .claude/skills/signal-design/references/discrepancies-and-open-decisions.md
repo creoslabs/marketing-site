@@ -366,9 +366,23 @@ The review workflow (eight statuses, reviewers, approval for testing) is replace
   full text is given once, under Recommended changes.
 - **Safe-zone guides (owner's reference layouts, 2026-12-16).** The sampled-frame viewer's control is "Safe zones" with two toggles,
   Meta and TikTok, shown for vertical creatives only (no "No margins" option: a second press hides the guide). The guide is one stepped
-  shape on a 1080 x 1920 screen (`app/signal/safe-zone-guides.ts`, `components/signal/safe-zone-guide.tsx`): Meta 220px top, 450px
-  bottom, 35px sides, 100px on the right beside the buttons from about 1,170px down (the step height is read from the drawing, which is
-  not to scale); TikTok 240px top, 660px bottom, 120px sides, 300px on the right from 840px down. The same guide is drawn in the
+  shape on a 1080 x 1920 screen (`app/signal/safe-zone-guides.ts`), traced from the owner's layout files: Meta 269px top, 677px bottom,
+  63px left, 66px right, 230px on the right from 1,151px down beside the buttons; TikTok 240px top, 660px bottom, 120px sides, 300px on
+  the right from 840px down. The same guide is drawn in the
   placement preview and the PDF. The line uses `--sg-ink-on-inverse` because the frame always sits on the black stage.
   **Decided (owner, 2026-12-16):** only these layouts are used. From methodology 3.0.2 the scored check measures against the same
   shapes (v3/score.ts `safeZoneCheckGuided`); 3.0.0 and 3.0.1 analyses keep the margins they were scored with.
+
+## Commercial readiness remediation (2026-12-16)
+
+- **Platform readiness rows grow with their note (bug fix; the Figma value is unchanged where the note fits).** `.pl` in
+  `figma-report.module.css` was a fixed 41px; it is now `min-height: 41px`. At the Figma frame's width every row is still exactly 41px.
+  Where the side column is narrow (1024 and 1100 wide with the sidebar, 320 to 414, 1180 to 1440) the note wraps to two or three lines
+  and used to spill over the next placement's name (28px at 1024, 13px at 1100, in both themes). Measured on the live dentist report
+  as served and with the rule applied, at 18 widths from 320 to 1920 in dark and light: no overlap or spill with the rule.
+- **PDF summary paragraph.** When a stored summary has no finished sentence left, page 1 shows no summary paragraph rather than
+  rebuilding one from the readiness heading and the first change (which put both on the page twice). An opening sentence that only
+  repeats the heading is dropped on screen and in the PDF. Open: whether the owner wants a short generated line in that case instead.
+- **PDF readings card without frames and findings.** With "Include frames and findings" off there is no phone diagram, so the readings
+  card keeps its own height (the 180px minimum applies only beside the diagram) and its readings keep a 6px gap. With the diagram, the
+  card and the diagram (205px, the frame's value) are unchanged.

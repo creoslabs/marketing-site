@@ -5,9 +5,10 @@ import type { Platform } from "./data";
 // also what the scored safe-zone check measures for these placements from methodology 3.0.2 (v3/score.ts); analyses made earlier keep
 // the margins they were scored with (SAFE_ZONE_THRESHOLDS and SAFE_ZONE_SIDES in data.ts).
 //
-// Geometry from the owner's reference layouts (2026-12-16): Meta Reels 1080 x 1920 with 220px top, 450px bottom and 35px at each side,
-// widening to 100px on the right beside the buttons; TikTok 1080 x 1920 with 240px top, 660px bottom and 120px at each side, widening to
-// 300px on the right from 840px down. The step's height on the Meta layout is read from its drawing (about 1,170px from the top).
+// Geometry traced to the pixel from the owner's 1080 x 1920 layout files (2026-12-16): Meta Reels keeps 269px clear at the top, 677px at
+// the bottom, 63px at the left and 66px at the right, widening to 230px on the right from 1,151px down beside the buttons; TikTok keeps
+// 240px at the top, 660px at the bottom and 120px at each side, widening to 300px on the right from 840px down. Meta Stories uses the
+// Reels layout.
 
 export type GuideId = "meta" | "tiktok";
 export type SafeZoneGuide = {
@@ -32,13 +33,13 @@ export const SAFE_ZONE_GUIDES: Record<GuideId, SafeZoneGuide> = {
   meta: {
     id: "meta",
     label: "Meta",
-    top: 220,
-    bottom: 450,
-    left: 35,
-    right: 35,
-    step: { y: 1170, right: 100 },
-    describe: "Meta Reels and Stories on a 1080 × 1920 screen: 220px clear at the top, 450px at the bottom, 35px at each side and 100px on the right beside the buttons",
-    short: "220px top, 450px bottom, 35px sides, 100px beside the buttons (1080 × 1920)",
+    top: 269,
+    bottom: 677,
+    left: 63,
+    right: 66,
+    step: { y: 1151, right: 230 },
+    describe: "Meta Reels and Stories on a 1080 × 1920 screen: 269px clear at the top, 677px at the bottom, 63px at the left, 66px at the right and 230px on the right beside the buttons",
+    short: "269px top, 677px bottom, 63px left, 66px right, 230px beside the buttons (1080 × 1920)",
   },
   tiktok: {
     id: "tiktok",
@@ -62,10 +63,11 @@ export function guideForPlatform(p: Platform): GuideId | null {
   return null;
 }
 
-// The layout in one sentence, for a finding's evidence: "The Meta Reels safe zone keeps 220px at the top, 450px at the bottom, 35px at
-// each side and 100px beside the buttons clear, on a 1080 × 1920 screen."
+// The layout in one sentence, for a finding's evidence: "The TikTok safe zone keeps 240px at the top, 660px at the bottom, 120px at each
+// side and 300px beside the buttons clear, on a 1080 × 1920 screen."
 export function guideSentence(g: SafeZoneGuide, label: string): string {
-  return `The ${label} safe zone keeps ${g.top}px at the top, ${g.bottom}px at the bottom, ${g.left}px at each side and ${g.step.right}px beside the buttons clear, on a 1080 × 1920 screen.`;
+  const sides = g.left === g.right ? `${g.left}px at each side` : `${g.left}px at the left, ${g.right}px at the right`;
+  return `The ${label} safe zone keeps ${g.top}px at the top, ${g.bottom}px at the bottom, ${sides} and ${g.step.right}px beside the buttons clear, on a 1080 × 1920 screen.`;
 }
 
 // Whether a creative is tall enough for these 9:16 screen guides to say anything about it.

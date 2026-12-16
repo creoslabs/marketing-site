@@ -246,7 +246,7 @@ export function renderFigmaReportHtml(m: ReportModel): string {
       <div class="still" style="width:${stillWidth}px">${cover ? `<img src="${esc(cover)}" alt="">` : ""}<span class="stillShade"></span></div>
       <div class="score">
         <p class="scoreKick">${isV3(m.exec.methodologyVersion ?? m.file.methodologyVersion) ? "CREATIVE READINESS" : "OVERALL READINESS"}</p>
-        <div class="scoreRow"><div class="arc">${arc(readiness)}<b>${readiness}</b><i>/ 100</i></div><div class="assess"><p class="tier">${esc(m.exec.tier)}</p><p class="assessText">${esc(m.exec.assessment)}</p>${m.overall?.note ? `<p class="assessText">${esc(m.overall.note)}.</p>` : ""}</div></div>
+        <div class="scoreRow"><div class="arc">${arc(readiness)}<b>${readiness}</b><i>/ 100</i></div><div class="assess"><p class="tier">${esc(m.exec.tier)}</p>${m.exec.assessment ? `<p class="assessText">${esc(m.exec.assessment)}</p>` : ""}${m.overall?.note ? `<p class="assessText">${esc(m.overall.note)}.</p>` : ""}</div></div>
         <div class="hr"></div>
         ${pct !== null ? `<div class="bench"><div class="benchRow"><b>Readiness within this workspace</b><span class="top">Top ${Math.max(1, 100 - pct)}%</span></div><p>Readier than ${pct}% of comparable ${esc(m.file.kind)} creatives analysed in this workspace. A rating, not a prediction of results.</p></div>` : `<div class="bench"><p>${esc(m.file.objective)}</p></div>`}
       </div>
@@ -502,7 +502,9 @@ h1 { font-weight: 700; color: #171a1e; overflow-wrap: anywhere; word-break: norm
 .tguide b { font-weight: 500; }
 .tguide span { color: #384550; }
 .status { width: 70px; flex: none; padding: 3px 7px; border-radius: 4px; font-size: 10px; line-height: 13px; font-weight: 700; width: auto; }
-.two { display: flex; gap: 10px; min-height: 180px; }
+.two { display: flex; gap: 10px; }
+/* The phone diagram sets the row's height; without it (frames and findings off) the readings keep their own height. */
+.two:has(.diagram) { min-height: 180px; }
 .diagram { width: 205px; height: 100%; flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #f6f7f9; border: 1px solid #dde2e7; border-radius: 6px; }
 .phone { position: relative; width: 91px; height: 161.84px; flex: none; border-radius: 5.18px; overflow: hidden; background: #171a1e; }
 .phone img { width: 100%; height: 100%; object-fit: contain; display: block; }
@@ -516,7 +518,7 @@ h1 { font-weight: 700; color: #171a1e; overflow-wrap: anywhere; word-break: norm
 .diagText b { font-size: 13px; line-height: 17px; }
 .diagText span { font-size: 11px; line-height: 15px; color: #384550; }
 .diagText em { font-style: normal; font-size: 9px; line-height: 12px; font-weight: 500; color: #53616c; }
-.readings { flex: 1; min-width: 0; height: 100%; background: #f6f7f9; border: 1px solid #dde2e7; border-radius: 6px; padding: 9px 11px; display: flex; flex-direction: column; justify-content: space-between; }
+.readings { flex: 1; min-width: 0; height: 100%; background: #f6f7f9; border: 1px solid #dde2e7; border-radius: 6px; padding: 9px 11px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
 .reading { display: flex; flex-direction: column; gap: 1px; }
 .readingTop { display: flex; justify-content: space-between; gap: 8px; line-height: 14px; }
 .readingTop b { font-size: 11px; }

@@ -1,4 +1,4 @@
-import { finishedText, isFinished } from "./editorial";
+import { finishedText, isFinished, withoutLeadingSentence } from "./editorial";
 import { outputSummary, type OutputSummary } from "./output-summary";
 import sharp from "sharp";
 import { scoreModel } from "./score-model";
@@ -151,12 +151,11 @@ export async function buildReportModel(args: {
   // A client report is only made for an analysis that carries a readiness score (the export route refuses the others first).
   const score = asset.score;
   if (score === null) throw new Error("ANALYSIS_UNSCORED");
-  // Every paragraph a client reads finishes: a summary stored cut mid-sentence keeps its finished sentences, completed with the first
-  // change to make; with none it is rebuilt from the findings (lib/signal/editorial.ts).
-  const firstFix = detail.recommendations.find((r) => !r.optional);
-  const fixSentence = firstFix ? `The first change to make: ${firstFix.title.charAt(0).toLowerCase()}${firstFix.title.slice(1)}.` : null;
-  const kept = finishedText(exec.assessment);
-  const assessmentText = isFinished(exec.assessment) ? exec.assessment.trim() : kept ? [kept, fixSentence].filter(Boolean).join(" ") : [`${exec.tier}.`, fixSentence].filter(Boolean).join(" ");
+  // Every paragraph a client reads finishes: a summary stored cut mid-sentence keeps its finished sentences (lib/signal/editorial.ts).
+  // Nothing is added to it. The readiness heading sits directly above and the next steps directly below, so "<tier>." or "The first
+  // change to make: …" would say one of them twice (audit 2026-12-16). With no finished sentence left there is no summary paragraph.
+  const kept = isFinished(exec.assessment) ? exec.assessment.trim() : (finishedText(exec.assessment) ?? "");
+  const assessmentText = withoutLeadingSentence(kept, exec.tier);
   const isVideo = asset.format === "video";
   const primary = assessments[0];
 

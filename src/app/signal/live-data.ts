@@ -13,8 +13,9 @@ import { normaliseStatus } from "@/lib/signal/review";
 import { readStoredClassification, resolveClassification } from "@/lib/signal/taxonomy";
 import { validateRecommendations, validateReportConsistency, type IntegrityReport } from "@/lib/signal/integrity";
 import { brandEntities, normaliseBrandMentions } from "@/lib/signal/v3/brand-names";
+import { withoutLeadingSentence } from "@/lib/signal/editorial";
 import { corpusOf, humaniseRefs, refineRecommendations, safeCopyLines, safeTestIdeas, withoutPerformancePromises, withoutUnsupportedClaims } from "@/lib/signal/rec-refine";
-import { completenessOfV2, completenessOfV3, ELIGIBILITY_COLUMNS, ELIGIBILITY_META_COLUMNS, eligibilityFactsFromMeta, eligibilityFactsFromRow, resolveEligibility, type Completeness, type EligibilityRow } from "@/lib/signal/completeness";
+import { availabilityOf, type Availability, completenessOfV2, completenessOfV3, ELIGIBILITY_COLUMNS, ELIGIBILITY_META_COLUMNS, eligibilityFactsFromMeta, eligibilityFactsFromRow, resolveEligibility, type Completeness, type EligibilityRow } from "@/lib/signal/completeness";
 import { buildRecommendations, reportCounts, styleIsDeliberate, testIdeasOf, topFixView, type Recommendation } from "./presentation";
 import { FULL_ACCESS, gateAssetDetail, type AccessFlags } from "@/lib/signal/entitlements";
 import { getOrgEntitlements, type OrgEntitlements } from "@/lib/signal/entitlements-server";
@@ -452,6 +453,8 @@ export type AssetDetail = {
   // Whether the analysis is supported well enough to carry a score, and why not (lib/signal/completeness.ts). Every surface that shows a
   // number reads this first. Optional so fixtures made before it read as complete.
   completeness?: Completeness;
+  // What evidence the analysis had (file, frames, transcript, audio): one answer every surface reads (completeness.ts availabilityOf).
+  availability?: Availability;
 };
 
 // cache() dedupes this across generateMetadata and the page component,
@@ -491,7 +494,7 @@ type RawAssetDetail = Omit<AssetDetail, "access" | "recommendations" | "integrit
 // When the sampled frames could not be read, a recommendation that rests on what is on screen has nothing behind it. What stays: the
 // technical requirements and file measurements, and edits whose only evidence is what was said.
 const VISUAL_EVIDENCE = /^(?:Frame at|On-screen text|Brand first|Product first|Logo first|Text first)|\(sampled frame\)|\bfirst observed in the frame\b|\bframe at \d/i;
-const VISUAL_EDIT = /\b(?:on-?screen|overlay|caption|subtitle|logo|wordmark|frame|shot|visual|cutaway|insert|graphic|text card|end card|safe zone|layout|composition|crop|close-up|packshot|b-roll|lighting|colou?r)\b/i;
+const VISUAL_EDIT = /\b(?:on-?screen|overlay|caption|subtitle|logo|wordmark|frame|shot|visual|cutaway|insert|graphic|text card|end card|safe zone|layout|composition|crop|close-up|packshot|b-roll|lighting|colou?r|payoff|reveal|demonstration|demo|before[- ]and[- ]after|footage|on camera|visible|teeth result|result shot)\b/i;
 export function restsOnUnreadVisuals(r: Recommendation): boolean {
   if (r.kind === "technical" || /pacing_duration-duration/.test(r.id)) return false;
   const lines = [...r.evidenceRefs.map((e) => e.evidence), r.summary, r.issue];
@@ -518,22 +521,25 @@ export function withRecommendations(raw: RawAssetDetail): Omit<AssetDetail, "acc
 // not sent, and the text the page does show from the assessment passes the same reference clean-up. Scores are untouched.
 function forDisplay(d: Omit<AssetDetail, "access">): Omit<AssetDetail, "access"> {
   const tx = d.v3?.transcript;
-  const tidy = (t: string) => (t ? humaniseRefs(t, tx) : t);
+  const tidy = (t: string) => (t ? humaniseRefs(t, tx ?? []) : t);
   const cat = <C extends { observation?: string; rationale?: string; checks?: { evidence: string }[] }>(c: C): C => ({ ...c, ...(c.observation !== undefined ? { observation: tidy(c.observation) } : {}), ...(c.rationale !== undefined ? { rationale: tidy(c.rationale) } : {}), ...(c.checks ? { checks: c.checks.map((k) => ({ ...k, evidence: tidy(k.evidence) })) } : {}) });
   const assessments = d.assessments.map((a) => ({ ...a, strategic: a.strategic.map((x) => ({ ...x, evidence: tidy(x.evidence) })), technical: a.technical.map((x) => ({ ...x, evidence: tidy(x.evidence) })) }));
-  if (!d.v3) return { ...d, assessments };
+  // The summary's strengths and the timeline's moments read the same way: transcript ids as moments, never as ids.
+  const exec = { ...d.exec, strengths: d.exec.strengths.map((x) => ({ ...x, detail: tidy(x.detail) })) };
+  if (!d.v3) return { ...d, assessments, exec };
   const a = d.v3.assessment;
   return {
     ...d,
     assessments,
-    v3: { ...d.v3, assessment: { ...a, findings: [], summary: "", understanding: null, strategy: a.strategy.map(cat), placements: a.placements.map((p) => ({ ...p, platform: p.platform.map(cat) })) } },
+    exec,
+    v3: { ...d.v3, moments: d.v3.moments?.map((m) => ({ ...m, what: tidy(m.what) })), assessment: { ...a, findings: [], summary: "", understanding: null, strategy: a.strategy.map(cat), placements: a.placements.map((p) => ({ ...p, platform: p.platform.map(cat) })) } },
   };
 }
 function briefOf(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
   const { claimCorpus = "", boxOf, brandNames = [], visualsRead = true, ...detail } = raw;
   // Every summary passes the same output checks as the recommendations: internal references resolved, no claim the creative does not
   // make, no promise of campaign results (lib/signal/rec-refine.ts).
-  const summaryText = (t: string) => spell(withoutPerformancePromises(withoutUnsupportedClaims(humaniseRefs(t, detail.v3?.transcript), claimCorpus)));
+  const summaryText = (t: string) => spell(withoutPerformancePromises(withoutUnsupportedClaims(humaniseRefs(t, detail.v3?.transcript ?? []), claimCorpus)));
   // Only edits the evidence can support (above).
   const supported = (recs: Recommendation[]) => (visualsRead ? recs : recs.filter((r) => !restsOnUnreadVisuals(r)));
   // Every sentence the report shows spells a recognised brand as the creative does (lib/signal/v3/brand-names.ts).
@@ -558,7 +564,7 @@ function briefOf(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
       ...detail,
       fixPlan,
       topFix: top ? { ...detail.topFix, title: top.title, body: top.summary, criteria: top.criteriaRaw, clears: top.criteriaRaw.length, timestamps: top.timestamps, priority: top.priority } : detail.topFix,
-      exec: { ...detail.exec, assessment: summaryText(detail.exec.assessment), highestImpact: top?.title ?? detail.exec.highestImpact, priorities: recs.filter((r) => !r.optional).slice(0, 3).map((r) => ({ name: r.title, detail: r.summary })) },
+      exec: { ...detail.exec, assessment: withoutLeadingSentence(summaryText(detail.exec.assessment), detail.exec.tier), highestImpact: top?.title ?? detail.exec.highestImpact, priorities: recs.filter((r) => !r.optional).slice(0, 3).map((r) => ({ name: r.title, detail: r.summary })) },
       recommendations: recs,
       testIdeas: visualsRead ? safeTestIdeas(v3TestIdeas(detail.v3.assessment), claimCorpus).map(withoutPerformancePromises) : [],
       integrity: { issues: notes.map((n) => ({ severity: "warning" as const, code: "RECONCILED" as const, message: n.message, recId: n.recId })), errors: 0, warnings: notes.length },
@@ -590,7 +596,7 @@ function briefOf(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
     fixPlan,
     // The highest-impact card and the summary both say what the first recommendation says.
     topFix: topCard,
-    exec: { ...detail.exec, assessment: summaryText(detail.exec.assessment), highestImpact: first?.title ?? detail.exec.highestImpact, priorities: recs.filter((r) => !r.optional).slice(0, 3).map((r) => ({ name: r.title, detail: r.summary })) },
+    exec: { ...detail.exec, assessment: withoutLeadingSentence(summaryText(detail.exec.assessment), detail.exec.tier), highestImpact: first?.title ?? detail.exec.highestImpact, priorities: recs.filter((r) => !r.optional).slice(0, 3).map((r) => ({ name: r.title, detail: r.summary })) },
     recommendations: recs,
     // Different concepts to try, kept apart from the revision brief and never scored.
     testIdeas: safeTestIdeas(testIdeasOf(detail.fixPlan, detail.creativeContext, [
@@ -831,7 +837,8 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
   const state = eligibility.state === "processing" || eligibility.state === "failed_run" ? "failed" : eligibility.state;
   const completeness: Completeness = { ...described, state, scored: eligibility.scored, recoverable: eligibility.scored ? false : described.recoverable || state === "failed" };
   // Whether the sampled frames were read. If not, nothing visual is claimed: no "seen" moment, no visual recommendation, no labels.
-  const visualsRead = !completeness.reasons.some((r) => r.code === "no_frames" || r.code === "evidence_unreadable");
+  const availability = availabilityOf({ completeness, width: assetRow.width, height: assetRow.height, durationSeconds: assetRow.duration_seconds, isVideo: assetRow.format === "video", transcriptLines: v3?.transcript.length ?? 0, silentFile: measured.audio === "no_track" || measured.audio === "silent" });
+  const visualsRead = availability.frames;
   if (!visualsRead && v3?.moments) v3 = { ...v3, moments: v3.moments.map((m) => ({ ...m, seenAt: null })) };
   asset.completeness = { state: completeness.state, scored: completeness.scored };
 
@@ -929,6 +936,7 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
     ...(assetRow.format === "static" && storedV3 ? { boxOf: boxLookupOf(assetRow.analysis_meta?.v3Evidence) } : {}),
     brandNames,
     visualsRead,
+    availability,
     // Only what was observed in the creative. Signal's own writing (the summary, recommendations, the top fix) never counts: a claim a
     // recommendation suggested would otherwise read as one the creative already makes, and pass. Before 3.0.0 no transcript or
     // on-screen text was kept, so the recorded evidence lines stand in for it.
@@ -970,24 +978,24 @@ export async function getSharedAssetDetail(id: string): Promise<AssetDetail | nu
 // one asset's report.
 const MIN_RECURRING_FAILURES = 2;
 
-// Criteria rows belonging to the workspace (and client) being looked at. The
+// Criteria rows of scored analyses (scoredScope) belonging to the workspace (and client) being looked at. The
 // criteria table has no workspace of its own, so it is filtered through its
 // asset. Before migration 0024 there is no workspace to filter by.
 async function criteriaRowsFor(verdict: "pass" | "fail", clientId: string | null | undefined, assetIds?: string[]) {
   const supabase = await createClient();
   const orgId = await activeOrgId();
   if (!orgId) {
-    let legacy = supabase.from("signal_criteria").select("name, tier").eq("verdict", verdict);
+    let legacy = supabase.from("signal_criteria").select("asset_id, name, tier").eq("verdict", verdict);
     if (assetIds) legacy = legacy.in("asset_id", assetIds);
-    const { data } = await legacy.returns<{ name: string; tier: 1 | 2 }[]>();
-    return data ?? [];
+    const [{ data }, scored] = await Promise.all([legacy.returns<{ asset_id: string; name: string; tier: 1 | 2 }[]>(), scoredScope(clientId)]);
+    return (data ?? []).filter((r) => scored.has(r.asset_id));
   }
-  let q = supabase.from("signal_criteria").select("name, tier, signal_assets!inner(org_id, client_id)").eq("verdict", verdict).eq("signal_assets.org_id", orgId);
+  let q = supabase.from("signal_criteria").select("asset_id, name, tier, signal_assets!inner(org_id, client_id)").eq("verdict", verdict).eq("signal_assets.org_id", orgId);
   if (clientId === null) q = q.is("signal_assets.client_id", null);
   else if (typeof clientId === "string") q = q.eq("signal_assets.client_id", clientId);
   if (assetIds) q = q.in("asset_id", assetIds);
-  const { data } = await q.returns<{ name: string; tier: 1 | 2 }[]>();
-  return data ?? [];
+  const [{ data }, scored] = await Promise.all([q.returns<{ asset_id: string; name: string; tier: 1 | 2 }[]>(), scoredScope(clientId)]);
+  return (data ?? []).filter((r) => scored.has(r.asset_id));
 }
 
 // Assets in the workspace (and client) being looked at, newest first.
@@ -1004,6 +1012,30 @@ async function scopedAssets<T>(columns: string, clientId: string | null | undefi
   return data ?? [];
 }
 
+// The analyses in scope that carry a score (the one eligibility decision, lib/signal/completeness.ts), with that score: the only analyses
+// whose criteria enter a workspace pattern, a "weak in N of M" count (either number), a median or a streak. An incomplete analysis keeps
+// its own report but never shapes a workspace figure. Read once per request; on a database without the eligibility columns every
+// finished analysis counts, as everywhere else.
+const scoredScope = cache(async (clientId: string | null | undefined): Promise<Map<string, number>> => {
+  const supabase = await createClient();
+  const orgId = await activeOrgId();
+  type Row = { id: string; score: number | null } & EligibilityRow;
+  const read = (columns: string) => {
+    let q = supabase.from("signal_assets").select(columns).eq("status", "done");
+    if (orgId) {
+      q = q.eq("org_id", orgId);
+      if (clientId === null) q = q.is("client_id", null);
+      else if (typeof clientId === "string") q = q.eq("client_id", clientId);
+    }
+    return q.returns<Row[]>();
+  };
+  let { data, error } = await read(`id, score, ${ELIGIBILITY_COLUMNS}`);
+  if (error) ({ data, error } = await read("id, score"));
+  const scored = new Map<string, number>();
+  for (const r of data ?? []) if (typeof r.score === "number" && resolveEligibility(eligibilityFactsFromRow(r)).scored) scored.set(r.id, r.score);
+  return scored;
+});
+
 // How widely one criterion is rated Weak in the workspace (and client) being
 // looked at: which assets, out of how many that were assessed on it at all.
 // The second number matters: a video-only criterion can't be "weak" in a static.
@@ -1017,8 +1049,8 @@ export const getCriterionCoverage = cache(async (name: string, clientId?: string
     if (clientId === null) q = q.is("signal_assets.client_id", null);
     else if (typeof clientId === "string") q = q.eq("signal_assets.client_id", clientId);
   }
-  const { data } = await q.returns<{ asset_id: string; verdict: string }[]>();
-  const rows = data ?? [];
+  const [{ data }, scored] = await Promise.all([q.returns<{ asset_id: string; verdict: string }[]>(), scoredScope(clientId)]);
+  const rows = (data ?? []).filter((r) => scored.has(r.asset_id));
   return { weakIds: rows.filter((r) => r.verdict === "fail").map((r) => r.asset_id), applicable: rows.length };
 });
 
@@ -1039,11 +1071,11 @@ export const getWeaknessIndex = cache(async (clientId?: string | null): Promise<
     if (clientId === null) q = q.is("signal_assets.client_id", null);
     else if (typeof clientId === "string") q = q.eq("signal_assets.client_id", clientId);
   }
-  const { data, error } = await q.returns<{ asset_id: string; name: string; verdict: string }[]>();
+  const [{ data, error }, scored] = await Promise.all([q.returns<{ asset_id: string; name: string; verdict: string }[]>(), scoredScope(clientId)]);
   if (error || !data) return [];
   const byLabel = new Map<string, { names: Set<string>; ids: Set<string>; assessed: Set<string> }>();
   for (const r of data) {
-    if (NOT_A_CREATIVE_WEAKNESS.has(r.name)) continue;
+    if (NOT_A_CREATIVE_WEAKNESS.has(r.name) || !scored.has(r.asset_id)) continue;
     const label = displayName(r.name);
     const e = byLabel.get(label) ?? { names: new Set<string>(), ids: new Set<string>(), assessed: new Set<string>() };
     e.names.add(r.name);
@@ -1083,8 +1115,7 @@ export const getFailureThemes = cache(async (clientId?: string | null): Promise<
 export const getRecurringPasses = cache(async (clientId?: string | null): Promise<FailureTheme[]> => {
   if (!isSupabaseConfigured()) return [];
 
-  const assets = await scopedAssets<{ id: string; score: number | null }>("id, score", clientId);
-  const scored = assets.filter((a): a is { id: string; score: number } => a.score !== null);
+  const scored = [...(await scoredScope(clientId)).entries()].map(([id, score]) => ({ id, score }));
   if (scored.length === 0) return [];
 
   const med = medianOf(scored.map((a) => a.score));
@@ -1116,7 +1147,9 @@ export const getFailureStreaks = cache(async (clientId?: string | null): Promise
   if (!isSupabaseConfigured()) return [];
   const supabase = await createClient();
 
-  const assets = await scopedAssets<{ id: string; created_at: string }>("id, created_at", clientId);
+  const [all, scored] = await Promise.all([scopedAssets<{ id: string; created_at: string }>("id, created_at", clientId), scoredScope(clientId)]);
+  // An incomplete analysis neither extends nor breaks a streak: its verdicts are not part of any workspace figure.
+  const assets = all.filter((a) => scored.has(a.id));
   if (assets.length === 0) return [];
   const assetOrder = new Map(assets.map((a, i) => [a.id, i]));
 

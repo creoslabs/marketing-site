@@ -51,6 +51,8 @@ export type AnalysisMeta = {
   creditRefunded?: boolean;
   methodologyVersion: string;
   aiVersion: string;
+  // Which version of each stage produced the analysis, recorded when it is saved (run-analysis.ts). Absent before 2026-12-16.
+  versions?: { methodology: string; judge: string; evidence?: string; assess?: string; recordedAt: string };
   // True when the AI judgement was reused from an earlier run of the same file.
   cached: boolean;
   sampledFrames?: number;

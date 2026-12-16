@@ -197,7 +197,18 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
         .update({
           objective: objective ?? "general",
           content_hash: result.contentHash,
-          analysis_meta: result.meta,
+          // Which version of each stage produced this analysis: the methodology, the judging model and prompt, and on 3.x the evidence
+          // and assessment prompts. A report read later can then say what made it. Presentation rules are not recorded: they are
+          // applied afresh on every read (live-data.ts), so an old analysis always shows with the current ones.
+          analysis_meta: {
+            ...result.meta,
+            versions: {
+              methodology: result.meta.methodologyVersion,
+              judge: AI_VERSION,
+              ...(method.version === V3_VERSION ? { evidence: EVIDENCE_AI_VERSION, assess: ASSESS_AI_VERSION } : {}),
+              recordedAt: new Date().toISOString(),
+            },
+          },
           methodology_version: result.meta.methodologyVersion,
           assessment: result.assessment || null,
           top_fix_timestamps: result.topFix.timestamps,

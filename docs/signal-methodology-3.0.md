@@ -361,12 +361,13 @@ fewer gives way to the instruction's own words.
 
 ## 3.0.2 (2026-12-16): safe zones from the placement layouts
 
-On the owner's decision, Meta's Reels and Stories and TikTok are measured against their safe-zone layouts on a 1080 x 1920 screen
+On the owner's decision, Meta's Reels and Stories and TikTok are measured against their safe-zone layouts on a 1080 x 1920 screen, traced
+to the pixel from the owner's layout files
 (`app/signal/safe-zone-guides.ts`), the same stepped shape the report and the PDF draw:
 
 | Placement | Top | Bottom | Sides | Beside the buttons |
 |---|---|---|---|---|
-| Meta Reels and Stories | 220px | 450px | 35px | 100px on the right, from about 1,170px down |
+| Meta Reels and Stories | 269px | 677px | 63px left, 66px right | 230px on the right, from 1,151px down |
 | TikTok | 240px | 660px | 120px | 300px on the right, from 840px down |
 
 Each meaningful element (the 3.0.1 counting rules are unchanged) is checked against the top, bottom and left margins, and against the
@@ -375,3 +376,38 @@ screen, as before, so the level bands (`safeZoneLevel`) are unchanged; the evide
 beside the buttons at 0:21, inside the 100px Meta Reels keeps clear there"). Feeds and YouTube keep their margins. Analyses made under
 3.0.0 and 3.0.1 keep their stored scores and are re-derived under their own rules; the advice text and the drawn guides use the layouts
 for every analysis. New analyses are 3.0.2, so like-for-like groups (Insights, Benchmarks, Compare) start a 3.0.2 group.
+
+## Commercial readiness remediation (2026-12-16)
+
+Every defect in the remediation brief was traced to the stage that produces it before it was changed. Nothing here changes a score, a
+weight, a stored analysis or a date; every repair below is applied when a report is read, so old and new analyses read the same.
+
+### Where text comes from (pipeline map)
+
+1. **Generation** (model calls, once per analysis): `pipeline.ts` / `carousel-pipeline.ts` (2.x) or `v3/pipeline.ts` (3.x) produce the
+   criteria, findings, recommendations and summary. Stored in `signal_assets.analysis_meta`, `signal_criteria`, `signal_findings`.
+   Cached by `AI_VERSION`, `EVIDENCE_AI_VERSION` and `ASSESS_AI_VERSION`; from 2026-12-16 each analysis also records them in
+   `analysis_meta.versions` (methodology, judge, evidence, assess, recordedAt).
+2. **Read-time post-processing** (every page view, no model call, no write): `live-data.ts` `withRecommendations` → `briefOf` →
+   `refineRecommendations` (`rec-refine.ts`: claims, consolidation, conflicts, titles, moments) → `forDisplay` (references, tidying,
+   raw findings removed) → the frames-unread post-process. The screen, the share page and the PDF all read this one result.
+3. **Rendering**: `figma-report.tsx` (screen), `report-data.ts` + `report-html-figma.ts` (PDF model and HTML), headless Chrome (PDF).
+
+### Defects, by origin
+
+| Defect | Origin | Fix |
+|---|---|---|
+| Corrupted sentences ("…evidenceenceence…") | Current post-processing: `withoutUnsupportedClaims` spliced text with a window regex and re-ran on its own output | Sentence-level: a sentence suggesting a claim the creative does not make is removed whole; idempotent |
+| Transcript ids (S13-S17, S3, S20/S12, word-S4) | Current post-processing: ids were deleted early or left unresolved; stored text has them | Resolved to the moments they name when the transcript is present, never guessed; a removed id takes a dangling word with it |
+| "the frame at 0:01-the frame at 0:05", "0:19.3", "0:60" | Current post-processing | One span "0:01–0:05"; whole-second clocks |
+| Two recommendations about one disclaimer | Current post-processing (merge rule too narrow) | Overlapping disclosure-legibility tasks merge into the higher-priority one |
+| A moment that disagrees with the instruction (0:36 vs 1:05) | Current post-processing | The instruction's own lead time is the primary moment; times past the end are dropped |
+| "Replace or add to X a Y" headings | Current generation wording, read-time heading rule | Read as "Pair X with a Y" |
+| Visual claims on an analysis whose frames were unread | Current post-processing | One availability record (`availabilityOf`: file, duration, frames, transcript, audio) read by the report, the labels and the assessed list |
+| Readiness heading repeated in the summary; first change repeated (PDF) | Current export (`report-data.ts` fallback) | Leading heading sentence dropped; nothing appended to a summary |
+| Placement readiness rows overlapping at 1024/1100 | Current layout (fixed row height) | Rows grow with their note |
+| Insights "weak in 16 of the 19" | Current aggregation: unscored analyses counted in workspace patterns | Workspace patterns, coverage, recurring passes and streaks count scored analyses only (`scoredScope`) |
+| Reduced PDF using an extra page | Current export (diagram minimum height without a diagram) | Minimum height only beside the diagram |
+
+Historical analyses need no migration: each fix applies on read. Fresh generation was not run (no model credits were used), so the
+generation side of these fixes is unverified until a new analysis is made.
