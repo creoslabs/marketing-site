@@ -1,0 +1,76 @@
+/* The header's note of analyses running in this tab (analysis-queue-indicator.tsx). A quiet status pill at the header controls' height
+   (36px, as the theme switch), on the field surface with the control line, 12px medium text; the dot carries the state, the words say it. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0 13px;
+  border-radius: var(--sg-radius-pill);
+  border: 1px solid var(--sg-line-control);
+  background: var(--sg-surface-field);
+  color: var(--ws-ink-60);
+  font: var(--sg-type-body-strong);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+a.pill:hover {
+  color: var(--ws-ink);
+}
+
+a.pill:focus-visible {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+.spin {
+  flex: none;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.good .dot {
+  background: var(--sg-status-good);
+}
+
+.warn .dot {
+  background: var(--sg-status-average);
+}
+
+/* On a phone the top bar has no room (menu, logo, theme switch, bell and New analysis already fill it at 390, and only just fit at 320):
+   the note floats at the foot of the screen instead, in full, as an overlay (raised surface, the overlay shadow), above page content.
+   The two copies: .inline in the top bar on a wide screen, .floating (drawn at the theme root) on a phone. */
+.inline {
+  display: contents;
+}
+
+.floating {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .inline {
+    display: none;
+  }
+
+  .floating {
+    display: block;
+    position: fixed;
+    left: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+  }
+
+  .floating .pill {
+    background: var(--sg-surface-raised);
+    box-shadow: var(--ws-shadow-pop);
+  }
+}

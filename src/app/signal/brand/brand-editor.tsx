@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/app/ui";
 import { Disclosure } from "@/components/app/controls";
+import { useConfirm } from "@/components/ws-confirm";
 import { useToast } from "@/components/ws-toast";
 import { Field, ItemList, Panel, PanelHead, Pill, TextArea, TextInput } from "@/components/signal/signal-ui";
 import { FIELD_LABEL, type BrandFields, type FieldKey } from "@/lib/signal/brand";
@@ -65,6 +66,7 @@ function Group({ id, title, blurb, count, children, stated }: { id: string; titl
 export function BrandEditor({ clientId, clientName, draft, approved, versions, documents, canEdit }: { clientId: string; clientName: string; draft: EditorProfile | null; approved: EditorProfile | null; versions: EditorProfile[]; documents: EditorDoc[]; canEdit: boolean }) {
   const router = useRouter();
   const toast = useToast();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState<string | null>(null);
   const start = draft ?? approved;
   const [website, setWebsite] = useState(start?.website ?? "");
@@ -77,6 +79,28 @@ export function BrandEditor({ clientId, clientName, draft, approved, versions, d
   const [problem, setProblem] = useState<string | null>(null);
   const inferred = new Set(draft?.inferred ?? []);
   const shown = draft ?? approved;
+  // When the profile was last cleared, if it was and nothing has been saved since.
+  const clearedAt = shown ? null : (versions.flatMap((v) => v.sources.filter((x) => x.kind === "cleared").map((x) => x.retrieved_at ?? "")).sort().pop() ?? null);
+  const canClear = canEdit && (shown !== null || documents.length > 0);
+
+  // Clear brand profile: every version's brand information and the guideline documents go; analyses already made are untouched.
+  async function clearProfile() {
+    const ok = await confirm({
+      title: `Clear the ${clientName} brand profile?`,
+      description:
+        "This removes the approved profile, any draft, the details of every earlier version and this workspace’s guideline documents. New analyses in this workspace will run without brand context, as they do for a new workspace. Analyses already made keep their scores and recommendations. This can’t be undone.",
+      confirmLabel: "Clear profile",
+      danger: true,
+    });
+    if (!ok) return;
+    if (await call("clear", {}, "clear", "Brand profile cleared.")) {
+      setFields({} as BrandFields);
+      setWebsite("");
+      setDocName("");
+      setDocText("");
+      setPdfNote(null);
+    }
+  }
 
   async function call(action: string, extra: Record<string, unknown>, busyKey: string, done?: string): Promise<boolean> {
     setBusy(busyKey);
@@ -125,8 +149,8 @@ export function BrandEditor({ clientId, clientName, draft, approved, versions, d
         <PanelHead
           flat
           overline="Status"
-          title={draft ? `Draft · version ${draft.version}` : approved ? `Approved · version ${approved.version}` : "No profile yet"}
-          sub={shown ? `Updated ${date(shown.created_at)}${approved?.approved_at ? `. Approved ${date(approved.approved_at)}` : ""}.${draft && approved ? ` Version ${approved.version} is still in use.` : ""}` : `Add a profile for ${clientName} to check its creative against the brand.`}
+          title={draft ? `Draft · version ${draft.version}` : approved ? `Approved · version ${approved.version}` : versions.length > 0 ? "No profile in use" : "No profile yet"}
+          sub={shown ? `Updated ${date(shown.created_at)}${approved?.approved_at ? `. Approved ${date(approved.approved_at)}` : ""}.${draft && approved ? ` Version ${approved.version} is still in use.` : ""}` : `${clearedAt ? `Cleared ${date(clearedAt)}. ` : ""}Add a profile for ${clientName} to check its creative against the brand.`}
           action={draft ? <Pill tone="amber">Not in use yet</Pill> : approved ? <Pill tone="good">In use</Pill> : undefined}
         />
         <p className={b.note}>
@@ -212,6 +236,11 @@ export function BrandEditor({ clientId, clientName, draft, approved, versions, d
             {/* eslint-disable-next-line @next/next/no-img-element -- the client's own public logo address, shown as found */}
             <img src={fields.logoUrl} alt="Logo found on the website" referrerPolicy="no-referrer" className={b.logo} />
             <span className={b.muted}>Found on the website. Not used to check creative yet.</span>
+            {canEdit && (
+              <Button variant="link" size="sm" aria-label="Remove the logo" onClick={() => setFields((f) => ({ ...f, logoUrl: "" }))}>
+                Remove
+              </Button>
+            )}
           </div>
         )}
       </Group>
@@ -288,6 +317,11 @@ export function BrandEditor({ clientId, clientName, draft, approved, versions, d
       {canEdit && (
         // A dock that floats above the form and stays in reach while it scrolls.
         <div className={b.dock}>
+          {canClear && (
+            <Button variant="linkDanger" disabled={busy !== null} onClick={clearProfile}>
+              {busy === "clear" ? "Clearing…" : "Clear profile"}
+            </Button>
+          )}
           <Button variant="ghost" disabled={busy !== null} onClick={() => call("save", { fields, website }, "save", "Draft saved.")}>
             {busy === "save" ? "Saving…" : draft ? "Save draft" : approved ? "Save as a new draft" : "Save draft"}
           </Button>
@@ -312,7 +346,7 @@ export function BrandEditor({ clientId, clientName, draft, approved, versions, d
               empty=""
               items={versions.map((v) => ({
                 key: v.id,
-                label: `Version ${v.version} · ${v.status === "approved" ? "approved, in use" : v.status === "draft" ? "draft" : "superseded"}`,
+                label: `Version ${v.version} · ${v.status === "approved" ? "approved, in use" : v.status === "draft" ? "draft" : v.sources.some((x) => x.kind === "cleared") ? "cleared" : "superseded"}`,
                 detail: `${v.sources.some((x) => x.kind === "website") ? "Read from the website · " : ""}${date(v.approved_at ?? v.created_at)}`,
               }))}
             />

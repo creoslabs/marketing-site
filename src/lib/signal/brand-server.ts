@@ -14,7 +14,8 @@ export type ProfileRow = {
   website: string | null;
   fields: BrandFields;
   inferred: string[];
-  sources: { kind: "website" | "document" | "manual"; url?: string; retrieved_at?: string }[];
+  // "cleared" marks a version whose brand information was removed by Clear brand profile.
+  sources: { kind: "website" | "document" | "manual" | "cleared"; url?: string; retrieved_at?: string }[];
   approved_at: string | null;
   created_at: string;
 };
@@ -92,6 +93,43 @@ export async function approveDraft(admin: Db, args: { orgId: string; userId: str
   await admin.from("signal_brand_profiles").update({ status: "superseded" }).eq("client_id", args.clientId).eq("status", "approved");
   const { error } = await admin.from("signal_brand_profiles").update({ status: "approved", approved_by: args.userId, approved_at: new Date().toISOString() }).eq("id", args.profileId);
   return error ? { ok: false, error: "Couldn't approve it." } : { ok: true };
+}
+
+// Clear brand profile: the workspace goes back to having no brand information, as a new workspace starts.
+//  - Every version of this workspace's profile (approved, draft and superseded) loses its fields, website and inferred marks, and
+//    stops being in use. The rows stay, holding no brand information, so version numbers keep rising, a cache keyed on an old version
+//    can never match a new profile, and the website retrievals the daily limit counts (kind and time only, no address) stay counted.
+//  - Its guideline documents are deleted, so the next "Draft from website" cannot draw on them.
+//  - Brand alignment results made against those versions are deleted: they compared creative with information that no longer exists,
+//    and a report only ever shows the alignment for the approved version, so none of them could be shown again.
+//  - Analyses are not touched. Their scores and recommendations stay exactly as they were made.
+// Only rows of this workspace in this organisation are read or written.
+export async function clearProfile(admin: Db, args: { orgId: string; clientId: string; now?: () => Date }): Promise<{ ok: true; versions: number; documents: number } | { ok: false; error: string }> {
+  const at = (args.now?.() ?? new Date()).toISOString();
+  const { data: rows, error: readError } = await admin.from("signal_brand_profiles").select("id, status, sources").eq("client_id", args.clientId).eq("org_id", args.orgId);
+  if (readError) return { ok: false, error: "Couldn't clear the brand profile. Nothing was changed; try again." };
+  const list = (rows ?? []) as { id: string; status: ProfileRow["status"]; sources: unknown }[];
+  // Stop using the approved version first, so a failure part-way never leaves a half-cleared profile in use.
+  if (list.some((r) => r.status === "approved")) {
+    const { error } = await admin.from("signal_brand_profiles").update({ status: "superseded" }).eq("client_id", args.clientId).eq("org_id", args.orgId).eq("status", "approved");
+    if (error) return { ok: false, error: "Couldn't clear the brand profile. Nothing was changed; try again." };
+  }
+  for (const r of list) {
+    const before = (Array.isArray(r.sources) ? r.sources : []) as ProfileRow["sources"];
+    const kept = before.map((s) => ({ kind: s.kind, ...(s.retrieved_at ? { retrieved_at: s.retrieved_at } : {}) }));
+    const sources = kept.some((s) => s.kind === "cleared") ? kept : [...kept, { kind: "cleared" as const, retrieved_at: at }];
+    const { error } = await admin
+      .from("signal_brand_profiles")
+      .update({ status: "superseded", fields: {}, website: null, inferred: [], sources })
+      .eq("id", r.id)
+      .eq("client_id", args.clientId)
+      .eq("org_id", args.orgId);
+    if (error) return { ok: false, error: "The profile is no longer in use, but some of its information couldn't be removed. Try Clear again." };
+  }
+  const ids = list.map((r) => r.id);
+  if (ids.length) await admin.from("signal_brand_alignments").delete().in("profile_id", ids).eq("org_id", args.orgId);
+  const { data: docs } = await admin.from("signal_brand_documents").delete().eq("client_id", args.clientId).eq("org_id", args.orgId).select("id");
+  return { ok: true, versions: list.length, documents: (docs ?? []).length };
 }
 
 export async function listDocuments(admin: Db, clientId: string): Promise<{ id: string; filename: string; chars: number; created_at: string }[]> {

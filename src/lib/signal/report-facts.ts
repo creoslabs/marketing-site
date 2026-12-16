@@ -129,3 +129,43 @@ export function ordinal(n: number): string {
   if (last >= 11 && last <= 13) return `${v}th`;
   return `${v}${({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[v % 10] ?? "th"}`;
 }
+
+// SIG-007: what an empty list of placement-specific edits means. "Nothing to improve" is said only when nothing is outstanding; a list
+// that is empty because the work is shared by every placement, or because a technical requirement or a review is still open, says so.
+// One function, so the report, the shared page and the PDF give the same answer for the same state.
+export type PlacementListState = "not_assessed" | "technical_open" | "shared_changes" | "creative_open" | "nothing_outstanding";
+export function placementListState(input: { assessed: boolean; placementSpecific: number; sharedChanges: number; technicalOpen: number; placementsNeedingReview: number; placements: number }): { state: PlacementListState; text: string } | null {
+  if (input.placementSpecific > 0) return null;
+  const these = input.placements === 1 ? "this placement" : "these placements";
+  if (!input.assessed) return { state: "not_assessed", text: `Signal could not fully assess ${these}.` };
+  if (input.technicalOpen > 0) return { state: "technical_open", text: input.technicalOpen === 1 ? "No placement-specific changes. Resolve the outstanding technical requirement before publishing." : `No placement-specific changes. Resolve the ${input.technicalOpen} outstanding technical requirements before publishing.` };
+  if (input.sharedChanges > 0) return { state: "shared_changes", text: `No placement-specific changes. Resolve the ${input.sharedChanges === 1 ? "shared creative improvement" : `${input.sharedChanges} shared creative improvements`} in Overview.` };
+  if (input.placementsNeedingReview > 0) return { state: "creative_open", text: "Technical requirements met. Creative improvements are still recommended." };
+  return { state: "nothing_outstanding", text: `No further changes recommended for ${these}.` };
+}
+
+// SIG-008: where a creative stands among the comparable analyses in its workspace (same client, scoring method, objective, placements
+// and format; live-data.ts comparablePeers). A small group is described by position and size ("3rd of 5 comparable videos"), never by a
+// percentage: "Top 100%" and "readier than 0%" were both true of the lowest of five and said nothing useful. A percentage is added only
+// from MIN_PERCENTILE_GROUP creatives up, where one place is a few points rather than twenty. Ties share the higher place (standard
+// competition ranking: two creatives tied for 2nd are both 2nd, and the next is 4th) and are named. Always "in this workspace": an
+// internal comparison, never an industry benchmark.
+export const MIN_RANKED_GROUP = 4;
+export const MIN_PERCENTILE_GROUP = 20;
+export type Benchmark = { rank: number | null; of: number; tied: number; percentile: number | null; short: string | null; text: string };
+const FORMAT_NOUN: Record<string, [string, string]> = { video: ["video", "videos"], static: ["static creative", "static creatives"], carousel: ["carousel", "carousels"] };
+export function benchmarkOf(score: number, group: number[], format: string): Benchmark {
+  const [, many] = FORMAT_NOUN[format] ?? ["creative", "creatives"];
+  const of = group.length;
+  const others = Math.max(0, of - 1);
+  if (of < MIN_RANKED_GROUP) {
+    return { rank: null, of, tied: 0, percentile: null, short: null, text: others === 0 ? `No other comparable ${many} in this workspace yet, so there is no ranking` : `Not ranked: ${others} other comparable ${others === 1 ? many.replace(/s$/, "") : many} in this workspace, fewer than the ${MIN_RANKED_GROUP - 1} a ranking needs` };
+  }
+  const rank = 1 + group.filter((s) => s > score).length;
+  const tied = Math.max(0, group.filter((s) => s === score).length - 1);
+  const below = group.filter((s) => s < score).length;
+  const percentile = of >= MIN_PERCENTILE_GROUP ? Math.round((below / others) * 100) : null;
+  const tie = tied > 0 ? `, tied with ${tied} other${tied === 1 ? "" : "s"}` : "";
+  const pct = percentile !== null && percentile > 0 && percentile < 100 ? `; readier than ${percentile}% of them` : "";
+  return { rank, of, tied, percentile, short: `${ordinal(rank)} of ${of}`, text: `${ordinal(rank)} of ${of} comparable ${many} in this workspace${tie}${pct}` };
+}

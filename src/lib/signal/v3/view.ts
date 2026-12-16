@@ -20,12 +20,17 @@ import type { CategoryResult, FindingV3, V3Assessment } from "./types";
 import { firstSentence as firstSentenceOf } from "./text";
 import { humaniseRefs } from "../rec-refine";
 import { reconcileStoredTechnical, technicalStatusOf } from "./technical";
+import { screenSegments, UNCERTAIN_NOTE, type UncertainSpan } from "./speech-quality";
 
 export type V3Detail = {
   assessment: V3Assessment;
   // What was said, with timestamps, for the evidence timeline. Empty when speech was not transcribed.
   transcript: SpeechSegment[];
   speechNote: string | null;
+  // Stretches of audio whose transcription could not be confirmed as speech (speech-quality.ts), and, for analyses that stored them,
+  // the words Whisper wrote there: never shown, only used to withhold anything that quotes them.
+  uncertainSpeech?: UncertainSpan[];
+  uncertainText?: string[];
   // Set when today's re-derivation of the stored evidence and judgements gives a different readiness (it never replaces the stored one).
   derivedReadiness: number | null;
   // The file as measured (ffprobe / sharp), and each moment's first appearance kept apart by how it was observed: in a sampled frame or
@@ -89,8 +94,11 @@ export function boxLookupOf(raw: unknown): BoxLookup {
 export function evidenceExtrasOf(raw: unknown, labels: Record<string, string>): Pick<V3Detail, "file" | "moments"> {
   const e = (raw ?? {}) as { file?: V3Detail["file"]; moments?: Record<string, { frameT?: number | null; speechAt?: number | null; what?: string } | undefined>; speech?: { status?: string; segments?: { start: number; end: number }[]; words?: { start: number; word: string }[] }; understanding?: { brandName?: string | null; offeringLabel?: string } | null };
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-  const segments = Array.isArray(e.speech?.segments) ? e.speech!.segments : [];
-  const words = Array.isArray(e.speech?.words) ? e.speech!.words : [];
+  // Only speech that was confirmed (speech-quality.ts): a moment is never timed by a word Whisper wrote over music.
+  const screened = transcriptOf(raw);
+  const segments = screened.segments;
+  const inUncertain = (t: number) => screened.uncertain.some((u) => t >= u.start - 0.05 && t <= u.end + 0.05);
+  const words = (Array.isArray(e.speech?.words) ? e.speech!.words : []).filter((w) => !inUncertain(w.start));
   // A mention timed by its word where possible (brand by its name, product by its label); otherwise the line it falls in.
   const named: Record<string, string | null | undefined> = { firstBrand: e.understanding?.brandName, firstProduct: e.understanding?.offeringLabel };
   const lines = segments as { start: number; end: number; text?: string }[];
@@ -149,11 +157,22 @@ export function readStoredV3(raw: unknown): V3Assessment | null {
   };
 }
 
-export function transcriptOf(raw: unknown): { segments: SpeechSegment[]; note: string | null } {
-  const s = (raw as { speech?: { status?: string; segments?: unknown; reason?: string } } | null)?.speech;
-  if (s?.status === "transcribed" && Array.isArray(s.segments)) return { segments: (s.segments as SpeechSegment[]).filter((x) => typeof x?.start === "number" && typeof x?.text === "string"), note: null };
-  if (s?.status === "no_speech") return { segments: [], note: "No speech was detected." };
-  return { segments: [], note: typeof s?.reason === "string" ? s.reason : null };
+// The stored transcript as every surface reads it. Segments are screened again on reading (speech-quality.ts): analyses made before the
+// screen existed may hold text Whisper wrote over music, which is set aside here rather than quoted, used in a recommendation or timed.
+// Screened text is returned apart (uncertainText) only so anything that quotes it can be withheld; it is never displayed.
+export function transcriptOf(raw: unknown): { segments: SpeechSegment[]; note: string | null; uncertain: UncertainSpan[]; uncertainText: string[] } {
+  const s = (raw as { speech?: { status?: string; segments?: unknown; reason?: string; uncertain?: unknown } } | null)?.speech;
+  const stored = (Array.isArray(s?.uncertain) ? (s!.uncertain as UncertainSpan[]) : []).filter((u) => typeof u?.start === "number" && typeof u?.end === "number");
+  const noteFor = (spans: UncertainSpan[]) => UNCERTAIN_NOTE(spans, formatClock);
+  if (s?.status === "transcribed" && Array.isArray(s.segments)) {
+    const all = (s.segments as SpeechSegment[]).filter((x) => typeof x?.start === "number" && typeof x?.end === "number" && typeof x?.text === "string");
+    const { kept, uncertain } = screenSegments(all);
+    const spans = [...stored, ...uncertain].sort((a, b) => a.start - b.start);
+    const uncertainText = all.filter((x) => uncertain.some((u) => u.start === x.start && u.end === x.end)).map((x) => x.text);
+    return { segments: kept, note: noteFor(spans), uncertain: spans, uncertainText };
+  }
+  if (s?.status === "no_speech") return { segments: [], note: stored.length ? noteFor(stored) : "No speech was detected.", uncertain: stored, uncertainText: [] };
+  return { segments: [], note: typeof s?.reason === "string" ? s.reason : null, uncertain: [], uncertainText: [] };
 }
 
 // Where a 3.0.0 category sits among the 2.x display groups, so parts of the report that group by them keep working.
@@ -302,7 +321,29 @@ export function specificMeasured(f: Pick<FindingV3, "id" | "edit" | "title" | "e
   const side = lines.map((ev) => ev.match(/\b\d+(?:\.\d+)?(?:%|px) from the (top|bottom|left|right)\b/i)?.[1]?.toLowerCase()).find(Boolean);
   const besideButtons = lines.some((ev) => /from the right, beside the buttons/i.test(ev));
   if (/-safe_zone$/.test(f.id)) {
-    if (onScreen) {
+    // SIG-003: the element the measurement itself names is the one to move ("The disclaimer “Money back guarantee…” sits 77px from the
+    // bottom at 1:15"). Another caption sampled in the same frame ("it actually makes.") is not: following an edit that names it would
+    // leave the measured problem in place. The measurement sentence is Signal's own (v3/score.ts safeZoneCheck*), so it is read exactly.
+    const measured = lines.map((ev) => ev.match(/^The (.+?)(?: [“"](.+?)[”"])? sits \d+(?:\.\d+)?(?:px|%) from the (top|bottom|left|right)(, beside the buttons)?(?: at (\d{1,2}:\d{2}))?/)).find(Boolean);
+    if (measured) {
+      const [, role, quoted, edge, buttons, when] = measured;
+      const words = quoted?.trim() ?? "";
+      const time = when ? ` at ${when}` : at != null ? ` at ${clock(at)}` : "";
+      const away = buttons ? "to the left" : edge === "bottom" ? "up" : edge === "top" ? "down" : "inward";
+      const isCta = /^call to action$/i.test(role) || CTA_WORDS.test(words);
+      const isDisclosure = /^(?:disclaimer|legal|disclosure)$/i.test(role);
+      const named = isCta ? "the call to action" : isDisclosure ? "the disclaimer" : `the ${role}`;
+      const clearOf = buttons ? "clear of the button column" : !words ? `clear of the ${edge} interface margin` : "inside the safe zone";
+      const full = words && words.length <= 24 && !isCta && !isDisclosure ? `Move “${words}” ${clearOf}` : `Move ${named} ${clearOf}`;
+      // A long element name ("the Hismile whitening strips box") keeps the title to the direction rather than overrunning it.
+      const title = full.length <= 70 ? full : `Move ${named} ${away}`;
+      const object = words && (isDisclosure || words.length <= 60) ? `${named} “${words}”` : named;
+      const keep = isDisclosure ? ", keeping its wording complete and legible" : "";
+      return { title, edit: `Move ${object}${time} ${away} so it sits inside the ${where ? `${where} ` : ""}safe zone, clear of the placement's ${buttons ? "buttons" : "interface"}${keep}.` };
+    }
+    // No element named: on-screen text is the target only when it is the only text recorded at that moment.
+    const textsAt = f.evidence.filter((ev) => /^On-screen text(?: at (\d{1,2}:\d{2}))?: /.test(ev) && (at == null || !/ at \d/.test(ev.split(":")[0] + ":") || ev.includes(`at ${clock(at)}:`)));
+    if (onScreen && textsAt.length <= 1) {
       const words = onScreen[2].trim();
       const time = onScreen[1] ? ` at ${onScreen[1]}` : at != null ? ` at ${clock(at)}` : "";
       const isCta = CTA_WORDS.test(words);
@@ -381,6 +422,7 @@ export function v3Recommendations(v3: V3Assessment, objective: Objective | null,
         objective: objective ?? null,
         review: [],
         findingClass: f.class,
+        failedCheck: f.source === "measured",
         impact: f.impact,
         region: boxOf ? (f.evidenceIds.map(boxOf).find(Boolean) ?? null) : null,
       } satisfies Recommendation;

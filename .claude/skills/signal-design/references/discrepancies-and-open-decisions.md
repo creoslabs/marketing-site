@@ -426,3 +426,43 @@ The review workflow (eight statuses, reviewers, approval for testing) is replace
   "Compare with…" notice row. Open: whether other bulk actions (move to a client, tag) belong in the bar.
 - **Outlier creators menu** moves with its button when the page scrolls and closes once the button leaves the screen (it closed on any
   scroll, which shut it as it opened on a phone).
+
+## Uploads running in the background (2026-12-16, owner's request; derived)
+
+- **Header note.** While this tab is uploading or analysing, the top bar shows a status pill, "Analysing 2 of 5" (spinner, 12px medium
+  text, the theme switch's 36px height, field surface, control line), before the theme switch; for 12 seconds after, "3 analysed" or
+  "2 analysed, 1 failed" with a dot and a link (the report for one creative, the library for several). On a phone the top bar has no
+  room, so the same note floats at the foot of the screen (raised surface, overlay shadow), drawn at the theme root because the bar's
+  backdrop blur would make a fixed position relative to the bar.
+- **Shared shell.** `AppShell` gained one optional slot, `appbarExtra`, rendered before the theme switch; only Signal fills it, so
+  Outlier and the workspace are unchanged.
+- **Leaving.** Closing or reloading the tab while anything is in flight raises the browser's own "Leave site?" prompt (its wording cannot
+  be set). Moving to another page in the app does not prompt: the queue keeps running and the note shows it. A one-file queue opens its
+  report only if New analysis is still on screen when it finishes.
+- **Open (found, not changed):** between 761 and about 900px the top bar shows both the round "+" and the full "New analysis" button: the
+  shell's JavaScript "mobile" width and its CSS breakpoint differ.
+
+## Report copy from the 16 December 2026 audit (derived; no new components, tokens or layouts)
+
+- **Placement-specific edits, empty list** (`report-facts.ts placementListState`). The list's existing empty-text style now says why it is
+  empty: "No placement-specific changes. Resolve the N shared creative improvements in Overview." / "…Resolve the outstanding technical
+  requirement before publishing." / "Technical requirements met. Creative improvements are still recommended." / "No further changes
+  recommended for this placement." / "Signal could not fully assess these placements." "Nothing to improve here." stays only for lists
+  that are not about placements.
+- **Ranking line** (`report-facts.ts benchmarkOf`): the overview's muted line and the PDF's benchmark block read "3rd of 5 comparable
+  videos in this workspace" (ties: ", tied with 1 other"; from 20 creatives: "; readier than 47% of them"). The PDF's pill shows "3rd of
+  5" where it showed "Top X%". Below 4 creatives: "Not ranked: …". Open: whether the overview should show the not-ranked sentence at all
+  (it now does, so a missing ranking is explained).
+- **Classify panel**: title "N creatives aren't fully classified"; eyebrow "Creative labels" unless every creative predates labels; the
+  supporting text is one sentence per state (earlier / missing / partial).
+
+## Brand profile: Clear and logo removal (16 December 2026; no new components, tokens or layouts)
+
+- **Clear profile** sits first in the brand editor's floating dock as `Button variant="linkDanger"` (the destructive text link Settings
+  uses for Remove member and Revoke invite), before Save and the one primary. It shows only when there is a saved profile or a guideline
+  document, and always goes through `useConfirm` with `danger`, naming what is removed, what is kept (analyses) and that it can't be undone.
+  Open: whether a destructive action belongs in the dock at all, or in its own quiet panel at the end of the page; no frame draws either.
+- **Status card after a clear** reads "No profile in use" (not "No profile yet", because versions exist) with "Cleared <date>." before the
+  usual line; cleared versions read "Version N · cleared" in Version history.
+- **Logo**: a "Remove" link (`variant="link"`, like Remove on a source document) beside a logo found on a website. Before this a logo could
+  not be removed, so a cleared-by-hand profile kept another site's logo.

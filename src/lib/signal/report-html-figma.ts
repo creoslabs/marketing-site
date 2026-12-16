@@ -237,7 +237,8 @@ export function renderFigmaReportHtml(m: ReportModel): string {
   // shape allows at the page's height, up to a limit that leaves the score card room.
   const ratio = m.cover?.ratio && m.cover.ratio > 0 ? m.cover.ratio : 0.5625;
   const stillWidth = Math.round(Math.max(124, Math.min(150, 220 * ratio)));
-  const pct = m.comparison?.percentile ?? null;
+  // The same wording as the report (report-facts.ts benchmarkOf); a model built without one shows no ranking rather than a percentage.
+  const bench = m.comparison?.benchmark ?? null;
 
   // ---- 1. Executive summary ----
   // Scores are never drawn from a missing value: a bar whose score was not assessed is left out (report-data filters them).
@@ -268,7 +269,7 @@ export function renderFigmaReportHtml(m: ReportModel): string {
         <p class="scoreKick">${isV3(m.exec.methodologyVersion ?? m.file.methodologyVersion) ? "CREATIVE READINESS" : "OVERALL READINESS"}</p>
         <div class="scoreRow"><div class="arc">${arc(readiness)}<b>${readiness}</b><i>/ 100</i></div><div class="assess"><p class="tier">${esc(m.exec.tier)}</p>${m.exec.assessment ? `<p class="assessText">${esc(m.exec.assessment)}</p>` : ""}${m.overall?.note ? `<p class="assessText">${esc(m.overall.note)}.</p>` : ""}</div></div>
         <div class="hr"></div>
-        ${pct !== null ? `<div class="bench"><div class="benchRow"><b>Readiness within this workspace</b><span class="top">Top ${Math.max(1, 100 - pct)}%</span></div><p>Readier than ${pct}% of comparable ${esc(m.file.kind)} creatives analysed in this workspace. A rating, not a prediction of results.</p></div>` : `<div class="bench"><p>${esc(m.file.objective)}</p></div>`}
+        ${bench ? `<div class="bench"><div class="benchRow"><b>Readiness within this workspace</b>${bench.short ? `<span class="top">${esc(bench.short)}</span>` : ""}</div><p>${esc(bench.text)}. A rating, not a prediction of results.</p></div>` : `<div class="bench"><p>${esc(m.file.objective)}</p></div>`}
       </div>
     </div>
     ${limited && m.completeness ? `<div class="limit"><b>Limited assessment</b><span>${esc(m.completeness.reasons.map((r) => r.text).join(" "))} The score covers what could be assessed.</span></div>` : ""}

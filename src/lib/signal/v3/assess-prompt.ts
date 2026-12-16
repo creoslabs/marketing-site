@@ -23,6 +23,7 @@ import {
 } from "./config";
 import { MOMENT_KEYS, MOMENT_LABEL, momentAt, type AssetEvidence } from "./evidence";
 import { JUDGEMENT_KEYS, PER_PLACEMENT_KEYS, validateJudgements, type JudgementKey, type Judgements } from "./judgements";
+import { roomForAnotherAttempt } from "../request-guards";
 
 export const ASSESS_AI_VERSION = `assess:${MODEL}/a${ASSESS_PROMPT_VERSION}/m${V3_VERSION}`;
 
@@ -90,7 +91,7 @@ export function evidenceDigest(e: AssetEvidence): string {
   return lines.join("\n");
 }
 
-function brandDigest(b: BrandContext): string {
+export function brandDigest(b: BrandContext): string {
   if (!b) return "BRAND PROFILE: none approved for this workspace. You have NO verified audience, positioning or brand requirements. Do not assume any; judge audience_relevance as insufficient_evidence.";
   const f = b.fields;
   const list = (xs: string[]) => (xs.length ? xs.join("; ") : "not stated");
@@ -161,6 +162,8 @@ export async function assessWithModel(args: {
   placements: Platform[];
   brand: BrandContext;
   ai?: AiContext;
+  // When the model calls must be done (run-analysis.ts); a second attempt that would not fit is skipped.
+  deadline?: number;
 }): Promise<Judgements> {
   const client = createAnthropicClient(requireServerKey("ANTHROPIC_API_KEY"));
   const { evidence: e, placements } = args;
@@ -220,8 +223,13 @@ export async function assessWithModel(args: {
   // score built only from measurements would not be a readiness score.
   const tokens = { input: 0, output: 0 };
   let best: Judgements | null = null;
+  let lastAttemptMs = 0;
   for (let attempt = 1; attempt <= ASSESS_ATTEMPTS; attempt++) {
+    // A second attempt only when it fits before the deadline (the result still has to be saved after it).
+    if (attempt > 1 && !roomForAnotherAttempt({ deadline: args.deadline, now: Date.now(), lastAttemptMs, reserveMs: ASSESS_RESERVE_MS })) break;
+    const started = Date.now();
     const message = await create(attempt === 1 ? 8000 : 12000);
+    lastAttemptMs = Date.now() - started;
     tokens.input += message.usage?.input_tokens ?? 0;
     tokens.output += message.usage?.output_tokens ?? 0;
     let input: Record<string, unknown>;
@@ -239,6 +247,8 @@ export async function assessWithModel(args: {
 }
 
 export const ASSESS_ATTEMPTS = 2;
+// Time kept after the assessment for scoring and saving.
+export const ASSESS_RESERVE_MS = 20_000;
 // How many creative-strategy judgements (not platform-native) were assessed.
 export function strategyAssessed(j: Judgements): number {
   return j.items.filter((x) => x.key !== "platform_native" && !["text_legibility", "sound_off", "sound_on", "pacing"].includes(x.key) && x.status === "assessed").length;

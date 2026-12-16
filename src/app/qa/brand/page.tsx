@@ -22,11 +22,19 @@ const FIELDS = {
 } as unknown as EditorProfile["fields"];
 
 const base = { website: "solace.example", sources: [{ kind: "website", url: "https://solace.example" }], created_at: "2026-12-04T00:00:00Z" };
-const draft: EditorProfile = { ...base, id: "p2", version: 2, status: "draft", fields: FIELDS, inferred: ["description", "productsServices", "audiences", "colours"], approved_at: null };
+// The draft carries a logo found on the website (a local stand-in image), so its Remove control can be seen.
+const draft: EditorProfile = { ...base, id: "p2", version: 2, status: "draft", fields: { ...FIELDS, logoUrl: "/brand/signal/dot-grid.png" }, inferred: ["description", "productsServices", "audiences", "colours", "logoUrl"], approved_at: null };
 const approved: EditorProfile = { ...base, id: "p1", version: 1, status: "approved", fields: FIELDS, inferred: [], approved_at: "2026-11-20T00:00:00Z", created_at: "2026-11-19T00:00:00Z" };
 const docs: EditorDoc[] = [{ id: "d1", filename: "Solace brand guidelines.pdf", chars: 18420, created_at: "2026-11-19T00:00:00Z" }];
+// After Clear brand profile: both versions kept as empty rows marked cleared, no documents.
+const EMPTY = { description: "", productsServices: [], positioning: "", colours: [], toneOfVoice: "", valuePropositions: [], differentiators: [], audiences: [], categories: [], websiteClaims: [], requirements: [], prohibited: [], logoUrl: "" };
+const clearedMark = { kind: "cleared", retrieved_at: "2026-12-16T00:00:00Z" };
+const cleared: EditorProfile[] = [
+  { ...draft, status: "superseded", website: null, fields: EMPTY, inferred: [], sources: [{ kind: "website" }, clearedMark] },
+  { ...approved, status: "superseded", website: null, fields: EMPTY, inferred: [], sources: [{ kind: "website" }, clearedMark] },
+];
 
-// The brand profile on made-up data inside the real shell: /qa/brand?state=draft|approved|empty|none|migrate. No session or database; the
+// The brand profile on made-up data inside the real shell: /qa/brand?state=draft|approved|empty|cleared|none|migrate. No session or database; the
 // buttons call the real API and will fail. Development only: 404 in production.
 export default async function BrandFixture({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
@@ -42,8 +50,8 @@ export default async function BrandFixture({ searchParams }: { searchParams: Pro
           clientName="Solace Skincare"
           schemaReady={state !== "migrate"}
           migrationMessage="The brand profile tables are not set up on this database yet. Run the latest migration."
-          profiles={state === "empty" || state === "migrate" ? [] : state === "approved" ? [approved] : [draft, approved]}
-          documents={state === "empty" ? [] : docs}
+          profiles={state === "empty" || state === "migrate" ? [] : state === "cleared" ? cleared : state === "approved" ? [approved] : [draft, approved]}
+          documents={state === "empty" || state === "cleared" ? [] : docs}
           canEdit
         />
       )}

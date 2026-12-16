@@ -7,7 +7,8 @@ import { flushLogs } from "@/lib/posthog-logs";
 // Retry an analysis that finished without a readiness score (lib/signal/recover-run.ts). Members and above, in the analysis's own
 // workspace. Runs with the service role after the workspace check, like the asset routes beside it.
 export const runtime = "nodejs";
-export const maxDuration = 300;
+// Equal to ANALYSIS_MAX_SECONDS (lib/signal/request-guards.ts): a literal, because Next reads it at build time.
+export const maxDuration = 800;
 
 export async function POST(_request: Request, ctx: { params: Promise<{ id: string }> }) {
   const auth = await requireOrg("member");

@@ -1,4 +1,5 @@
 import type { Completeness } from "@/lib/signal/completeness";
+import { benchmarkOf } from "@/lib/signal/report-facts";
 import { cookies } from "next/headers";
 import { THEME_COOKIE, parseTheme } from "@/components/app/theme-pref";
 import { notFound } from "next/navigation";
@@ -51,7 +52,10 @@ const INCOMPLETE: Completeness = { state: "incomplete", scored: false, coverage:
 const LIMITED: Completeness = { state: "limited", scored: true, coverage: 0.7, strategyCoverage: 0.6, platformCoverage: 0.8, strategy: { assessed: 5, applicable: 7 }, reasons: [{ code: "limited_coverage", text: "70% of the readiness weight that applies could be assessed." }], missing: ["Audience relevance"], recoverable: false, version: "1" };
 export function ReportFixtureBody({ versions = 1, ratio, complete = false, carousel = false, placements, method, labels, completeness }: { versions?: number; ratio?: string; complete?: boolean; carousel?: boolean; placements?: string; method?: string; labels?: string; completeness?: string }) {
   void versions;
-  const live = method === "3" ? v3VideoFixture(placements === "feed" ? { placements: ["Facebook & Instagram Reels", "TikTok", "Facebook & Instagram Feed"] } : {}) : carousel ? carouselFixture() : videoFixture(placements === "shorts" ? { placements: ["YouTube In-Stream", "YouTube In-Feed", "YouTube Shorts"] } : placements === "reels" ? { placements: ["Facebook & Instagram Reels", "Facebook & Instagram Stories"] } : {});
+  const live = method === "3" ? v3VideoFixture(placements === "feed" ? { placements: ["Facebook & Instagram Reels", "TikTok", "Facebook & Instagram Feed"] } : {}) : carousel ? carouselFixture() : videoFixture(placements === "shorts" ? { placements: ["YouTube In-Stream", "YouTube In-Feed", "YouTube Shorts"] } : placements === "reels" || placements === "shared" ? { placements: ["Facebook & Instagram Reels", "Facebook & Instagram Stories"] } : {});
+  // `?placements=shared`: the audited state (SIG-007) of placements that need review, where every edit is shared by both placements and
+  // none is specific to one: the Platform tab's list is empty and must say where the edits are.
+  const recommendations = placements === "shared" ? live.recommendations.filter((r) => r.kind !== "technical").map((r) => ({ ...r, tier: r.tier === 3 ? 2 : r.tier, placements: [] })) : live.recommendations;
   const size = ratio ? RATIOS[ratio] : undefined;
   const asset = size ? { ...live.asset, width: size[0], height: size[1] } : live.asset;
   return (
@@ -62,7 +66,7 @@ export function ReportFixtureBody({ versions = 1, ratio, complete = false, carou
         asset={asset}
         assessments={live.assessments}
         exec={live.exec}
-        recommendations={live.recommendations}
+        recommendations={recommendations}
         recStatus={live.recStatus}
         frames={carousel ? undefined : live.frames}
         durationSeconds={carousel ? null : live.durationSeconds}
@@ -70,7 +74,7 @@ export function ReportFixtureBody({ versions = 1, ratio, complete = false, carou
         findings={carousel ? undefined : (live.findings as VideoFinding[])}
         slides={carousel ? live.slides : undefined}
         slideFindings={carousel ? (live.findings as StaticFinding[]) : undefined}
-        percentile={82}
+        benchmark={benchmarkOf(82, [91, 88, 82, 77, 70, 64], "video")}
         testIdeas={live.testIdeas}
         pdf={{ allowed: ["signal"], defaultMode: "signal", plan: "Fixture", technical: true, upgradeTo: null }}
         canShare

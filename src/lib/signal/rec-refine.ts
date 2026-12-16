@@ -30,7 +30,7 @@ import { formatClock } from "@/app/signal/format";
 import type { Assessment, StrategicStatus } from "@/app/signal/methodology";
 import type { Recommendation, RecommendationAction } from "@/app/signal/presentation";
 import { CATEGORIES } from "@/lib/signal/v3/config";
-import { sentencesOf, tidyRefs } from "@/lib/signal/editorial";
+import { sentenceProblems, sentencesOf, tidyRefs } from "@/lib/signal/editorial";
 import { CRITERION_REGISTRY } from "@/lib/signal/criterion-registry";
 
 // ---------------------------------------------------------------------
@@ -57,6 +57,9 @@ export type RefineContext = {
   corpus?: string;
   // Transcript segments, so a reference to one ([S3]) can be given its moment.
   transcript?: { start: number; end: number; text: string }[];
+  // Text the transcriber wrote that could not be confirmed as speech (v3/speech-quality.ts). A recommendation that quotes it is founded
+  // on something the creative may never say, and is withheld; an evidence line quoting it is dropped.
+  uncertainSpeech?: string[];
   // A still image or a carousel has no timeline, sound or edit: no timestamps, and no advice that only a video can take.
   format?: "video" | "static" | "carousel";
   // The file has no audio track or is silent: spoken audio is a choice to test, never a required correction.
@@ -69,7 +72,11 @@ export type RefineContext = {
 const ADDS_SPOKEN = /\b(?:add|introduce|include|record|layer)\b[^.]{0,30}?\b(?:voice\s?-?over|vo|narration|spoken (?:line|audio|intro|hook)|dialogue|a (?:presenter|creator) (?:saying|speaking))\b/i;
 const ADDS_PERSON = /\b(?:add|introduce|include|cut to|feature|open (?:on|with))\b[^.]{0,30}?\b(?:a (?:face|person|presenter|creator|founder|talking head|host)|(?:real )?people|ugc|talking[- ]head|on-camera (?:presenter|talent))\b/i;
 
-export type RefineNote = { code: "DISCLOSURE_PROTECTED" | "CLAIM_CONDITIONAL" | "ABSOLUTE_CLAIM" | "OBJECTIVE_CTA" | "MERGED" | "CONTRADICTION" | "STRONG_ALREADY" | "FORMAT" | "SPATIAL" | "CONTEXT"; message: string; recId: string };
+export type RefineNote = { code: "DISCLOSURE_PROTECTED" | "CLAIM_CONDITIONAL" | "ABSOLUTE_CLAIM" | "OBJECTIVE_CTA" | "MERGED" | "CONTRADICTION" | "STRONG_ALREADY" | "OPTIONAL_REASON" | "FORMAT" | "SPATIAL" | "CONTEXT" | "UNCONFIRMED_SPEECH" | "CONSOLIDATED" | "TITLE_FALLBACK" | "CLASSIFICATION_FIXED"; message: string; recId: string };
+
+// The version of the checks below (titles, classification, consolidation, editorial validation). Recorded with each analysis's quality
+// diagnostics so a recurring problem can be traced to the rules that were in force; it changes how a report reads, never its scores.
+export const VALIDATION_VERSION = "2026-12-16.1";
 
 // ---------------------------------------------------------------------
 // 1. Readable text
@@ -159,7 +166,7 @@ export function resolveSegmentRefs(text: string, transcript: { start: number; en
   // What removing an unresolvable id can leave: a word that led to it ("the phrasing of."), a possessive ("'s phrasing"), "fruit-",
   // "at ,", "(, 'quote')", an empty bracket. Only where an id was removed: "what it is made of." elsewhere is left as written.
   s = s
-    .replace(new RegExp(String.raw`\s*\b(?:of|with|to|than|as|like|for|on|in|at|from|during|around|by|between|and|or)\s*${GONE}(?=\s*(?:[,.;:)]|$))`, "gi"), "")
+    .replace(new RegExp(String.raw`,?\s*\b(?:of|with|to|than|as|like|for|on|in|at|from|during|around|by|between|and|or|per|via|see|according to)\s*${GONE}(?=\s*(?:[,.;:)]|$))`, "gi"), "")
     .replace(new RegExp(`${GONE}['’]s\\b\\s*`, "g"), "")
     .replace(new RegExp(String.raw`\s*${GONE}`, "g"), "");
   return s.replace(/(\w)-(?=[\s,)])/g, "$1").replace(/\(\s*[,;]\s*/g, "(").replace(/\s+at\s+(?=[,.;)])/g, "").replace(/\(\s*\)/g, "");
@@ -173,7 +180,13 @@ export function humaniseRefs(text: string, transcript?: RefineContext["transcrip
   if (opts.still) text = text.replace(/(?<![\w@#:])T@\d+#\d+(?![\w@#])/g, "the on-screen text").replace(/(?<![\w@#:])F@\d+(?![\w@#])/g, "the image");
   // A range of frames ("F@1-F@5") is one span of time, not two phrases ("the frame at 0:01-the frame at 0:05").
   let s = text.replace(/(?<![\w@#:])(?:the frame at\s+)?F@(\d+)\s*[-–]\s*(?:the frame at\s+)?F@(\d+)(?![\w@#])/g, (_m, a: string, b: string) => `${formatClock(Number(a))}–${formatClock(Number(b))}`);
-  s = s.replace(GROUP, (group) => {
+  // A bracket of ids that names only moments the sentence already gives is removed, and with it the word that introduced it ("…against
+  // the dark background, per (F@11, T@11#2)." was "…background, per.", SIG-005).
+  s = s.replace(new RegExp(String.raw`(,?\s*\b(?:per|see|via|according to|as (?:seen|shown|noted|recorded) (?:in|at|by))\s*)?(${GROUP.source})`, "g"), (_m, lead: string | undefined, group: string) => {
+    // "per", "see", "via" introduce the reference itself: the moment it leaves stands on its own ("…each (at 0:54)", not "…each, per (at 0:54)").
+    return replaceGroup(group);
+  });
+  function replaceGroup(group: string): string {
     if (opts.still) return "";
     const ids = group.match(new RegExp(ID, "g")) ?? [];
     // Segment ids wait for a call that has the transcript (above), rather than being dropped here.
@@ -181,7 +194,7 @@ export function humaniseRefs(text: string, transcript?: RefineContext["transcrip
     const times = [...new Set(ids.map((id) => timeOfId(id, transcript)).filter((t): t is number => t != null))].sort((a, b) => a - b);
     const labels = times.map((t) => formatClock(t)).filter((l) => !text.includes(l));
     return labels.length ? ` (at ${labels.join(", ")})` : "";
-  });
+  }
   s = s.replace(BARE, (id) => phraseOfId(id, transcript));
   // Segment ids outside a bracketed list: ranges, lists and single ids.
   if (transcript) s = resolveSegmentRefs(s, transcript);
@@ -459,16 +472,26 @@ function elementsIn(span: string): string[] {
 
 // What an instruction changes. Each direction is paired only with an element close to it, so "add captions and remove the music"
 // is two intents, not four.
+// A direction verb is an instruction only where a verb can stand: at the start of a clause, or after "to", "and", "then", a modal or
+// "consider". "The whitening strip demonstration" is not an instruction to strip anything (SIG-004: it gave the title "Remove the
+// whitening strip demonstration" over an instruction to keep the narration on that demonstration).
+const VERB_LEAD = /^(?:to|and|or|then|also|please|should|could|would|can|must|might|consider|try|just|simply|instead|first|next|finally|eg|ie|example|instance|perhaps|maybe|ideally)$/i;
+// What an instruction says not to do ("rather than switching to…", "instead of cutting…", "without removing…") is not an instruction.
+const NEGATED_ALTERNATIVE = /(?:rather than|instead of|without|not|never|no need to|avoid(?:ing)?)[^.;,]*/gi;
 export function intentsOf(text: string): Intent[] {
   const out: Intent[] = [];
   for (const m of text.matchAll(MAINTAIN)) for (const el of elementsIn(`${m[1]} `)) out.push({ element: el, dir: "maintain" });
+  text = text.replace(NEGATED_ALTERNATIVE, " ");
   // "Cut to a close-up" or "cut in a cutaway" adds a shot; it does not shorten anything.
   text = text.replace(/\bcut (?:to|in|away to|back to)\b/gi, "insert");
   for (const s of text.split(/(?<=[.!?;])\s+|,\s+(?:and |then )?(?=[a-z]+\s)|\s+and\s+(?=(?:add|remove|move|cut|keep|make|show|hold|trim|extend|bring|introduce|shorten|reduce|increase)\b)/i)) {
     const words = s.split(/\s+/);
     words.forEach((_, i) => {
       const head = words.slice(i, i + 2).join(" ");
+      const prev = (words[i - 1] ?? "").replace(/[^\w'’-]/g, "");
+      const verbPosition = i === 0 || /[,:;(]$/.test(words[i - 1] ?? "") || VERB_LEAD.test(prev);
       for (const [dir, re] of VERB_DIRECTIONS) {
+        if (!verbPosition) break;
         if (!new RegExp(`^${re.source.replace(/^\\b/, "")}`, "i").test(head)) continue;
         // "make" only carries a direction through the adjective that follows; "keep"/"retain" phrases were read above.
         if (/^make\b/i.test(head)) continue;
@@ -630,7 +653,8 @@ const MAX_TITLE = 70;
 const BREAKS = [/\s+(?:so that|so|because|since|given that|which|to make|to keep|to give|to help|in order to)\s+/i, /,\s+(?!(?:\w+\s+){0,2}or\b)/, /\s+(?:and|while|before|after|until|by|with|for|of)\s+/i];
 const TITLE_TRAIL = /(?:[,;:–—(-]|\b(?:and|or|but|then|so|to|of|for|with|in|on|at|by|the|a|an|than|into|its|their|your|this|that|so it|it|before|after|until|while|when|where|from|over|under|e\.?g|i\.?e|such as|like|including|showing|naming|stating|explaining|introducing|highlighting|featuring|using|making|giving|supporting|saying|reading|such|during|within|alongside|leading)\b)\.?\s*$/i;
 const SUBORDINATE = /^(?:where|if|when|while|although|though|because|since|unless|once|as)\b/i;
-const PARTICIPLE_BREAK = /^(?:showing|naming|stating|featuring|using|including|explaining|highlighting|supporting|reinforcing|summari[sz]ing|reading|saying|leading)$/i;
+// A participle after the object starts a modifier: the title may end before it ("…the before/after claim | shown later").
+const PARTICIPLE_BREAK = /^(?:showing|naming|stating|featuring|using|including|explaining|highlighting|supporting|reinforcing|summari[sz]ing|reading|saying|leading|shown|seen|heard|said|used|made|given|placed|displayed|featured|mentioned|stated|written|spoken|recorded|delivered|presented|introduced)$/i;
 const OBJECT_END = /^(?:during|while|when|so|that|which|to|in|on|at|over|under|after|before|between|from|by|with|across|until|throughout|alongside|instead|rather|leading)$/i;
 // A quotation left open (a title cut inside a quote) loses the quoted fragment and the words that introduced it.
 function withoutBrokenQuote(t: string): string {
@@ -645,7 +669,11 @@ function withoutBrokenQuote(t: string): string {
 const E_VERBS = /^(?:us|mov|replac|reduc|remov|mak|introduc|plac|shap|sav|prov|includ|tak|reus|rescal|resiz|fram|declutter|captur|stat|separat|simplif|reposition|cut|shorten)$/i;
 function baseVerb(stem: string): string {
   const s = stem.toLowerCase();
-  // "splitting" split, "trimming" trim: a doubled final consonant (not ll, ss, ff or zz) is one.
+  // "tying" tie, "dying" die: a one-letter stem before "y" ends in "ie".
+  if (/^[a-z]y$/.test(s)) return `${s.slice(0, -1)}ie`;
+  // "splitting" split, "trimming" trim: a doubled final consonant (not ll, ss, ff or zz) is one. Verbs that end in a double letter
+  // keep it ("adding" is "add", never "ad").
+  if (/^(?:add|ebb|err|purr|odd)$/.test(s)) return s;
   if (/([b-df-hj-km-np-tv-z])\1$/.test(s) && !/(?:ll|ss|ff|zz)$/.test(s)) return s.slice(0, -1);
   if (E_VERBS.test(s) && !/(?:cut|shorten|reposition|declutter|simplif)$/.test(s)) return `${s}e`;
   return s;
@@ -667,11 +695,16 @@ function shortTitleInner(raw: string): string {
   s = s.replace(/\s*(?:…|\.\.\.)\s*$/, "");
   s = withoutBrokenQuote(s);
   // A leading moment or location is shown beside the title, not in it.
-  s = s.replace(/^(?:at|from|between|around|by|after|before|within|until)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to|and|or)\s*(?:\d{1,2}:)?\d{2})?,?\s+/i, "").replace(/^(?:at|in|during|near|towards?|by) the (?:opening|close|end|start|beginning|finish|first \w+ seconds?|last \w+ seconds?|closing \w+|end card|final \w+)(?:\s*\([^)]*\))?,?\s+/i, "");
+  s = s.replace(/^(?:at|from|between|around|by|after|before|within|until|through|during)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to|and|or|through|until)\s*(?:\d{1,2}:)?\d{2})?(?:\s+onwards?)?,?\s+/i, "").replace(/^(?:at|in|during|near|towards?|by) the (?:opening|close|end|start|beginning|finish|first \w+ seconds?|last \w+ seconds?|closing \w+|end card|final \w+)(?:\s*\([^)]*\))?,?\s+/i, "");
   // A placement-specific lead ("For a Stories cut,", "For Reels,") is shown in the placements field.
   s = s.replace(/^for (?:a |the )?(?:(?:Meta|TikTok|YouTube|Instagram)\s+)?(?:Stories|Reels|Feed|Shorts|In-feed|In-stream|TikTok)(?:\s+(?:cut|version|edit|placement))?,\s+/i, "");
+  // "Have them also say the brand name aloud" is the instruction "Say the brand name aloud": who does it is not the edit.
+  s = s.replace(/^(?:have|get|ask)\s+(?:them|him|her|the (?:speaker|presenter|creator|narrator|talent|host|voice-?over))\s+(?:to\s+)?(?:also\s+)?/i, "");
   // "Consider adding a reveal" is the instruction "Add a reveal".
   s = s.replace(/^(?:consider|try|look at)\s+(\w+?)(?:ing)\b/i, (_m, stem: string) => baseVerb(stem));
+  // "Move a short version of the dual active/PAP+ claim earlier" moves the claim: the partitive is how, not what. Never for a verb whose
+  // object is the version itself ("Cut a shorter version", "Export a version").
+  s = s.replace(/^(move|bring|repeat|restate|show|state|put|place|use|add|include|surface|reinforce|introduce|feature|display|mention)\s+(?:a|an)\s+(?:short(?:er)?|brief(?:er)?|condensed|quick(?:er)?|tighter|simpler|compact|trimmed)\s+(?:version|form|variant|line) of\s+/i, "$1 ");
   // "If a more relevant source is available, use that instead": the pronoun is what the condition names, so the title says it.
   const named = s.match(/^\s*if\s+((?:an?|the)\s+)?([^,]+?)\s+(?:is|are)\s+(?:available|offered|on hand|approved)\b[^,]*,\s*(.+)$/i);
   if (named) {
@@ -684,7 +717,10 @@ function shortTitleInner(raw: string): string {
   if (SUBORDINATE.test(s)) {
     // The first comma outside a quotation ("where the 'Temporary results, results may vary' caption appears, add ...").
     const comma = (() => { let q = false; for (let i = 0; i < s.length - 1; i++) { const c = s[i]; if (/["“”]/.test(c) || ((c === "'" || c === "‘" || c === "’") && (i === 0 || /[\s(]/.test(s[i - 1]) || /[\s),.;:]/.test(s[i + 1] ?? " ")))) q = !q; if (!q && c === "," && s[i + 1] === " ") return i; } return -1; })();
-    s = comma > 0 ? s.slice(comma + 2) : "";
+    const quotedComma = comma < 0 ? s.search(/,['’"”]\s/) : -1;
+    s = comma > 0 ? s.slice(comma + 2) : quotedComma > 0 ? s.slice(quotedComma + 3) : "";
+    // The instruction after the condition can itself be causative ("…, have them also say the brand name").
+    s = s.replace(/^(?:have|get|ask)\s+(?:them|him|her|the (?:speaker|presenter|creator|narrator|talent|host|voice-?over))\s+(?:to\s+)?(?:also\s+)?/i, "");
   }
   // "Replace or add to 'work the hype' a direct instruction" is "Pair 'work the hype' with a direct instruction".
   s = s.replace(/^(?:replace or add to|add to or replace)\s+(.+?)\s+(an?\s+.+)$/i, "pair $1 with $2");
@@ -692,8 +728,12 @@ function shortTitleInner(raw: string): string {
   s = s.replace(/^(?:consider|try)\s+(\w+?)ing\b/i, (_m, stem: string) => baseVerb(stem)).replace(/^consider\s+(?=(?:a|an)\b)/i, "make ");
   // Placement lists live in their own field.
   s = s.replace(/\s+(?:for|on|of|in|across)\s+(?:(?:Meta|TikTok|YouTube|Snapchat|Pinterest|LinkedIn|Instagram|Facebook)[^.;,]*?)(?:(?:,\s*|\s+and\s+)(?:Meta|TikTok|YouTube|Snapchat|Pinterest|LinkedIn|Instagram|Facebook)[^.;,]*?)*(?=[.;,]|$)/g, "");
+  // "around the 0:44 mark" and "to something like '…'" name a moment and an example, both shown elsewhere.
+  s = s.replace(/\s+(?:around|at|near|by|from)\s+the\s+\d{1,2}:\d{2}(?:\s+(?:mark|point|moment))?/gi, "").replace(/\s+(?:to\s+)?something like\b.*$/i, "");
   // Moments mid-sentence ("from 0:00") are shown beside the title.
-  s = s.replace(/\s+(?:at|from|between|by|around|after|before|until|during|within)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to|and)\s*\d{1,2}:\d{2})?(?:\s+onwards?)?/gi, "");
+  // A range is removed whole, whatever joins its two ends ("from 0:06 through 0:22", "through 0:00-0:40"): removing only one end left
+  // "Add burned-in captions for the spoken lines through" (SIG-005).
+  s = s.replace(/\s+(?:at|from|between|by|around|after|before|until|till|during|within|through|throughout|across|over)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to|and|through|thru|until|till)\s*\d{1,2}:\d{2})?(?:\s+onwards?)?/gi, "");
   // A bare range naming which part ("compress the 0:00-0:30 setup") is shown beside the title too.
   s = s.replace(/\s+\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?(?=\s+[a-z])/gi, "");
   // First sentence or clause, and nothing bracketed or given as an example.
@@ -702,9 +742,14 @@ function shortTitleInner(raw: string): string {
   // An alternative ("..., or overlay a lower third") is a second option, not the title.
   s = s.replace(/,?\s+or\s+\w+(?:\s+\w+){0,6}$/i, (m) => (m.startsWith(",") ? "" : m));
   if (s.length > MAX_TITLE) {
+    const unquoted = s.replace(/\s+['‘“"][^'’”"]{12,}['’”"](?=\s|$)/g, "").replace(/\s{2,}/g, " ");
+    if (unquoted !== s && unquoted.split(/\s+/).length >= 3) s = unquoted;
+  }
+  if (s.length > MAX_TITLE) {
     for (const br of BREAKS) {
       const parts = s.split(br);
-      if (parts.length > 1 && parts[0].length >= 20 && parts[0].length <= MAX_TITLE && parts[0].split(/\s+/).length >= 4 && !GENERIC_OBJECT.test(parts[0]) && withoutBrokenQuote(parts[0]) === parts[0]) {
+      // Never a break that leaves a verb without the complement it needs ("Pair the existing headline" | "with the claim").
+      if (parts.length > 1 && parts[0].length >= 20 && parts[0].length <= MAX_TITLE && parts[0].split(/\s+/).length >= 4 && !GENERIC_OBJECT.test(parts[0]) && withoutBrokenQuote(parts[0]) === parts[0] && !NEEDS_COMPLEMENT.some(([verb, needs]) => verb.test(parts[0]) && !needs.test(parts[0])) && !cutMidPhrase(parts[0], s)) {
         s = parts[0];
         break;
       }
@@ -714,8 +759,12 @@ function shortTitleInner(raw: string): string {
   // The last such break that still fits, so the title keeps as much of the object as it can ("...comparison frame" before "showing").
   if (s.length > MAX_TITLE) {
     const words = s.split(" ");
-    const breaks = words.map((w, i) => (i >= 4 && (OBJECT_END.test(w) || PARTICIPLE_BREAK.test(w)) && words.slice(0, i).join(" ").length <= MAX_TITLE ? i : -1)).filter((i) => i > 0);
-    if (breaks.length) s = words.slice(0, breaks[breaks.length - 1]).join(" ");
+    // A manner adverb after the object ("…weight of the bottle | slightly relative to…") is a break too.
+    const breaks = words.map((w, i) => (i >= 4 && (OBJECT_END.test(w) || PARTICIPLE_BREAK.test(w) || MANNER_ADVERB.test(w)) && words.slice(0, i).join(" ").length <= MAX_TITLE ? i : -1)).filter((i) => i > 0);
+    // The last break that leaves a complete phrase ("…of the bottle", not "…of the bottle slightly relative").
+    const whole = s;
+    const fits = breaks.filter((i) => !cutMidPhrase(words.slice(0, i).join(" "), whole));
+    if (fits.length || breaks.length) s = words.slice(0, (fits.length ? fits : breaks)[(fits.length ? fits : breaks).length - 1]).join(" ");
   }
   if (s.length > MAX_TITLE) s = "";
   for (let i = 0; i < 5 && TITLE_TRAIL.test(s); i++) s = s.replace(TITLE_TRAIL, "").trim();
@@ -725,7 +774,7 @@ function shortTitleInner(raw: string): string {
 
 // Whether a title can be shown: an instruction of 3 to 12 words, under 70 characters, beginning with an action, naming what it acts
 // on, with nothing left open (no trailing connective, unclosed bracket, example or conditional fragment).
-const TITLE_VERB = /^(?:pair|angle|tilt|turn|rotate|reframe|zoom|pan|film|vary|diversify|rephrase|insert|compress|condense|break up|overlay|layer|put|caption|subtitle|support|source|clear|lift|add|adjust|align|bring|build|change|clarify|crop|cut|delay|enlarge|extend|feature|give|hold|improve|include|increase|introduce|keep|lead|lengthen|lift|lower|make|move|name|open|place|position|raise|re-?(?:export|record|shoot|film|cut|order|frame|size|position|write|word|place|balance|time|edit|crop|render|encode|phrase|style|colou?r|light|structure|sequence|work|move|duce|move|arrange|build|create|state|label|caption|grade|mix|master|upload|use|vise|visit|tain|inforce)|reduce|remove|replace|reposition|resize|rework|separate|set|shorten|show|simplify|slow|speed|split|start|state|strengthen|swap|test|tighten|trim|use|cite|close|end|frame|highlight|lighten|darken|brighten|soften|sharpen|space|stack|centre|center|anchor|pair|cap|land|front-load|declutter|balance|export|cut down|try|film|shoot|record|hold|drop|delete|apply|limit|match|fix|ensure)\b/i;
+const TITLE_VERB = /^(?:pair|angle|tilt|turn|rotate|reframe|zoom|pan|film|vary|diversify|rephrase|insert|compress|condense|break up|overlay|layer|put|caption|subtitle|support|source|clear|lift|add|adjust|align|bring|build|change|clarify|crop|cut|delay|enlarge|extend|feature|give|hold|improve|include|increase|introduce|keep|lead|lengthen|lift|lower|make|move|name|open|place|position|raise|re-?(?:export|record|shoot|film|cut|order|frame|size|position|write|word|place|balance|time|edit|crop|render|encode|phrase|style|colou?r|light|structure|sequence|work|move|duce|move|arrange|build|create|state|label|caption|grade|mix|master|upload|use|vise|visit|tain|inforce)|reduce|remove|replace|reposition|resize|rework|separate|set|shorten|show|simplify|slow|speed|split|start|state|strengthen|swap|test|tighten|trim|use|cite|close|end|frame|highlight|lighten|darken|brighten|soften|sharpen|space|stack|centre|center|anchor|pair|cap|land|front-load|declutter|balance|export|cut down|try|film|shoot|record|hold|drop|delete|apply|limit|match|fix|ensure|repeat|restate|reinforce|surface|establish|mention|caption|signpost|reveal|tease|demonstrate|say|speak|voice|firm|firm up|tie|link|connect|recap|summari[sz]e|echo|mirror|sync|time|retime|pace|flip|freeze|loop|blur|mute|emphasi[sz]e|de-emphasi[sz]e|spell out|call out|point to|end on|open on|explain|quantify|specify|attribute|credit|label|tag|translate|localise|localize|reorder|sequence)\b/i;
 const VAGUE_END = /\b(?:shot|moment|element|thing|things|section|part|bit|piece|content|it|this|that|one)$/i;
 const GENERIC_OBJECT = /^(?:add|include|introduce|insert|show|use|improve|change|fix|move|put|place|cut|make)\s+(?:(?:a|an|the|some|more|key|new|brief|short|small|quick|simple|clear|on-screen|onscreen|text|condensed|shorter|second|single)\s+)*(?:text|texts|sequence|shot|scene|element|visual|graphic|overlay|text overlay|caption|captions|moment|section|part|content|on-screen text|copy|logo|stat|statistic|reference|version|cutaway|insert|tag|wordmark|cta|call to action|card|edit|change)$/i;
 // A heading that only makes sense beside other text ("Use that instead", "Make this clearer", "Fix the issue above") is not one a person
@@ -741,7 +790,7 @@ export function isGoodTitle(t: string): boolean {
   if (withoutBrokenQuote(s) !== s) return false;
   // "Add a text", "Add a sequence": an action with only a generic noun says nothing an editor can act on.
   if (GENERIC_OBJECT.test(s)) return false;
-  if (words.length <= 5 && VAGUE_END.test(s)) return false;
+  if (words.length <= 5 && VAGUE_END.test(s) && /^\S+(?:\s+\S+)?\s+(?:the|a|an|this|that|its|their)\s+\S+$/i.test(s)) return false;
   return true;
 }
 
@@ -762,7 +811,7 @@ const DIRECTION_TITLE: Record<Direction, (n: string) => string> = {
 };
 // The words that name what the instruction acts on: the element and up to three describing words before it ("fake-vs-real packaging
 // comparison", "benefit headline"), taken from the instruction itself, never invented.
-const MODIFIER_STOP = /^(?:a|an|the|this|that|its|their|your|some|more|key|new|brief|quick|short|small|second|first|one|two|another|single|clear|simple|large|larger|big|bigger|bold|persistent|to|of|for|in|on|at|with|and|or)$/i;
+const MODIFIER_STOP = /^(?:a|an|the|this|that|these|those|its|their|your|our|his|her|some|more|less|fewer|key|new|brief|quick|short|small|second|first|one|two|another|single|clear|simple|large|larger|big|bigger|bold|persistent|to|of|for|in|on|at|with|and|or|but|as|from|by|into|onto|than|then|so|if|when|while|during|after|before|between|through|throughout|per|via|about|over|under|until|like|plus|is|are|was|were|be|it|any|each|every|all|both|either|neither|such|only|also|still|just|even)$/i;
 // Acronyms and names keep their capitals ("CTA", "UGC", "Hismile"); ordinary words are lower case inside a title.
 const keepCase = (w: string) => (/^[A-Z0-9]{2,}s?$/.test(w) || /^[A-Z][a-z]+[A-Z]/.test(w) ? w : w.toLowerCase());
 function nounPhrase(text: string, element: string): string | null {
@@ -824,21 +873,21 @@ const TECH_TITLE: Record<string, string> = {
 
 // Every scoring check's own name: "Improve <check>" says which score moves, not what to change.
 const CHECK_NAMES = new Set([...CATEGORIES.map((c) => c.label), ...CRITERION_REGISTRY.map((c) => c.label)].map((l) => l.toLowerCase()));
-function titleFor(r: Recommendation): string {
+function* titleCandidates(r: Recommendation): Generator<string> {
   // A measured finding keeps a specific title made from its own evidence (v3/view.ts specificMeasured); the controlled title is used
   // only for the generic template instruction.
-  for (const [re, t] of MEASURED_TITLE) if (re.test(r.id) && (GENERIC_MEASURED.test(r.edit) || !isGoodTitle(shortTitle(r.title)))) return t;
-  if (MEASURED_TITLE.some(([re]) => re.test(r.id))) return shortTitle(r.title);
+  for (const [re, t] of MEASURED_TITLE) if (re.test(r.id) && (GENERIC_MEASURED.test(r.edit) || !isGoodTitle(shortTitle(r.title)))) yield t;
+  if (MEASURED_TITLE.some(([re]) => re.test(r.id))) yield shortTitle(r.title);
   if (r.kind === "technical") {
     const name = r.criteriaRaw[0] ?? "";
-    if (TECH_TITLE[name]) return TECH_TITLE[name];
+    if (TECH_TITLE[name]) yield TECH_TITLE[name];
   }
   // The recommendation's own title, then its first instruction, then the controlled fallback: never a broken fragment. A stored
   // title cut short at a character limit ("...verbal mention so view") or one that only names the scoring check ("Improve hook
   // effectiveness") is passed over for the instruction's own words.
   const full = [...r.actions.map((a) => a.text), r.edit, r.summary].join(" ");
   const namesOnlyCheck = (t: string) => CHECK_NAMES.has(t.toLowerCase().replace(/^improve\s+(?:the\s+)?/, "")) && /^improve\b/i.test(t) || [...r.criteria, ...r.criteriaRaw].some((c) => t.toLowerCase() === `improve ${c.toLowerCase()}`);
-  if (makesDisclosureLegible(r)) return "Make the disclosure text easier to read";
+  if (makesDisclosureLegible(r)) yield "Make the disclosure text easier to read";
   // A stored title of three words or fewer ("Shorten the offer") is often a label, not the instruction: the instruction's own words win
   // when they make a good title.
   const fromAction = shortTitle(r.actions[0]?.text ?? "");
@@ -847,11 +896,11 @@ function titleFor(r: Recommendation): string {
   const words = (t: string) => new Set(t.toLowerCase().split(/[^a-z0-9-]+/).filter((w) => w.length > 2 && !STOP.has(w)));
   const stored = words(r.title ?? "");
   const narrower = stored.size > 0 && [...stored].every((w) => words(fromAction).has(w)) && words(fromAction).size > stored.size;
-  if (((r.title ?? "").trim().split(/\s+/).length <= 3 || narrower) && isGoodTitle(fromAction) && !namesOnlyCheck(fromAction) && !GENERIC_OBJECT.test(fromAction)) return fromAction;
+  if (((r.title ?? "").trim().split(/\s+/).length <= 3 || narrower) && isGoodTitle(fromAction) && !namesOnlyCheck(fromAction) && !GENERIC_OBJECT.test(fromAction)) yield fromAction;
   for (const [i, source] of [r.title, r.actions[0]?.text, r.edit].entries()) {
     const t = shortTitle(source ?? "");
     if (i === 0 && (cutShort(source ?? "", full) || cutMidPhrase(source ?? "", full) || contradictsInstruction(source ?? "", full))) continue;
-    if (isGoodTitle(t) && !namesOnlyCheck(t)) return t;
+    if (isGoodTitle(t) && !namesOnlyCheck(t)) yield t;
   }
   // An edit that only makes a disclosure or qualifier easier to read says so.
   // The instruction's first clause, without a long compound modifier ("the hydrogen-peroxide-free/PAP claim" is "the claim").
@@ -859,7 +908,7 @@ function titleFor(r: Recommendation): string {
     const lead = /^\s*(?:(?:at|from|within|between|around|during|by|until)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to|or|and)\s*(?:\d{1,2}:)?\d{2})?|(?:if|where|when|for)\b[^,]{0,60}),\s*/i;
     const clause = (r.actions[0]?.text || r.edit || "").replace(/\([^)]*\)/g, "").replace(lead, "").split(/[,;.]\s|\s[–—]\s/)[0];
     const t = shortTitle(clause.replace(/\s+[\w-]+\/[\w/+-]+|\s+\w+(?:-\w+){2,}/g, "").replace(/\s{2,}/g, " "));
-    if (isGoodTitle(t) && !namesOnlyCheck(t) && !GENERIC_OBJECT.test(t)) return t;
+    if (isGoodTitle(t) && !namesOnlyCheck(t) && !GENERIC_OBJECT.test(t)) yield t;
   }
   // A generic action ("Add a text overlay") is completed with what the instruction says it is for ("to anchor the curiosity gap").
   const instruction = r.actions.map((a) => a.text).join(" ") || r.edit || "";
@@ -877,35 +926,89 @@ function titleFor(r: Recommendation): string {
     let p2 = purpose;
     for (let k = 0; k < 4 && p2; k++) {
       const t = `${generic} ${p2}`.replace(/\s+(?:immediately|instead|here|there)$/i, "");
-      if (isGoodTitle(t)) return t;
+      if (isGoodTitle(t)) yield t;
       const at = p2.search(/\s+(?:beyond|for|in|on|at|with|by|from|during|within|after|before|than|as|so|instead|rather|without|across)\s+(?!.*\s(?:beyond|for|in|on|at|with|by|from|during|within|after|before|than|as|so|instead|rather|without|across)\s)/i);
       if (at <= 0 || p2.slice(0, at).split(/\s+/).length < 3) break;
       p2 = p2.slice(0, at);
     }
   }
-  return fallbackTitle(r);
+  yield fallbackTitle(r);
+}
+
+// SIG-004/005: what makes a title unusable. Checked on every candidate and on the title that is finally shown, never only on the stored
+// one: earlier repairs added words to a list of bad endings (TITLE_TRAIL), and every word not on the list ("through", "fewer", "per")
+// still reached customers. These are grammatical classes and relations to the instruction, not known bad titles.
+const TITLE_END_CLOSED = /\b(?:a|an|the|this|that|these|those|its|their|your|our|to|of|for|with|at|by|from|into|onto|than|as|per|via|through|throughout|until|till|between|during|within|across|towards?|against|about|after|before|like|including|such|and|or|but|so|if|when|while|where|which|who|whose|is|are|was|were|be|been|has|have|had|will|would|should|could|can|may|might|must|e\.?g|i\.?e|versus|vs|very|too|also|both|either|each|every|any|some|all|no|not|whether|because|since|unless|whilst|plus)\.?$/i;
+const QUANTIFIER_AFTER_PREP = /\b(?:to|into|with|from|for|of|by|than)\s+(?:fewer|more|less|several|many|most|other)$/i;
+const ARTICLE_THEN_FUNCTION = /\b(?:the|a|an)\s+(?:as|to|of|for|from|by|with|and|or|the|a|an|at|into|than|per|via|is|are|that|this|it)(?![\w-])/i;
+const NEEDS_COMPLEMENT: [RegExp, RegExp][] = [[/^(?:pair|swap|contrast|compare)\b/i, /\b(?:with|for|against|to|and)\b/i]];
+export type TitleProblem = "empty" | "not_instruction" | "closed_class_end" | "dangling_quantifier" | "broken_phrase" | "missing_complement" | "cut_mid_phrase" | "contradicts_instruction" | "unsupported_action" | "orphaned_connective" | "malformed";
+export function titleProblems(title: string, instruction = ""): TitleProblem[] {
+  const t = (title ?? "").replace(/\s+/g, " ").trim();
+  if (!t) return ["empty"];
+  const out = new Set<TitleProblem>();
+  if (!isGoodTitle(t)) out.add("not_instruction");
+  const bare = t.replace(/[.!?]+$/, "");
+  if (TITLE_END_CLOSED.test(bare)) out.add("closed_class_end");
+  if (QUANTIFIER_AFTER_PREP.test(bare)) out.add("dangling_quantifier");
+  if (NEEDS_PREPOSITION.test(bare) && !/\b(?:make|keep|hold|leave|get|stay|stays|is|are)\b[^.]*\b\w+$/i.test(bare)) out.add("closed_class_end");
+  if (ARTICLE_THEN_FUNCTION.test(bare.replace(/[“"'‘][^”"'’]*[”"'’]/g, "q"))) out.add("broken_phrase");
+  for (const [verb, needs] of NEEDS_COMPLEMENT) if (verb.test(bare) && !needs.test(bare)) out.add("missing_complement");
+  if (sentenceProblems(bare, { sentence: false }).some((p) => p !== "dangling_end")) out.add("malformed");
+  if (instruction) {
+    if (cutMidPhrase(t, instruction)) out.add("cut_mid_phrase");
+    if (contradictsInstruction(t, instruction)) out.add("contradicts_instruction");
+    // "Add burned-in captions through repeating …" over "… through 0:00-0:40 repeating …": the moment went, its preposition stayed.
+    for (const m of instruction.matchAll(/\b(through|from|between|until|till|during|at|around|by|within|after|before)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to|and|through)\s*\d{1,2}:\d{2})?s?\s+([a-z][\w'-]*)/gi)) {
+      if (new RegExp(`\\b${m[1]}\\s+${m[2].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(bare)) out.add("orphaned_connective");
+    }
+    // A direction the title asks for that the instruction never does ("Remove …" over "keep the narration on …").
+    const ti = intentsOf(t);
+    const fi = intentsOf(instruction);
+    const verb = bare.split(" ")[0].toLowerCase();
+    if (ti.length > 0 && !ti.some((x) => fi.some((y) => y.dir === x.dir)) && !new RegExp(`\\b${verb.slice(0, Math.max(4, verb.length - 1))}`, "i").test(instruction)) out.add("unsupported_action");
+  }
+  return [...out];
+}
+
+// The title shown: the first candidate, in order of preference, with no problem; otherwise a conservative title made from what the
+// instruction does to which element, or from the check it addresses (never a fragment, never invented specificity).
+function titleFor(r: Recommendation): { title: string; fallback: boolean } {
+  const full = [...r.actions.map((a) => a.text), r.edit].filter(Boolean).join(" ");
+  for (const t of titleCandidates(r)) if (t && titleProblems(t, full).length === 0) return { title: t, fallback: false };
+  const c = r.criteria[0];
+  const generic = c ? `Improve ${keepCase(c.split(" ")[0])}${c.slice(c.split(" ")[0].length)}` : "Revise this part of the creative";
+  return { title: generic, fallback: true };
 }
 
 // An edit whose only work is to make a disclosure or qualifier easier to read (larger, more contrast), never to reduce it.
 function makesDisclosureLegible(r: Recommendation): boolean {
-  return r.actions.length > 0 && r.actions.every((a) => DISCLOSURE.test(a.text) && IMPROVE.test(a.text) && !weakensDisclosure(a.text) && !/\b(?:add|insert|introduce)\b/i.test(a.text));
+  // Moving a disclaimer out of the interface margin is a placement edit, even when it says to keep it legible (SIG-003).
+  return r.actions.length > 0 && r.actions.every((a) => DISCLOSURE.test(a.text) && IMPROVE.test(a.text) && !weakensDisclosure(a.text) && !/\b(?:add|insert|introduce)\b/i.test(a.text) && familyOf(a.text) !== "move");
 }
 
 // Whether a stored title stops mid-phrase: it is the start of the instruction and the instruction carries on with words that still
 // belong to the same phrase ("Add on-screen text reinforcing" + "the spoken CTA"). Stopping at a clause boundary is fine.
-const CLAUSE_BOUNDARY = new Set(["|", "to", "so", "because", "which", "that", "during", "while", "when", "before", "after", "between", "from", "by", "with", "across", "until", "throughout", "alongside", "instead", "rather", "for", "at", "in", "on", "and", "or", "as", "e", "eg", "such", "if", "where", "then", "around", "within", "without", "into", "onto", "over", "under", "near"]);
+const MANNER_ADVERB = /^(?!(?:apply|supply|reply|family|jelly|belly|holy|early|only|daily|weekly|monthly|ugly|silly|rely|fly|ally)$)[a-z]{3,}ly$/;
+const NEEDS_PREPOSITION = /\b(?:relative|relevant|similar|close|next|due|prior|related|specific|unique|central|true|faithful|equal|identical|connected|linked|tied|attached|adjacent|subject|contrary|opposite|proportional|comparable|parallel|according|ahead|instead|regardless|aware|capable|typical|indicative|independent|consistent|compatible|familiar|different|distinct|separate|clear)$/i;
+const CLAUSE_BOUNDARY = new Set(["|", "to", "so", "because", "which", "that", "during", "while", "when", "before", "after", "between", "from", "by", "with", "across", "until", "throughout", "alongside", "instead", "rather", "for", "at", "in", "on", "and", "or", "as", "e", "eg", "such", "if", "where", "then", "around", "within", "without", "into", "onto", "over", "under", "near", "since", "though", "although", "unless", "whereas", "once", "given", "rather", "instead", "onward", "onwards", "here", "there", "now", "later", "earlier", "first", "against", "like", "using", "through"]);
 export function cutMidPhrase(title: string, full: string): boolean {
   const norm = (t: string) => t.toLowerCase().replace(/[,;:.()\[\]—–!?]+/g, " | ").replace(/[^a-z0-9|'’\s-]/g, " ").replace(/\s+/g, " ").trim();
   const T = norm(title).replace(/(?:\s\|)+$/, "");
   // Moments and bracketed examples sit between a title's words in the instruction ("the explanation at 0:16-0:20 ('...') since").
-  const F = norm(full.replace(/\s*\([^)]*\)/g, "").replace(/\s+(?:at|from|between|around|by|within|during)\s+\d{1,2}:\d{2}(?:\s*[–-]\s*(?:\d{1,2}:)?\d{2})?/gi, ""));
+  // "Consider reducing the visual weight of the bottle" is compared as "reduce the visual weight of the bottle", as titles are written.
+  const F = norm(full.replace(/\b(?:consider|try)\s+(\w+?)ing\b/gi, (_m, stem: string) => baseVerb(stem)).replace(/\s*\([^)]*\)/g, "").replace(/\s+(?:at|from|between|around|by|within|during|through|until)\s+\d{1,2}:\d{2}(?:\s*(?:[–-]|to|and|through|until)\s*(?:\d{1,2}:)?\d{2})?(?:\s+onwards?)?/gi, ""));
   if (!T || T.split(" ").length < 2) return false;
   const i = F.indexOf(T);
   if (i < 0) return false;
   const after = F.slice(i + T.length);
   if (!after.trim()) return false;
   if (!after.startsWith(" ")) return true;
-  return !CLAUSE_BOUNDARY.has(after.trim().split(" ")[0]);
+  const next = after.trim().split(" ")[0].split("-")[0];
+  // A word that needs its preposition ("narration relevant" | "to the demonstration", "similar" | "to the opening") ends nothing.
+  if (/^(?:to|of|with|from)$/.test(next) && NEEDS_PREPOSITION.test(T)) return true;
+  // A participle after the object starts a modifier ("…comparison frame showing before and after"): the title may end before it.
+  return !CLAUSE_BOUNDARY.has(next) && !/^[a-z]{3,}ing$/.test(next) && !PARTICIPLE_BREAK.test(next) && !MANNER_ADVERB.test(next);
 }
 
 // A title that names a different action on the same thing than the instruction does ("Add a CTA" over "move the existing CTA up",
@@ -973,21 +1076,54 @@ function statusesOf(name: string, ctx: RefineContext): StrategicStatus[] {
   return all.flatMap((a) => a.strategic.filter((s) => s.name === name).map((s) => s.status));
 }
 
-function tierOf(r: Recommendation, ctx: RefineContext): { tier: RecTier; optional: boolean } {
-  if (r.kind === "technical" || r.findingClass === "mandatory") return { tier: 1, optional: false };
-  if (r.findingClass === "alternative") return { tier: 5, optional: true };
+// SIG-002: the one classification every surface shows. Derived from the recommendation's own scoring relationship (the checks it is
+// tied to and how each was rated, and whether it comes from a measured check that failed), never from a UI component's own condition.
+// `reason` is why: the note a reader sees is written from it, once, after every merge, so a merged recommendation can never carry a note
+// that described one of its parts.
+export type ClassReason = "blocker" | "failed_check" | "weak_check" | "placement" | "opportunity" | "strong_area" | "alternative" | "unscored";
+function tierOf(r: Recommendation, ctx: RefineContext): { tier: RecTier; optional: boolean; reason: ClassReason } {
+  if (r.kind === "technical" || r.findingClass === "mandatory") return { tier: 1, optional: false, reason: "blocker" };
+  if (r.findingClass === "alternative") return { tier: 5, optional: true, reason: "alternative" };
   const names = r.criteriaRaw;
-  if (r.type !== "scored" || names.length === 0) return { tier: 5, optional: true };
+  if (r.type !== "scored" || names.length === 0) return { tier: 5, optional: true, reason: "unscored" };
+  const placementSpecific = names.every((n) => isPlacementCriterion(n) || ctx.assessment.strategic.find((s) => s.name === n)?.tier === 1);
+  // A measured check that failed is a scored weakness even where its category's overall rating is strong (invariant 5): a strong
+  // "Opening window" never turns "the main message first appears at 0:36" into an optional refinement.
+  if (r.failedCheck) return { tier: placementSpecific ? 3 : 2, optional: false, reason: "failed_check" };
   const statuses = names.flatMap((n) => statusesOf(n, ctx));
   const weak = statuses.includes("weak");
   const opportunity = statuses.includes("opportunity");
   // A recommendation in a category already rated strong everywhere does not address a scored weakness.
-  if (statuses.length > 0 && !weak && !opportunity) return { tier: 4, optional: true };
-  const placementSpecific = names.every((n) => isPlacementCriterion(n) || ctx.assessment.strategic.find((s) => s.name === n)?.tier === 1);
-  if (r.findingClass === "strategic") return { tier: 2, optional: false };
-  if (r.findingClass === "execution") return { tier: placementSpecific && (weak || opportunity) ? 3 : 4, optional: false };
-  if (weak) return { tier: placementSpecific ? 3 : 2, optional: false };
-  return { tier: placementSpecific ? 3 : 4, optional: false };
+  if (statuses.length > 0 && !weak && !opportunity) return { tier: 4, optional: true, reason: "strong_area" };
+  if (r.findingClass === "strategic") return { tier: 2, optional: false, reason: weak ? "weak_check" : "opportunity" };
+  if (r.findingClass === "execution") return { tier: placementSpecific && (weak || opportunity) ? 3 : 4, optional: false, reason: placementSpecific ? "placement" : "opportunity" };
+  if (weak) return { tier: placementSpecific ? 3 : 2, optional: false, reason: "weak_check" };
+  return { tier: placementSpecific ? 3 : 4, optional: false, reason: placementSpecific ? "placement" : "opportunity" };
+}
+
+// The note a reader sees on an optional recommendation, from the reason it is optional. Only "strong_area" may say the area was assessed
+// as strong; an unscored or alternative suggestion says what it is. A recommendation made optional by an earlier step (a conditional
+// claim, a silent file, an upper-funnel objective) already carries that step's own note.
+const OPTIONAL_NOTE: Partial<Record<ClassReason, string>> = {
+  strong_area: "Optional: this area was already assessed as strong, so this is a refinement rather than a fix for a scored weakness.",
+  alternative: "Optional: an alternative approach to test, not a fix for a scored weakness.",
+  unscored: "Optional: this suggestion is not tied to a scored check, so it is not expected to change the score.",
+};
+const CLASSIFICATION_NOTE = /^Optional:/;
+
+// The invariants every shown recommendation must meet (SIG-002). Used by the tests and counted in the quality diagnostics; an empty list
+// means the classification is consistent.
+export type ClassificationProblem = "missing_tier" | "weakness_marked_optional" | "optional_note_on_fix" | "strong_note_on_weak_check" | "strong_note_on_failed_check" | "optional_without_reason";
+export function classificationProblems(r: Recommendation, ctx: RefineContext): ClassificationProblem[] {
+  const out: ClassificationProblem[] = [];
+  if (r.tier == null) out.push("missing_tier");
+  if ((r.tier ?? 5) <= 3 && r.optional) out.push("weakness_marked_optional");
+  const notes = r.notes ?? [];
+  if (!r.optional && notes.some((n) => CLASSIFICATION_NOTE.test(n))) out.push("optional_note_on_fix");
+  const strongNote = notes.includes(OPTIONAL_NOTE.strong_area!);
+  if (strongNote && r.criteriaRaw.flatMap((n) => statusesOf(n, ctx)).some((x) => x === "weak" || x === "opportunity")) out.push("strong_note_on_weak_check");
+  if (strongNote && r.failedCheck) out.push("strong_note_on_failed_check");
+  return out;
 }
 
 function precedence(r: Recommendation): number[] {
@@ -1046,7 +1182,13 @@ function merge(keep: Recommendation, other: Recommendation, labelled: boolean, m
     priority: PRIORITY_RANK[other.priority] < PRIORITY_RANK[keep.priority] ? other.priority : keep.priority,
     type: keep.type === "scored" || other.type === "scored" ? "scored" : "refinement",
     review: [...new Set([...keep.review, ...other.review])],
+    // Classification notes are rewritten for the merged recommendation at the end (SIG-002: a material weakness merged with an optional
+    // refinement kept "this area was already assessed as strong").
     notes: [...new Set([...(keep.notes ?? []), ...(other.notes ?? [])])],
+    optional: !!keep.optional && !!other.optional,
+    forcedOptional: !!keep.forcedOptional && !!other.forcedOptional,
+    failedCheck: !!keep.failedCheck || !!other.failedCheck,
+    tier: Math.min(keep.tier ?? 5, other.tier ?? 5) as RecTier,
   };
 }
 
@@ -1124,6 +1266,102 @@ export function reconciledRange(text: string): string {
   return text.replace(m[0], `${m[1]} ${formatClock(a)} ${m[4]} ${formatClock(b)}`);
 }
 
+// ---------------------------------------------------------------------
+// Unconfirmed speech (SIG-001)
+// ---------------------------------------------------------------------
+
+const normWords = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+// Whether text quotes words the transcriber wrote that could not be confirmed as speech: any run of four of their words (or all of them,
+// when fewer), in order.
+export function quotesUnconfirmed(text: string, unconfirmed: string[]): boolean {
+  if (!text || unconfirmed.length === 0) return false;
+  const hay = ` ${normWords(text).join(" ")} `;
+  return unconfirmed.some((u) => {
+    const w = normWords(u);
+    if (w.length < 3) return false;
+    const n = Math.min(4, w.length);
+    for (let i = 0; i + n <= w.length; i++) if (hay.includes(` ${w.slice(i, i + n).join(" ")} `)) return true;
+    return false;
+  });
+}
+
+// ---------------------------------------------------------------------
+// One problem, one recommendation (SIG-006)
+// ---------------------------------------------------------------------
+
+// The span an instruction works on, as written ("between 0:12 and 0:31", "0:12-0:31", "during 0:12 to 0:31"), or from its moments.
+const SPAN_IN_TEXT = /\b(\d{1,2}):(\d{2})\s*(?:[–-]|to|through|until|and)\s*(\d{1,2}):(\d{2})\b/g;
+function spanOf(r: Recommendation): [number, number] | null {
+  let best: [number, number] | null = null;
+  for (const a of r.actions) for (const m of a.text.matchAll(SPAN_IN_TEXT)) {
+    const x = Number(m[1]) * 60 + Number(m[2]);
+    const y = Number(m[3]) * 60 + Number(m[4]);
+    if (y - x >= 4 && (!best || y - x > best[1] - best[0])) best = [x, y];
+  }
+  if (best) return best;
+  const t = r.timestamps;
+  return t.length >= 2 && Math.max(...t) - Math.min(...t) >= 4 ? [Math.min(...t), Math.max(...t)] : null;
+}
+function spanOverlap(a: [number, number], b: [number, number]): number {
+  const o = Math.min(a[1], b[1]) - Math.max(a[0], b[0]);
+  return o <= 0 ? 0 : o / Math.max(1, Math.min(a[1] - a[0], b[1] - b[0]));
+}
+// The kind of remedy for a stretch that drags: shortening it, or breaking it up so it does not feel static.
+const PACE_REMEDY = /\b(?:trim|shorten|tighten|condense|cut (?:down|back)|speed up|vary|variation|cutaways?|cut-aways?|timers?|progress (?:bar|indicator)|faster|quicker|momentum)\b/i;
+// Moving something earlier.
+const EARLIER = /\b(?:earlier|sooner|bring (?:\w+ )?forward|front-?load|in the (?:opening|first) (?:seconds|frames?)|within the first \d+ seconds)\b/i;
+// Words that say how or where, not what: two "earlier" instructions name the same thing only through words outside this list.
+const NOT_DISTINCT = new Set([...NOT_OBJECT, "earlier", "sooner", "version", "shorter", "short", "brief", "claim", "message", "statement", "text", "line", "lines", "video", "seconds", "second", "opening", "first", "around", "about", "repeat", "restate", "move", "bring", "state", "reinforce", "benefit", "core", "main", "key", "point", "around", "before", "end", "start", "sequence", "segment", "spoken", "said", "said", "visual", "visuals", "shot", "shots", "example", "instance", "alongside", "existing", "clear", "clearly", "sure", "make", "viewer", "viewers", "muted", "sound"]);
+const distinctWords = (r: Recommendation) => new Set([...contentWords(r.actions.map((a) => a.text).join(" ") || r.edit)].filter((w) => !NOT_DISTINCT.has(w) && !/^\d/.test(w)));
+// Text that mirrors what is said (captions, an on-screen line echoing a spoken one).
+const SPEECH_TEXT = /\b(?:captions?|subtitles?|on-screen (?:text|line|callout)|text (?:callout|overlay|line))\b/i;
+const MIRRORS_SPEECH = /\b(?:spoken|speech|said|says|voice\s?-?over|narrat\w*|echo\w*|timed to)\b/i;
+const within = (inner: [number, number], outer: [number, number]) => inner[0] >= outer[0] - 1 && inner[1] <= outer[1] + 1;
+export function sameProblem(a: Recommendation, b: Recommendation): "pace" | "earlier" | "speech_text" | null {
+  if (a.kind === "technical" || b.kind === "technical") return null;
+  const ta = a.actions.map((x) => x.text).join(" ") || a.edit;
+  const tb = b.actions.map((x) => x.text).join(" ") || b.edit;
+  // Opposing changes to one element are a conflict for step 5, never one recommendation.
+  const ia = recIntents(a);
+  const ib = recIntents(b);
+  if (ia.some((x) => ib.some((y) => x.element === y.element && opposes(x.dir, y.dir)))) return null;
+  const sa = spanOf(a);
+  const sb = spanOf(b);
+  if (sa && sb && PACE_REMEDY.test(ta) && PACE_REMEDY.test(tb) && spanOverlap(sa, sb) >= 0.6) return "pace";
+  // Captioning a stretch of speech covers any single spoken line inside it: an on-screen echo of one line there is the same edit.
+  if (SPEECH_TEXT.test(ta) && SPEECH_TEXT.test(tb) && MIRRORS_SPEECH.test(ta) && MIRRORS_SPEECH.test(tb)) {
+    const at = (r: Recommendation, s: [number, number] | null): [number, number] | null => s ?? (r.timestamps.length ? [Math.min(...r.timestamps), Math.max(...r.timestamps)] : null);
+    const xa = at(a, sa);
+    const xb = at(b, sb);
+    if (xa && xb && ((sa && within(xb, xa)) || (sb && within(xa, xb)))) return "speech_text";
+  }
+  if (EARLIER.test(ta) && EARLIER.test(tb)) {
+    const da = distinctWords(a);
+    const shared = [...distinctWords(b)].filter((w) => da.has(w));
+    if (shared.length >= 2) return "earlier";
+  }
+  return null;
+}
+// The other recommendation folded into the lead: its checks, evidence, moments and placements are kept; its instruction is kept only when
+// it adds something the lead does not say, and an instruction for some of the placements only is labelled with them.
+function consolidate(lead: Recommendation, other: Recommendation, problem: "pace" | "earlier" | "speech_text"): Recommendation {
+  const merged = merge(lead, other, false, "duplicate");
+  const placementOnly = other.placements.length > 0 && lead.placements.length > 0 && other.placements.length < merged.placements.length && other.placements.every((p) => merged.placements.includes(p));
+  const actions = [...lead.actions];
+  for (const a of other.actions) {
+    const sameKind = actions.some((x) => familyOf(x.text) !== null && familyOf(x.text) === familyOf(a.text));
+    const restates = problem === "earlier" || problem === "speech_text" || textSimilarity(a.text, actions.map((x) => x.text).join(" ")) >= 0.5;
+    if (!placementOnly && (sameKind || restates)) {
+      const i = Math.max(0, actions.findIndex((x) => familyOf(x.text) === familyOf(a.text)));
+      actions[i] = { ...actions[i], timestamps: unionTimes(actions[i].timestamps, a.timestamps), criteria: [...new Set([...actions[i].criteria, ...a.criteria])] };
+      continue;
+    }
+    if (actions.some((x) => textSimilarity(x.text, a.text) >= 0.85)) continue;
+    actions.push(placementOnly && !/^for /i.test(a.text) ? { ...a, text: `For ${placementNames(other.placements)}: ${lowerFirst(a.text)}` } : a);
+  }
+  return { ...merged, actions, edit: actions.map((a) => a.text).join(" ") };
+}
+
 export function refineRecommendations(input: Recommendation[], ctx: RefineContext): { recs: Recommendation[]; notes: RefineNote[] } {
   const notes: RefineNote[] = [];
   const corpus = ctx.corpus ?? "";
@@ -1134,6 +1372,18 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
     notes.push({ code, message, recId: r.id });
     if (CUSTOMER_NOTES.has(code)) r.notes = [...(r.notes ?? []), message];
   };
+
+  // 0: speech that could not be confirmed (SIG-001). A recommendation whose own words quote it rests on something the creative may never
+  // say: it is withheld, not reworded. An evidence line quoting it is dropped from any recommendation that stands on other evidence.
+  const unconfirmed = (ctx.uncertainSpeech ?? []).filter((t) => normWords(t).length >= 3);
+  if (unconfirmed.length > 0) {
+    input = input.filter((orig) => {
+      const own = [orig.title, orig.issue, orig.summary, orig.edit, ...orig.actions.map((a) => a.text)].join(" ");
+      if (!quotesUnconfirmed(own, unconfirmed)) return true;
+      notes.push({ code: "UNCONFIRMED_SPEECH", message: "A recommendation founded on speech that could not be confirmed was withheld.", recId: orig.id });
+      return false;
+    }).map((orig) => ({ ...orig, evidenceRefs: orig.evidenceRefs.filter((e) => !quotesUnconfirmed(e.evidence, unconfirmed)) }));
+  }
 
   // 1-3: text, safeguards and objective, one recommendation at a time.
   let recs: Recommendation[] = input.map((orig): Recommendation | null => {
@@ -1146,6 +1396,8 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
       evidenceRefs: orig.evidenceRefs.map((e) => ({ ...e, evidence: humaniseRefs(e.evidence, txAll) })),
       actions: orig.actions.map((a) => ({ ...a, text: humaniseRefs(withoutPlacementList(a.text, orig.kind === "technical" ? [] : orig.placements), txAll) })),
       notes: [...(orig.notes ?? [])],
+      // Optional before any rule here ran (an older analysis's own decision) stays optional.
+      forcedOptional: !!orig.optional || !!orig.forcedOptional,
     };
     let disclosure = false;
     const claimKinds: ClaimKind[] = [];
@@ -1202,7 +1454,7 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
     r.summary = withoutPerformancePromises(withoutUnsupportedClaims(r.summary, corpus));
     r.benefit = withoutPerformancePromises(withoutUnsupportedClaims(r.benefit, corpus));
     r.edit = r.actions.map((a) => a.text).join(" ") || humaniseRefs(orig.edit, txAll);
-    if (r.actions.some((a) => a.conditional) && r.actions.every((a) => a.conditional || a.source === "standard") && r.type === "refinement") r.optional = true;
+    if (r.actions.some((a) => a.conditional) && r.actions.every((a) => a.conditional || a.source === "standard") && r.type === "refinement") { r.optional = true; r.forcedOptional = true; }
     // What the recommendation says is missing never contradicts what its own evidence recorded.
     const recorded = (r.evidenceRefs ?? []).map((e) => e.evidence).join(" ");
     r.issue = withoutContradictedAbsence(r.issue, recorded);
@@ -1227,15 +1479,13 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
       .filter((r) => r.actions.length > 0 || r.kind === "technical");
   }
 
-  // Tiers first, so merges and conflicts keep the better-placed recommendation.
+  // Tiers first, so merges and conflicts keep the better-placed recommendation. Notes about the classification are written at the end,
+  // from the final recommendation, not here (SIG-002).
   recs = recs.map((r) => {
     const t = tierOf(r, ctx);
-    const optional = t.optional || !!r.optional;
+    const optional = t.optional || !!r.forcedOptional;
     return { ...r, tier: optional && t.tier < 4 ? 4 : t.tier, optional };
   });
-  for (const r of recs) {
-    if (r.optional && r.type === "scored" && !(r.notes ?? []).some((n) => n.startsWith("Optional"))) note(r, "STRONG_ALREADY", "Optional: this area was already assessed as strong, so this is a refinement rather than a fix for a scored weakness.");
-  }
 
   // 4: duplicates. Same element and kind of change, compatible moments, the same work in substance.
   const merged: Recommendation[] = [];
@@ -1357,6 +1607,22 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
     if (absorbed.size > 0 || replaced.size > 0) recs = recs.filter((r) => !absorbed.has(r)).map((r) => replaced.get(r) ?? r);
   }
 
+  // 4c: one problem, one recommendation (SIG-006). Recommendations that a single edit resolves (shortening or breaking up the same
+  // stretch, moving the same named thing earlier) become one, led by the better-placed one; the others' placement-specific guidance is
+  // kept beneath it, and every check, piece of evidence, moment and placement is kept. Scores are not involved.
+  {
+    const order = [...recs].sort(compare);
+    const out: Recommendation[] = [];
+    for (const r of order) {
+      const i = out.findIndex((m) => sameProblem(m, r) !== null);
+      if (i < 0) { out.push(r); continue; }
+      const problem = sameProblem(out[i], r)!;
+      out[i] = consolidate(out[i], r, problem);
+      notes.push({ code: "CONSOLIDATED", message: `Folded into one recommendation with another that the same edit resolves (${problem}).`, recId: r.id });
+    }
+    recs = out;
+  }
+
   // An "edit" that says no edit is needed ("No specific edit needed; the disclaimer is standard compliance text") is not a
   // recommendation: it is dropped, its finding stays on the Creative tab.
   recs = recs.filter((r) => r.kind === "technical" || !r.actions.every((a) => /^\s*(?:no (?:specific |further )?(?:edit|change|action)s? (?:is |are )?(?:needed|required|necessary)|nothing (?:needs|to) change)/i.test(a.text)));
@@ -1366,12 +1632,33 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
   recs = recs.filter((r) => r.kind === "technical" || r.actions.length > 0);
 
   // 7: titles, after merging so a merged recommendation keeps the stronger title.
-  recs = recs.map((r) => ({ ...r, title: formatTitle(r.title === "Keep the disclosure fully legible" || r.title === LAYOUT_TITLE_CTA || r.title === LAYOUT_TITLE || Object.values(CLAIM_TITLE).includes(r.title) || r.title === SOURCE_TITLE ? r.title : titleFor(r)) }));
+  recs = recs.map((r) => {
+    if (r.title === "Keep the disclosure fully legible" || r.title === LAYOUT_TITLE_CTA || r.title === LAYOUT_TITLE || Object.values(CLAIM_TITLE).includes(r.title) || r.title === SOURCE_TITLE) return { ...r, title: formatTitle(r.title) };
+    const t = titleFor(r);
+    if (t.fallback) notes.push({ code: "TITLE_FALLBACK", message: "No title made from the recommendation's own words passed validation; a conservative title was used.", recId: r.id });
+    return { ...r, title: formatTitle(t.title) };
+  });
 
   // Moments: the one an instruction opens with ("At 1:05, vary the line") is the recommendation's primary moment, so its heading and its
   // frame link name the place the edit is made; the moment it was observed stays among the others. A moment past the creative's end
   // (a model's rounding, "0:60" in a 58-second video) is dropped, never shown. A still image has no moments at all (handled above).
   recs = recs.map((r) => alignMoments(r, ctx.durationSeconds ?? null));
+
+  // 8: classification, once, from the final recommendation (SIG-002). A merged recommendation is optional only when every part was;
+  // its tier is the best of its parts; and the only classification note it carries is the one its own final state supports.
+  recs = recs.map((r) => {
+    const t = tierOf(r, ctx);
+    const optional = !!r.optional;
+    const tier = (optional ? Math.max(r.tier ?? t.tier, 4) : Math.min(r.tier ?? t.tier, t.optional ? 4 : t.tier)) as RecTier;
+    const had = (r.notes ?? []).filter((n) => CLASSIFICATION_NOTE.test(n));
+    const kept = (r.notes ?? []).filter((n) => !CLASSIFICATION_NOTE.test(n));
+    const out: Recommendation = { ...r, tier, optional, notes: kept };
+    if (optional && !r.forcedOptional && t.reason === "strong_area" && r.type === "scored") note(out, "STRONG_ALREADY", OPTIONAL_NOTE.strong_area!);
+    if (had.length > 0 && !optional) notes.push({ code: "CLASSIFICATION_FIXED", message: "An optional note on a recommendation that addresses a scored weakness was removed.", recId: r.id });
+    // Internal flags stay internal.
+    delete out.forcedOptional;
+    return out;
+  });
 
   // 6: order. Technical blockers first, then the tiers; within a tier, priority and strength of evidence.
   recs.sort(compare);

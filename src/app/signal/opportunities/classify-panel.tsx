@@ -5,13 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ActionButton, Callout, Panel, PanelHead } from "@/components/signal/signal-ui";
 import o from "./opportunities.module.css";
+import { classificationGapText, type ClassificationGap } from "@/lib/signal/library-filter";
 
-type Item = { id: string; title: string };
+type Item = { id: string; title: string; gap: ClassificationGap };
 type Result = { id: string; title: string; status: string; reason?: string; retryable?: boolean; labels?: number };
 
 // Classify earlier creative from the frames Signal already kept. One creative per request, so the progress is real and a failure only
 // affects its own creative; failures can be retried. The original analyses are not changed.
-export function ClassifyPanel({ items, limit, canEdit }: { items: Item[]; limit: number; canEdit: boolean }) {
+export function ClassifyPanel({ items: listed, limit, canEdit }: { items: Item[]; limit: number; canEdit: boolean }) {
+  // Only a creative with no labels can be classified from its frames; one with some labels already has its answer (SIG-010).
+  const items = listed.filter((x) => x.gap !== "partial");
   const router = useRouter();
   const [running, setRunning] = useState(false);
   const [results, setResults] = useState<Result[]>([]);
@@ -49,15 +52,15 @@ export function ClassifyPanel({ items, limit, canEdit }: { items: Item[]; limit:
   return (
     <Panel>
       <PanelHead
-        overline="Classify earlier creative"
-        title={`${items.length} creative${items.length === 1 ? " isn’t" : "s aren’t"} classified yet`}
-        sub={`${items.length === 1 ? "It was" : "They were"} analysed before Signal described creative this way. Signal can classify ${items.length === 1 ? "it" : "them"} from the frames it already kept; where none were kept, the creative has to be analysed again. Each uses one AI request, not counted against your monthly analyses, up to ${limit} a day per organisation. Labels are Signal’s inference; you can change any on the creative’s report, under Creative labels. The analyses themselves are not changed.`}
+        overline={listed.every((x) => x.gap === "earlier") ? "Classify earlier creative" : "Creative labels"}
+        title={`${listed.length} creative${listed.length === 1 ? " isn’t" : "s aren’t"} fully classified`}
+        sub={classificationGapText(listed.map((x) => x.gap), limit)}
       />
       {canEdit && (
         <div className={o.actions}>
-          <ActionButton disabled={running} onClick={() => run(batch)}>
+          {batch.length > 0 && <ActionButton disabled={running} onClick={() => run(batch)}>
             {running ? `Classifying… ${done} of ${batch.length}` : done > 0 ? "Classify the rest" : `Classify ${batch.length} creative${batch.length === 1 ? "" : "s"}`}
-          </ActionButton>
+          </ActionButton>}
           {running && (
             <ActionButton variant="secondary" onClick={() => (stop.current = true)}>
               Stop
@@ -93,7 +96,7 @@ export function ClassifyPanel({ items, limit, canEdit }: { items: Item[]; limit:
             </span>
           ))}
           <div>
-            <ActionButton variant="secondary" onClick={() => run(failed.map((r) => ({ id: r.id, title: r.title })))}>
+            <ActionButton variant="secondary" onClick={() => run(failed.map((r) => ({ id: r.id, title: r.title, gap: "earlier" as const })))}>
               Retry the {failed.length} that failed
             </ActionButton>
           </div>

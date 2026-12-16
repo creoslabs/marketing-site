@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ws-toast";
 import { AppMain } from "@/components/app/ui";
 import { placementState } from "@/lib/signal/placement-state";
-import { consolidateFindings, headlineCounts, ordinal, overallReadiness, overviewSummary, placementStatus, readyCount as readyOf, subScores, type PlacementTone } from "@/lib/signal/report-facts";
+import { consolidateFindings, headlineCounts, overallReadiness, overviewSummary, placementListState, placementStatus, readyCount as readyOf, subScores, type Benchmark, type PlacementTone } from "@/lib/signal/report-facts";
 import { placementContextOf, type PlacementRecord } from "../../placements";
 import { analyzeOne } from "../../analyze/analyze-dropzone";
 import { PLATFORM_LABEL, SAFE_ZONE_THRESHOLDS, type Asset, type CarouselSlideView, type MomentumPoint, type Platform, type StaticFinding, type VideoFinding } from "../../data";
@@ -67,7 +67,8 @@ export type FigmaReportProps = {
   // A carousel: its slides in order, and the findings that name a slide.
   slides?: CarouselSlideView[];
   slideFindings?: StaticFinding[];
-  percentile: number | null;
+  // Where the creative stands among comparable analyses in this workspace (report-facts.ts benchmarkOf), or null when not shown.
+  benchmark: Benchmark | null;
   testIdeas: string[];
   assetUrl?: string | null;
   pdf?: PdfOptions;
@@ -443,7 +444,7 @@ export function FigmaReport(p: FigmaReportProps) {
   const sectionHero = shared ? null : viewer ?? hero;
   const slideFindings = p.slideFindings ?? [];
   const count = (n: number) => `${n} recommended ${n === 1 ? "change" : "changes"}`;
-  const list = (items: Recommendation[], passed: { where: string; title: string; body: string } | null, kicker: string, heading: string, countText: string, limit?: number) => {
+  const list = (items: Recommendation[], passed: { where: string; title: string; body: string } | null, kicker: string, heading: string, countText: string, limit?: number, emptyText?: string) => {
     // On the shared page every finding is in the overview list; the sections add only what the overview does not say.
     if (shared && kicker !== "OVERVIEW FINDINGS") return null;
     return (
@@ -458,7 +459,7 @@ export function FigmaReport(p: FigmaReportProps) {
       <div className={r.list}>
         {/* An empty list only means "nothing to improve" when the creative was assessed; otherwise it says why there is nothing. */}
         {items.length === 0 && !passed && (
-          <p className={r.empty}>{scored || kicker === "SECONDARY CHECKS" ? "Nothing to improve here." : "No edits can be recommended here: not enough of the creative could be assessed."}</p>
+          <p className={r.empty}>{emptyText ?? (scored || kicker === "SECONDARY CHECKS" ? "Nothing to improve here." : "No edits can be recommended here: not enough of the creative could be assessed.")}</p>
         )}
         {(() => {
           // Corrections first; optional refinements and experiments in their own section, never mixed into the priority list.
@@ -710,7 +711,7 @@ export function FigmaReport(p: FigmaReportProps) {
               <p className={r.ovBand}>{exec.tier}</p>
               {/* One placement: the counts of its assessment. Several: how the headline was made, since the counts below are the first placement's. */}
               <p className={r.ovLine}>{averaged && overall.note ? `${overall.note}.` : overviewSummary(counts)}</p>
-              {p.percentile !== null && <p className={r.ovMuted}>{p.percentile === 0 ? "Lowest of the comparable analyses in this workspace" : `${ordinal(p.percentile)} percentile within this workspace`}</p>}
+              {p.benchmark && <p className={r.ovMuted}>{p.benchmark.text}</p>}
             </div>
           </div>
 
@@ -1203,7 +1204,22 @@ export function FigmaReport(p: FigmaReportProps) {
         </div>
       </div>
       <div className={r.body}>
-        {list(platformRecs, null, "PLATFORM FINDINGS", "Placement-specific edits", count(platformRecs.length))}
+        {list(
+          platformRecs,
+          null,
+          "PLATFORM FINDINGS",
+          "Placement-specific edits",
+          count(platformRecs.length),
+          undefined,
+          placementListState({
+            assessed: scored,
+            placementSpecific: platformRecs.length,
+            sharedChanges: creativeRecs.filter((x) => !x.optional && !platformRecs.includes(x)).length,
+            technicalOpen: technicalRecs.filter((x) => !x.optional).length,
+            placementsNeedingReview: assessments.length - readyCount,
+            placements: assessments.length,
+          })?.text,
+        )}
         <div className={r.side}>
           <aside className={`${r.sideCard} ${r.note2}`}>
             <p className={r.sideKicker} style={{ color: "var(--ws-accent-text)" }}>

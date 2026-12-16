@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { benchmarkOf } from "@/lib/signal/report-facts";
 import { renderFigmaReportHtml } from "@/lib/signal/report-html-figma";
 import { videoFixture } from "../report/fixture";
 import type { ReportModel } from "@/lib/signal/report-data";
@@ -27,7 +28,7 @@ export function GET(request: Request) {
     cover: frames[0] ? { dataUrl: frames[0].dataUrl, ratio: ({ "1x1": 1, "4x5": 0.8, "9x16": 0.5625 } as Record<string, number>)[q.get("shape") ?? ""] ?? 16 / 9 } : null,
     file: { kind: "video", platforms: "YouTube In-Stream", summaryLine: "Video · 1:00 · 1920×1080 · 16:9", objective: "General best practices" },
     specsVerifiedOn: "2026-12-07",
-    comparison: { median: 78, percentile: 82, peers: 6 },
+    comparison: { median: 78, percentile: 82, peers: 6, benchmark: benchmarkOf(82, [91, 88, 82, 77, 70, 64, 58], "video") },
     fixChanges: live.fixPlan?.changes ?? [],
     techByPlatform: [{ label: "YouTube In-Stream", summary: "", rows: [{ name: "Minimum resolution", word: "Not verified", tone: "neutral", evidence: "1920×1080. The minimum could not be checked." }] }],
   } as unknown as ReportModel;

@@ -11,12 +11,15 @@ import { runVideoPipeline, runStaticPipeline, type JudgementCache } from "@/lib/
 import { AI_VERSION } from "@/lib/signal/claude";
 import { runV3Pipeline, type V3Cache } from "@/lib/signal/v3/pipeline";
 import { EVIDENCE_AI_VERSION } from "@/lib/signal/v3/evidence-prompt";
+import { TRANSCRIBE_CONFIG } from "@/lib/signal/v3/transcribe";
+import { VALIDATION_VERSION } from "@/lib/signal/rec-refine";
+import { qualityCounts } from "@/lib/signal/quality-diagnostics";
 import { ASSESS_AI_VERSION, type BrandContext } from "@/lib/signal/v3/assess-prompt";
 import { newAnalysisMethodology } from "@/lib/signal/v3/rollout";
 import { V3_VERSION } from "@/lib/signal/v3/config";
 import { approvedProfile } from "@/lib/signal/brand-server";
-import { sanitiseFields } from "@/lib/signal/brand";
-import { errorClassOf, retryDecision, type ErrorClass } from "@/lib/signal/request-guards";
+import { hasBrandContent, sanitiseFields } from "@/lib/signal/brand";
+import { analysisDeadline, errorClassOf, retryDecision, type ErrorClass } from "@/lib/signal/request-guards";
 import type { Objective } from "@/app/signal/methodology";
 import type { Platform, StaticFinding, VideoFinding } from "@/app/signal/data";
 import { shouldNotify } from "@/lib/notification-prefs";
@@ -46,6 +49,9 @@ export type AnalysisJob = {
   attempts: number;
   // Queue work to run once the response is out (Next's `after`).
   schedule: (fn: () => Promise<unknown>) => void;
+  // When the model calls must be done (epoch ms). A job run inside a longer batch (the retry cron) passes the batch's own deadline;
+  // otherwise it is the request's limit from when this run starts (request-guards.ts analysisDeadline).
+  deadline?: number;
 };
 
 export type AnalysisOutcome =
@@ -76,6 +82,7 @@ async function markFailed(admin: Db, assetId: string, message: string, errorClas
 }
 
 export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<AnalysisOutcome> {
+  const runStartedAt = Date.now();
   const { assetId, storagePath, filename, format, platforms, objective, revisionOf, user } = job;
   const org = job.orgId ? { id: job.orgId } : null;
   const startedAt = Date.now();
@@ -157,7 +164,7 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
         ? await runV3Pipeline(
             format === "carousel" ? { format, slidePaths: slideTemps } : { format, filePath: tempPath },
             chosen,
-            { objective: objective ?? "general", cache: v3Cache(admin, scopeId), ai: pipelineOptions.ai, contextCorrection, brand: await brandFor(admin, assetId) }
+            { objective: objective ?? "general", cache: v3Cache(admin, scopeId), ai: pipelineOptions.ai, contextCorrection, brand: await brandFor(admin, assetId), deadline: Math.min(job.deadline ?? Infinity, analysisDeadline(runStartedAt)) }
           )
         : format === "carousel"
           ? await runCarouselPipeline(slideTemps, chosen, pipelineOptions)
@@ -205,7 +212,9 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
             versions: {
               methodology: result.meta.methodologyVersion,
               judge: AI_VERSION,
-              ...(method.version === V3_VERSION ? { evidence: EVIDENCE_AI_VERSION, assess: ASSESS_AI_VERSION } : {}),
+              ...(method.version === V3_VERSION ? { evidence: EVIDENCE_AI_VERSION, assess: ASSESS_AI_VERSION, transcribe: TRANSCRIBE_CONFIG } : {}),
+              // The validation rules in force when it was made (rec-refine.ts). Reports always apply the current ones when read.
+              validation: VALIDATION_VERSION,
               recordedAt: new Date().toISOString(),
             },
           },
@@ -393,6 +402,14 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
       dedupe: [assetId],
     });
     logEvent("info", "signal analysis completed", { posthogDistinctId: user.id, asset_id: assetId, format, cached: result.meta.cached, duration_ms: Date.now() - startedAt, score: result.score });
+    // How often each output check had to act on this analysis, as counts only (quality-diagnostics.ts). Never fatal.
+    try {
+      const meta = result.meta as { v3?: unknown; v3Evidence?: unknown; durationSeconds?: number | null };
+      const q = qualityCounts(meta, { platforms, objective: objective ?? "general", format, durationSeconds: meta.durationSeconds ?? null });
+      if (q) logEvent("info", "signal analysis quality", { posthogDistinctId: user.id, asset_id: assetId, format, ...q });
+    } catch {
+      // Diagnostics never affect an analysis.
+    }
     if (revisionOf) track({ ...analytics, event: "revision_uploaded", properties: { format }, dedupe: [assetId] });
     // Counts use the same words as the report: Strong, Opportunity, Weak. The
     // stored verdicts are pass / partial / fail underneath.
@@ -449,14 +466,17 @@ function v3Cache(admin: Db, scopeId: string): V3Cache {
   };
 }
 
-// The workspace's approved brand profile, when there is one: verified context for the assessment. Never fatal.
+// The workspace's approved brand profile, when there is one and it says something an analysis can use: verified context for the
+// assessment and the recogniser's spelling hint. Read by the asset's own workspace only, never the organisation's or another
+// workspace's. An empty or cleared profile is no profile. Never fatal.
 async function brandFor(admin: Db, assetId: string): Promise<BrandContext> {
   try {
     const { data } = await admin.from("signal_assets").select("client_id").eq("id", assetId).maybeSingle();
     const clientId = (data as { client_id?: string | null } | null)?.client_id;
     if (!clientId) return null;
     const profile = await approvedProfile(admin, clientId);
-    return profile ? { version: profile.version, fields: sanitiseFields(profile.fields) } : null;
+    const fields = profile ? sanitiseFields(profile.fields) : null;
+    return profile && fields && hasBrandContent(fields) ? { version: profile.version, fields } : null;
   } catch {
     return null;
   }

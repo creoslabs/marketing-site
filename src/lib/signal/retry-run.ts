@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { checkAllowance } from "@/lib/signal/usage";
-import { supersededBy, MAX_ATTEMPTS } from "@/lib/signal/request-guards";
+import { supersededBy, MAX_ATTEMPTS, analysisDeadline } from "@/lib/signal/request-guards";
 import { runAnalysis } from "@/lib/signal/run-analysis";
 import { isObjective } from "@/app/signal/methodology";
 import { isPlatform, type Platform } from "@/app/signal/data";
@@ -47,6 +47,8 @@ export async function retryDueAnalyses(admin: Db, opts: { schedule: (fn: () => P
   const now = opts.now ?? new Date();
   const budgetMs = opts.budgetMs ?? 120_000;
   const startedAt = Date.now();
+  // Every run this job starts shares the job's own limit: a run started late in the batch gets what is left, not a full request's time.
+  const deadline = analysisDeadline(startedAt);
   const report: RetryReport = { ready: true, due: 0, ran: 0, recovered: 0, failedAgain: 0, skipped: 0 };
 
   const { data, error } = await admin
@@ -125,6 +127,7 @@ export async function retryDueAnalyses(admin: Db, opts: { schedule: (fn: () => P
       orgId: row.org_id,
       attempts: attempts + 1,
       schedule: opts.schedule,
+      deadline,
     });
     if (outcome.ok) report.recovered++;
     else report.failedAgain++;

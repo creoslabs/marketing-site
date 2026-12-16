@@ -47,9 +47,11 @@ describe("measured safe-zone findings from the layouts (3.0.2)", () => {
   const base = { title: "Move key content inside the safe zone", edit: "Move the affected text, logo or product inward so it sits inside the placement's safe zone; the evidence names the tightest moment and edge." };
   it("reads pixel distances and names the button column", () => {
     const s = specificMeasured({ ...base, id: "m-framing_safe_zones-safe_zone", problem: "The logo sits 54px from the right, beside the buttons at 0:21, inside the 230px Meta Reels keeps clear there.", evidence: ["Frame at 0:21: A logo in the lower right."], timestamps: [21], placements: ["Meta"] });
-    expect(s?.title).toBe("Move content clear of the button column");
-    expect(s?.edit).toMatch(/^Move the content beside the button column at 0:21 to the left/);
+    // The measurement names the logo, so the edit moves the logo (SIG-003), still to the left, clear of the buttons.
+    expect(s?.title).toBe("Move the logo clear of the button column");
+    expect(s?.edit).toMatch(/^Move the logo at 0:21 to the left .*clear of the placement's buttons\.$/);
     const b = specificMeasured({ ...base, id: "m-framing_safe_zones-safe_zone", problem: "The caption sits 120px from the bottom at 0:30, inside the 660px TikTok keeps clear there.", evidence: ["Frame at 0:30: A person speaking."], timestamps: [30], placements: ["TikTok"] });
-    expect(b?.title).toBe("Move content clear of the bottom interface margin");
+    expect(b?.title).toBe("Move the caption clear of the bottom interface margin");
+    expect(b?.edit).toMatch(/^Move the caption at 0:30 up /);
   });
 });

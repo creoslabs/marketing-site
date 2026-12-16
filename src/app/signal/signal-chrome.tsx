@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { ScopeSwitcher, type WorkspaceLimits } from "./scope-switcher";
 import type { Role } from "@/lib/signal/roles";
+import { AnalysisQueueIndicator } from "@/components/signal/analysis-queue-indicator";
 
 // The side menu from the Signal Design File: two groups, with the file's icons. New analysis carries the ⌘ N hint. Pages the file's menu
 // does not list (Brand profile, All workspaces, Integrations) are no longer in the menu; their routes still exist.
@@ -86,6 +87,7 @@ export function SignalChrome({
       newAnalysisHref={newAnalysisHref}
       scopeKey={`${scope?.orgId ?? "none"}:${scope?.scope ?? "none"}`}
       contextLabel={scope ? (scope.clients.find((c) => c.id === scope.scope)?.name ?? scope.orgName) : undefined}
+      appbarExtra={<AnalysisQueueIndicator />}
     >
       {children}
     </AppShell>

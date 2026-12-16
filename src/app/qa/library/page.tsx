@@ -4,6 +4,7 @@ import { AppMain } from "@/components/app/ui";
 import { LibraryHead, LibraryView } from "@/app/signal/library-view";
 import l from "@/app/signal/library-view.module.css";
 import { SignalFrame } from "../signal-frame";
+import { QueueDemo } from "../queue-demo";
 import { FIXTURE_CLIENTS, fixtureAssets } from "../signal-fixture";
 import { parseLibraryFilter } from "@/lib/signal/library-filter";
 
@@ -14,10 +15,11 @@ export const metadata: Metadata = { title: "Library fixture", robots: { index: f
 // every creative, `?delete=member` only on the ones "you" uploaded (every other one). Without it, no actions (as for a viewer).
 // `?incomplete=1` makes the second creative an analysis that could not be scored, so its card and list row can be seen.
 // `?stale=1` marks the page as read long ago (as one restored from history), so its refresh on arrival can be tested.
+// `?queue=running|done|failed` puts the header's upload indicator in that state.
 export default async function LibraryFixture({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   if (process.env.NODE_ENV === "production") notFound();
   const sp = await searchParams;
-  const { carousel, example, delete: del, incomplete, stale } = sp;
+  const { carousel, example, delete: del, incomplete, stale, queue } = sp;
   // `?example=1` names the made-up creatives "Example ...", for the screenshots on the public site.
   const base = fixtureAssets().filter((a) => a.clientId === "c1").map((a) => {
     if (example !== "1") return a;
@@ -32,6 +34,7 @@ export default async function LibraryFixture({ searchParams }: { searchParams: P
   const rows = assets.map((asset, i) => ({ asset: { ...asset, uploadedBy: i % 2 === 0 ? "fx-you" : "fx-teammate" } }));
   return (
     <SignalFrame>
+      {queue === "running" || queue === "done" || queue === "failed" ? <QueueDemo state={queue} /> : null}
       <AppMain>
         <div className={l.page} data-appbar="inset">
           <LibraryHead canUpload analyseHref="/qa/analyze" />

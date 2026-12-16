@@ -127,7 +127,7 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
           slides={detail.asset.format === "carousel" ? clean(detail.slides) : undefined}
           slideFindings={detail.asset.format === "carousel" ? clean(findingsForPage(detail.findings as StaticFinding[])) : undefined}
           // Never compared with the workspace's other work on a page a client sees.
-          percentile={null}
+          benchmark={null}
           testIdeas={clean(detail.testIdeas)}
           assetUrl={detail.assetUrl}
           clientName={ctx.names.clientName}

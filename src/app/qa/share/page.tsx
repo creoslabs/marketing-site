@@ -74,7 +74,7 @@ export default async function SharedFixture({
             durationSeconds={live.durationSeconds}
             momentum={live.momentum}
             findings={live.findings as VideoFinding[]}
-            percentile={null}
+            benchmark={null}
             testIdeas={live.testIdeas}
             placementInfo={live.placementInfo}
             clientName="Solace Skincare"

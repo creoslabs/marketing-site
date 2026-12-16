@@ -5,6 +5,7 @@ import { resolveBrand } from "@/lib/signal/branding";
 import { buildReportModel } from "@/lib/signal/report-data";
 import { renderFigmaReportHtml } from "@/lib/signal/report-html-figma";
 import { htmlToPdf } from "@/lib/signal/report-pdf-render";
+import { benchmarkOf } from "@/lib/signal/report-facts";
 import { comparablePeers, getAssetDetail, getFormatScores, medianOf, percentileWithin } from "@/app/signal/live-data";
 import { hasEnoughPeers } from "@/app/signal/methodology";
 import { pdfFilename } from "@/lib/signal/report-meta";
@@ -64,8 +65,9 @@ export async function POST(request: Request) {
     // Benchmarking against peers is part of the advanced benchmarking entitlement.
     // No benchmark for an analysis that could not be scored (lib/signal/completeness.ts).
     const own = detail.asset.score;
-    const comparison = detail.access.advancedBenchmarking && own !== null && hasEnoughPeers(same.length - 1)
-      ? { median: medianOf(same.map((a) => a.score)), percentile: percentileWithin(own, detail.asset.format, same), peers: same.length - 1 }
+    // The ranking sentence is the report's own (report-facts.ts benchmarkOf), including "not ranked" for a group too small to rank.
+    const comparison = detail.access.advancedBenchmarking && own !== null
+      ? { median: medianOf(same.map((a) => a.score)), percentile: hasEnoughPeers(same.length - 1) ? percentileWithin(own, detail.asset.format, same) : null, peers: same.length - 1, benchmark: benchmarkOf(own, same.map((a) => a.score), detail.asset.format) }
       : null;
 
     const brand = await resolveBrand({ assetId, org: auth.org, requested });

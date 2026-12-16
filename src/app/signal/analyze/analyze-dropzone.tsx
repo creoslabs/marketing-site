@@ -18,6 +18,7 @@ import { Icon } from "@/components/app/icons";
 import { Segmented, Switch } from "@/components/app/controls";
 import { MAX_SLIDES, MIN_SLIDES, carouselBlocker, isSlideFile, slideCountProblem, swapSlides } from "@/lib/signal/carousel";
 import { savedWorkspaceOf, uploadWorkspace } from "@/lib/signal/scope-cookie";
+import { analysisQueue } from "./queue-store";
 
 const MAX_BYTES = 500 * 1024 * 1024;
 
@@ -315,7 +316,7 @@ export async function analyzeCarousel(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ format: "carousel", slides: uploaded, platforms, clientId: grouping.clientId ?? null, campaign: grouping.campaign ?? null, objective: grouping.objective ?? null }),
       },
-      330_000
+      830_000
     );
     const data = await readJson<{ error?: string; assetId: string; score: number; counts: { pass: number; partial: number; fail: number } }>(analyzeRes);
     if (!analyzeRes.ok || !data) throw new Error(serverMessage(data, analyzeRes, "The analysis didn't complete. Your slides were uploaded safely; try again."));
@@ -345,7 +346,7 @@ async function analyzeSteps(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path: urlData.path, filename: file.name, format, revisionOf, platforms, clientId: grouping.clientId ?? null, campaign: grouping.campaign ?? null, objective: grouping.objective ?? null }),
     },
-    330_000
+    830_000
   );
   const analyzeData = await readJson<{ error?: string; assetId: string; score: number; counts: { pass: number; partial: number; fail: number } }>(analyzeRes);
   if (!analyzeRes.ok || !analyzeData) throw new Error(serverMessage(analyzeData, analyzeRes, "The analysis didn't complete. Your file was uploaded safely; try again."));
@@ -373,6 +374,15 @@ export function AnalyzeDropzone({
   fixture?: AnalyzeFixture;
 }) {
   const router = useRouter();
+  // Whether this screen is still the one on show: a queue keeps running after the person leaves, and then never navigates for them.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const stillHere = () => mounted.current && window.location.pathname.startsWith("/signal/analyze");
   const clientId = defaultClientId;
   const campaign = "";
   const [objective, setObjective] = useState<Objective>("general");
@@ -566,16 +576,20 @@ export function AnalyzeDropzone({
   // The whole carousel is one request: every slide shows the same stage, and it ends on one report.
   async function runCarousel(items: Staged[]) {
     setRunning(true);
+    analysisQueue.begin(1);
     const mark = (r: Run) => setRuns((prev) => ({ ...prev, ...Object.fromEntries(items.map((i) => [i.id, r])) }));
     mark({ stage: "uploading" });
     const target = destination();
     try {
       const { assetId, score, counts } = await analyzeCarousel(items.map((i) => ({ file: i.file, width: i.meta?.width ?? null, height: i.meta?.height ?? null })), placementsFor(items[0]), { clientId: target, campaign, objective }, (stage) => mark({ stage }));
       mark({ stage: "done", assetId, score, counts });
-      router.push(`/signal/report/${assetId}`);
+      analysisQueue.settle(true, assetId);
+      if (stillHere()) router.push(`/signal/report/${assetId}`);
     } catch (err) {
       mark({ stage: "error", error: err instanceof Error ? err.message : "Something went wrong." });
+      analysisQueue.settle(false);
     }
+    analysisQueue.end();
     setRunning(false);
   }
 
@@ -585,19 +599,24 @@ export function AnalyzeDropzone({
     // One batch, one workspace: the one selected when it started.
     const target = destination();
     let lastDone: string | null = null;
+    analysisQueue.begin(items.length);
     for (const item of items) {
       setRuns((prev) => ({ ...prev, [item.id]: { stage: "uploading" } }));
       try {
         const { assetId, score, counts } = await analyzeOne(item.file, undefined, placementsFor(item), { clientId: target, campaign, objective }, (stage) => setRuns((prev) => ({ ...prev, [item.id]: { stage } })));
         lastDone = assetId;
         setRuns((prev) => ({ ...prev, [item.id]: { stage: "done", assetId, score, counts } }));
+        analysisQueue.settle(true, assetId);
       } catch (err) {
         setRuns((prev) => ({ ...prev, [item.id]: { stage: "error", error: err instanceof Error ? err.message : "Something went wrong." } }));
+        analysisQueue.settle(false);
       }
     }
+    analysisQueue.end();
     setRunning(false);
-    // A single creative goes straight to its report, as it always has.
-    if (items.length === 1 && staged.length === 1 && lastDone) router.push(`/signal/report/${lastDone}`);
+    // A single creative goes straight to its report, as it always has, but only while the person is still here: someone who moved on
+    // to another page is not taken away from it (the header says it is done, with a link to the report).
+    if (items.length === 1 && staged.length === 1 && lastDone && stillHere()) router.push(`/signal/report/${lastDone}`);
   }
 
   const started = Object.keys(runs).length > 0;

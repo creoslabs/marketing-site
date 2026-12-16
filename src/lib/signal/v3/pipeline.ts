@@ -6,6 +6,9 @@
 //   4. Score (code): categories, components, placements, readiness, technical gate, findings.   always, deterministic
 //
 // Changing the objective, the placements or the approved brand profile repeats only step 3 (and 4). Changing nothing repeats neither.
+// The brand profile also reaches step 2 for a video, as the recogniser's spelling hint, so a video's evidence is cached against the hint
+// it was transcribed with: a profile that is changed or cleared never reuses a transcript made with the old names. Both keys are made
+// from the brand information itself, never from a version number alone (every workspace counts its versions from 1).
 import { createHash } from "node:crypto";
 import { HOOK_WINDOW_SECONDS, type Criterion, type FixPlan, type Platform, type StaticFinding, type VideoFinding } from "@/app/signal/data";
 import { placementRecord } from "@/app/signal/placements";
@@ -17,7 +20,8 @@ import { detectAudioEvidence } from "../criteria";
 import { extractFrames, imageToDataUrl } from "../media";
 import { hashFile, type AnalysisMeta, type PipelineResult } from "../pipeline";
 import { analyseShots, CUT_DETECTOR_VALIDATED } from "../shots";
-import { ASSESS_AI_VERSION, assessWithModel, keyFrameTimes, strategyAssessed, type BrandContext } from "./assess-prompt";
+import { hasBrandContent } from "../brand";
+import { ASSESS_AI_VERSION, assessWithModel, brandDigest, keyFrameTimes, strategyAssessed, type BrandContext } from "./assess-prompt";
 import { completenessOfV3 } from "../completeness";
 import { completenessMeta } from "../pipeline";
 import { CATEGORIES, EVIDENCE_VERSION, LEVEL_LABEL, V3_VERSION, categoryDef } from "./config";
@@ -26,6 +30,7 @@ import { EVIDENCE_AI_VERSION, extractEvidence } from "./evidence-prompt";
 import type { Judgements } from "./judgements";
 import { probeImageFile, probeVideoFile } from "./probe";
 import { assembleV3 } from "./assemble";
+import { spellingHint } from "./speech-quality";
 import { transcribeSpeech } from "./transcribe";
 import type { CategoryResult, FindingV3, V3Assessment } from "./types";
 
@@ -37,7 +42,8 @@ export type V3Cache = {
   setAssessment: (key: string, judgements: Judgements, context: Record<string, unknown>) => Promise<void>;
 };
 
-export type V3Options = { objective: Objective; cache?: V3Cache; ai?: AiContext; brand?: BrandContext; contextCorrection?: Correction | null; now?: () => number };
+// deadline: when the model calls must be done (run-analysis.ts); a second attempt that would not fit is skipped.
+export type V3Options = { objective: Objective; cache?: V3Cache; ai?: AiContext; brand?: BrandContext; contextCorrection?: Correction | null; now?: () => number; deadline?: number };
 
 // What a run cost and took, recorded with the analysis so cost is a measurement, not an estimate.
 export type V3RunStats = {
@@ -49,9 +55,33 @@ export type V3RunStats = {
   frames: number;
 };
 
+// The brand context an analysis may use: the approved profile when it says something an analysis can use, otherwise none. An empty
+// profile is treated exactly as no profile: no spelling hint, the "none approved" context, the same scores.
+export function usableBrand(brand: BrandContext | undefined): BrandContext {
+  return brand && hasBrandContent(brand.fields) ? brand : null;
+}
+
+// The recogniser's spelling hint from the brand context: product and service names only, and nothing without a usable profile.
+export function transcriptionVocabulary(brand: BrandContext | undefined): string[] {
+  const b = usableBrand(brand);
+  return b ? b.fields.productsServices.slice(0, 12) : [];
+}
+
+// The key a video's evidence is cached under: the file's content and, when a hint was sent, the hint itself. No hint keeps the plain
+// content hash, so static and carousel evidence (never transcribed) and videos in workspaces without a profile are unaffected.
+export function evidenceCacheKey(contentHash: string, hint: string[]): string {
+  return hint.length ? createHash("sha256").update(`${contentHash}|hint:${hint.join("\u0000")}`).digest("hex") : contentHash;
+}
+
+// What the assessment is told about the brand, as a short fingerprint: exactly the profile text the model reads, so two workspaces
+// share a cached assessment only when they gave the model the same brand information.
+export function brandFingerprint(brand: BrandContext): string | null {
+  return brand ? createHash("sha256").update(brandDigest(brand)).digest("hex").slice(0, 32) : null;
+}
+
 // The key a contextual assessment is cached under: everything it depends on.
-export function assessmentKey(args: { contentHash: string; placements: Platform[]; objective: Objective; brandVersion: number | null }): { key: string; context: Record<string, unknown> } {
-  const context = { contentHash: args.contentHash, evidence: EVIDENCE_AI_VERSION, assess: ASSESS_AI_VERSION, methodology: V3_VERSION, placements: [...args.placements].sort(), objective: args.objective, brandProfileVersion: args.brandVersion };
+export function assessmentKey(args: { contentHash: string; placements: Platform[]; objective: Objective; brand: BrandContext }): { key: string; context: Record<string, unknown> } {
+  const context = { contentHash: args.contentHash, evidence: EVIDENCE_AI_VERSION, assess: ASSESS_AI_VERSION, methodology: V3_VERSION, placements: [...args.placements].sort(), objective: args.objective, brandProfileVersion: args.brand?.version ?? null, brandProfile: brandFingerprint(args.brand) };
   return { key: createHash("sha256").update(JSON.stringify(context)).digest("hex"), context };
 }
 
@@ -104,7 +134,11 @@ export async function runV3Pipeline(input: Input, placements: Platform[], option
 
   // ---- 2. Evidence -----------------------------------------------------------------------------------------------------------------
   const tE = now();
-  const cachedEvidence = await options.cache?.getEvidence(contentHash).catch(() => null);
+  // Only a video is transcribed, so only a video's evidence depends on the hint.
+  const brand = usableBrand(options.brand);
+  const vocabulary = input.format === "video" ? transcriptionVocabulary(brand) : [];
+  const evidenceKey = evidenceCacheKey(contentHash, spellingHint(vocabulary));
+  const cachedEvidence = await options.cache?.getEvidence(evidenceKey).catch(() => null);
   let evidence: AssetEvidence;
   const hookWindow = Math.max(...placements.map((p) => HOOK_WINDOW_SECONDS[p]), 3);
   if (isUsableEvidence(cachedEvidence)) {
@@ -117,13 +151,21 @@ export async function runV3Pipeline(input: Input, placements: Platform[], option
     let facts = "";
     if (input.format === "video") {
       const tS = now();
-      // The approved brand profile's own names, as a spelling hint for the recogniser (verified workspace context only).
-      const vocabulary = options.brand ? [...options.brand.fields.productsServices, ...options.brand.fields.categories].slice(0, 12) : [];
-      speech = await transcribeSpeech(input.filePath, audio?.status === "detected" || audio?.status === "too_quiet", vocabulary);
-      transcriptionMs = now() - tS;
+      // `vocabulary` (above): the approved brand profile's product and service names, as a spelling hint for the recogniser (verified
+      // workspace context only; none without a usable profile). Names only: categories and descriptions are never sent, because Whisper
+      // repeats its prompt over music (SIG-001); transcribe.ts reduces each entry to its name ("Signal (ad creative intelligence tool)").
       // Frames planned over the longest window Signal assesses (not only the chosen placements'), so cached evidence serves any placement.
       frameTimes = planFrameTimesV3(file.durationSeconds ?? 0, Math.max(hookWindow, 5), cuts?.times ?? []);
-      images = await extractFrames(input.filePath, frameTimes);
+      // The transcript and the frames do not depend on each other, so they are made at the same time (a long video's run is shorter).
+      const [heard, frames] = await Promise.all([
+        transcribeSpeech(input.filePath, audio?.status === "detected" || audio?.status === "too_quiet", vocabulary).then((r) => {
+          transcriptionMs = now() - tS;
+          return r;
+        }),
+        extractFrames(input.filePath, frameTimes),
+      ]);
+      speech = heard;
+      images = frames;
       frameTimes = images.map((i) => i.t);
       facts = `A video ad. ${file.width}×${file.height}, ${(file.durationSeconds ?? 0).toFixed(1)}s. Audio (measured): ${audio?.status ?? "unknown"}${audio?.status === "detected" ? `, sound from ${audio.onsetSeconds.toFixed(1)}s` : ""}. Cuts detected (a minimum): ${cuts ? cuts.times.length : "not measured"}.`;
     } else if (input.format === "static") {
@@ -136,7 +178,7 @@ export async function runV3Pipeline(input: Input, placements: Platform[], option
       facts = `A carousel ad of ${images.length} cards, seen in order.`;
     }
     const labelOf = (t: number) => (input.format === "video" ? `Frame at ${formatClock(t)} (t=${t}):` : input.format === "carousel" ? `Card ${t} of ${images.length}${cards ? ` (${cards[t - 1].width}×${cards[t - 1].height})` : ""}:` : "Image (t=0):");
-    const extracted = await extractEvidence({ format: input.format, images: images.map((i) => ({ ...i, label: labelOf(i.t) })), facts, speech, durationSeconds: file.durationSeconds, ai: options.ai });
+    const extracted = await extractEvidence({ format: input.format, images: images.map((i) => ({ ...i, label: labelOf(i.t) })), facts, speech, durationSeconds: file.durationSeconds, ai: options.ai, deadline: options.deadline });
     evidence = {
       evidenceVersion: EVIDENCE_VERSION,
       aiVersion: EVIDENCE_AI_VERSION,
@@ -159,7 +201,7 @@ export async function runV3Pipeline(input: Input, placements: Platform[], option
       ...(extracted.problem ? { problem: extracted.problem } : {}),
     };
     // Only a reading that can support an assessment is kept for the next run of the same file.
-    if (isUsableEvidence(evidence)) await options.cache?.setEvidence(contentHash, evidence).catch(() => {});
+    if (isUsableEvidence(evidence)) await options.cache?.setEvidence(evidenceKey, evidence).catch(() => {});
   }
   const evidenceCached = isUsableEvidence(cachedEvidence);
   const evidenceMs = now() - tE;
@@ -168,18 +210,17 @@ export async function runV3Pipeline(input: Input, placements: Platform[], option
 
   // ---- 3. Contextual assessment ------------------------------------------------------------------------------------------------------
   const tA = now();
-  const brand = options.brand ?? null;
-  const { key, context } = assessmentKey({ contentHash, placements, objective, brandVersion: brand?.version ?? null });
+  const { key, context } = assessmentKey({ contentHash, placements, objective, brand });
   const cachedJudgements = await options.cache?.getAssessment(key).catch(() => null);
   const judgements: Judgements = isUsableJudgements(cachedJudgements)
     ? cachedJudgements
-    : await assessWithModel({ evidence: evidenceForScoring, keyFrames: images.filter((i) => keyFrameTimes(evidenceForScoring).includes(i.t)), objective, placements, brand, ai: options.ai });
+    : await assessWithModel({ evidence: evidenceForScoring, keyFrames: images.filter((i) => keyFrameTimes(evidenceForScoring).includes(i.t)), objective, placements, brand, ai: options.ai, deadline: options.deadline });
   const assessmentCached = isUsableJudgements(cachedJudgements);
   if (!assessmentCached && isUsableJudgements(judgements)) await options.cache?.setAssessment(key, judgements, context).catch(() => {});
   const assessmentMs = now() - tA;
 
   // ---- 4. Score --------------------------------------------------------------------------------------------------------------------
-  const v3 = assembleV3({ evidence: evidenceForScoring, judgements, placements, objective, brand, keys: { evidence: contentHash, assessment: key } });
+  const v3 = assembleV3({ evidence: evidenceForScoring, judgements, placements, objective, brand, keys: { evidence: evidenceKey, assessment: key } });
 
   const stats: V3RunStats = {
     totalMs: now() - t0,

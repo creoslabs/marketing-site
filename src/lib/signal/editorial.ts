@@ -127,6 +127,8 @@ export function tidyRefs(text: string): string {
     // resolveSegmentRefs), not deleted here: this repair runs before the transcript is at hand.
     // A moment whose id was removed leaves "at" with nothing after it ("the closing comment at arrives sooner").
     .replace(/\s+(?:at|from)\s+(?=(?:arrives?|appears?|lands?|is|are|was|comes?|plays?|starts?|ends?)\b)/gi, " ")
+    // "xylitol at 0:43 at 0:54": two moments named one after the other are a list.
+    .replace(/\bat (\d{1,2}:\d{2}) at (\d{1,2}:\d{2})\b/g, (_m, a: string, b: string) => (a === b ? `at ${a}` : `at ${a} and ${b}`))
     // "0:19.3" is "0:19": moments are given to the second the sampling supports.
     .replace(/\b(\d{1,2}:\d{2})\.\d+\b/g, "$1")
     // A moment named twice in a row ("until 0:06 at 0:06", "at 0:23 (at 0:23)") is named once.
@@ -143,8 +145,64 @@ export function tidyRefs(text: string): string {
     .replace(/(?<!\.)\.\.(?!\.)/g, ".")
     .replace(/\s+([,.;:)])/g, "$1")
     .replace(/\s{2,}/g, " ");
-  return sampledAbsence(s.trim());
+  return sampledAbsence(withoutDanglingEnds(s.trim()));
 }
+
+// ---------------------------------------------------------------------
+// Editorial validation (SIG-005). One detector for every piece of analytical text a customer reads, and the deterministic repairs Signal
+// may make to its own writing. Quotations are never changed: a customer's or creative's words are checked only for being closed.
+// ---------------------------------------------------------------------
+
+// Words that cannot end a sentence in Signal's writing: they introduce something that is missing ("…against the background, per.",
+// "…such as.", "…than."). Closed word classes, not a list of known bad sentences. A stranded preposition that English allows at the
+// end ("what it is made of.", "the line it opens with.") is not here.
+const DANGLING_END = /(?:,\s*|\s+)(?:per|via|see|cf\.?|e\.g\.?|i\.e\.?|such as|including|namely|versus|vs\.?|than|the|a|an|and|or|but|plus|whereas|whose|its|their|our|your|every|each)(?=[.!?]["'’”)\]]*(?:\s|$))/gi;
+// Quoted spans are set aside while Signal's own words are repaired, then put back exactly as they were.
+function outsideQuotes(text: string, fn: (t: string) => string): string {
+  const held: string[] = [];
+  const masked = text.replace(/“[^”]*”|"[^"]*"|(?<![\w])'[^']{2,}?'(?![\w])/g, (q) => `\uE100${held.push(q) - 1}\uE101`);
+  return fn(masked).replace(/\uE100(\d+)\uE101/g, (_m, i: string) => held[Number(i)]);
+}
+export function withoutDanglingEnds(text: string): string {
+  return outsideQuotes(text, (t) => {
+    let out = t;
+    for (let i = 0; i < 3; i++) out = out.replace(DANGLING_END, "");
+    return out;
+  });
+}
+
+export type EditorialProblem =
+  | "unfinished"
+  | "dangling_end"
+  | "empty_quote"
+  | "unbalanced_quote"
+  | "unbalanced_bracket"
+  | "duplicate_word"
+  | "placeholder"
+  | "internal_id"
+  | "broken_time"
+  | "cut_word";
+
+// Doubled words that English uses on purpose ("had had", "that that") are not errors.
+const LEGIT_DOUBLE = new Set(["had", "that", "is", "do", "very", "so", "no", "bye", "ha", "go", "knock", "really", "far", "more", "again"]);
+export function sentenceProblems(text: string, opts: { sentence?: boolean } = { sentence: true }): EditorialProblem[] {
+  const t = (text ?? "").replace(/\s+/g, " ").trim();
+  if (!t) return [];
+  const out = new Set<EditorialProblem>();
+  const plain = t.replace(/“[^”]*”|"[^"]*"/g, "“q”");
+  if (opts.sentence !== false && !isFinished(t)) out.add("unfinished");
+  if (withoutDanglingEnds(t) !== t) out.add("dangling_end");
+  if (/“\s*”|""|''|‘\s*’|\(\s*\)|\[\s*\]/.test(t)) out.add("empty_quote");
+  if ((t.match(/“/g) ?? []).length !== (t.match(/”/g) ?? []).length || (t.match(/"/g) ?? []).length % 2 === 1) out.add("unbalanced_quote");
+  if ((t.match(/\(/g) ?? []).length !== (t.match(/\)/g) ?? []).length || (t.match(/\[/g) ?? []).length !== (t.match(/\]/g) ?? []).length) out.add("unbalanced_bracket");
+  for (const m of plain.toLowerCase().matchAll(/\b([a-z]+)\s+\1\b/g)) if (!LEGIT_DOUBLE.has(m[1])) out.add("duplicate_word");
+  if (/\{\{|\}\}|\$\{|<%|%>|\bundefined\b|\bNaN\b|\[object Object\]|\bnull\b(?![- ]?(?:hypothes|result))|\bTODO\b|\bXX+\b|\[(?:placeholder|insert[^\]]*|brand|product|name)\]/i.test(plain)) out.add("placeholder");
+  if (/(?<![\w@#])(?:F@\d+|T@\d+#\d+|M:[A-Za-z]+|X:[a-z]+)(?![\w@#])|\bv3-(?:m-)?[a-z_]+|\b[a-z]+_[a-z_]+\b(?=[^“”]*$)/.test(plain)) out.add("internal_id");
+  if (/\b\d{1,2}:\d(?!\d)|\b\d{1,2}:[6-9]\d\b|\b\d{1,2}:\d{2}\.\d|(?:^|\s)(?:at|from|until|(?<!\bin )between)\s*(?=[,.;)]|$)/.test(plain)) out.add("broken_time");
+  if (/\b[a-z]{2,}-(?=[.,;]|$)/.test(plain)) out.add("cut_word");
+  return [...out];
+}
+
 
 // Sampled frames and a transcript can show that something was not seen; they cannot show it is never there. "Appears anywhere in the
 // creative" and "never appears" are said as what the evidence covers.

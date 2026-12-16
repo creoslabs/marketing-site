@@ -46,7 +46,7 @@ export default async function ExampleSignalReport() {
           durationSeconds={live.durationSeconds}
           momentum={live.momentum}
           findings={live.findings as import("@/app/signal/data").VideoFinding[]}
-          percentile={null}
+          benchmark={null}
           testIdeas={live.testIdeas}
           clientName="Example brand"
           shared={{

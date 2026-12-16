@@ -382,6 +382,10 @@ export type Recommendation = {
   tier?: 1 | 2 | 3 | 4 | 5;
   optional?: boolean;
   notes?: string[];
+  // A measured check that fell short (v3 measured findings exist only for a level of 2 or lower): a scored weakness whatever its
+  // category's overall rating (rec-refine.ts tierOf, SIG-002). `forcedOptional` is the refine step's own working flag, never shown.
+  failedCheck?: boolean;
+  forcedOptional?: boolean;
   // A still creative: where on the image the finding is, in percent of the image, when the evidence recorded a box for it (3.x text
   // and element boxes). Never invented: absent when no box was recorded.
   region?: { top: number; left: number; width: number; height: number; label: string } | null;

@@ -1,4 +1,5 @@
 import { finishedText, isFinished, withoutLeadingSentence } from "./editorial";
+import type { Benchmark } from "./report-facts";
 import { outputSummary, type OutputSummary } from "./output-summary";
 import sharp from "sharp";
 import { scoreModel } from "./score-model";
@@ -106,7 +107,7 @@ export type ReportModel = {
   staticRegions: { marker: string; top: number; left: number; width: number; height: number; failure: boolean }[];
   notes: string | null;
   // Only when there are enough other assets for a comparison to mean something.
-  comparison: { median: number; percentile: number | null; peers: number } | null;
+  comparison: { median: number; percentile: number | null; peers: number; benchmark?: Benchmark | null } | null;
   sources: { label: string; url: string }[];
   specsVerifiedOn: string;
   // The same completeness, score components and experiments as the on-screen report (lib/signal/completeness.ts, score-model.ts).

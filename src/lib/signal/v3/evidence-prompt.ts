@@ -20,9 +20,10 @@ import {
   emptyMoments, sanitiseFrames, sanitiseMoments, sanitiseUnderstanding,
   type FrameObservation, type Moment, type MomentKey, type SpeechEvidenceV3, type Understanding,
 } from "./evidence";
-import { TRANSCRIBE_MODEL } from "./transcribe";
+import { TRANSCRIBE_CONFIG, TRANSCRIBE_MODEL } from "./transcribe";
+import { roomForAnotherAttempt } from "../request-guards";
 
-export const EVIDENCE_AI_VERSION = `evidence:${MODEL}/e${EVIDENCE_VERSION}/${TRANSCRIBE_MODEL}`;
+export const EVIDENCE_AI_VERSION = `evidence:${MODEL}/e${EVIDENCE_VERSION}/${TRANSCRIBE_MODEL}/${TRANSCRIBE_CONFIG}`;
 
 const boxSchema = {
   type: "object" as const,
@@ -161,6 +162,8 @@ export async function extractEvidence(args: {
   speech: SpeechEvidenceV3;
   durationSeconds: number | null;
   ai?: AiContext;
+  // When the model calls must be done (run-analysis.ts); a second attempt that would not fit is skipped.
+  deadline?: number;
 }): Promise<ExtractedEvidence> {
   const client = createAnthropicClient(requireServerKey("ANTHROPIC_API_KEY"));
   const unit = args.format === "carousel" ? "card" : "seconds";
@@ -202,9 +205,15 @@ export async function extractEvidence(args: {
   const tokens = { input: 0, output: 0 };
   let last: ExtractedEvidence | null = null;
   let lastProblem = "";
+  let lastAttemptMs = 0;
   for (let attempt = 1; attempt <= EVIDENCE_ATTEMPTS; attempt++) {
+    // A second attempt only when it fits before the deadline with time left for the assessment after it: otherwise the run ends as
+    // incomplete (not charged, retryable) rather than being cut off by the host with nothing saved.
+    if (attempt > 1 && !roomForAnotherAttempt({ deadline: args.deadline, now: Date.now(), lastAttemptMs, reserveMs: EVIDENCE_RESERVE_MS })) break;
+    const started = Date.now();
     // A second attempt gets more room, in case the first was cut off.
     const message = await create(attempt === 1 ? 12000 : 16000);
+    lastAttemptMs = Date.now() - started;
     tokens.input += message.usage?.input_tokens ?? 0;
     tokens.output += message.usage?.output_tokens ?? 0;
     let input: Record<string, unknown>;
@@ -225,6 +234,8 @@ export async function extractEvidence(args: {
 }
 
 export const EVIDENCE_ATTEMPTS = 2;
+// Time kept for the assessment call that follows the evidence reading.
+export const EVIDENCE_RESERVE_MS = 150_000;
 
 // Why extracted evidence cannot support an assessment, or null when it can: no frame described, fewer than half of the frames shown
 // described, or no reading of what the creative is.

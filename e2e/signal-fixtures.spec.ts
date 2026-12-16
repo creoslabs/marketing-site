@@ -25,6 +25,7 @@ const SCREENS: { path: string; name: string; heading: RegExp }[] = [
   { path: "/qa/brand?state=draft", name: "brand-draft", heading: /brand profile$/i },
   { path: "/qa/brand?state=approved", name: "brand-approved", heading: /brand profile$/i },
   { path: "/qa/brand?state=empty", name: "brand-empty", heading: /brand profile$/i },
+  { path: "/qa/brand?state=cleared", name: "brand-cleared", heading: /brand profile$/i },
   { path: "/qa/brand?state=none", name: "brand-none", heading: /brand profile$/i },
   { path: "/qa/workspaces", name: "workspaces-ready", heading: /^all workspaces$/i },
   { path: "/qa/workspaces?state=empty", name: "workspaces-empty", heading: /^all workspaces$/i },
@@ -185,6 +186,35 @@ test("Brand profile carries the Settings tabs and labels every field", async ({ 
   await expect(page.getByRole("button", { name: "Approve this profile" })).toBeVisible();
 });
 
+test("a new workspace's brand profile starts blank, and Clear asks first and names what goes", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "behaviour is checked once");
+  // Blank by default: nothing filled, no website, nothing to clear.
+  await page.goto("/qa/brand?state=empty", { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "No profile yet" })).toBeVisible();
+  await expect(page.getByLabel("Client website")).toHaveValue("");
+  await expect(page.getByLabel(/Company description/)).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Clear profile" })).toHaveCount(0);
+  // An approved profile can be cleared, behind a confirmation that says what is removed and what is kept.
+  await page.goto("/qa/brand?state=approved", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Clear profile" }).click();
+  const dialog = page.getByRole("dialog", { name: /Clear the Solace Skincare brand profile/ });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("approved profile, any draft");
+  await expect(dialog).toContainText("keep their scores and recommendations");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Approved · version 1" })).toBeVisible();
+  // After clearing: no profile in use, the versions say they were cleared, and there is nothing left to clear.
+  await page.goto("/qa/brand?state=cleared", { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "No profile in use" })).toBeVisible();
+  await expect(page.getByText(/^Cleared 16 Dec 2026\./)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Clear profile" })).toHaveCount(0);
+  // A logo found on a website can be removed like any other field.
+  await page.goto("/qa/brand?state=draft", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Remove the logo" }).click();
+  await expect(page.getByRole("img", { name: "Logo found on the website" })).toHaveCount(0);
+});
+
 test("the report has no action-list button and the export dialog offers one report and a branding choice", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "content is checked once");
   await page.goto("/qa/report", { waitUntil: "networkidle" });
@@ -312,6 +342,31 @@ test("the library selects several creatives, compares two, and deletes the ones 
   await expect(bar).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Actions for/ }).first()).toBeVisible();
   expect(deleted.length).toBe(1);
+});
+
+test("analyses running in this tab show on every page, and closing the tab asks first", async ({ page }, info) => {
+  // In the top bar on a wide screen, floating at the foot of the screen on a phone: one visible either way.
+  await page.goto("/qa/library?queue=running", { waitUntil: "networkidle" });
+  const running = page.getByRole("status", { name: "Analysing 2 of 5" }).filter({ visible: true });
+  await expect(running).toHaveCount(1);
+  const box = (await running.boundingBox())!;
+  if (info.project.name === "mobile") expect(box.y).toBeGreaterThan(page.viewportSize()!.height / 2);
+  else expect(box.y).toBeLessThan(70);
+  // While it runs, closing the tab asks first (the browser's own prompt).
+  await page.mouse.click(10, 300);
+  const prompt = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  const dialog = await prompt;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+});
+
+test("a finished queue says how it went and links to the result", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "checked once");
+  await page.goto("/qa/library?queue=failed", { waitUntil: "networkidle" });
+  const done = page.getByRole("status").filter({ hasText: "2 analysed, 1 failed" }).filter({ visible: true });
+  await expect(done).toHaveAttribute("href", "/signal");
+  await expect(done).toContainText("View library");
 });
 
 test("the library offers Delete only on the creatives the person may delete, and asks first", async ({ page }, info) => {

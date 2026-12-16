@@ -95,10 +95,11 @@ export type Understanding = {
 };
 
 // `heardAs`: what the transcriber wrote, when a recognised brand name in the line was spelled as the brand does (brand-names.ts).
+import type { UncertainSpan } from "./speech-quality";
 export type SpeechSegment = { start: number; end: number; text: string; heardAs?: string };
 export type SpeechEvidenceV3 =
-  | { status: "transcribed"; model: string; language: string | null; segments: SpeechSegment[]; words?: { start: number; end: number; word: string }[] }
-  | { status: "no_speech"; model: string }
+  | { status: "transcribed"; model: string; language: string | null; segments: SpeechSegment[]; words?: { start: number; end: number; word: string }[]; uncertain?: UncertainSpan[] }
+  | { status: "no_speech"; model: string; uncertain?: UncertainSpan[] }
   | { status: "not_measured"; reason: string };
 
 export type FileFacts = {

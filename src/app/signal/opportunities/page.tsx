@@ -10,7 +10,8 @@ import { ClassifyPanel } from "./classify-panel";
 import { getActiveOrg } from "@/lib/signal/org";
 import { atLeast } from "@/lib/signal/roles";
 import { uniqueCreatives } from "@/lib/signal/dashboard";
-import { classificationState } from "@/lib/signal/library-filter";
+import { classificationGap, classificationState } from "@/lib/signal/library-filter";
+import { isV3 } from "@/lib/signal/v3/config";
 import { MAX_BACKFILL_PER_DAY } from "@/lib/signal/classify-run";
 import { assetTitle } from "../presentation";
 
@@ -30,7 +31,7 @@ export default async function OpportunitiesPage(props: PageProps<"/signal/opport
     <AppMain>
       <div className={o.page}>
       <PageHeader eyebrow={workspace ?? "Workspace"} line1="Creative opportunities" sub="Which messaging angles and creative formats this workspace has used, and where it has not. A gap is a hypothesis to test, not a finding." />
-      {unclassified.length > 0 && <ClassifyPanel items={unclassified.map((a) => ({ id: a.id, title: assetTitle(a) }))} limit={MAX_BACKFILL_PER_DAY} canEdit={org ? atLeast(org.role, "member") : true} />}
+      {unclassified.length > 0 && <ClassifyPanel items={unclassified.map((a) => ({ id: a.id, title: assetTitle(a), gap: classificationGap(a, isV3) ?? "earlier" }))} limit={MAX_BACKFILL_PER_DAY} canEdit={org ? atLeast(org.role, "member") : true} />}
       <OpportunityView assets={assets} />
       </div>
     </AppMain>

@@ -237,12 +237,13 @@ describe("technical compliance", () => {
 
 describe("cache keys", () => {
   it("change with every piece of context and not otherwise", () => {
-    const base = { contentHash: "h", placements: [REELS, FEED] as Platform[], objective: "sales" as const, brandVersion: null };
+    const base = { contentHash: "h", placements: [REELS, FEED] as Platform[], objective: "sales" as const, brand: null };
+    const profile = { description: "", productsServices: [], positioning: "", colours: [], toneOfVoice: "", valuePropositions: [], differentiators: [], audiences: ["Phone owners"], categories: [], websiteClaims: [], requirements: [], prohibited: [], logoUrl: "" };
     const k = assessmentKey(base).key;
     expect(assessmentKey({ ...base, placements: [FEED, REELS] }).key).toBe(k);
     expect(assessmentKey({ ...base, objective: "awareness" }).key).not.toBe(k);
     expect(assessmentKey({ ...base, placements: [REELS] }).key).not.toBe(k);
-    expect(assessmentKey({ ...base, brandVersion: 3 }).key).not.toBe(k);
+    expect(assessmentKey({ ...base, brand: { version: 3, fields: profile } }).key).not.toBe(k);
     expect(assessmentKey({ ...base, contentHash: "other" }).key).not.toBe(k);
   });
 });

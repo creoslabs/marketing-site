@@ -8,6 +8,22 @@
 // well after that has crashed; ten minutes leaves room for clock differences and a slow database.
 export const STALE_MINUTES = 10;
 
+// The longest a request that runs an analysis may take: the analyze, retry and retry-cron routes' maxDuration (each route must state it
+// as a literal; analysis-time.test.ts keeps them equal to this). 800 seconds is the most Vercel allows (Pro, Fluid compute). A 78-second
+// video needing a second reading of its frames and of its assessment passed the earlier 300 and was cut off with nothing saved.
+export const ANALYSIS_MAX_SECONDS = 800;
+// Kept back at the end for saving the result and closing the run.
+export const SAVE_RESERVE_MS = 40_000;
+// When a run that started at `startedAt` must have finished its model calls.
+export const analysisDeadline = (startedAt: number) => startedAt + ANALYSIS_MAX_SECONDS * 1000 - SAVE_RESERVE_MS;
+// Whether a second model attempt fits before the deadline: the first attempt's time again, and half as much more (a second attempt is
+// given a larger budget), plus what must still run after it. When it does not fit, the run ends as incomplete (not charged, retryable)
+// instead of being cut off by the host.
+export function roomForAnotherAttempt(a: { deadline?: number | null; now: number; lastAttemptMs: number; reserveMs: number }): boolean {
+  if (!a.deadline) return true;
+  return a.now + a.lastAttemptMs * 1.5 + a.reserveMs <= a.deadline;
+}
+
 // At most this many analyses may be started by one organisation in a minute. The concurrency cap (usage.ts)
 // limits how many run together; this limits how fast new ones may be queued behind them.
 export const MAX_STARTS_PER_MINUTE = 12;

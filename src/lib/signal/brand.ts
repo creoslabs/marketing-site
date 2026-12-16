@@ -77,6 +77,10 @@ export function sanitiseFields(raw: unknown): BrandFields {
 // Which fields have something in them.
 export const filled = (f: BrandFields): FieldKey[] => FIELD_KEYS.filter((k) => (Array.isArray(f[k]) ? (f[k] as string[]).length > 0 : Boolean(f[k])));
 
+// Whether a profile says anything an analysis can use. The logo is shown on the profile page only and is never sent to a model, so a
+// profile holding nothing else is empty: an analysis treats it exactly as a workspace with no profile (no hint, no context, no penalty).
+export const hasBrandContent = (f: BrandFields): boolean => filled(f).some((k) => k !== "logoUrl");
+
 // ---------------------------------------------------------------------------
 // Reading a page
 // ---------------------------------------------------------------------------

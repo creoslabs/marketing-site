@@ -188,7 +188,9 @@ function safeZoneCheckGuided(e: AssetEvidence, p: Platform, g: SafeZoneGuide): C
         [reachesStep ? "right, beside the buttons" : "right", right, pctW(reachesStep ? g.step.right : g.right), GUIDE_W],
       ];
       for (const [edge, clear, need, span] of edges) {
-        if (need - clear > 0) hits.push({ short: need - clear, edge, t: f.t, clearPx: Math.max(0, Math.round((clear / 100) * span)), needPx: Math.round((need / 100) * span), what: k.what });
+        // Content exactly on the drawn edge is inside it: a shortfall of a billionth of a point is floating-point subtraction, not a
+        // position (SIG-009; the overlay draws the same edge from the same numbers).
+        if (need - clear > 1e-9) hits.push({ short: need - clear, edge, t: f.t, clearPx: Math.max(0, Math.round((clear / 100) * span)), needPx: Math.round((need / 100) * span), what: k.what });
       }
     }
   }

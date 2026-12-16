@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { getUser } from "@/lib/supabase/data";
 import { track } from "@/lib/analytics";
 import { notFound } from "next/navigation";
-import { comparablePeers, findingsForPage, getAssetDetail, getClients, getFormatScores, percentileWithin } from "../../live-data";
+import { comparablePeers, findingsForPage, getAssetDetail, getClients, getFormatScores } from "../../live-data";
+import { benchmarkOf } from "@/lib/signal/report-facts";
 import { getActiveOrg } from "@/lib/signal/org";
 import { can } from "@/lib/signal/roles";
 import { getActiveShare } from "@/lib/signal/shares";
@@ -45,7 +46,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
   const peers = comparablePeers(scores, { clientId: live.asset.clientId, methodologyVersion: live.asset.methodologyVersion, objective: live.asset.objective ?? null, platforms: live.asset.platforms });
   const benchmarks = live.access.advancedBenchmarking;
   // An analysis that could not be scored has no place in a ranking.
-  const percentile = benchmarks && live.asset.score !== null ? percentileWithin(live.asset.score, live.asset.format, peers) : null;
+  const benchmark = benchmarks && live.asset.score !== null ? benchmarkOf(live.asset.score, peers.filter((a) => a.format === live.asset.format).map((a) => a.score), live.asset.format) : null;
 
   // Which branding treatments the export dialog offers: what the workspace's
   // plan includes, starting from the one it last chose.
@@ -71,7 +72,7 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
       findings={live.asset.format === "video" ? findingsForPage(live.findings as import("../../data").VideoFinding[]) : undefined}
       slides={live.asset.format === "carousel" ? live.slides : undefined}
       slideFindings={live.asset.format === "carousel" ? findingsForPage(live.findings as import("../../data").StaticFinding[]) : undefined}
-      percentile={percentile}
+      benchmark={benchmark}
       testIdeas={live.testIdeas}
       assetUrl={live.assetUrl}
       pdf={pdf}

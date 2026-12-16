@@ -594,7 +594,7 @@ function briefOf(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
   // The last step before anything is shown: safeguards, duplicates, contradictions and ordering (lib/signal/rec-refine.ts).
   const refine = (recs: Recommendation[]) => refineSpelled(recs);
   const refineSpelled = (recs: Recommendation[]) => {
-    const out = refineRecommendations(recs, { assessment: primary, assessments: detail.assessments, objective, durationSeconds: detail.durationSeconds, corpus: claimCorpus, transcript: detail.v3?.transcript, format: detail.asset.format, silent: detail.silentFile, deliberateStyle: styleIsDeliberate(detail.creativeContext) });
+    const out = refineRecommendations(recs, { assessment: primary, assessments: detail.assessments, objective, durationSeconds: detail.durationSeconds, corpus: claimCorpus, transcript: detail.v3?.transcript, uncertainSpeech: detail.v3?.uncertainText, format: detail.asset.format, silent: detail.silentFile, deliberateStyle: styleIsDeliberate(detail.creativeContext) });
     return { recs: supported(out.recs).map(spellRec), notes: out.notes };
   };
   // Alternative lines and concepts pass the same claim and disclosure safeguards.
@@ -868,7 +868,7 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
       const n = normaliseBrandMentions(seg.text, brandNames);
       return n.changed.length ? { ...seg, text: n.text, heardAs: seg.text } : seg;
     });
-    v3 = { assessment: storedV3, transcript, speechNote: spoken.note, derivedReadiness: again && again.readiness !== storedV3.readiness ? again.readiness : null, ...extras, moments: extras.moments?.map((m) => ({ ...m, what: fix(m.what) })) };
+    v3 = { assessment: storedV3, transcript, speechNote: spoken.note, uncertainSpeech: spoken.uncertain, uncertainText: spoken.uncertainText, derivedReadiness: again && again.readiness !== storedV3.readiness ? again.readiness : null, ...extras, moments: extras.moments?.map((m) => ({ ...m, what: fix(m.what) })) };
     if (v3.derivedReadiness != null && assessments[0]) assessments[0].derivedReadiness = v3.derivedReadiness;
   }
 
@@ -1004,7 +1004,8 @@ function observedText(raw: unknown): string[] {
   const e = (raw ?? {}) as { frames?: { description?: string; text?: { text?: string }[] }[]; speech?: { segments?: { text?: string }[] }; understanding?: { claims?: string[]; valueProposition?: string | null; primaryMessage?: string | null } | null };
   return [
     ...(e.frames ?? []).flatMap((f) => [f.description ?? "", ...(f.text ?? []).map((t) => t.text ?? "")]),
-    ...(e.speech?.segments ?? []).map((s) => s.text ?? ""),
+    // Confirmed speech only: text Whisper wrote over music is not something the creative says (speech-quality.ts).
+    ...transcriptOf(raw).segments.map((s) => s.text),
     ...(e.understanding?.claims ?? []),
     e.understanding?.valueProposition ?? "",
     e.understanding?.primaryMessage ?? "",

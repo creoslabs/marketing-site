@@ -147,6 +147,7 @@ export function AppShell({
   contextLabel,
   product = { key: "signal", name: "Signal", helpSubject: "Signal support" },
   footItem = { href: "/signal/team", label: "Organisation settings", icon: "sliders" },
+  appbarExtra = null,
   children,
 }: {
   groups: SidebarGroup[];
@@ -167,6 +168,8 @@ export function AppShell({
   product?: { key: "workspace" | "signal" | "outlier"; name: string; helpSubject: string };
   // The row above the profile menu, if any.
   footItem?: SidebarItem | null;
+  // Something a product shows in the top bar before the theme switch (Signal: analyses running in this tab). Nothing by default.
+  appbarExtra?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -318,6 +321,7 @@ export function AppShell({
             <span>{product.key === "signal" ? "Search creatives, clients..." : "Search"}</span>
             <span className={cx(styles.mono, styles.kbd)}>{product.key === "signal" ? "⌘ K" : "⌘K"}</span>
           </button>
+          {appbarExtra}
           <ThemeToggle />
           <NotificationBell />
           {canAnalyse && (

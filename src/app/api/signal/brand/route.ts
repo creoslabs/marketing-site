@@ -4,9 +4,9 @@ import { requireOrg } from "@/lib/signal/org";
 import { normaliseWebsite } from "@/lib/signal/brand-fetch";
 import { sanitiseFields } from "@/lib/signal/brand";
 import { BrandError, brandSchemaReady, MIGRATION_MESSAGE, runExtraction } from "@/lib/signal/brand-run";
-import { approveDraft, clientInOrg, listProfiles, saveDraft } from "@/lib/signal/brand-server";
+import { approveDraft, clearProfile, clientInOrg, listProfiles, saveDraft } from "@/lib/signal/brand-server";
 
-// Brand profile actions for one workspace: draft from a website, save a draft by hand, approve, add or remove guideline text.
+// Brand profile actions for one workspace: draft from a website, save a draft by hand, approve, clear, add or remove guideline text.
 // Members of the organisation may do all of it; every action re-checks that the workspace is theirs.
 export const maxDuration = 60;
 
@@ -40,14 +40,21 @@ export async function POST(request: Request) {
       const next = sanitiseFields(body.fields);
       // A field the person has changed is theirs now, not inferred.
       const inferred = (existing?.inferred ?? []).filter((k) => JSON.stringify((existing?.fields as unknown as Record<string, unknown>)[k]) === JSON.stringify((next as unknown as Record<string, unknown>)[k]));
+      // An emptied website field clears the website; an address that can't be used leaves the saved one as it was.
       const site = text(body.website, 300);
-      const url = site ? normaliseWebsite(site) : null;
-      const draft = await saveDraft(admin, { ...ctx, website: url?.origin ?? existing?.website ?? null, fields: next, inferred, sources: existing?.sources?.length ? existing.sources : [{ kind: "manual", retrieved_at: new Date().toISOString() }] });
+      const website = site ? (normaliseWebsite(site)?.origin ?? existing?.website ?? null) : null;
+      const draft = await saveDraft(admin, { ...ctx, website, fields: next, inferred, sources: existing?.sources?.length ? existing.sources : [{ kind: "manual", retrieved_at: new Date().toISOString() }] });
       return draft ? NextResponse.json({ profile: draft }) : NextResponse.json({ error: "Couldn't save the draft." }, { status: 500 });
     }
     case "approve": {
       const r = await approveDraft(admin, { ...ctx, profileId: text(body.profileId, 40) });
       return r.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: r.error }, { status: 400 });
+    }
+    case "clear": {
+      // Removes this workspace's brand information (every version's fields, its guideline documents and the alignments made against
+      // them). Analyses already made keep their results. The screen asks for confirmation first.
+      const r = await clearProfile(admin, { orgId: auth.org.id, clientId });
+      return r.ok ? NextResponse.json({ ok: true, versions: r.versions, documents: r.documents }) : NextResponse.json({ error: r.error }, { status: 500 });
     }
     case "document": {
       const filename = text(body.filename, 120) || "Pasted guidelines";
