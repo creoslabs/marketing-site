@@ -1081,7 +1081,9 @@ const REPAIR_NOTE = /^(?:The original suggestion|An instruction that would have|
 // recommendation's own recorded evidence shows ("Dentist standing in clinic …"). Only an example whose distinctive word the evidence
 // names, outside a negation, is taken out; when every example is shown, the absence claim itself is contradicted and its sentence goes.
 const GENERIC_WORD = /^(?:setting|settings|visual|visuals|image|images|footage|shot|shots|data|chart|charts|graph|text|overlay|proof|evidence|support|supporting|before|after|element|scene|content|display|on-screen|screen|close-up|clip|video|line|copy|their|with|from|that|this)$/i;
-const stemOf = (w: string) => w.toLowerCase().replace(/(?:ically|ical|ally|al|ies|es|s|ed|ing)$/, "").slice(0, 7);
+// A word's stem for matching ("clinical" → "clin", which matches "clinic"); a stem shorter than four letters is no stem ("trial" would be
+// "tri", which matches "tried": the live dentist report lost "trial data" from its list that way), so the whole word is used.
+const stemOf = (w: string) => { const lower = w.toLowerCase(); const stem = lower.replace(/(?:ically|ical|ally|al|ies|es|s|ed|ing)$/, ""); return (stem.length >= 4 ? stem : lower).slice(0, 7); };
 function shownIn(item: string, evidence: string): boolean {
   const words = item.toLowerCase().match(/[a-z][a-z-]{3,}/g)?.filter((w) => !GENERIC_WORD.test(w)) ?? [];
   if (!words.length) return false;

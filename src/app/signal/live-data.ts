@@ -502,7 +502,7 @@ type RawAssetDetail = Omit<AssetDetail, "access" | "recommendations" | "integrit
 
 // When the sampled frames could not be read, a recommendation that rests on what is on screen has nothing behind it. What stays: the
 // technical requirements and file measurements, and edits whose only evidence is what was said.
-const VISUAL_EVIDENCE = /^(?:Frame at|On-screen text|Brand first|Product first|Logo first|Text first)|\(sampled frame\)|\bfirst observed in the frame\b|\bframe at \d/i;
+const VISUAL_EVIDENCE = /^(?:Frame at|The image:|On-screen text|Brand first|Product first|Logo first|Text first)|\(sampled frame\)|\bfirst observed in the frame\b|\bframe at \d/i;
 const VISUAL_EDIT = /\b(?:on-?screen|overlay|caption|subtitle|logo|wordmark|frame|shot|visual|cutaway|insert|graphic|text card|end card|safe zone|layout|composition|crop|close-up|packshot|b-roll|lighting|colou?r|payoff|reveal|demonstration|demo|before[- ]and[- ]after|footage|on camera|visible|teeth result|result shot)\b/i;
 export function restsOnUnreadVisuals(r: Recommendation): boolean {
   if (r.kind === "technical" || /pacing_duration-duration/.test(r.id)) return false;
@@ -533,9 +533,12 @@ export function withRecommendations(raw: RawAssetDetail): Omit<AssetDetail, "acc
 }
 // A still image has no timeline: a reference to "the on-screen text at 0:00" or "the frame at 0:00" written before the format was known
 // names the text or the image instead, and a lone "(at 0:00)" is dropped.
-function stillWording(t: string, still: boolean): string {
+export function stillWording(t: string, still: boolean): string {
   if (!still || !t) return t;
   return t
+    // An evidence line recorded for the picture ("Frame at 0:00: A dark background image …") names the image.
+    .replace(/\bFrame at 0:00:\s*/g, "The image: ")
+    .replace(/\bOn-screen text at 0:00:\s*/g, "On-screen text: ")
     .replace(/\bthe (on-screen text|text) at 0:00\b/gi, "the $1")
     .replace(/\bthe frame at 0:00\b/gi, "the image")
     .replace(/\s*\(at 0:00\)/g, "")

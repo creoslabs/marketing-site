@@ -456,6 +456,8 @@
   line-height: 23px;
   font-weight: 700;
   color: var(--ws-ink);
+  /* A word wider than a narrow card's column (912 with the sidebar) breaks rather than running 2px past it. */
+  overflow-wrap: break-word;
 }
 
 .ovList {

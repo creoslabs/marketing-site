@@ -65,6 +65,15 @@ describe("a stated absence never contradicts the recommendation's own evidence (
       expect(t).toMatch(/trial data/);
     }
   });
+  it("never takes out an example that the evidence only resembles (live re-check: 'trial data' lost to 'tried')", () => {
+    const issue = "The claim is stated verbally with no supporting visual (e.g. clinical setting, trial data, before/after chart) beyond the dentist's own word.";
+    const r = rec("Identify the test behind the claim", "If supporting research is available, identify the test method or source alongside the existing research reference.", {
+      issue, summary: issue, type: "refinement", optional: true,
+      evidenceRefs: [{ evidence: "Frame at 0:48: Dentist standing in clinic holding the product." }, { evidence: "Said at 45.3s: “These are the only purple strips I've tried and tested in clinic.”" }] as never,
+    });
+    const out = refineRecommendations([r], ctx("These are the only purple strips I've tried and tested in clinic.")).recs[0];
+    expect(out.issue).toMatch(/\(e\.g\. trial data, before\/after chart\)/);
+  });
 });
 
 describe("a stated range covers the moments the same instruction points to (video70: 'Between 0:47 and 0:56 … the shot at 0:57')", () => {
@@ -214,5 +223,15 @@ describe("the library and the report decide an analysis's status the same way", 
       expect(fromMeta, name).toEqual(fromRow);
     }
     expect(resolveEligibility(eligibilityFactsFromMeta({ status: "processing", methodology_version: "3.0.2", analysis_meta: v3() })).state).toBe("processing");
+  });
+});
+
+describe("a still image's recorded evidence names the image, not a video time (live re-check: 'Frame at 0:00: A dark background image…')", () => {
+  it("reads the picture's evidence lines without a time on a still, and leaves a video's alone", async () => {
+    const { stillWording } = await import("@/app/signal/live-data");
+    expect(stillWording("Frame at 0:00: A dark background image featuring a statistic about bad breath.", true)).toBe("The image: A dark background image featuring a statistic about bad breath.");
+    expect(stillWording("On-screen text at 0:00: “Shop now”", true)).toBe("On-screen text: “Shop now”");
+    expect(stillWording("The amount of text (the on-screen text at 0:00-#7) is high.", true)).toBe("The amount of text (the on-screen text) is high.");
+    expect(stillWording("Frame at 0:00: The presenter holds the packet.", false)).toBe("Frame at 0:00: The presenter holds the packet.");
   });
 });

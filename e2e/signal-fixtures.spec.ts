@@ -262,6 +262,11 @@ test("a library page restored from history fetches its status again, and a fresh
   // A page read long ago (as one restored by Back): refreshed from the server once on arrival.
   await page.goto("/qa/library?stale=1", { waitUntil: "networkidle" });
   await expect.poll(() => refreshes, { timeout: 5000 }).toBeGreaterThanOrEqual(1);
+  // A page the browser restores whole from its back-forward cache (no effect runs again): refreshed when it is shown. The dev server
+  // keeps a socket open, so the browser will not cache it for real here; the event it sends on a restore is sent instead.
+  const before = refreshes;
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await expect.poll(() => refreshes, { timeout: 5000 }).toBeGreaterThan(before);
 });
 
 test("the library offers Delete only on the creatives the person may delete, and asks first", async ({ page }, info) => {

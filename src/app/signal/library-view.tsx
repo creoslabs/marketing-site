@@ -242,8 +242,17 @@ export function LibraryView({ rows, clientNames, deleter = null, initial, weakne
       if (document.visibilityState === "hidden") hiddenAt = Date.now();
       else if (hiddenAt && Date.now() - hiddenAt > STALE_MS) router.refresh();
     };
+    // A page the browser restores whole from its back-forward cache (Back after opening a report) runs no effect again: it is refreshed
+    // here, however briefly it was away (live re-check 2026-12-16: Back after 3 seconds kept the old page).
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) router.refresh();
+    };
     document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pageshow", onPageShow);
+    };
   }, [renderedAt, router]);
   const pathname = usePathname();
   const [filter, setFilter] = useState<LibraryFilter>(initial);
