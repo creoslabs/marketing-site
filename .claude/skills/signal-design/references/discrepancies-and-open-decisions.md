@@ -477,3 +477,7 @@ The review workflow (eight statuses, reviewers, approval for testing) is replace
   product, decoration), or list each, without changing the check's level. Owner decision (it changes recommendation text, not scores).
 - **Partly labelled creatives** get one "Classify" pass on Creative opportunities; afterwards the panel points to Creative labels on the
   report. Same panel and button, no new component.
+- **Dates written by client components** must not depend on the reader's time zone during server rendering, or hydration fails (React
+  #418; seen on the brand page, 17 Dec 2026). Dates use `timeZone: "UTC"` as the overview and portfolio do. Still local and at risk:
+  `dashboard/greeting.tsx`, `report-context.tsx`, `share-button.tsx`, `report-brand.tsx`, `report-review.tsx` (the last shows times of
+  day, which need rendering after mount rather than UTC). Open.

@@ -13,7 +13,8 @@ import b from "./brand-editor.module.css";
 export type EditorProfile = { id: string; version: number; status: "draft" | "approved" | "superseded"; website: string | null; fields: BrandFields; inferred: string[]; sources: { kind: string; url?: string; retrieved_at?: string }[]; approved_at: string | null; created_at: string };
 export type EditorDoc = { id: string; filename: string; chars: number; created_at: string };
 
-const date = (iso: string) => new Date(iso).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
+// In UTC, as Signal's other dates are: the server and the browser must write the same day, or the page fails to hydrate (React #418).
+const date = (iso: string) => new Date(iso).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const COLOUR_EXAMPLE = "#1a7f4b"; // sg-literal: example text shown in a field, not a style
 const LIST = new Set<FieldKey>(["productsServices", "valuePropositions", "differentiators", "audiences", "categories", "websiteClaims", "requirements", "prohibited"]);
 

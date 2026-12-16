@@ -184,3 +184,24 @@ occurrences to 1). All 8 reports re-read live, all 8 client PDFs exported from p
 
 Method: the PDF text was decoded in the page from the PDF's own font maps and compared with the live app text; every page was viewed
 in the browser's PDF viewer (one page at 85%, the rest at 30% for layout).
+
+## Production verification of `a4b03a9` (17 December)
+
+Pushed by the owner and confirmed live.
+
+| Check | Result (live) |
+|---|---|
+| SIG-022 echo-based advice | Withheld: the corn report shows 7 recommended changes · 2 optional; "unrelated phrases" appears nowhere |
+| SIG-023 classification after merging | Corn and PAP+: "State the main message in the opening seconds" carries only "Opening window and timing" and is a placement improvement again; "Fix first" is back to "Extend the close-up of the model's actual teeth" (corn) and "Add a clear 'Hismile' brand name or logo" (PAP+) |
+| SIG-024 unconfirmed text in page data | Gone from all 8 report pages (0 occurrences of the echoed words in the corn page source; only the stretch's start and end times remain, for the "Speech could not be confirmed" note) |
+| PDFs (corn, PAP+) re-exported | Match the app: corn 01 material + 02–07 placement, 2 optional, opening item labelled Placement, 6 pages; PAP+ 01 + 02–09, 3 optional; no echo |
+| Other six reports | Unchanged: 3·1, 2·1, 4·1, 5·2, 5·4, 5·4; scores unchanged |
+| Totals | 58 recommendations, 40 recommended changes, 18 optional: as predicted locally |
+
+**Brand profile, live:** the owner cleared the HiSmile profile on 17 December. Both versions read "cleared"; no website, logo or details
+remain; the Clear button no longer shows (nothing to clear). SIG-012 is verified in production.
+
+**Found:** the brand page wrote the cleared date in the server's time zone ("16 Dec") and the browser's ("17 Dec" in Sydney), so the page
+failed to hydrate (React error #418). Dates on the brand page are now written in UTC, as Signal's other dates are (next commit). The same
+pattern exists in five other client components that show dates or times (greeting, report context, share button, report brand section,
+review history); no error was observed on the report page, and times of day cannot simply move to UTC, so they are logged, not changed.
