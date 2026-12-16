@@ -35,6 +35,10 @@ const mayDelete = (d: Deleter, a: Asset) => !!d && (d.any || (!!a.uploadedBy && 
 
 // The actions on one creative, behind a small "more" button: open the report, compare it with another, rename it (members), delete it
 // (who may delete decides). A sibling of the card's link, never inside it, so the card still opens the report.
+// An analysis that could not be scored says what gets it a score: the creative uploaded again (a video's file is not kept after analysis).
+const REUPLOAD = "Reupload to score";
+const REUPLOAD_WHY = "Not enough could be assessed for a readiness score. Upload the creative again to score it.";
+
 function AssetActions({ asset, title, canDelete, canRename, onCompare }: { asset: Asset; title: string; canDelete: boolean; canRename: boolean; onCompare: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -121,7 +125,7 @@ function Card({ asset, canDelete, canRename, picking, onCompare }: { asset: Asse
     <Link
       href={picking && picking !== asset.id ? `/signal/compare?ids=${picking},${asset.id}` : `/signal/report/${asset.id}`}
       className={`${l.card} ${picking === asset.id ? l.cardPicked : ""}`}
-      aria-label={picking && picking !== asset.id ? `Compare with ${title}` : `${title}, ${scored ? `readiness ${score}, ${band.label}` : "analysis incomplete"}. Open report`}
+      aria-label={picking && picking !== asset.id ? `Compare with ${title}` : `${title}, ${scored ? `readiness ${score}, ${band.label}` : `analysis incomplete, ${REUPLOAD.toLowerCase()}`}. Open report`}
     >
       <div className={`${l.cardHead} ${l.cardHeadActions}`}>
         <span className={l.ratio}>{ratioLabel(asset)}</span>
@@ -150,7 +154,7 @@ function Card({ asset, canDelete, canRename, picking, onCompare }: { asset: Asse
       </div>
       <div className={l.foot}>
         <span>{asset.postedAt}</span>
-        <span title={scored ? band.label : "Analysis incomplete: not enough could be assessed for a readiness score"}>{scored ? band.short : "Analysis incomplete"}</span>
+        <span title={scored ? band.label : REUPLOAD_WHY}>{scored ? band.short : REUPLOAD}</span>
       </div>
     </Link>
     <AssetActions asset={asset} title={title} canDelete={canDelete} canRename={canRename} onCompare={onCompare} />
@@ -161,8 +165,9 @@ function Card({ asset, canDelete, canRename, picking, onCompare }: { asset: Asse
 // The same creatives as one row each: a small preview, the name, where it runs, its score and readiness, and when it was analysed.
 // No client column: the library is one client workspace, so every row is that client's.
 function ListRows({ assets, deleter, canRename, picking, onCompare }: { assets: Asset[]; deleter: Deleter; canRename: boolean; picking: string | null; onCompare: (id: string) => void }) {
-  // A last, narrow column for each creative's actions.
-  const columns = "minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1fr) 64px minmax(0, 1.1fr) minmax(0, 0.9fr) 36px";
+  // A last, narrow column for each creative's actions. Readiness is never narrower than its widest pill ("Major revision", 101px): each
+  // row is its own grid, so the column cannot size itself to its content.
+  const columns = "minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1fr) 64px minmax(104px, 1.1fr) minmax(0, 0.9fr) 36px";
   return (
     <Panel flush className={l.listPanel}>
       <Table columns={columns} rowHeight={64} label="Creatives">
@@ -207,7 +212,7 @@ function ListRows({ assets, deleter, canRename, picking, onCompare }: { assets: 
               <Cell>
                 <span className={l.rowScore}>{scored ? score : "—"}</span>
               </Cell>
-              <Cell>{scored ? <Pill tone={BAND_PILL[band.tone]}>{band.short}</Pill> : <Pill tone="neutral">Incomplete</Pill>}</Cell>
+              <Cell>{scored ? <Pill tone={BAND_PILL[band.tone]}>{band.short}</Pill> : <span className={l.rowReupload} title={REUPLOAD_WHY}>{REUPLOAD}</span>}</Cell>
               <Cell>{a.postedAt}</Cell>
               <Cell>
                 <AssetActions asset={a} title={assetTitle(a)} canDelete={mayDelete(deleter, a)} canRename={canRename} onCompare={onCompare} />
@@ -220,8 +225,26 @@ function ListRows({ assets, deleter, canRename, picking, onCompare }: { assets: 
   );
 }
 
-export function LibraryView({ rows, clientNames, deleter = null, initial, weaknesses = [], canRename = false, clientParam = null }: { rows: LibraryRowLite[]; clientNames: Record<string, string>; deleter?: Deleter; initial: LibraryFilter; weaknesses?: { label: string; ids: string[] }[]; canRename?: boolean; clientParam?: string | null }) {
+// A library page older than this is treated as possibly out of date (see below).
+const STALE_MS = 10_000;
+
+export function LibraryView({ rows, clientNames, deleter = null, initial, weaknesses = [], canRename = false, clientParam = null, renderedAt }: { rows: LibraryRowLite[]; clientNames: Record<string, string>; deleter?: Deleter; initial: LibraryFilter; weaknesses?: { label: string; ids: string[] }[]; canRename?: boolean; clientParam?: string | null; renderedAt?: number }) {
   const router = useRouter();
+  // The library and a report always show the same status for an analysis. A library restored from history (Back from a report) is the
+  // page as it was first loaded, so an analysis retried or finished since would keep its old status until a reload (audit 2026-12-16:
+  // "Analysis incomplete" in the library beside a scored report). Such a page is refreshed from the server once on arrival, and again
+  // when the window comes back after a while. A fresh page is not refreshed: no extra query on an ordinary visit.
+  useEffect(() => {
+    if (!renderedAt) return;
+    if (Date.now() - renderedAt > STALE_MS) router.refresh();
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > STALE_MS) router.refresh();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [renderedAt, router]);
   const pathname = usePathname();
   const [filter, setFilter] = useState<LibraryFilter>(initial);
   const [shown, setShown] = useState(PAGE);

@@ -3,16 +3,28 @@ import type { AssetDetail } from "@/app/signal/live-data";
 import { carouselFixture, v3VideoFixture, videoFixture } from "../report/fixture";
 
 // Synthetic report variants for rendering real PDFs (the dev route and the render test). Nothing here is a real analysis.
+// A made-up agency's logo, so co-branded and white-label exports are checked with a logo in place (sg-literal: fixture artwork only).
+const AGENCY_LOGO = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCAxNjAgNDAiPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgcng9IjgiIGZpbGw9IiMzYjZjZjYiLz48dGV4dCB4PSIyMCIgeT0iMjciIGZvbnQtZmFtaWx5PSJBcmlhbCIgZm9udC1zaXplPSIxOCIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iI2ZmZiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+QkE8L3RleHQ+PHRleHQgeD0iNTIiIHk9IjI3IiBmb250LWZhbWlseT0iQXJpYWwiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMxYTFhMWEiPkJyaWdodHNpZGU8L3RleHQ+PC9zdmc+";
 export const BRANDS: Record<string, ResolvedBrand> = {
   signal: { mode: "signal", displayName: "Signal", logoDataUrl: null, clientName: "Northline Studio", clientLogoDataUrl: null, accent: "#f2dd55", footer: "Prepared with Signal", contact: null, showSignal: true, poweredBy: false } as ResolvedBrand,
-  co: { mode: "co_branded", displayName: "Brightside Agency", logoDataUrl: null, clientName: "Northline Studio", clientLogoDataUrl: null, accent: "#3b6cf6", footer: "Brightside Agency · Powered by Signal", contact: "hello@brightside.example", showSignal: true, poweredBy: true } as ResolvedBrand,
-  white: { mode: "white_label", displayName: "Brightside Agency", logoDataUrl: null, clientName: "Northline Studio", clientLogoDataUrl: null, accent: "#3b6cf6", footer: "Brightside Agency", contact: "hello@brightside.example", showSignal: false, poweredBy: false } as ResolvedBrand,
+  co: { mode: "co_branded", displayName: "Brightside Agency", logoDataUrl: AGENCY_LOGO, clientName: "Northline Studio", clientLogoDataUrl: null, accent: "#3b6cf6", footer: "Brightside Agency · Powered by Signal", contact: "hello@brightside.example", showSignal: true, poweredBy: true } as ResolvedBrand,
+  white: { mode: "white_label", displayName: "Brightside Agency", logoDataUrl: AGENCY_LOGO, clientName: "Northline Studio", clientLogoDataUrl: null, accent: "#3b6cf6", footer: "Brightside Agency", contact: "hello@brightside.example", showSignal: false, poweredBy: false } as ResolvedBrand,
 };
 
 export function variant(v: string): AssetDetail {
   if (v === "v3") return v3VideoFixture({ placements: ["Facebook & Instagram Reels", "TikTok", "Facebook & Instagram Feed"] });
   if (v === "carousel") return carouselFixture();
   const base = videoFixture({ placements: ["YouTube In-Stream", "YouTube In-Feed"] });
+  // A still whose evidence quotes a long survey disclaimer and several lines of on-screen text, so the PDF is checked for whole quotations.
+  if (v === "static-ocr") {
+    const still = variant("static");
+    const disclaimer = "*Based on a 2025 survey of 2,000 Americans by Affordable Dentures & Implants. Results may vary; individual experience differs. Use as directed.";
+    const lines = ["Fresh breath that lasts all day", "Clinically formulated", "Shop now", "Free shipping over $50", disclaimer];
+    return {
+      ...still,
+      recommendations: still.recommendations.map((r, i) => (i === 0 ? { ...r, summary: `The disclaimer “${disclaimer}” sits 19px from the bottom, inside the interface margin.`, evidenceRefs: [...lines.map((t) => ({ criterion: r.criteriaRaw[0] ?? "", label: "On-screen text", evidence: `On-screen text: “${t}”` })), ...r.evidenceRefs] } : r)),
+    };
+  }
   if (v === "static") return { ...base, asset: { ...base.asset, format: "static", durationSeconds: null, duration: undefined }, durationSeconds: undefined, findings: [], beats: [], momentum: [], frames: undefined, assetUrl: base.frames?.[2]?.url ?? null };
   if (v === "long") {
     const many = Array.from({ length: 3 }, (_, k) => base.recommendations.map((r) => ({ ...r, id: `${r.id}-${k}`, summary: `${r.summary} ${"The same evidence applies across the placements it was assessed for, and the instruction stays the same. ".repeat(2)}` }))).flat();

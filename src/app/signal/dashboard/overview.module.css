@@ -500,7 +500,9 @@
 
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 290fr) minmax(0, 100fr) minmax(0, 98fr) minmax(0, 95fr) minmax(0, 116fr) 30px;
+  /* The Figma proportions, with no column narrower than its label ("PLACEMENT" is 74px): at 912 wide the label columns were 63px. From
+     1024 up every column is already wider, so nothing changes there. */
+  grid-template-columns: minmax(0, 290fr) minmax(76px, 100fr) minmax(76px, 98fr) minmax(76px, 95fr) minmax(76px, 116fr) 30px;
   gap: 18px;
   align-items: center;
   padding: 8px 17px;

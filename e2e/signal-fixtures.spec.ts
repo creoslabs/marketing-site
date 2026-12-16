@@ -219,6 +219,51 @@ test("the library switches between thumbnails and a list", async ({ page }, info
   await expect(page.getByRole("table", { name: "Creatives" })).toHaveCount(0);
 });
 
+test("a library card's menu is readable in both themes, and an unscored creative says to upload it again", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "content is checked once");
+  await page.goto("/qa/library?delete=admin&incomplete=1", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Grid view" }).click();
+  // The menu opens from the cream card but is the theme's own surface: its items take the theme's ink, never the card's (they were dark
+  // on dark). Contrast is measured, not just the colours compared.
+  const contrast = () =>
+    page.evaluate(() => {
+      const lum = (c: string) => {
+        const [r, g, b] = (c.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map((v) => Number(v) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const menu = document.querySelector('[role="menu"]')!;
+      const bg = lum(getComputedStyle(menu).backgroundColor);
+      return [...menu.querySelectorAll('[role="menuitem"]')].map((i) => {
+        const fg = lum(getComputedStyle(i).color);
+        return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+      });
+    });
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((t) => document.querySelector(".ws.ws-signal")?.setAttribute("data-theme", t), theme);
+    await page.getByRole("button", { name: "Actions for Fixture offer cut 02" }).click();
+    for (const ratio of await contrast()) expect(ratio, theme).toBeGreaterThanOrEqual(4.5);
+    await page.keyboard.press("Escape");
+  }
+  // An analysis that could not be scored says what gets it a score, in the grid and in the list.
+  await expect(page.getByRole("link", { name: /Fixture offer cut 02, analysis incomplete, reupload to score/ })).toBeVisible();
+  await expect(page.getByText("Reupload to score", { exact: true })).toHaveCount(1);
+  await page.getByRole("button", { name: "List view" }).click();
+  await expect(page.getByText("Reupload to score", { exact: true })).toHaveCount(1);
+});
+
+test("a library page restored from history fetches its status again, and a fresh one does not", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "checked once");
+  // A fresh page: no second request for the page's data.
+  let refreshes = 0;
+  page.on("request", (r) => { if (r.headers()["rsc"] === "1" && r.url().includes("/qa/library")) refreshes++; });
+  await page.goto("/qa/library", { waitUntil: "networkidle" });
+  await page.waitForTimeout(1500);
+  expect(refreshes).toBe(0);
+  // A page read long ago (as one restored by Back): refreshed from the server once on arrival.
+  await page.goto("/qa/library?stale=1", { waitUntil: "networkidle" });
+  await expect.poll(() => refreshes, { timeout: 5000 }).toBeGreaterThanOrEqual(1);
+});
+
 test("the library offers Delete only on the creatives the person may delete, and asks first", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "content is checked once");
   // Every creative has a menu (Open report, Compare with…); a viewer (no `delete`) sees no Delete in it.

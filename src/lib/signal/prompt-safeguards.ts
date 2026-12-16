@@ -22,4 +22,11 @@ export const RECOMMENDATION_SAFEGUARDS =
   "(5) Every call to action you suggest must suit the campaign objective; on an awareness objective a hard-sell action is optional. " +
   "(6) Never promise campaign results (conversions, CTR, ROAS, CPA, retention): say what the edit changes for a viewer. " +
   "(7) Only state what the evidence shows: if a frame or the transcript was not available, do not say something never appears; say it " +
-  "was not seen in the sampled frames.";
+  "was not seen in the sampled frames. " +
+  "(8) Never criticise, or ask the brand to substantiate, a claim, statistic, test, endorsement or guarantee the creative does not itself " +
+  "make; advice about a claim names the creative's own claim. " +
+  "(9) Never say something is missing when the evidence you cite shows it: a clinic visible in a frame is a clinical setting, even if the " +
+  "research behind a claim is not shown. Keep what is shown apart from what is substantiated. " +
+  "(10) Each title names the change on its own (never 'use that instead', 'make this clearer'); quote on-screen text, disclaimers and " +
+  "sources in full, never cut mid-word. " +
+  "(11) A time range in an instruction includes every moment that instruction names.";

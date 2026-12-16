@@ -55,6 +55,8 @@ export default async function LibraryPage(props: PageProps<"/signal">) {
           </Card>
         ) : (
           <LibraryView
+            // When the rows were read, so a copy restored from history can tell it is out of date (library-view.tsx).
+            renderedAt={live.loadedAt}
             rows={assets.map((asset) => ({ asset }))}
             clientNames={clientNames}
             deleter={deleter}

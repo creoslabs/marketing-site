@@ -13,7 +13,7 @@ import { normaliseStatus } from "@/lib/signal/review";
 import { readStoredClassification, resolveClassification } from "@/lib/signal/taxonomy";
 import { validateRecommendations, validateReportConsistency, type IntegrityReport } from "@/lib/signal/integrity";
 import { brandEntities, normaliseBrandMentions } from "@/lib/signal/v3/brand-names";
-import { withoutLeadingSentence } from "@/lib/signal/editorial";
+import { completeQuotes, withoutLeadingSentence } from "@/lib/signal/editorial";
 import { corpusOf, humaniseRefs, refineRecommendations, safeCopyLines, safeTestIdeas, withoutPerformancePromises, withoutUnsupportedClaims } from "@/lib/signal/rec-refine";
 import { availabilityOf, type Availability, completenessOfV2, completenessOfV3, ELIGIBILITY_COLUMNS, ELIGIBILITY_META_COLUMNS, eligibilityFactsFromMeta, eligibilityFactsFromRow, resolveEligibility, type Completeness, type EligibilityRow } from "@/lib/signal/completeness";
 import { buildRecommendations, reportCounts, styleIsDeliberate, testIdeasOf, topFixView, type Recommendation } from "./presentation";
@@ -159,7 +159,8 @@ export function findingsForPage<T extends { body: string }>(findings: T[]): T[] 
   return findings.map((f) => ({ ...f, body: "" }));
 }
 
-export const getLibrary = cache(async (signFor: string = "all"): Promise<{ assets: Asset[]; isLive: boolean }> => {
+// loadedAt: when the rows were read, so a library page restored from history can tell it may be out of date (library-view.tsx).
+export const getLibrary = cache(async (signFor: string = "all"): Promise<{ assets: Asset[]; isLive: boolean; loadedAt?: number }> => {
   if (!isSupabaseConfigured()) return { assets: [], isLive: false };
 
   const supabase = await createClient();
@@ -304,7 +305,7 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
       row.format === "video" ? previewUrlByAssetId.get(row.id) ?? null : urlByStaticPath.get(row.storage_path) ?? null,
   }));
 
-  return { assets, isLive: true };
+  return { assets, isLive: true, loadedAt: Date.now() };
 });
 
 // For median/percentile math the caller only needs score+format, not the
@@ -496,7 +497,8 @@ async function loadAssetDetail(supabase: DbClient, id: string, options: { histor
 // A loaded analysis before its brief is built. `claimCorpus` is what the analysis observed the creative saying or showing, used only to
 // tell a claim the creative already makes from one a recommendation would introduce; it never leaves the server.
 // `boxOf` finds the recorded box behind an evidence id on a still creative (never sent to the browser as a function: it is used here).
-type RawAssetDetail = Omit<AssetDetail, "access" | "recommendations" | "integrity" | "testIdeas"> & { claimCorpus?: string; boxOf?: BoxLookup; brandNames?: string[]; visualsRead?: boolean };
+// recordedText: each line of on-screen text the analysis recorded, whole, so a quotation stored cut short can be completed from it.
+type RawAssetDetail = Omit<AssetDetail, "access" | "recommendations" | "integrity" | "testIdeas"> & { claimCorpus?: string; boxOf?: BoxLookup; brandNames?: string[]; visualsRead?: boolean; recordedText?: string[] };
 
 // When the sampled frames could not be read, a recommendation that rests on what is on screen has nothing behind it. What stays: the
 // technical requirements and file measurements, and edits whose only evidence is what was said.
@@ -513,22 +515,52 @@ export function restsOnUnreadVisuals(r: Recommendation): boolean {
 // read, nothing visual is presented as observed: no "working well" verdicts, no visual-momentum peak, and each category's observation
 // says why it is missing (the recommendations are filtered the same way, below).
 export function withRecommendations(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
-  const out = forDisplay(briefOf(raw));
+  const out = forDisplay(briefOf(raw), { still: raw.asset.format !== "video", recorded: raw.recordedText ?? [] });
   if (raw.visualsRead !== false) return out;
   const unread = "Not assessed: the sampled frames could not be read.";
+  const assessments = out.assessments.map((a) => ({ ...a, strategic: a.strategic.map((x) => ({ ...x, evidence: /^Said at/i.test(x.evidence ?? "") ? x.evidence : unread })) }));
+  // A check shown as not assessed is never the check a recommendation is filed under: unavailable evidence is not a failed check. A
+  // length guideline measured from the file stays (the duration is known), as a placement guideline rather than a pacing verdict.
+  const notAssessed = new Set(assessments.flatMap((a) => a.strategic.filter((x) => x.evidence === unread).map((x) => x.name)));
+  const unfiled = (names: string[]) => names.filter((n) => !notAssessed.has(n) && !notAssessed.has(displayName(n)));
   return {
     ...out,
     exec: { ...out.exec, strengths: [] },
     momentum: [],
-    assessments: out.assessments.map((a) => ({ ...a, strategic: a.strategic.map((x) => ({ ...x, evidence: /^Said at/i.test(x.evidence ?? "") ? x.evidence : unread })) })),
+    assessments,
+    recommendations: out.recommendations.map((r) => ({ ...r, criteria: unfiled(r.criteria), criteriaRaw: unfiled(r.criteriaRaw) })),
   };
+}
+// A still image has no timeline: a reference to "the on-screen text at 0:00" or "the frame at 0:00" written before the format was known
+// names the text or the image instead, and a lone "(at 0:00)" is dropped.
+function stillWording(t: string, still: boolean): string {
+  if (!still || !t) return t;
+  return t
+    .replace(/\bthe (on-screen text|text) at 0:00\b/gi, "the $1")
+    .replace(/\bthe frame at 0:00\b/gi, "the image")
+    .replace(/\s*\(at 0:00\)/g, "")
+    .replace(/[-–]#\d+\b/g, "");
 }
 // What leaves the server once the brief is built. The stored assessment's raw recommendations, summary and reading of the creative
 // were turned into the brief above (claims checked, references resolved, headings written); the page never needs them, so they are
 // not sent, and the text the page does show from the assessment passes the same reference clean-up. Scores are untouched.
-function forDisplay(d: Omit<AssetDetail, "access">): Omit<AssetDetail, "access"> {
+function forDisplay(d: Omit<AssetDetail, "access">, opts: { still: boolean; recorded: string[] } = { still: false, recorded: [] }): Omit<AssetDetail, "access"> {
   const tx = d.v3?.transcript;
-  const tidy = (t: string) => (t ? humaniseRefs(t, tx ?? []) : t);
+  // One rule for every sentence the page, the share page and the PDF show: references as moments (no time on a still), quotations
+  // whole or visibly shortened, completed from the recorded text when they were stored cut short (lib/signal/editorial.ts).
+  const tidy = (t: string) => (t ? completeQuotes(stillWording(humaniseRefs(t, tx ?? [], { still: opts.still }), opts.still), opts.recorded) : t);
+  const recs = d.recommendations.map((r) => ({
+    ...r,
+    title: tidy(r.title),
+    summary: tidy(r.summary),
+    issue: tidy(r.issue),
+    edit: tidy(r.edit),
+    benefit: tidy(r.benefit),
+    actions: r.actions.map((a) => ({ ...a, text: tidy(a.text) })),
+    evidenceRefs: r.evidenceRefs.map((e) => ({ ...e, evidence: tidy(e.evidence) })),
+    ...(r.region ? { region: { ...r.region, label: tidy(r.region.label) } } : {}),
+  }));
+  d = { ...d, recommendations: recs };
   const cat = <C extends { observation?: string; rationale?: string; checks?: { evidence: string }[] }>(c: C): C => ({ ...c, ...(c.observation !== undefined ? { observation: tidy(c.observation) } : {}), ...(c.rationale !== undefined ? { rationale: tidy(c.rationale) } : {}), ...(c.checks ? { checks: c.checks.map((k) => ({ ...k, evidence: tidy(k.evidence) })) } : {}) });
   const assessments = d.assessments.map((a) => ({ ...a, strategic: a.strategic.map((x) => ({ ...x, evidence: tidy(x.evidence) })), technical: a.technical.map((x) => ({ ...x, evidence: tidy(x.evidence) })) }));
   // The summary's strengths and the timeline's moments read the same way: transcript ids as moments, never as ids.
@@ -543,7 +575,9 @@ function forDisplay(d: Omit<AssetDetail, "access">): Omit<AssetDetail, "access">
   };
 }
 function briefOf(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
-  const { claimCorpus = "", boxOf, brandNames = [], visualsRead = true, ...detail } = raw;
+  // The recorded text is read in forDisplay (above) and never sent to the browser.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- taken out of what is sent, not used here
+  const { claimCorpus = "", boxOf, brandNames = [], visualsRead = true, recordedText: _recorded, ...detail } = raw;
   // Every summary passes the same output checks as the recommendations: internal references resolved, no claim the creative does not
   // make, no promise of campaign results (lib/signal/rec-refine.ts).
   const summaryText = (t: string) => spell(withoutPerformancePromises(withoutUnsupportedClaims(humaniseRefs(t, detail.v3?.transcript ?? []), claimCorpus)));
@@ -947,6 +981,8 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
     // Only what was observed in the creative. Signal's own writing (the summary, recommendations, the top fix) never counts: a claim a
     // recommendation suggested would otherwise read as one the creative already makes, and pass. Before 3.0.0 no transcript or
     // on-screen text was kept, so the recorded evidence lines stand in for it.
+    // Each recorded line of on-screen text, whole: a quotation stored cut short is completed from it when the report is read.
+    recordedText: recordedScreenText(assetRow.analysis_meta?.v3Evidence),
     claimCorpus: corpusOf(
       observedText(assetRow.analysis_meta?.v3Evidence).length > 0
         ? observedText(assetRow.analysis_meta?.v3Evidence)
@@ -956,6 +992,11 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
 }
 
 // Everything the 3.0.0 evidence recorded the creative itself saying or showing: on-screen text, the transcript, the claims read.
+function recordedScreenText(raw: unknown): string[] {
+  const e = (raw ?? {}) as { frames?: { text?: { text?: string }[] }[] };
+  return [...new Set((e.frames ?? []).flatMap((f) => (f.text ?? []).map((t) => (t.text ?? "").trim())).filter((x) => x.length > 0))];
+}
+
 function observedText(raw: unknown): string[] {
   const e = (raw ?? {}) as { frames?: { description?: string; text?: { text?: string }[] }[]; speech?: { segments?: { text?: string }[] }; understanding?: { claims?: string[]; valueProposition?: string | null; primaryMessage?: string | null } | null };
   return [

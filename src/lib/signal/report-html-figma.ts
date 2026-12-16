@@ -80,10 +80,12 @@ function arc(value: number): string {
 }
 
 function mastheadHtml(m: ReportModel): string {
-  const showSignal = m.brand.showSignal;
-  const mark = showSignal
+  // Signal's own mark; or the agency's logo and name, with "Powered by Signal" under it when co-branded (that mode had shown Signal's
+  // mark alone, so choosing it changed nothing in the file), and nothing of Signal when white-labelled.
+  const coBranded = m.brand.mode === "co_branded";
+  const mark = m.brand.showSignal && !coBranded
     ? `<div class="lock">${markSvg()}<div class="lockText"><span class="lockName">Signal</span>${wordmarkUri() ? `<img class="wm" src="${wordmarkUri()}" alt="">` : ""}</div></div>`
-    : `<div class="lock">${m.brand.logoDataUrl ? `<img class="logo" src="${esc(m.brand.logoDataUrl)}" alt="">` : ""}<span class="lockName">${esc(m.brand.displayName)}</span></div>`;
+    : `<div class="lock">${m.brand.logoDataUrl ? `<img class="logo" src="${esc(m.brand.logoDataUrl)}" alt="">` : ""}<div class="lockText"><span class="lockName">${esc(m.brand.displayName)}</span>${coBranded ? `<span class="identName">Powered by Signal</span>` : ""}</div></div>`;
   const who = m.brand.clientName ?? m.brand.displayName;
   return `<header class="mast">${mark}<div class="ident"><span class="identKicker">CREATIVE ANALYSIS REPORT</span><span class="identName">${esc(who)}</span></div></header><div class="rule"></div>`;
 }
@@ -116,6 +118,24 @@ function intro(kicker: string, title: string, size: number, sub?: string, extra 
 // last blocks move on: the executive summary's onto the creative findings page (so one step never gets a page of its own), every
 // other section's onto a continuation page of that section. A list moves item by item, a heading never stays alone at the foot of a page, and every footer is
 // numbered from the real count. The printed file has exactly as many pages as were laid out.
+// A priority step on page 1 says what the change is for, never the same paragraph the change itself prints in full on page 2 (its edit
+// always, its summary when frames and findings are included): the summary's first sentence only when it is an excerpt of something
+// longer that does not repeat the title or the edit; otherwise the title and the pointer to the full change.
+export function stepSummary(r: { title: string; summary: string; edit: string }, evidence: boolean, changeNo: string | null): string {
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const why = r.summary ? firstSentenceOf(r.summary) : "";
+  const excerpt = !!why && (!evidence || norm(why) !== norm(r.summary));
+  const repeats = !why || norm(why) === norm(r.title) || norm(r.edit).includes(norm(why)) || norm(why).includes(norm(r.edit));
+  return [excerpt && !repeats ? why : "", changeNo ? `See change ${changeNo}.` : ""].filter(Boolean).join(" ");
+}
+
+// "The other placement is previewed" / "The other 2 placements are previewed": the verb agrees with the count (audit: "The other 1
+// placement are previewed in the report.").
+export function othersPreviewed(rest: number): string {
+  if (rest <= 0) return "";
+  return rest === 1 ? " The other placement is previewed in the report." : ` The other ${rest} placements are previewed in the report.`;
+}
+
 const PAGINATE = `(function () {
   function over(b) { return b.scrollHeight > b.clientHeight + 1; }
   // How much of a page's body its content fills, 0 to 1.
@@ -255,7 +275,7 @@ export function renderFigmaReportHtml(m: ReportModel): string {
     ${bars.length ? `<div class="cats"><p class="kick">CATEGORY SCORES</p><div class="catRow">${bars.map((b) => `<div class="cat"><b>${esc(b.label)}</b><strong>${Math.round(b.score)}</strong><span>${esc(b.note)}</span></div>`).join("")}</div></div>` : ""}
     <div class="steps" id="steps1" data-split><div data-keep><p class="kick">NEXT STEPS</p><h2>What to change first</h2></div>${
       steps.length
-        ? steps.map((r, i) => `<div class="step"${i > 0 ? " data-drop" : ""}><span class="stepNum">0${i + 1}</span><div><p class="kick small">${esc(label(r))}</p><p class="stepTitle">${esc(r.title)}</p><p class="stepBody">${esc(firstSentenceOf(r.summary || r.edit))}${corrNo(r) ? ` See change ${corrNo(r)}.` : ""}</p></div></div>`).join("")
+        ? steps.map((r, i) => `<div class="step"${i > 0 ? " data-drop" : ""}><span class="stepNum">0${i + 1}</span><div><p class="kick small">${esc(label(r))}</p><p class="stepTitle">${esc(r.title)}</p>${((b) => (b ? `<p class="stepBody">${esc(b)}</p>` : ""))(stepSummary(r, evidence, corrNo(r)))}</div></div>`).join("")
         : `<p class="lede">No scored weakness needs changing before launch.</p>`
     }</div>`,
     "01 / EXECUTIVE SUMMARY",
@@ -347,7 +367,7 @@ export function renderFigmaReportHtml(m: ReportModel): string {
     const guide = guideForPlatform(firstPlatform);
     const guideMarkup = guide ? guideSvg(SAFE_ZONE_GUIDES[guide], { shade: "rgba(18,14,10,.45)", line: "#8eddb0" }) : ""; /* sg-literal: the PDF diagram's existing shade and line colours */
     const pic = illo ? (fit ? `<img src="${esc(illo)}" alt="" style="position:absolute;top:${fit.contentTopPct}%;left:${fit.contentLeftPct}%;width:${fit.contentWidthPct}%;height:${fit.contentHeightPct}%;object-fit:contain">` : `<img src="${esc(illo)}" alt="">`) : "";
-    const others = m.platforms.length > 1 ? ` The other ${m.platforms.length - 1} placement${m.platforms.length === 2 ? "" : "s"} are previewed in the report.` : "";
+    const others = othersPreviewed(m.platforms.length - 1);
     const shown = m.platforms.find((p) => p.assessment.platform === firstPlatform) ?? m.platforms[0];
     const frameNote = safeFrame ? `Sampled frame at ${fmt(safeFrame.t)}${safeT != null && Math.abs(safeFrame.t - safeT) >= 0.5 ? ` (nearest to ${fmt(safeT)})` : ""}. Positions are estimated from sampled frames.` : m.file.kind === "video" ? "Opening frame." : "";
     const bands = guide ? guideMarkup : `<i style="left:0;right:0;top:0;height:${sz.topPct}%;background:rgba(18,14,10,.45)"></i><i style="left:0;right:0;bottom:0;height:${sz.bottomPct}%;background:rgba(18,14,10,.45)"></i>${sideBands}<i style="left:${side}%;right:${side}%;top:${sz.topPct}%;bottom:${sz.bottomPct}%;border:.6px dashed #8eddb0"></i>`;

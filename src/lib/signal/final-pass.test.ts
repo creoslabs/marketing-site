@@ -21,17 +21,31 @@ const refineOne = (r: Recommendation, corpus = "") => refineRecommendations([r],
 
 describe("unsupported claims (audit P0)", () => {
   it("never suggests an in-house or lab test reference, or a measurement, the creative does not make", () => {
-    const out = refineOne(rec("Add a brief independent/lab test reference callout", "Add a brief independent/lab test reference callout, e.g. tested in-house or a specific stain-removal measurement."), "Hismile V34 whitening strips. Shop now.");
-    expect(out.edit).toMatch(/^If verified testing information is available/);
+    const t = "Add a brief independent/lab test reference callout, e.g. tested in-house or a specific stain-removal measurement.";
+    // The creative makes no testing claim: the suggestion is not a finding about it, and is left out (audit 2026-12-16, second pass).
+    expect(refineOne(rec("Add a brief independent/lab test reference callout", t), "Hismile V34 whitening strips. Shop now.")).toBeUndefined();
+    // The creative does make one ("tested"): the useful edit is to identify that test, with no claim wording an editor could publish.
+    const out = refineOne(rec("Add a brief independent/lab test reference callout", t), "Hismile V34 whitening strips, tested by our team. Shop now.");
+    expect(out.edit).toMatch(/^If /);
     expect(out.edit).toMatch(/Otherwise, /);
     expect(`${out.title} ${out.edit}`).not.toMatch(/in-house|stain-removal measurement/i);
   });
   it("covers credentials, scarcity, rankings and testimonials, each with an alternative that needs no new claim", () => {
-    for (const t of ["Add an on-screen callout of the dentist's credentials (e.g. 'Dr Smith, BDS').", "Add a 'Limited stock' urgency line next to the offer.", "Mention that it is the #1 rated whitening strip in Australia.", "Add a short testimonial quote from a satisfied customer.", "Add a 'clinically proven' badge."]) {
-      const out = refineOne(rec(t, t), "Hismile V34 whitening strips. Shop now.");
-      expect(out.edit, t).toMatch(/^If /);
-      expect(out.edit, t).toMatch(/Otherwise, /);
+    // Each kind of claim the creative itself makes (a dentist, an offer, a ranking, reviews, research): conditional on verification.
+    const makes: [string, string][] = [
+      ["Add an on-screen callout of the dentist's credentials (e.g. 'Dr Smith, BDS').", "A dentist explains how the strips work."],
+      ["Add a 'Limited stock' urgency line next to the offer.", "20% off this week only. Shop now."],
+      ["Mention that it is the #1 rated whitening strip in Australia.", "Award-winning whitening strips."],
+      ["Add a short testimonial quote from a satisfied customer.", "Customers love the results. Read the reviews."],
+      ["Add a 'clinically proven' badge.", "Backed by research into enamel-safe whitening."],
+    ];
+    for (const [t, corpus] of makes) {
+      const out = refineOne(rec(t, t), corpus);
+      expect(out?.edit, t).toMatch(/^If /);
+      expect(out?.edit, t).toMatch(/Otherwise, /);
     }
+    // The same suggestions on a creative that makes none of those claims are left out, never turned into a task.
+    for (const [t] of makes) expect(refineOne(rec(t, t), "Hismile V34 whitening strips. Shop now."), t).toBeUndefined();
   });
   it("keeps a claim the creative already makes available to discuss", () => {
     const t = "Hold the 'Limited stock' line on screen a beat longer.";
@@ -158,9 +172,11 @@ describe("a report whose frames could not be read claims nothing visual (audit P
 describe("live check after deploy (6a3961ae)", () => {
   it("rewrites a claim introduced with 'consider adding'", () => {
     const t = "At 0:23 and 0:28, consider adding a brief independent/lab test reference callout (e.g. 'tested in-house' or a specific stain-removal measurement) rather than relying solely on the mouth-model demonstration disclosed as a dramatisation.";
-    const out = refineOne(rec("Add a brief independent/lab test reference callout", t), "Everyone. Temporary results, results may vary, staff results.");
+    // No testing claim in the creative: left out entirely, so no claim wording reaches the report.
+    expect(refineOne(rec("Add a brief independent/lab test reference callout", t), "Everyone. Temporary results, results may vary, staff results.")).toBeUndefined();
+    const out = refineOne(rec("Add a brief independent/lab test reference callout", t), "Everyone. Lab tested. Temporary results, results may vary.");
     expect(out.edit).not.toMatch(/in-house|stain-removal measurement|independent\/lab/i);
-    expect(out.edit).toMatch(/^If verified testing information is available/);
+    expect(out.edit).toMatch(/^If /);
   });
   it("writes headings from 'consider splitting' and 'from 0:02 onward'", () => {
     expect(refineOne(rec("Improve platform-native execution", "For a Stories version, consider splitting the explanation into two sequential Stories cards (claim+teaser, then mechanism) rather than one continuous 63-second piece.", { criteria: ["Platform-native execution"], criteriaRaw: ["Platform-native execution"] })).title).toMatch(/^Split the explanation into two/);

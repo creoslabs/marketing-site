@@ -73,8 +73,10 @@
   outline-offset: 2px;
 }
 
+/* Wraps whenever it runs out of room (a narrow desktop window with the sidebar open pushed the view switch 38px past the edge at 912). */
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
   box-sizing: border-box;
@@ -141,6 +143,7 @@
 .toolEnd {
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -402,12 +405,40 @@
     border-left: 0;
     padding-left: 0;
   }
+
+  /* Filters, sort and the view switch wrap rather than run past a phone's edge (they were 16px wider than the toolbar at 320). */
+  .toolEnd {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    min-width: 0;
+  }
 }
 
 /* ---------- list view: one row per creative ---------- */
 
+/* The list's own width decides when its rows stack (as on a phone): seven columns need about 720px, and with the sidebar open a window
+   of 760 to 1024 leaves less, so the column labels ran past their columns. A block in the page's flow, so its width never depends on
+   its content. */
 .listPanel {
   margin-top: 16px;
+  container: library-list / inline-size;
+}
+
+@container library-list (max-width: 720px) {
+  .listPanel [role="row"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .listPanel [role="row"]:has([role="columnheader"]) {
+    display: none;
+  }
+
+  .listPanel .actions {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+  }
 }
 
 /* A slot as wide as a 16:9 thumbnail; the thumbnail inside takes the creative's own shape (.shaped), left-aligned. */
@@ -494,13 +525,17 @@
   justify-content: flex-end;
 }
 
-/* On a card the button sits over the cream card, outside its link, so it takes the card's ink itself. */
+/* On a card the button sits over the cream card, outside its link, so the button takes the card's ink itself. Only the button: the
+   menu it opens is the theme's own surface and must keep the theme's ink (re-pointing it here made the items dark on dark). */
 .cardWrap .actions {
   position: absolute;
   /* Centred on the head row's text (the card centres its content, so the row starts 4.5px below the card's padding). */
   top: 8.5px;
   right: 5px;
-  --ws-ink: var(--sg-ink-on-feature);
+}
+
+.cardWrap .actionsBtn {
+  color: var(--sg-ink-on-feature);
 }
 
 .actionsBtn {
@@ -554,6 +589,14 @@
 
 .actions .actionsMenu {
   min-width: 160px;
+}
+
+/* An unscored analysis in the list: an instruction, not a status, so plain supporting text that wraps in a narrow column (as the
+   card's footer), not a pill. */
+.rowReupload {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ws-ink-60);
 }
 
 /* With actions, a list row is not one link: the name is, stretched over the whole row; the actions sit above it. */

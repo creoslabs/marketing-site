@@ -9,7 +9,7 @@
 //
 // Client-safe: no I/O, no node modules.
 
-import { boundText, finishedText, isFinished, repairedText } from "../editorial";
+import { boundText, finishedText, isFinished, quoteText, repairedText } from "../editorial";
 import { PLATFORM_LABEL, type Platform } from "@/app/signal/data";
 import { formatClock } from "@/app/signal/format";
 import { readinessTier, type Assessment, type Category, type ExecSummary, type Objective, type StrategicResult, type StrategicStatus } from "@/app/signal/methodology";
@@ -81,7 +81,7 @@ export function boxLookupOf(raw: unknown): BoxLookup {
     const block = frames.find((f) => f.t === Number(m[1]))?.text?.[Number(m[2]) - 1];
     const b = block?.box;
     if (!b || ![b.x, b.y, b.w, b.h].every((n) => typeof n === "number" && Number.isFinite(n)) || b.w <= 0 || b.h <= 0) return null;
-    return { top: b.y, left: b.x, width: b.w, height: b.h, label: block?.text ? `the ${block.role ?? "text"} “${block.text.slice(0, 40)}”` : "the text" };
+    return { top: b.y, left: b.x, width: b.w, height: b.h, label: block?.text ? `the ${block.role ?? "text"} “${quoteText(block.text)}”` : "the text" };
   };
 }
 

@@ -192,7 +192,9 @@ export function eligibilityFactsFromMeta(row: { status?: unknown; methodology_ve
     v3StrategyScore: m.v3?.strategyScore ?? null,
     v3Offering: m.v3?.understanding?.offeringLabel,
     v3EvidenceFormat: m.v3Evidence?.format,
-    v3FirstFrame: frames && frames.length ? ((frames[0] as { t?: unknown })?.t ?? 0) : null,
+    // The library reads the same fact as analysis_meta->v3Evidence->frames->0->>t, which is null when the first frame has no time; read
+    // the same way here, so the library and the report can never disagree on whether an analysis is scored.
+    v3FirstFrame: frames && frames.length ? ((frames[0] as { t?: unknown })?.t ?? null) : null,
     v3EvidenceProblem: m.v3Evidence?.problem,
   });
 }

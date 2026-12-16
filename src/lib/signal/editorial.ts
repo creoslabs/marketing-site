@@ -10,9 +10,20 @@ const SPLIT = /(?<=[.!?…]["'’”)\]]*)\s+(?=["'‘“(]?[A-Z0-9])/;
 // A full stop inside an abbreviation ("e.g. 'Results may vary'", "Dr. Smith") does not end a sentence.
 const ABBREVIATION = /\b(e\.g|i\.e|etc|vs|approx|incl|cf|Dr|Mr|Mrs|Ms|St|No|Fig|Inc|Ltd|Co)\./g;
 const HELD = "\u2024";
+// Punctuation inside a quotation (“*Based on a 2025 survey. Results may vary.”) never ends the sentence around it: a quoted disclaimer
+// split there left "The disclaimer “*Based on … Implants." with its quotation unclosed (PDF priority step, audit 2026-12-16).
+const QUOTE_HOLD: Record<string, string> = { ".": "\uE001", "!": "\uE002", "?": "\uE003" };
+const QUOTE_RESTORE: Record<string, string> = { "\uE001": ".", "\uE002": "!", "\uE003": "?" };
 export function sentencesOf(text: string): string[] {
-  const held = text.replace(/\s+/g, " ").trim().replace(ABBREVIATION, (m) => m.replace(/\./g, HELD));
-  return held.split(SPLIT).filter(Boolean).map((p) => p.replace(new RegExp(HELD, "g"), "."));
+  const held = text
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(ABBREVIATION, (m) => m.replace(/\./g, HELD))
+    .replace(/“[^”]{0,600}”/g, (q) => q.replace(/[.!?]/g, (c) => QUOTE_HOLD[c]));
+  return held
+    .split(SPLIT)
+    .filter(Boolean)
+    .map((p) => p.replace(new RegExp(HELD, "g"), ".").replace(/[\uE001-\uE003]/g, (c) => QUOTE_RESTORE[c]));
 }
 
 // A sentence never ends on "e.g." or "Dr." (an abbreviation's full stop), nor inside an open bracket.
@@ -148,6 +159,32 @@ export function sampledAbsence(text: string): string {
 // The lengths stored text was once cut at (v3/judgements.ts and evidence.ts before sentence-safe bounds). Text this long that does not
 // finish was cut; shorter text that only lacks its full stop is complete and is given one.
 const CUT_LENGTHS = [160, 200, 240, 300, 400, 500];
+// A quotation as a reader sees it: whole when it fits, otherwise shortened at a word boundary with an ellipsis, never cut mid-word.
+// The one place a quoted on-screen line, disclaimer or caption is shortened (v3/evidence.ts, v3/view.ts, the PDF).
+export function quoteText(text: string, max = 160): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max + 1);
+  const at = Math.max(cut.lastIndexOf(" "), cut.lastIndexOf(","), cut.lastIndexOf(";"));
+  const head = (at > max * 0.5 ? cut.slice(0, at) : cut.slice(0, max)).replace(/[\s,;:–—-]+$/, "").replace(/\s+(?:and|or|of|the|a|an|to|by|for|with|in|on|at)$/i, "");
+  return `${head}…`;
+}
+
+// Quotations cut short when they were recorded ("“*Based on a 2025 survey of 2,000 America”") are completed from the full text the
+// analysis recorded for the same line, never guessed: a quotation is completed only when exactly one recorded text begins with it.
+// One that matches nothing recorded is left as it is.
+export function completeQuotes(text: string, sources: string[]): string {
+  if (!text || !sources.length) return text;
+  const norm = (x: string) => x.replace(/\s+/g, " ").trim();
+  const recorded = [...new Set(sources.map(norm).filter((x) => x.length > 0))];
+  return text.replace(/“([^”]{6,})”/g, (whole, inner: string) => {
+    const q = norm(inner);
+    if (recorded.includes(q)) return whole;
+    const longer = [...new Set(recorded.filter((r) => r.length > q.length && r.toLowerCase().startsWith(q.toLowerCase())))];
+    return longer.length === 1 ? `“${quoteText(longer[0])}”` : whole;
+  });
+}
+
 // The summary without an opening sentence that only repeats the heading above it ("Minor improvements recommended." under "Minor
 // improvements recommended"). Compared ignoring case and punctuation; anything more than the heading is kept.
 export function withoutLeadingSentence(text: string, heading: string | null | undefined): string {

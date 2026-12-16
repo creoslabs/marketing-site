@@ -113,6 +113,16 @@ export function averagesByFormat(all: Asset[]): { format: import("@/app/signal/d
   });
 }
 
+// The line under the average: each format's average with how many analyses it rests on and the method they were scored under. One
+// method is named once; formats scored under different methods each name their own, so a figure is never labelled with a method it
+// was not scored under (audit 2026-12-16: "Static 55 (1)" shown under "Method v3.0.0" when the 55 was scored under 3.0.2).
+export function averagesNote(byFormat: { format: string; average: number; n: number; method: string }[], label: (format: string) => string): string {
+  if (byFormat.length === 0) return "Not enough yet";
+  const methods = [...new Set(byFormat.map((f) => f.method))];
+  if (methods.length === 1) return `${byFormat.map((f) => `${label(f.format)} ${f.average} (${f.n})`).join(" · ")}. Placements and objectives vary. Method v${methods[0]}`;
+  return `${byFormat.map((f) => `${label(f.format)} ${f.average} (${f.n}, method v${f.method})`).join(" · ")}. Placements and objectives vary.`;
+}
+
 export const BUCKETS = [
   { key: "revise", label: "Under 50", lo: 0, hi: 49 },
   { key: "revise2", label: "50 to 69", lo: 50, hi: 69 },

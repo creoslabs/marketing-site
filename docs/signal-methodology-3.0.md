@@ -411,3 +411,30 @@ weight, a stored analysis or a date; every repair below is applied when a report
 
 Historical analyses need no migration: each fix applies on read. Fresh generation was not run (no model credits were used), so the
 generation side of these fixes is unverified until a new analysis is made.
+
+## Second remediation pass (2026-12-16, after the 8.9 audit)
+
+Each defect was reproduced on the live HiSmile reports (read only) before it was changed, and each change has a failing-first test
+(`src/lib/signal/remediation-2.test.ts`, `dashboard-methods.test.ts`, `e2e/viewport-matrix.spec.ts`).
+
+| Defect | Origin | Cause | Fix |
+|---|---|---|---|
+| "Support the statistic with its source" on a creative with no statistic (fruit) | Current post-processing | The refine step rewrote an instruction that added a statistic into a conditional "If a verified statistic is available…" and kept a statistic heading and material severity | An instruction asking for a kind of claim the creative never makes is left out; a recommendation with nothing left is removed. The conditional form is kept only for the creative's own claims |
+| "The original suggestion introduced…" shown to customers | Current presentation | The refine step's audit notes were attached to the recommendation and printed as "Note" | Only notes that explain the recommendation (why optional, why framed as a test) are shown; repair notes stay in the returned audit list; stored repair notes are filtered |
+| "No supporting visual (e.g. clinical setting…)" beside a frame of a clinic (dentist) | Historical generation, current validation gap | Model wording; nothing checked a stated absence against the attached evidence | An example listed as missing is removed when the recommendation's own evidence names it (outside a negation) |
+| "Between 0:47 and 0:56 … the shot at 0:57" (video70) | Historical generation | The range came from the cut cluster, the example from the next sampled frame | A range widens to a moment its own instruction names within 3 s; further moments are left alone |
+| "…survey of 2,000 America" (mouthwash, also in a fresh 3.0.2 run) | Current generation and presentation | `text.slice(0, 40)` inside quotation marks (`v3/evidence.ts`, `v3/view.ts`) | One quotation rule (`quoteText`: whole, or cut at a word with an ellipsis); stored cut quotations completed at read time from the recorded on-screen text, only when exactly one recorded line begins with them |
+| "the on-screen text at 0:00-#7" (static66) | Current presentation | A range of text ids ("T@0#1-#7") converted one id at a time; stills given a video time | Text-block ranges read as one reference; stills name the text or image with no time |
+| "Use that instead while keeping…" heading (mouthwash) | Current presentation | The heading kept the clause after a dropped condition | The pronoun is replaced by what the condition names; context-dependent headings are rejected |
+| Length guideline filed under a not-assessed pacing check (fruit) | Current presentation | Recommendations kept the check they were generated under | When frames are unread, checks shown as not assessed are removed from recommendations |
+| "Static 55 (1) … Method v3.0.0" (dashboard) | Current presentation | Per-format averages labelled with the first format's method | Each format names its own method when they differ; the distribution uses its own cohort's method |
+| Verdict clipped at 912; Platform badge off screen at 320 | Current layout | Viewport breakpoints for a card whose width depends on the sidebar; a header that could not wrap | The verdict wraps under the ring when its column would be under 160px; the header and chips wrap |
+| "The other 1 placement are previewed" | Current export | Fixed verb | Agreement by count |
+| Priority step repeating change 01 | Current export | Step body was the first sentence of the edit | The step adds a reason only when it is an excerpt the change does not print in full |
+| Co-branded PDF identical to Signal-branded | Current export | The masthead only distinguished "Signal shown" from "not" | Co-branded shows the agency's logo and name with "Powered by Signal" |
+| Library "Analysis incomplete" beside a scored report (mouthwash) | Not a status defect | The analysis was re-run: it is scored under 3.0.2, which first existed on 16 December (commit e19812a), though created on 15 December | A library page restored from history refreshes once on arrival and after the window returns; status extraction made identical for library and report |
+
+Generation instructions gained rules (8)–(11) (`prompt-safeguards.ts`): no criticism of claims the creative does not make, no stated
+absence the cited evidence contradicts, self-contained titles and whole quotations, ranges covering their moments. Prompt versions:
+PROMPT_VERSION 12, ASSESS_PROMPT_VERSION 4 (cache keys; about 120 more input tokens per analysis, and a file re-run after this change is
+read afresh rather than from the cache once).

@@ -10,7 +10,7 @@
 //
 // Pure types and helpers: no I/O.
 
-import { boundText, boundWords } from "../editorial";
+import { boundText, boundWords, quoteText } from "../editorial";
 import type { AudioEvidence } from "../audio-evidence";
 import type { CreativeContext } from "../applicability";
 import type { Classification } from "../taxonomy";
@@ -229,7 +229,7 @@ const MEANINGFUL_TEXT = new Set(["headline", "caption", "subtitle", "offer", "ct
 const MEANINGFUL_KINDS: ElementKind[] = ["product", "packshot", "logo", "brand_name", "cta_button"];
 export type KeyBox = { box: Box; what: string };
 export function meaningfulBoxes(f: FrameObservation): KeyBox[] {
-  const text = f.text.filter((t) => MEANINGFUL_TEXT.has(t.role) && t.text.trim().length > 0).map((t) => ({ box: t.box, what: `the ${t.role === "cta" ? "call to action" : t.role === "legal" ? "disclaimer" : t.role} “${t.text.trim().slice(0, 40)}”` }));
+  const text = f.text.filter((t) => MEANINGFUL_TEXT.has(t.role) && t.text.trim().length > 0).map((t) => ({ box: t.box, what: `the ${t.role === "cta" ? "call to action" : t.role === "legal" ? "disclaimer" : t.role} “${quoteText(t.text)}”` }));
   const els = f.elements.filter((e) => MEANINGFUL_KINDS.includes(e.kind) && e.box.w * e.box.h < 5000).map((e) => ({ box: e.box, what: `the ${e.label ? e.label : e.kind.replace("_", " ")}` }));
   return [...text, ...els];
 }

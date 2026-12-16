@@ -286,11 +286,22 @@
 
 /* ---------- the overview card: the score and its words, the two scores, what to fix and what works, what was assessed ---------- */
 
+/* The ring and the verdict side by side, and the verdict under the ring whenever its column would be narrower than 160px (the verdict's
+   longest word, "improvements", is 141px at 18px): a narrow desktop window with the sidebar open left it 75px at 912 wide. Decided by
+   the space the card actually has, so it holds at every window size; wide cards are drawn as before. */
 .ovTop {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 28px;
+  gap: 14px 28px;
+}
+
+.ovTop > .ovRing {
+  flex: none;
+}
+
+.ovTop > .ovText {
+  flex: 1 1 160px;
 }
 
 .ovRing {
@@ -1440,8 +1451,10 @@
   border-radius: 12px;
 }
 
+/* The status chips move under the title when they do not fit beside it (a 320px phone): they were 22px past the screen's edge. */
 .matrixHead {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
@@ -1449,6 +1462,7 @@
 
 .matrixChips {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding-top: 3px;
 }
@@ -2528,3 +2542,4 @@ button.timeBtn:hover {
     display: none;
   }
 }
+

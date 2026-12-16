@@ -29,9 +29,11 @@
 
 .sideHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
 }
 
 .role {
@@ -65,7 +67,10 @@
   border-color: var(--sg-line-feature);
   color: var(--ws-ink);
   width: auto;
-  max-width: 240px;
+  /* Never wider than its card: a long creative name made the page scroll sideways at 912 and 320 wide. */
+  max-width: min(240px, 100%);
+  min-width: 0;
+  flex: 0 1 auto;
   height: var(--sg-control-h);
   padding-top: 0;
   padding-bottom: 0;

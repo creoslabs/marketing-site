@@ -66,7 +66,9 @@ describe("disclosure safeguards", () => {
     expect(recs[0].edit).not.toMatch(/smaller/);
     expect(recs[0].title).toBe("Keep the disclosure fully legible");
     expect(notes.some((x) => x.code === "DISCLOSURE_PROTECTED")).toBe(true);
-    expect(recs[0].notes?.join(" ")).toMatch(/does not cover legal compliance/);
+    // The replacement is recorded for audit, never shown to the customer as repair language (audit 2026-12-16, second pass).
+    expect(notes.find((x) => x.code === "DISCLOSURE_PROTECTED")?.message).toMatch(/does not cover legal compliance/);
+    expect(recs[0].notes?.join(" ") ?? "").not.toMatch(/would have|was replaced/);
   });
   it("a smaller-disclaimer and a more-visible-disclaimer recommendation never both survive as opposites", () => {
     const { recs } = refineRecommendations(
@@ -81,9 +83,12 @@ describe("disclosure safeguards", () => {
 describe("claim safeguards", () => {
   it("makes an unobserved lab claim conditional on verified evidence", () => {
     expect(unsupportedClaim("Add 'tested in our in-house lab' under the product shot.")).toBe("tested in our in-house lab");
-    const { recs, notes } = refineRecommendations([rec({ text: "Add a line saying it was tested in our in-house lab." })], ctx());
+    // The creative itself says it was tested, so the useful edit is conditional on identifying that test. On a creative that makes no
+    // testing claim the suggestion is left out (below).
+    expect(refineRecommendations([rec({ text: "Add a line saying it was tested in our in-house lab." })], ctx()).recs).toHaveLength(0);
+    const { recs, notes } = refineRecommendations([rec({ text: "Add a line saying it was tested in our in-house lab." })], ctx({ corpus: "Tested on real teeth." }));
     // Conditional on the evidence, and with no claim wording an editor could publish as it stands.
-    expect(recs[0].actions[0].text).toBe("If verified testing information is available, state what was tested and how, alongside the demonstration. Otherwise, let the demonstration show what the product does, without a testing claim.");
+    expect(recs[0].actions[0].text).toBe("If supporting research is available, identify the test method or source alongside the existing research reference. Otherwise, keep the reference as it is and add no new claim to it.");
     expect(recs[0].edit).not.toMatch(/in-house lab/);
     expect(recs[0].actions[0].conditional).toBe(true);
     expect(notes[0].code).toBe("CLAIM_CONDITIONAL");
@@ -215,7 +220,9 @@ describe("contradictions", () => {
     expect(recs).toHaveLength(1);
     expect(recs[0].id).toBe("x");
     expect(notes.some((x) => x.code === "CONTRADICTION")).toBe(true);
-    expect(recs[0].notes?.join(" ")).toMatch(/opposing suggestion/);
+    // Recorded for audit; the customer sees the one recommendation, not how it was chosen.
+    expect(notes.find((x) => x.code === "CONTRADICTION")?.message).toMatch(/opposing suggestion/);
+    expect(recs[0].notes?.join(" ") ?? "").not.toMatch(/opposing suggestion/);
   });
   it("keeps legitimate placement differences as one recommendation with per-placement guidance", () => {
     const { recs } = refineRecommendations(
@@ -291,7 +298,10 @@ describe("evidence-aware claim policy (third pass)", () => {
     expect(unsupportedClaim("Add '2 shades whiter in X days' beside the ingredient callout.")).not.toBeNull();
     expect(unsupportedClaim("Add a caption: whiter teeth in 7 days.")).not.toBeNull();
     expect(unsupportedClaim("Add 'N% saw results' to the end card.")).not.toBeNull();
-    const { recs } = refineRecommendations([rec({ title: "Add 2 shades whiter in X days", text: "Add '2 shades whiter in X days' beside the ingredient callout at 0:12." })], ctx({ corpus: "On-screen text: PAP+ formula. Enamel safe." }));
+    // No result claim in the creative: the invented figure is left out entirely.
+    expect(refineRecommendations([rec({ title: "Add 2 shades whiter in X days", text: "Add '2 shades whiter in X days' beside the ingredient callout at 0:12." })], ctx({ corpus: "On-screen text: PAP+ formula. Enamel safe." })).recs).toHaveLength(0);
+    // The creative claims a result: the edit is to state the verified version, never the invented figure.
+    const { recs } = refineRecommendations([rec({ title: "Add 2 shades whiter in X days", text: "Add '2 shades whiter in X days' beside the ingredient callout at 0:12." })], ctx({ corpus: "On-screen text: PAP+ formula. Enamel safe. Visibly whiter teeth." }));
     const out = JSON.stringify(recs[0]);
     expect(out).not.toMatch(/shades whiter|X days/);
     expect(recs[0].actions[0].text).toBe("If verified product results are available, communicate the documented outcome and timeframe in their approved wording. Otherwise, let the product demonstration show the result without a stated figure or timeframe.");
@@ -301,7 +311,7 @@ describe("evidence-aware claim policy (third pass)", () => {
     const corpus = "On-screen text: Clinically tested formula.";
     const { recs } = refineRecommendations([rec({ title: "Add 'tested in our in-house lab' to the research claim", text: "Add a caption saying tested in our in-house lab under the clinically tested line." })], ctx({ corpus }));
     expect(recs[0].actions[0].text).toBe("If supporting research is available, identify the test method or source alongside the existing research reference. Otherwise, keep the reference as it is and add no new claim to it.");
-    expect(recs[0].title).toBe("Source the existing research reference");
+    expect(recs[0].title).toBe("Identify the test behind the claim");
     expect(JSON.stringify(recs[0])).not.toMatch(/in-house lab/);
   });
   it("covers comparisons, reviews, offers and ingredients, and accepts those the creative already makes", () => {
@@ -389,7 +399,7 @@ describe("live regressions", () => {
     const corpus = "Backed by hismile research \n PAP+ for deep stain removal";
     const { recs } = refineRecommendations([rec({ id: "lab", text: "At 0:17, add a short caption naming what 'hismile research' tested (e.g. 'tested in our in-house lab') to substantiate the authority cue." })], ctx({ corpus }));
     expect(recs[0].edit).toBe("If supporting research is available, identify the test method or source alongside the existing research reference. Otherwise, keep the reference as it is and add no new claim to it.");
-    expect(recs[0].title).toBe("Source the existing research reference");
+    expect(recs[0].title).toBe("Identify the test behind the claim");
     expect(`${recs[0].title} ${recs[0].edit}`).not.toMatch(/in-house lab/i);
   });
 

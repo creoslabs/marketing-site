@@ -4,7 +4,7 @@ import { Icon, type IconName } from "@/components/app/icons";
 import { FORMAT_LABEL, type Asset } from "../data";
 import { assetTitle } from "../presentation";
 import { Thumb } from "../library-grid";
-import { DASH_RECENT, averagesByFormat, health, insights, monthlyAverages, readinessChange, revisionImprovement, scoreDistribution, uniqueCreatives } from "@/lib/signal/dashboard";
+import { DASH_RECENT, averagesByFormat, averagesNote, health, insights, monthlyAverages, readinessChange, revisionImprovement, scoreDistribution, uniqueCreatives } from "@/lib/signal/dashboard";
 import { REVIEW_LABEL, normaliseStatus } from "@/lib/signal/review";
 import { Greeting, TodayLine } from "./greeting";
 import { PlatformTile } from "./platform-tile";
@@ -333,7 +333,7 @@ export function DashboardView({
             label={byFormat.length > 1 && primaryAvg ? `Average readiness · ${FORMAT_LABEL[primaryAvg.format]}` : "Average readiness"}
             icon="chart"
             value={primaryAvg ? String(primaryAvg.average) : "—"}
-            note={primaryAvg ? byFormat.map((f) => `${FORMAT_LABEL[f.format]} ${f.average} (${f.n})`).join(" · ") + `. Placements and objectives vary. Method v${primaryAvg.method}` : "Not enough yet"}
+            note={averagesNote(byFormat, (f) => FORMAT_LABEL[f as keyof typeof FORMAT_LABEL])}
           />
           <Tile label="Creatives assessed" icon="layers" value={String(h.unique)} note={[h.analyses !== h.unique ? `${h.analyses} analyses of ${h.unique} unique files` : "Unique files", h.incomplete > 0 ? `${h.incomplete} incomplete, not scored` : null].filter(Boolean).join(" · ")} href="/signal" />
           <Tile label="Ready to test" icon="check" value={String(h.readyToTest)} note="Readiness 85 or more. An assessment, not an approval" href="/signal?band=ready" />
@@ -386,7 +386,7 @@ export function DashboardView({
             )}
             {h.averageN >= 3 && (
               <Card style={{ padding: 18, gap: 12 }}>
-                <Mono className={s.cardLabel}>Readiness distribution ({h.averageN} creatives scored under method v{primaryAvg?.method ?? ""})</Mono>
+                <Mono className={s.cardLabel}>Readiness distribution ({h.averageN} creatives scored under method v{h.method})</Mono>
                 <div role="img" aria-label={`Readiness distribution: ${dist.map((d) => `${d.label} ${d.count}`).join(", ")}`} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {dist.map((d) => (
                     <div key={d.label} style={{ display: "grid", gridTemplateColumns: "92px 1fr 28px", gap: 10, alignItems: "center", fontSize: 13 }}>

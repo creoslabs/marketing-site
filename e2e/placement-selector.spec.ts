@@ -23,57 +23,60 @@ test.beforeAll(() => {
 test.afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 const file = (name: string, mimeType: string) => ({ name, mimeType, buffer: media[name] });
-const placements = (page: import("@playwright/test").Page) => page.getByRole("group", { name: "Placements" });
+// One platform's placements at a time (since 2026-12-14): a "Platforms" tab list, and the open platform's placements as checkboxes
+// named with their platform ("YouTube In-Stream").
+const placements = (page: import("@playwright/test").Page) => page.getByRole("tabpanel");
 const box = (page: import("@playwright/test").Page, name: string) => placements(page).getByRole("checkbox", { name, exact: true });
+const platform = (page: import("@playwright/test").Page, name: RegExp) => page.getByRole("tablist", { name: "Platforms" }).getByRole("tab", { name });
 const run = (page: import("@playwright/test").Page) => page.getByRole("button", { name: /Run analysis/ });
 
 test("a 16:9 video on YouTube suggests In-Stream and In-Feed, flags Shorts, and only what is ticked is assessed", async ({ page }) => {
-  await page.goto("/qa/analyze", { waitUntil: "networkidle" });
-  await page.getByRole("radio", { name: /YouTube/ }).click();
+  await page.goto("/qa/analyze?platforms=youtube", { waitUntil: "networkidle" });
   await page.setInputFiles('input[type="file"]', [file("testimonial-16x9.mp4", "video/mp4")]);
-  await expect(box(page, "In-Stream")).toBeChecked();
-  await expect(box(page, "In-Feed")).toBeChecked();
-  await expect(box(page, "Shorts")).not.toBeChecked();
+  await platform(page, /^YouTube/).click();
+  await expect(box(page, "YouTube In-Stream")).toBeChecked();
+  await expect(box(page, "YouTube In-Feed")).toBeChecked();
+  await expect(box(page, "YouTube Shorts")).not.toBeChecked();
   await expect(placements(page).getByText("May need adapting")).toBeVisible();
   // Demand Gen is a campaign type and Spark Ads an ad format: neither is offered as a placement.
   await expect(page.getByText(/Demand Gen|Spark Ads/)).toHaveCount(0);
 
-  // Choosing Shorts anyway is allowed, and the reason is shown once it is ticked.
-  await box(page, "Shorts").check();
+  // Choosing Shorts anyway is allowed, and the reason is shown.
+  await box(page, "YouTube Shorts").check();
   await expect(placements(page).getByText(/isn't the recommended shape for Shorts/)).toBeVisible();
 
   // At least one confirmed placement before anything starts.
-  for (const name of ["In-Stream", "In-Feed", "Shorts"]) await box(page, name).uncheck();
+  for (const name of ["YouTube In-Stream", "YouTube In-Feed", "YouTube Shorts"]) await box(page, name).uncheck();
   await expect(page.getByRole("alert").filter({ hasText: "Choose at least one placement." })).toBeVisible();
   await expect(run(page)).toBeDisabled();
-  await box(page, "In-Stream").check();
+  await box(page, "YouTube In-Stream").check();
   await expect(run(page)).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
 test("Meta offers three placements, Feed, Stories and Reels, and a 9:16 video is suggested for Stories and Reels", async ({ page }) => {
-  await page.goto("/qa/analyze", { waitUntil: "networkidle" });
+  await page.goto("/qa/analyze?platforms=meta", { waitUntil: "networkidle" });
   await page.setInputFiles('input[type="file"]', [file("story-9x16.mp4", "video/mp4")]);
+  await platform(page, /^Meta/).click();
   await expect(placements(page).getByRole("checkbox")).toHaveCount(3);
   // No per-app rows: each placement covers Facebook and Instagram.
   await expect(placements(page).getByText(/Facebook|Instagram/)).toHaveCount(0);
-  for (const name of ["Stories", "Reels"]) await expect(box(page, name)).toBeChecked();
+  for (const name of ["Meta Stories", "Meta Reels"]) await expect(box(page, name)).toBeChecked();
   // Facebook Feed does not accept 9:16, and Meta's Feed takes the stricter app: not pre-selected, still selectable.
-  await expect(box(page, "Feed")).not.toBeChecked();
-  await expect(box(page, "Feed")).toBeEnabled();
+  await expect(box(page, "Meta Feed")).not.toBeChecked();
+  await expect(box(page, "Meta Feed")).toBeEnabled();
 });
 
 test("a still image cannot be sent to video-only placements", async ({ page }) => {
-  await page.goto("/qa/analyze", { waitUntil: "networkidle" });
-  await page.getByRole("radio", { name: /TikTok/ }).click();
+  await page.goto("/qa/analyze?platforms=meta,tiktok", { waitUntil: "networkidle" });
   await page.setInputFiles('input[type="file"]', [file("square.png", "image/png")]);
-  await expect(box(page, "For You feed (In-Feed)")).toBeDisabled();
-  await expect(placements(page).getByText("Not supported")).toBeVisible();
-  await expect(page.getByRole("alert").filter({ hasText: /can’t run still images/ })).toBeVisible();
-  await expect(run(page)).toBeDisabled();
-  // On Meta the same image is suggested for Feed.
-  await page.getByRole("radio", { name: /Meta/ }).click();
-  await expect(box(page, "Feed")).toBeChecked();
+  // TikTok runs video only: no placement to tick, said once.
+  await platform(page, /^TikTok/).click();
+  await expect(placements(page).getByRole("checkbox")).toHaveCount(0);
+  await expect(placements(page)).toHaveText("TikTok runs video only.");
+  // On Meta the same image is suggested for Feed, and the analysis can start.
+  await platform(page, /^Meta/).click();
+  await expect(box(page, "Meta Feed")).toBeChecked();
   await expect(run(page)).toBeEnabled();
 });
 

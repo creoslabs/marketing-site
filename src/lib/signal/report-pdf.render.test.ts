@@ -28,7 +28,7 @@ async function render(variantName: string, brandName: string, includeEvidence = 
 }
 
 describe.skipIf(!run)("PDF export, rendered", () => {
-  for (const [v, b] of [["video", "signal"], ["v3", "signal"], ["static", "signal"], ["carousel", "signal"], ["long", "signal"], ["limited", "signal"], ["video", "co"], ["video", "white"], ["cut", "signal"], ["static", "white"], ["static", "co"]] as const) {
+  for (const [v, b] of [["video", "signal"], ["v3", "signal"], ["static", "signal"], ["carousel", "signal"], ["long", "signal"], ["limited", "signal"], ["video", "co"], ["video", "white"], ["cut", "signal"], ["static", "white"], ["static", "co"], ["static-ocr", "signal"], ["static-ocr", "white"]] as const) {
     it(`${v} / ${b}: numbered from the real page count, no blank page, nothing cut`, async () => {
       const { pages, texts, model } = await render(v, b);
       expect(pages).toBeGreaterThanOrEqual(3);
@@ -43,6 +43,10 @@ describe.skipIf(!run)("PDF export, rendered", () => {
       // No unavailable score printed as a zero.
       expect(all).not.toMatch(/\b0 \/ 100\b/);
       if (b === "white") expect(all).not.toMatch(/Signal|Creos/);
+      // Each brand mode changes the file itself: the agency's name in the header, and "Powered by Signal" only when co-branded.
+      if (b === "co") expect(all).toMatch(/Brightside Agency[\s\S]*Powered by Signal/);
+      if (b === "white") expect(all).toMatch(/Brightside Agency/);
+      if (b === "signal") expect(all).not.toMatch(/Brightside|Powered by Signal/);
       if (model.file.kind !== "video") expect(all).not.toMatch(/Attention timeline|midpoint edit/i);
       if (v === "limited") expect(all).toMatch(/Limited assessment/);
       // Every paragraph the client reads finishes: no ellipsis, and the summary never ends mid-word.
@@ -61,6 +65,11 @@ describe.skipIf(!run)("PDF export, rendered", () => {
       for (const r of model.recs.filter((x) => !x.optional).slice(0, 3)) {
         const edit = r.edit.replace(/\s+/g, " ").slice(0, 60);
         if (edit.length > 30 && v !== "long") expect(all.replace(/\s+/g, " ").split(edit).length - 1, r.title).toBeLessThanOrEqual(1);
+      }
+      // A long disclaimer is quoted whole, never cut mid-word (audit: "…a 2025 survey of 2,000 America").
+      if (v === "static-ocr") {
+        expect(all.replace(/\s+/g, " ")).toContain("2,000 Americans by Affordable Dentures & Implants. Results may vary");
+        expect(all.replace(/\s+/g, " ")).not.toMatch(/2,000 America”/);
       }
       if (v === "cut") {
         expect(all.replace(/\s+/g, " ")).not.toMatch(/purchase d\b/);

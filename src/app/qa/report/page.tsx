@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { FigmaReport } from "@/app/signal/report/[id]/figma-report";
 import type { StaticFinding, VideoFinding } from "@/app/signal/data";
 import { WsUIProvider } from "@/components/ws-ui-provider";
+import { SignalFrame } from "../signal-frame";
 import { carouselFixture, v3VideoFixture, videoFixture } from "./fixture";
 import type { CreativeLabels } from "@/lib/signal/label-edits";
 
@@ -86,8 +87,12 @@ export function ReportFixtureBody({ versions = 1, ratio, complete = false, carou
 
 export default async function ReportFixture({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const { versions, ratio, status, format, placements, method, labels, completeness } = await searchParams;
+  const { versions, ratio, status, format, placements, method, labels, completeness, shell } = await searchParams;
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  const body = <ReportFixtureBody versions={fixtureVersions(versions)} ratio={typeof ratio === "string" ? ratio : undefined} complete={status === "complete"} carousel={format === "carousel"} placements={typeof placements === "string" ? placements : undefined} method={typeof method === "string" ? method : undefined} labels={typeof labels === "string" ? labels : undefined} completeness={typeof completeness === "string" ? completeness : undefined} />;
+  // `?shell=1`: inside the real sidebar and header, so the report has the width it has in the app (the overview card is 273px wide at a
+  // 912px window, not the 500px it has without the sidebar).
+  if (shell === "1") return <SignalFrame>{body}</SignalFrame>;
   return (
     <div className="ws ws-signal" data-theme={theme} style={{ minHeight: "100vh" }}>
       <WsUIProvider>

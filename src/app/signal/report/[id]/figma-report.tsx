@@ -1045,7 +1045,7 @@ export function FigmaReport(p: FigmaReportProps) {
             ))}
           </dl>
           {specRows.some(([, v]) => v.startsWith("Not recorded for")) && (
-            <p className={r.noteRule}>{specRows.filter(([, v]) => v.startsWith("Not recorded for")).map(([k]) => k.toLowerCase()).join(", ").replace(/^./, (c) => c.toUpperCase())} were not recorded for this analysis (they are recorded from methodology 3.0).</p>
+            <p className={r.noteRule}>{(() => { const missing = specRows.filter(([, v]) => v.startsWith("Not recorded for")).map(([k]) => k.toLowerCase()); return `${missing.join(", ").replace(/^./, (c) => c.toUpperCase())} ${missing.length === 1 ? "was" : "were"} not recorded for this analysis (${missing.length === 1 ? "it is" : "they are"} recorded from methodology 3.0).`; })()}</p>
           )}
           <p className={r.noteRule}>Read from the file, not estimated.</p>
         </section>
@@ -1210,7 +1210,7 @@ export function FigmaReport(p: FigmaReportProps) {
               BEFORE PUBLISHING
             </p>
             <p className={r.noteTitle}>Preview the placements</p>
-            <p className={r.noteBody}>Open {assessments.length === 1 ? `the ${PLATFORM_LABEL[assessments[0].platform]} preview` : `each preview (${assessments.map((a) => PLATFORM_LABEL[a.platform]).join(", ")})`}. Check the call to action against its controls and the caption with sound off.</p>
+            <p className={r.noteBody}>Open {assessments.length === 1 ? `the ${PLATFORM_LABEL[assessments[0].platform]} preview` : `each preview (${assessments.map((a) => PLATFORM_LABEL[a.platform]).join(", ")})`}. Check the call to action against its controls{asset.format === "video" ? " and the caption with sound off" : ""}.</p>
             <p className={r.noteRule}>An automated scan is not platform approval.</p>
           </aside>
           {acrossCard}

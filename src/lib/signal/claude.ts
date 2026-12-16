@@ -88,7 +88,7 @@ const STATIC_TIER: Record<string, 1 | 2> = {
 // 9: video frames are decoded at the shape the video is shown (non-square pixels, media.ts), so judgements of squashed frames are not reused.
 // 10: recommendation safeguards (disclosures, unobserved claims, opposite changes, objective-fit CTAs; prompt-safeguards.ts).
 // 11: wider claim families, no performance promises, absence said as what the sampled evidence covers (prompt-safeguards.ts).
-export const PROMPT_VERSION = "11";
+export const PROMPT_VERSION = "12";
 export const AI_VERSION = `${MODEL}/p${PROMPT_VERSION}`;
 
 export type TopFixResult = {

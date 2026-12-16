@@ -386,3 +386,29 @@ The review workflow (eight statuses, reviewers, approval for testing) is replace
 - **PDF readings card without frames and findings.** With "Include frames and findings" off there is no phone diagram, so the readings
   card keeps its own height (the 180px minimum applies only beside the diagram) and its readings keep a 6px gap. With the diagram, the
   card and the diagram (205px, the frame's value) are unchanged.
+
+## Library: unscored creatives and the card menu (2026-12-16)
+
+- **Decided (owner, 2026-12-16):** an analysis that could not be scored says "Reupload to score" in the library: the card's footer
+  (where a scored card shows its band) and the list's Readiness column. In the list it is plain supporting text that wraps, not a pill:
+  it is an instruction, not a status, and the column is 73 to 99px wide between 761 and 1100. The report, Compare and the dashboard
+  still say "Analysis incomplete". Note: a still image can also be retried from its report without uploading again.
+- **Fixed:** the card's "…" menu took the cream card's ink (re-pointed on the whole actions block) on the theme's dark menu surface, so
+  its items were dark on dark in the dark theme. Only the button takes the card's ink now (`.cardWrap .actionsBtn`).
+- **Open (found, not changed):** in the list view the "Major revision" pill (101px) overflows the Readiness column between 761 and 1100
+  wide (75 to 96px). At 320 wide the library toolbar's view toggle makes the page scroll sideways by 16px. Both predate this change.
+
+## Second remediation pass (2026-12-16)
+
+- **Report overview, verdict beside the ring (derived).** `.ovTop` is a wrapping row: the verdict column has a 160px basis and goes
+  under the ring when it would be narrower (a 273px card at 912 with the sidebar). Cards 320px and wider inside keep the Figma layout.
+- **Library list, stacked by its own width (derived).** Under 720px the list uses the phone layout (one column, no header row, actions
+  top right), by container query on the list panel. The toolbar wraps at any width when it runs out of room.
+- **Dashboard recent analyses.** Label columns have a 76px minimum ("PLACEMENT" is 74px); from 1024 up the Figma proportions are
+  already wider.
+- **Platform matrix header.** The status chips wrap under the title when they do not fit (320).
+- **Compare picker.** Never wider than its card (`max-width: min(240px, 100%)`).
+- **PDF co-branded masthead.** The agency's logo and name, with "Powered by Signal" under the name in the masthead's existing secondary
+  style; previously co-branded files showed Signal's mark only.
+- **Recommendation notes.** Customers see only notes that explain the recommendation as given; the refine step's record of what it
+  changed is never shown. Decided under the audit's rule against exposing internal repair language.

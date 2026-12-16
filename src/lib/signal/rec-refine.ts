@@ -165,11 +165,16 @@ export function resolveSegmentRefs(text: string, transcript: { start: number; en
   return s.replace(/(\w)-(?=[\s,)])/g, "$1").replace(/\(\s*[,;]\s*/g, "(").replace(/\s+at\s+(?=[,.;)])/g, "").replace(/\(\s*\)/g, "");
 }
 
-export function humaniseRefs(text: string, transcript?: RefineContext["transcript"]): string {
+export function humaniseRefs(text: string, transcript?: RefineContext["transcript"], opts: { still?: boolean } = {}): string {
   if (!text) return text;
+  // A run of text blocks in one frame ("T@0#1-#7", "T@3#2-T@3#5") is one reference to that frame's text, never "…at 0:00-#7". A still
+  // image has no time: its text and its picture are named without one.
+  text = text.replace(/(?<![\w@#:])T@(\d+)#\d+\s*[-–]\s*(?:T@\d+)?#\d+(?![\w@#])/g, (_m, t: string) => (opts.still ? "the on-screen text" : `the on-screen text at ${formatClock(Number(t))}`));
+  if (opts.still) text = text.replace(/(?<![\w@#:])T@\d+#\d+(?![\w@#])/g, "the on-screen text").replace(/(?<![\w@#:])F@\d+(?![\w@#])/g, "the image");
   // A range of frames ("F@1-F@5") is one span of time, not two phrases ("the frame at 0:01-the frame at 0:05").
   let s = text.replace(/(?<![\w@#:])(?:the frame at\s+)?F@(\d+)\s*[-–]\s*(?:the frame at\s+)?F@(\d+)(?![\w@#])/g, (_m, a: string, b: string) => `${formatClock(Number(a))}–${formatClock(Number(b))}`);
   s = s.replace(GROUP, (group) => {
+    if (opts.still) return "";
     const ids = group.match(new RegExp(ID, "g")) ?? [];
     // Segment ids wait for a call that has the transcript (above), rather than being dropped here.
     if (!transcript && ids.some((id) => /^S\d+$/.test(id))) return group;
@@ -347,7 +352,8 @@ const CONDITIONAL_BY_KIND: Record<ClaimKind, string> = {
 };
 // When the creative already makes a research or testing reference, the useful edit is to source it, never to add a new claim to it.
 const SOURCE_EXISTING = "If supporting research is available, identify the test method or source alongside the existing research reference. Otherwise, keep the reference as it is and add no new claim to it.";
-const SOURCE_TITLE = "Source the existing research reference";
+// A heading a person can copy into a brief on its own: what to change, about the creative's own claim.
+const SOURCE_TITLE = "Identify the test behind the claim";
 const hasResearchReference = (corpus: string) => /\b(?:clinical(?:ly)?|scientific(?:ally)?|lab(?:oratory)?[- ]tested|tested|studies|study|research|trials?|proven|dermatologist|dentist)\b/i.test(corpus);
 export function conditionalOnEvidence(text: string, corpus = ""): string {
   const c = claimIn(text, corpus);
@@ -666,6 +672,14 @@ function shortTitleInner(raw: string): string {
   s = s.replace(/^for (?:a |the )?(?:(?:Meta|TikTok|YouTube|Instagram)\s+)?(?:Stories|Reels|Feed|Shorts|In-feed|In-stream|TikTok)(?:\s+(?:cut|version|edit|placement))?,\s+/i, "");
   // "Consider adding a reveal" is the instruction "Add a reveal".
   s = s.replace(/^(?:consider|try|look at)\s+(\w+?)(?:ing)\b/i, (_m, stem: string) => baseVerb(stem));
+  // "If a more relevant source is available, use that instead": the pronoun is what the condition names, so the title says it.
+  const named = s.match(/^\s*if\s+((?:an?|the)\s+)?([^,]+?)\s+(?:is|are)\s+(?:available|offered|on hand|approved)\b[^,]*,\s*(.+)$/i);
+  if (named) {
+    const [, art, np, rest] = named;
+    const subject = `${art?.trim().toLowerCase() === "the" ? "the" : /^[aeiou]/i.test(np) ? "an" : "a"} ${np}`;
+    const replaced = rest.replace(/^((?:consider|try)\s+\w+ing|\w+)\s+(?:that|it|this|one|them)\b/i, (_m, verb: string) => `${verb} ${subject}`);
+    if (replaced !== rest) s = replaced;
+  }
   // A conditional opening ("Where the CTA is spoken, add it on screen") is context: the title is the instruction after it.
   if (SUBORDINATE.test(s)) {
     // The first comma outside a quotation ("where the 'Temporary results, results may vary' caption appears, add ...").
@@ -714,8 +728,12 @@ function shortTitleInner(raw: string): string {
 const TITLE_VERB = /^(?:pair|angle|tilt|turn|rotate|reframe|zoom|pan|film|vary|diversify|rephrase|insert|compress|condense|break up|overlay|layer|put|caption|subtitle|support|source|clear|lift|add|adjust|align|bring|build|change|clarify|crop|cut|delay|enlarge|extend|feature|give|hold|improve|include|increase|introduce|keep|lead|lengthen|lift|lower|make|move|name|open|place|position|raise|re-?(?:export|record|shoot|film|cut|order|frame|size|position|write|word|place|balance|time|edit|crop|render|encode|phrase|style|colou?r|light|structure|sequence|work|move|duce|move|arrange|build|create|state|label|caption|grade|mix|master|upload|use|vise|visit|tain|inforce)|reduce|remove|replace|reposition|resize|rework|separate|set|shorten|show|simplify|slow|speed|split|start|state|strengthen|swap|test|tighten|trim|use|cite|close|end|frame|highlight|lighten|darken|brighten|soften|sharpen|space|stack|centre|center|anchor|pair|cap|land|front-load|declutter|balance|export|cut down|try|film|shoot|record|hold|drop|delete|apply|limit|match|fix|ensure)\b/i;
 const VAGUE_END = /\b(?:shot|moment|element|thing|things|section|part|bit|piece|content|it|this|that|one)$/i;
 const GENERIC_OBJECT = /^(?:add|include|introduce|insert|show|use|improve|change|fix|move|put|place|cut|make)\s+(?:(?:a|an|the|some|more|key|new|brief|short|small|quick|simple|clear|on-screen|onscreen|text|condensed|shorter|second|single)\s+)*(?:text|texts|sequence|shot|scene|element|visual|graphic|overlay|text overlay|caption|captions|moment|section|part|content|on-screen text|copy|logo|stat|statistic|reference|version|cutaway|insert|tag|wordmark|cta|call to action|card|edit|change)$/i;
+// A heading that only makes sense beside other text ("Use that instead", "Make this clearer", "Fix the issue above") is not one a person
+// can copy into a brief: the object it points to is somewhere else.
+const CONTEXT_DEPENDENT = /^\w+(?:\s+\w+)?\s+(?:that|this|it|them|these|those)\b|\b(?:above|below|accordingly)\s*$|\bthe (?:issue|problem|point|item|above)\b/i;
 export function isGoodTitle(t: string): boolean {
   const s = t.trim();
+  if (CONTEXT_DEPENDENT.test(s)) return false;
   const words = s.split(/\s+/);
   if (words.length < 3 || words.length > 12 || s.length > MAX_TITLE) return false;
   if (!TITLE_VERB.test(s) || SUBORDINATE.test(s)) return false;
@@ -1032,6 +1050,78 @@ function merge(keep: Recommendation, other: Recommendation, labelled: boolean, m
   };
 }
 
+// Whether the creative itself makes a claim of this kind (on screen, spoken, or in what the analysis recorded). A recommendation may ask
+// for an existing claim to be substantiated; one that asks for a kind of claim the creative never makes is not a finding about this
+// creative, and is left out rather than turned into a request to substantiate something that is not there.
+const CLAIM_PRESENT: Record<ClaimKind, RegExp | null> = {
+  statistic: /\d+(?:\.\d+)?\s?%|\b\d+\s+(?:out of|in)\s+\d+\b|\b\d{1,3}(?:,\d{3})+\b|\b\d+(?:\.\d+)?x\b/i,
+  testing: /\b(?:tested|testing|lab(?:oratory)?|stud(?:y|ies)|trials?|research|clinical(?:ly)?|proven)\b/i,
+  clinical: /\b(?:clinical(?:ly)?|scientific(?:ally)?|stud(?:y|ies)|research|trials?|proven|tested)\b/i,
+  expert: /\b(?:dentists?|doctors?|dr\.?|dermatologists?|hygienists?|pharmacists?|physicians?|experts?|surgeons?)\b/i,
+  credential: /\b(?:certified|accredited|award|approved|best[- ]?sell(?:ing|er)|top[- ]rated|number one|no\.\s?1)\b|#\s?1\b/i,
+  guarantee: /\b(?:guarantee[sd]?|money[- ]back|refund|risk[- ]free)\b/i,
+  outcome: /\b(?:whiter|brighter|results?|shades?|stains?|visible|clearer|smoother|difference)\b/i,
+  comparative: /\bthan\b|\bvs\.?\s|\bother brands?\b|\bcompetitors?\b|\bfake\b|\bcheap(?:er)?\b/i,
+  testimonial: /\b(?:reviews?|testimonials?|stars?|rated|customers? (?:say|love)|recommend)\b/i,
+  offer: /[$£€]\s?\d|\b\d+\s?% off\b|\b(?:free|sale|discount|deal|offer|code|limited|stock)\b/i,
+  ingredient: /\b(?:peroxide|pap\+?|fluoride|charcoal|hydroxyapatite|xylitol|formula|ingredients?|enamel|v34)\b/i,
+  placeholder: null,
+};
+// A figure left to be filled in ("X days") stands for a result claim: present only when the creative makes one.
+CLAIM_PRESENT.placeholder = CLAIM_PRESENT.outcome;
+const makesClaimOfKind = (kind: ClaimKind, corpus: string) => !!CLAIM_PRESENT[kind]?.test(corpus);
+
+// Notes a customer reads explain the recommendation as given (why it is optional, why it is framed as a test). Notes that record what
+// this module changed ("the original suggestion…", "combined with…", "…was replaced") are its own audit trail: kept in the returned
+// list, never on the recommendation.
+const CUSTOMER_NOTES = new Set<RefineNote["code"]>(["STRONG_ALREADY", "CONTEXT", "OBJECTIVE_CTA"]);
+const REPAIR_NOTE = /^(?:The original suggestion|An instruction that would have|Combined with|Several suggestions competed|Advice that only applies|This recommendation (?:has been|was)|The previous recommendation)/i;
+
+// A stated absence ("with no supporting visual (e.g. clinical setting, trial data)") never lists, as missing, something the
+// recommendation's own recorded evidence shows ("Dentist standing in clinic …"). Only an example whose distinctive word the evidence
+// names, outside a negation, is taken out; when every example is shown, the absence claim itself is contradicted and its sentence goes.
+const GENERIC_WORD = /^(?:setting|settings|visual|visuals|image|images|footage|shot|shots|data|chart|charts|graph|text|overlay|proof|evidence|support|supporting|before|after|element|scene|content|display|on-screen|screen|close-up|clip|video|line|copy|their|with|from|that|this)$/i;
+const stemOf = (w: string) => w.toLowerCase().replace(/(?:ically|ical|ally|al|ies|es|s|ed|ing)$/, "").slice(0, 7);
+function shownIn(item: string, evidence: string): boolean {
+  const words = item.toLowerCase().match(/[a-z][a-z-]{3,}/g)?.filter((w) => !GENERIC_WORD.test(w)) ?? [];
+  if (!words.length) return false;
+  return words.some((w) => {
+    const re = new RegExp(String.raw`(?<!\b(?:no|not|without|lacks?|missing)\s+(?:\w+\s+){0,2})\b${stemOf(w)}\w*`, "i");
+    return re.test(evidence);
+  });
+}
+export function withoutContradictedAbsence(text: string, evidence: string): string {
+  if (!text || !evidence) return text;
+  return sentencesOf(text)
+    .map((sentence) => {
+      const m = sentence.match(/\b(?:no|without|lacks?|lacking|missing|absent)\b[^.()]{0,60}\((?:e\.?g\.?,?|i\.?e\.?,?|such as|like)\s*([^)]+)\)/i);
+      if (!m) return sentence;
+      const items = m[1].split(/\s*,\s*|\s+or\s+|\s+and\s+/).filter(Boolean);
+      const kept = items.filter((i) => !shownIn(i, evidence));
+      if (kept.length === items.length) return sentence;
+      if (kept.length === 0) return "";
+      return sentence.replace(m[1], kept.join(", "));
+    })
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+}
+
+// "Between 0:47 and 0:56, hold … the shot at 0:57": a moment the same instruction points to just outside its stated range (within one
+// sampled frame's gap) is part of that range, so the range is widened to include it. A moment further away is a different moment.
+export function reconciledRange(text: string): string {
+  const m = text.match(/\b(between|from)\s+(\d{1,2}):(\d{2})\s+(and|to)\s+(\d{1,2}):(\d{2})\b/i);
+  if (!m) return text;
+  let a = Number(m[2]) * 60 + Number(m[3]);
+  let b = Number(m[5]) * 60 + Number(m[6]);
+  const cited = [...text.slice((m.index ?? 0) + m[0].length).matchAll(/\b(\d{1,2}):(\d{2})\b/g)].map((x) => Number(x[1]) * 60 + Number(x[2]));
+  for (const t of cited) {
+    if (t > b && t - b <= 3) b = t;
+    if (t < a && a - t <= 3) a = t;
+  }
+  return text.replace(m[0], `${m[1]} ${formatClock(a)} ${m[4]} ${formatClock(b)}`);
+}
+
 export function refineRecommendations(input: Recommendation[], ctx: RefineContext): { recs: Recommendation[]; notes: RefineNote[] } {
   const notes: RefineNote[] = [];
   const corpus = ctx.corpus ?? "";
@@ -1040,11 +1130,11 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
   const txAll = tx ?? [];
   const note = (r: Recommendation, code: RefineNote["code"], message: string) => {
     notes.push({ code, message, recId: r.id });
-    r.notes = [...(r.notes ?? []), message];
+    if (CUSTOMER_NOTES.has(code)) r.notes = [...(r.notes ?? []), message];
   };
 
   // 1-3: text, safeguards and objective, one recommendation at a time.
-  let recs: Recommendation[] = input.map((orig) => {
+  let recs: Recommendation[] = input.map((orig): Recommendation | null => {
     const r: Recommendation = {
       ...orig,
       title: humaniseRefs(orig.title, txAll),
@@ -1057,7 +1147,8 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
     };
     let disclosure = false;
     const claimKinds: ClaimKind[] = [];
-    r.actions = r.actions.map((a) => {
+    const withdrawn: ClaimKind[] = [];
+    r.actions = r.actions.map((a): Recommendation["actions"][number] | null => {
       const weak = weakensDisclosure(a.text);
       if (weak) {
         disclosure = true;
@@ -1069,6 +1160,11 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
         return { ...a, text: "Keep the claim's qualifying wording; make it clearer through position, size or timing rather than stronger language.", source: "standard" as const };
       }
       const claim = unsupportedClaim(a.text, corpus) ? claimIn(a.text, corpus) : null;
+      if (claim && !makesClaimOfKind(claim.kind, corpus)) {
+        note(r, "CLAIM_CONDITIONAL", `An instruction asked for a ${CLAIM_NOUN[claim.kind]} the creative does not make; it was left out.`);
+        withdrawn.push(claim.kind);
+        return null;
+      }
       if (claim) {
         claimKinds.push(claim.kind);
         note(r, "CLAIM_CONDITIONAL", `The original suggestion introduced a ${CLAIM_NOUN[claim.kind]} that this creative does not make. It is shown only as something to add once verified evidence exists; this assessment does not verify or approve claims.`);
@@ -1087,13 +1183,17 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
         return { ...a, text: `If this creative should also prompt a direct response, ${lowerFirst(a.text)}`, conditional: true };
       }
       return a;
-    });
+    }).filter((a): a is Recommendation["actions"][number] => a !== null);
+    // Every instruction asked for a claim the creative does not make: there is nothing left to recommend.
+    if (withdrawn.length > 0 && r.actions.length === 0) return null;
+    // A title naming a withdrawn claim is rebuilt from the instructions that remain.
+    if (withdrawn.length > 0) { const tc = claimIn(r.title, corpus); if (tc && !makesClaimOfKind(tc.kind, corpus)) r.title = ""; }
     // A title can carry the same problem as its instruction.
     if (disclosure && (weakensDisclosure(r.title) || !r.actions.some((a) => a.source !== "standard"))) r.title = "Keep the disclosure fully legible";
     else if (weakensDisclosure(r.title)) r.title = "Keep the disclosure fully legible";
     // When every instruction was a claim made conditional, the title names the verified version of that claim, not the suggested one.
     const claimOnly = claimKinds.length > 0 && r.actions.length === claimKinds.length ? claimKinds[0] : null;
-    const titleClaim = claimIn(r.title, corpus) ?? (claimOnly ? { phrase: "", kind: claimOnly } : null);
+    const titleClaim = (() => { const c = claimIn(r.title, corpus); return c && makesClaimOfKind(c.kind, corpus) ? c : null; })() ?? (claimOnly ? { phrase: "", kind: claimOnly } : null);
     if (titleClaim) r.title = (titleClaim.kind === "testing" || titleClaim.kind === "clinical") && hasResearchReference(corpus) ? SOURCE_TITLE : CLAIM_TITLE[titleClaim.kind];
     // Descriptive text never carries a claim the creative does not make as though it were publishable copy.
     r.actions = r.actions.map((a) => ({ ...a, text: withoutPerformancePromises(a.text) }));
@@ -1101,8 +1201,18 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
     r.benefit = withoutPerformancePromises(withoutUnsupportedClaims(r.benefit, corpus));
     r.edit = r.actions.map((a) => a.text).join(" ") || humaniseRefs(orig.edit, txAll);
     if (r.actions.some((a) => a.conditional) && r.actions.every((a) => a.conditional || a.source === "standard") && r.type === "refinement") r.optional = true;
+    // What the recommendation says is missing never contradicts what its own evidence recorded.
+    const recorded = (r.evidenceRefs ?? []).map((e) => e.evidence).join(" ");
+    r.issue = withoutContradictedAbsence(r.issue, recorded);
+    r.summary = withoutContradictedAbsence(r.summary, recorded);
+    r.benefit = withoutContradictedAbsence(r.benefit, recorded);
+    // A stated range covers the moments its own instruction points to.
+    r.actions = r.actions.map((a) => ({ ...a, text: reconciledRange(a.text) }));
+    r.edit = reconciledRange(r.edit);
+    // Repair notes stored with an older analysis are not shown either.
+    r.notes = (r.notes ?? []).filter((n) => !REPAIR_NOTE.test(n));
     return r;
-  });
+  }).filter((r): r is Recommendation => r !== null);
 
   // A still or a carousel: no 0:00 timestamps (a still has no time), and no instruction that only a video can follow.
   if (ctx.format && ctx.format !== "video") {
