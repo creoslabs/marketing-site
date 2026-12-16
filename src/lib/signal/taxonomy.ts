@@ -146,6 +146,19 @@ export function labelFor(dimension: string, value: string | null | undefined): s
   return d?.values.find((x) => x.value === value)?.label ?? value;
 }
 
+// The analysis's own labels, with any dimension it left unclear filled from a later classification of the kept frames
+// (classify-run.ts). The analysis's own labels always win; a later pass only adds what was missing. Without own labels, the later ones.
+export function combineClassifications(own: Classification | null, later: Classification | null): Classification | null {
+  if (!own) return later;
+  if (!later) return own;
+  const inferred: Classification["inferred"] = { ...own.inferred };
+  for (const [k, v] of Object.entries(later.inferred)) if (v && !inferred[k]) inferred[k] = v;
+  return { taxonomyVersion: own.taxonomyVersion, inferred };
+}
+
+// Whether a classification has what an insight needs: a messaging angle and a visual format (library-filter.ts classificationState).
+export const hasAngleAndFormat = (c: Classification | null): boolean => Boolean(c?.inferred.messagingAngle && c?.inferred.visualFormat);
+
 // The value to show for a dimension: a person's correction when there is one, otherwise what was inferred.
 export type Resolved = { value: string; source: "user" | "inferred"; confidence?: Inferred["confidence"]; evidence?: string; inferredValue?: string };
 

@@ -79,9 +79,12 @@ export function brandFingerprint(brand: BrandContext): string | null {
   return brand ? createHash("sha256").update(brandDigest(brand)).digest("hex").slice(0, 32) : null;
 }
 
-// The key a contextual assessment is cached under: everything it depends on.
-export function assessmentKey(args: { contentHash: string; placements: Platform[]; objective: Objective; brand: BrandContext }): { key: string; context: Record<string, unknown> } {
-  const context = { contentHash: args.contentHash, evidence: EVIDENCE_AI_VERSION, assess: ASSESS_AI_VERSION, methodology: V3_VERSION, placements: [...args.placements].sort(), objective: args.objective, brandProfileVersion: args.brand?.version ?? null, brandProfile: brandFingerprint(args.brand) };
+// The key a contextual assessment is cached under: everything it depends on. A team's correction of how the creative was read changes
+// which techniques the assessment expects (it is laid over the evidence before the model reads it), so it is part of the key when
+// there is one; without one the key is as it was, so existing cached assessments stay usable.
+export function assessmentKey(args: { contentHash: string; placements: Platform[]; objective: Objective; brand: BrandContext; correction?: Correction | null }): { key: string; context: Record<string, unknown> } {
+  const correction = args.correction && Object.keys(args.correction).length ? Object.fromEntries(Object.entries(args.correction).sort(([a], [b]) => a.localeCompare(b))) : null;
+  const context = { contentHash: args.contentHash, evidence: EVIDENCE_AI_VERSION, assess: ASSESS_AI_VERSION, methodology: V3_VERSION, placements: [...args.placements].sort(), objective: args.objective, brandProfileVersion: args.brand?.version ?? null, brandProfile: brandFingerprint(args.brand), ...(correction ? { correction } : {}) };
   return { key: createHash("sha256").update(JSON.stringify(context)).digest("hex"), context };
 }
 
@@ -210,7 +213,7 @@ export async function runV3Pipeline(input: Input, placements: Platform[], option
 
   // ---- 3. Contextual assessment ------------------------------------------------------------------------------------------------------
   const tA = now();
-  const { key, context } = assessmentKey({ contentHash, placements, objective, brand });
+  const { key, context } = assessmentKey({ contentHash, placements, objective, brand, correction: options.contextCorrection });
   const cachedJudgements = await options.cache?.getAssessment(key).catch(() => null);
   const judgements: Judgements = isUsableJudgements(cachedJudgements)
     ? cachedJudgements

@@ -1,13 +1,15 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MODEL } from "./model";
-import { CLASSIFICATION_SCHEMA, readStoredClassification, sanitiseClassification, TAXONOMY_VERSION, type Classification } from "./taxonomy";
+import { CLASSIFICATION_SCHEMA, combineClassifications, hasAngleAndFormat, readStoredClassification, sanitiseClassification, TAXONOMY_VERSION, type Classification } from "./taxonomy";
 import { isMissingSchema } from "./brand-run";
 import { optionalServerKey, requireServerKey } from "@/lib/server-keys";
 import { aiParams, createAnthropicClient, type AiContext } from "@/lib/posthog-server";
 
-// Classifying creative that was analysed before Signal described creative this way. The original analysis record is never edited: the
-// result goes in its own table, and the library uses it only when the analysis has no classification of its own. It looks at the
+// Classifying creative that was analysed before Signal described creative this way, or whose analysis left its messaging angle or visual
+// format unclear. The original analysis record is never edited: the result goes in its own table, and the library uses it only for the
+// dimensions the analysis left without a label (taxonomy.ts combineClassifications), so labels already there are kept. Each creative is
+// looked at once: the answer, even an empty one, is recorded and a second request returns it without another model call. It looks at the
 // frames Signal already kept (no new upload), costs one model call per creative, does not use the monthly analysis allowance, and is capped
 // per organisation per day. A creative with no kept frame cannot be classified from stored evidence and is told to be re-analysed.
 
@@ -81,11 +83,12 @@ export async function classifyFrames(frames: { t: number; buffer: Buffer }[], ai
 export async function classifyAsset(admin: Db, ctx: { orgId: string; userId: string }, assetId: string, deps: ClassifyDeps = {}): Promise<ClassifyOutcome> {
   const { data: asset, error } = await admin.from("signal_assets").select("id, org_id, format, storage_path, analysis_meta").eq("id", assetId).maybeSingle();
   if (error || !asset || asset.org_id !== ctx.orgId) return { status: "not_found" };
-  if (readStoredClassification(asset.analysis_meta?.classification)) return { status: "already" };
+  const own = readStoredClassification(asset.analysis_meta?.classification);
+  if (hasAngleAndFormat(own)) return { status: "already" };
   const have = await admin.from("signal_asset_classifications").select("classification, frames_used").eq("asset_id", assetId).maybeSingle();
   if (isMissingSchema(have.error)) return { status: "unavailable", reason: "Classifying earlier creative needs a database update (migration 0034) that hasn't been run here yet." };
   // Asked before: report what that answer was, so a creative the frames gave no label is not counted as classified.
-  if (have.data) return readStoredClassification(have.data.classification) ? { status: "already" } : { status: "nothing_found", framesUsed: Number(have.data.frames_used) || 0 };
+  if (have.data) return hasAngleAndFormat(combineClassifications(own, readStoredClassification(have.data.classification))) ? { status: "already" } : { status: "nothing_found", framesUsed: Number(have.data.frames_used) || 0 };
 
   if (!(deps.keyPresent ?? (() => Boolean(optionalServerKey("ANTHROPIC_API_KEY"))))()) return { status: "unavailable", reason: "Classification isn't switched on for this installation (the AI service isn't connected). Nothing was changed." };
 
@@ -111,5 +114,7 @@ export async function classifyAsset(admin: Db, ctx: { orgId: string; userId: str
   }
   const { error: saveError } = await admin.from("signal_asset_classifications").insert({ asset_id: assetId, org_id: ctx.orgId, classification: result, taxonomy_version: TAXONOMY_VERSION, frames_used: frames.length, created_by: ctx.userId });
   if (saveError) return { status: "failed", reason: "The labels couldn't be saved. Try again.", retryable: true };
-  return { status: "classified", labels: Object.keys(result.inferred).length, framesUsed: frames.length };
+  // Only the labels the creative did not already have count: its own are kept as they were.
+  const added = Object.keys(result.inferred).filter((k) => !own?.inferred[k]).length;
+  return added > 0 ? { status: "classified", labels: added, framesUsed: frames.length } : { status: "nothing_found", framesUsed: frames.length };
 }

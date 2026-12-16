@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { listMembers } from "./team";
 import { normaliseStatus, type ReviewStatus } from "./review";
-import { readStoredClassification, resolveClassification, type Resolved } from "./taxonomy";
+import { combineClassifications, readStoredClassification, resolveClassification, type Resolved } from "./taxonomy";
 import type { CreativeLabels } from "./label-edits";
 
 // What the report's status panel shows for one creative: whether its analysis is marked complete, the history of that, internal
@@ -28,11 +28,11 @@ export async function getReviewData(assetId: string, orgId: string | null): Prom
     supabase.from("signal_asset_tags").select("tag").eq("asset_id", assetId),
     supabase.from("signal_classification_overrides").select("dimension, value").eq("asset_id", assetId),
     orgId ? listMembers(orgId).catch(() => []) : Promise.resolve([]),
-    // Labels from classifying earlier creative (migration 0034), used only where the analysis has none of its own, as in the library.
+    // Labels from classifying the kept frames (migration 0034), filling only what the analysis left without a label, as in the library.
     supabase.from("signal_asset_classifications").select("classification").eq("asset_id", assetId).maybeSingle(),
   ]);
   const name = (id: string | null) => members.find((m) => m.userId === id)?.name ?? "Someone";
-  const stored = readStoredClassification((asset.data as { classification?: unknown } | null)?.classification) ?? readStoredClassification((backfill.data as { classification?: unknown } | null)?.classification);
+  const stored = combineClassifications(readStoredClassification((asset.data as { classification?: unknown } | null)?.classification), readStoredClassification((backfill.data as { classification?: unknown } | null)?.classification));
   const over: Record<string, string | null> = {};
   for (const o of overrides.data ?? []) over[o.dimension] = o.value;
   return {
@@ -55,7 +55,7 @@ export async function getCreativeLabels(assetId: string): Promise<CreativeLabels
     supabase.from("signal_classification_overrides").select("dimension, value").eq("asset_id", assetId),
   ]);
   if (asset.error) return null;
-  const stored = readStoredClassification((asset.data as { classification?: unknown } | null)?.classification) ?? readStoredClassification((backfill.data as { classification?: unknown } | null)?.classification);
+  const stored = combineClassifications(readStoredClassification((asset.data as { classification?: unknown } | null)?.classification), readStoredClassification((backfill.data as { classification?: unknown } | null)?.classification));
   const over: Record<string, string | null> = {};
   for (const o of (overrides.data ?? []) as { dimension: string; value: string | null }[]) over[o.dimension] = o.value;
   const inferred = Object.fromEntries(Object.entries(stored?.inferred ?? {}).flatMap(([k, v]) => (v ? [[k, v.value]] : [])));

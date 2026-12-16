@@ -278,6 +278,8 @@ export type Asset = {
   tags?: string[];
   // The creative described with the controlled taxonomy, with a person's corrections applied (see lib/signal/taxonomy.ts).
   classification?: Partial<Record<string, import("@/lib/signal/taxonomy").Resolved>>;
+  // Signal has already classified this creative from its kept frames once (lib/signal/classify-run.ts), so it is not offered again.
+  classificationChecked?: boolean;
   conceptId?: string | null;
   versionLabel?: string | null;
   // Whether this analysis carries a readiness score (lib/signal/completeness.ts). Absent: read as scored (older fixtures, other readers).

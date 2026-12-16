@@ -118,6 +118,10 @@ function seeded() {
       { id: "al-a", asset_id: "asset-a", org_id: ORG, profile_id: "a2", result: { dimensions: [] } },
       { id: "al-b", asset_id: "asset-b", org_id: ORG, profile_id: "b1", result: { dimensions: [] } },
     ],
+    // What Clear must never touch: the organisation's own report branding, the workspaces, and their analyses.
+    organisations: [{ id: ORG, name: "Northline Studio", report_branding: { mode: "co", agencyName: "Northline Studio", logoUrl: "https://northline.example/logo.png" } }],
+    signal_clients: [{ id: A, org_id: ORG, name: "Acme" }, { id: B, org_id: ORG, name: "Zen" }],
+    signal_assets: [{ id: "asset-a", client_id: A, org_id: ORG, score: 58, analysis_meta: { v3Brand: { version: 2, audiences: ["Coyotes"] } } }],
   });
 }
 
@@ -181,6 +185,10 @@ describe("brand profile: Clear", () => {
     expect(await documentTexts(db, A)).toEqual([]);
     expect(tables.signal_brand_alignments.map((x) => x.id)).toEqual(["al-b"]);
     expect(await extractionsToday(db, A)).toBe(3);
+    // Report branding, workspaces and analyses (including the record of which profile version an analysis used) are untouched.
+    expect(tables.organisations).toEqual(seeded().tables.organisations);
+    expect(tables.signal_clients).toEqual(seeded().tables.signal_clients);
+    expect(tables.signal_assets).toEqual(seeded().tables.signal_assets);
     // Workspace B is exactly as it was.
     expect(tables.signal_brand_profiles.filter((x) => x.client_id === B)).toEqual(before);
     expect(await documentTexts(db, B)).toEqual(["Zen voice: calm."]);

@@ -101,8 +101,9 @@ function timingCheck(e: AssetEvidence, key: MomentKey, windowSeconds: number, la
     }
   }
   const level = timingLevel(m.at, windowSeconds);
-  const how = m.basis === "speech" ? `said at ${m.at.toFixed(1)}s (transcript)` : `first observed in the frame at ${formatClock(m.at)}`;
-  return { id, label, status: "assessed", level, evidence: `${label} ${how}; ${where}'s window is ${windowSeconds}s.`, evidenceIds: [`M:${key}`], source: "measured" };
+  // Written as moments, as everywhere else ("first said at 0:36", not "said at 36.0s"). Wording only: the level is unchanged.
+  const how = m.basis === "speech" ? `first said at ${formatClock(m.at)} (transcript)` : `first observed in the frame at ${formatClock(m.at)}`;
+  return { id, label, status: "assessed", level, evidence: `${label} ${how}; the ${where} opening window is ${windowSeconds} seconds.`, evidenceIds: [`M:${key}`], source: "measured" };
 }
 
 function openingWindow(e: AssetEvidence, p: Platform): CategoryResult {

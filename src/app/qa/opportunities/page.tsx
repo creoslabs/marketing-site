@@ -17,7 +17,7 @@ const PAIRS: [string, string][] = [
   ["product_benefits", "product_led_static"], ["social_proof", "ugc"], ["product_benefits", "testimonial"], ["problem_solution", "testimonial"],
 ];
 
-// Creative opportunities on made-up labels, inside the real shell: /qa/opportunities?state=ready|sparse|empty (+ &classify=1 for the classify panel).
+// Creative opportunities on made-up labels, inside the real shell: /qa/opportunities?state=ready|sparse|empty (+ &classify=1 for the classify panel, &classify=mixed for every gap state).
 // Development only: 404 in production.
 export default async function OpportunitiesFixture({ searchParams }: { searchParams: Promise<{ state?: string; classify?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
@@ -34,7 +34,7 @@ export default async function OpportunitiesFixture({ searchParams }: { searchPar
     <SignalFrame>
       <AppMain>
         <PageHeader eyebrow="Solace Skincare" line1="Creative opportunities" sub="Which messaging angles and creative formats this workspace has used, and where it has not. A gap is a hypothesis to test, not a finding." />
-        {classify && <ClassifyPanel items={[{ id: "a", title: "Fixture testimonial 16x9", gap: "earlier" }, { id: "b", title: "Fixture offer cut 02", gap: classify === "mixed" ? "missing" : "earlier" }, ...(classify === "mixed" ? [{ id: "c", title: "Fixture still 03", gap: "partial" as const }] : [])]} limit={25} canEdit />}
+        {classify && <ClassifyPanel items={[{ id: "a", title: "Fixture testimonial 16x9", gap: "earlier" }, { id: "b", title: "Fixture offer cut 02", gap: classify === "mixed" ? "missing" : "earlier" }, ...(classify === "mixed" ? [{ id: "c", title: "Fixture still 03", gap: "partial" as const }, { id: "d", title: "Fixture still 04", gap: "partial_checked" as const }] : [])]} limit={25} canEdit />}
         <OpportunityView assets={assets} />
       </AppMain>
     </SignalFrame>

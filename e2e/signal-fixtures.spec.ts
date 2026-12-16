@@ -191,6 +191,7 @@ test("a new workspace's brand profile starts blank, and Clear asks first and nam
   // Blank by default: nothing filled, no website, nothing to clear.
   await page.goto("/qa/brand?state=empty", { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { name: "No profile yet" })).toBeVisible();
+  await expect(page.getByText("Add a brand profile to give Signal additional context about your products, messaging and brand requirements. You can analyse creatives without one.")).toBeVisible();
   await expect(page.getByLabel("Client website")).toHaveValue("");
   await expect(page.getByLabel(/Company description/)).toHaveValue("");
   await expect(page.getByRole("button", { name: "Clear profile" })).toHaveCount(0);

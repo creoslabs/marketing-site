@@ -128,3 +128,8 @@ to remove a logo, and an emptied website field was silently kept on save.
 
 Status: **PARTIAL**: implemented and tested locally, not deployed. After deploy, HiSmile's leftover logo goes with "Clear profile" (or the
 new Remove link); I did not change it. No database migration is needed.
+
+## Release verification
+
+Production verification of this sprint's deployed code (8 live reports, 21 safe-zone detections, brand profile, cache sequence) and the
+follow-up fixes are in `docs/signal-release-verification-2026-12-16.md`.

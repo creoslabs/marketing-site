@@ -162,11 +162,13 @@ export function activeFilters(f: LibraryFilter, labels: { placement?: (p: Platfo
 // labels made with the analysis: if they are missing, that is not because it predates the feature. Only an analysis made before 3.0.0
 // is "earlier creative". A creative with some labels but no angle or format is partly classified; asking again returns the same labels
 // (classify-run.ts answers "already"), so its explanation points to setting them by hand instead.
-export type ClassificationGap = "earlier" | "missing" | "partial";
-export function classificationGap(a: Pick<Asset, "classification" | "methodologyVersion">, isCurrentMethod: (v: string | null | undefined) => boolean): ClassificationGap | null {
+// earlier: analysed before Signal saved labels. missing: recent, but no labels were saved. partial: some labels but no messaging angle or
+// visual format, and Signal has not yet looked at the kept frames for them. partial_checked: it has, and they still could not be told.
+export type ClassificationGap = "earlier" | "missing" | "partial" | "partial_checked";
+export function classificationGap(a: Pick<Asset, "classification" | "methodologyVersion" | "classificationChecked">, isCurrentMethod: (v: string | null | undefined) => boolean): ClassificationGap | null {
   const state = classificationState(a);
   if (state === "full") return null;
-  if (state === "partial") return "partial";
+  if (state === "partial") return a.classificationChecked ? "partial_checked" : "partial";
   return isCurrentMethod(a.methodologyVersion) ? "missing" : "earlier";
 }
 export function classificationGapText(gaps: ClassificationGap[], limit: number): string {
@@ -175,10 +177,11 @@ export function classificationGapText(gaps: ClassificationGap[], limit: number):
   const parts: string[] = [];
   if (n("earlier")) parts.push(`${n("earlier")} ${it(n("earlier"), "was", "were")} analysed before Signal described creative this way.`);
   if (n("missing")) parts.push(`${n("missing")} ${it(n("missing"), "was", "were")} analysed recently, but no labels were saved with the analysis.`);
-  if (n("partial")) parts.push(`${n("partial")} ${it(n("partial"), "has", "have")} some labels but no messaging angle or visual format: Signal could not tell ${it(n("partial"), "it", "them")} from the creative, so set ${it(n("partial"), "it", "them")} on the creative's report, under Creative labels.`);
-  const classifiable = n("earlier") + n("missing");
-  if (classifiable) parts.push(`Signal can classify ${classifiable === gaps.length ? (gaps.length === 1 ? "it" : "them") : `the other ${classifiable}`} from the frames it already kept; where none were kept, the creative has to be analysed again. Each uses one AI request, not counted against your monthly analyses, up to ${limit} a day per organisation.`);
+  if (n("partial")) parts.push(`${n("partial")} ${it(n("partial"), "has", "have")} some labels but no messaging angle or visual format. Signal can look at the frames it kept once more for the missing labels; the labels already there stay as they are.`);
+  if (n("partial_checked")) parts.push(`${n("partial_checked")} still ${it(n("partial_checked"), "has", "have")} no messaging angle or visual format after Signal looked again: set ${it(n("partial_checked"), "it", "them")} on the creative's report, under Creative labels.`);
+  const classifiable = n("earlier") + n("missing") + n("partial");
+  if (classifiable) parts.push(`Signal can classify ${classifiable === gaps.length ? (gaps.length === 1 ? "it" : "them") : `the other ${classifiable}`} from the frames it already kept; where none were kept, the creative has to be analysed again. Each uses one AI request, only when you ask, not counted against your monthly analyses, up to ${limit} a day per organisation.`);
   parts.push("Labels are Signal’s inference; you can change any on the creative’s report, under Creative labels. The analyses themselves are not changed.");
   // One creative: "It was analysed …", not "1 was analysed …".
-  return gaps.length === 1 ? parts.join(" ").replace(/^1 (was|has)/, (_m, v: string) => `It ${v}`) : parts.join(" ");
+  return gaps.length === 1 ? parts.join(" ").replace(/^1 (was|has|still has)/, (_m, v: string) => `It ${v}`) : parts.join(" ");
 }

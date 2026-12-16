@@ -13,8 +13,9 @@ type Result = { id: string; title: string; status: string; reason?: string; retr
 // Classify earlier creative from the frames Signal already kept. One creative per request, so the progress is real and a failure only
 // affects its own creative; failures can be retried. The original analyses are not changed.
 export function ClassifyPanel({ items: listed, limit, canEdit }: { items: Item[]; limit: number; canEdit: boolean }) {
-  // Only a creative with no labels can be classified from its frames; one with some labels already has its answer (SIG-010).
-  const items = listed.filter((x) => x.gap !== "partial");
+  // Every creative Signal has not yet looked at can be classified from its frames once; a partly labelled one keeps its labels and only
+  // the missing ones are filled. One Signal has already looked at again is set by hand on its report (SIG-010).
+  const items = listed.filter((x) => x.gap !== "partial_checked");
   const router = useRouter();
   const [running, setRunning] = useState(false);
   const [results, setResults] = useState<Result[]>([]);

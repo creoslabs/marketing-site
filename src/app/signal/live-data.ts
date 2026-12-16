@@ -10,11 +10,11 @@ import type { AudioStatus } from "@/lib/signal/audio-evidence";
 import { sanitiseContext, type CreativeContext } from "@/lib/signal/applicability";
 import { applyCorrection, sanitiseStored, type StoredCorrection } from "@/lib/signal/context-correction";
 import { normaliseStatus } from "@/lib/signal/review";
-import { readStoredClassification, resolveClassification } from "@/lib/signal/taxonomy";
+import { combineClassifications, readStoredClassification, resolveClassification } from "@/lib/signal/taxonomy";
 import { validateRecommendations, validateReportConsistency, type IntegrityReport } from "@/lib/signal/integrity";
 import { brandEntities, normaliseBrandMentions } from "@/lib/signal/v3/brand-names";
 import { completeQuotes, withoutLeadingSentence } from "@/lib/signal/editorial";
-import { corpusOf, humaniseRefs, refineRecommendations, safeCopyLines, safeTestIdeas, withoutPerformancePromises, withoutUnsupportedClaims } from "@/lib/signal/rec-refine";
+import { corpusOf, humaniseRefs, refineRecommendations, safeCopyLines, safeTestIdeas, withoutPerformancePromises, withoutUnconfirmedSpeech, withoutUnsupportedClaims } from "@/lib/signal/rec-refine";
 import { availabilityOf, type Availability, completenessOfV2, completenessOfV3, ELIGIBILITY_COLUMNS, ELIGIBILITY_META_COLUMNS, eligibilityFactsFromMeta, eligibilityFactsFromRow, resolveEligibility, type Completeness, type EligibilityRow } from "@/lib/signal/completeness";
 import { buildRecommendations, reportCounts, styleIsDeliberate, testIdeasOf, topFixView, type Recommendation } from "./presentation";
 import { FULL_ACCESS, gateAssetDetail, type AccessFlags } from "@/lib/signal/entitlements";
@@ -251,7 +251,7 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
     ? await Promise.all([
         supabase.from("signal_asset_tags").select("asset_id, tag").in("asset_id", doneIds).returns<{ asset_id: string; tag: string }[]>(),
         supabase.from("signal_classification_overrides").select("asset_id, dimension, value").in("asset_id", doneIds).returns<{ asset_id: string; dimension: string; value: string | null }[]>(),
-        // Creative classified after the fact (migration 0034). Used only where the analysis itself has no classification.
+        // Creative classified after the fact (migration 0034). Fills only the dimensions the analysis itself left without a label.
         supabase.from("signal_asset_classifications").select("asset_id, classification").in("asset_id", doneIds).returns<{ asset_id: string; classification: unknown }[]>(),
       ])
     : [null, null, null];
@@ -289,7 +289,9 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
     reviewStatus: normaliseStatus(row.review_status),
     archivedAt: row.archived_at ?? null,
     tags: tagsByAsset.get(row.id) ?? [],
-    classification: resolveClassification(readStoredClassification(row.classification) ?? readStoredClassification(backfillByAsset.get(row.id)), overridesByAsset.get(row.id)),
+    classification: resolveClassification(combineClassifications(readStoredClassification(row.classification), readStoredClassification(backfillByAsset.get(row.id))), overridesByAsset.get(row.id)),
+    // Signal has already looked at the kept frames for labels (one pass only; classify-run.ts).
+    classificationChecked: backfillByAsset.has(row.id),
     conceptId: row.concept_id ?? null,
     versionLabel: row.version_label ?? null,
     // Whether it carries a score (lib/signal/completeness.ts): an incomplete analysis is listed, never averaged, ranked or compared.
@@ -850,14 +852,16 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
   });
   // Methodology 3.0.0 stores one canonical assessment; everything on the report is projected from it, never re-scored by 2.x rules.
   // Today's re-derivation from the stored evidence and judgements is kept beside it, and shown only if it differs.
-  const storedV3 = isV3(asset.methodologyVersion) ? readStoredV3(assetRow.analysis_meta?.v3) : null;
+  const recordedV3 = isV3(asset.methodologyVersion) ? readStoredV3(assetRow.analysis_meta?.v3) : null;
   let brandNames: string[] = [];
   let v3: V3Detail | null = null;
-  if (storedV3) {
+  if (recordedV3) {
+    const spoken = transcriptOf(assetRow.analysis_meta?.v3Evidence);
+    // What is shown never quotes speech that could not be confirmed (SIG-001); the score is re-derived from the record as it was saved.
+    const storedV3 = withoutUnconfirmedSpeech(recordedV3, spoken.uncertainText);
     assessments.splice(0, assessments.length, ...v3Assessments(storedV3, asset.platforms));
     exec = v3Exec(storedV3, storedScore ?? storedV3.readiness ?? 0);
-    const again = rederiveV3(assetRow.analysis_meta, storedV3);
-    const spoken = transcriptOf(assetRow.analysis_meta?.v3Evidence);
+    const again = rederiveV3(assetRow.analysis_meta, recordedV3);
     // A brand the transcriber wrote as the words it sounds like ("High Smiles") is spelled as the creative shows it on screen. The stored
     // transcript is unchanged; a corrected line keeps what was heard (lib/signal/v3/brand-names.ts).
     const ev = (assetRow.analysis_meta?.v3Evidence ?? {}) as { understanding?: { brandName?: string | null } | null; frames?: { text?: { text?: string }[] }[] };
@@ -877,7 +881,7 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
   const framesRead = Array.isArray(assetRow.analysis_meta?.v3Evidence?.frames) ? (assetRow.analysis_meta.v3Evidence.frames as unknown[]).length : null;
   // The state is the one eligibility decision every other surface makes from the same facts; the full analysis only adds the reasons
   // and what is missing, for the report to say.
-  const described: Completeness = storedV3 ? completenessOfV3(storedV3, { evidenceProblem: (assetRow.analysis_meta?.v3Evidence?.problem as string | undefined) ?? null, framesRead }) : storedCompleteness && typeof storedCompleteness.state === "string" ? storedCompleteness : completenessOfV2(assessments[0]);
+  const described: Completeness = recordedV3 ? completenessOfV3(recordedV3, { evidenceProblem: (assetRow.analysis_meta?.v3Evidence?.problem as string | undefined) ?? null, framesRead }) : storedCompleteness && typeof storedCompleteness.state === "string" ? storedCompleteness : completenessOfV2(assessments[0]);
   const state = eligibility.state === "processing" || eligibility.state === "failed_run" ? "failed" : eligibility.state;
   const completeness: Completeness = { ...described, state, scored: eligibility.scored, recoverable: eligibility.scored ? false : described.recoverable || state === "failed" };
   // Whether the sampled frames were read. If not, nothing visual is claimed: no "seen" moment, no visual recommendation, no labels.
@@ -977,7 +981,7 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
     },
     ...(v3 ? { v3 } : {}),
     completeness,
-    ...(assetRow.format === "static" && storedV3 ? { boxOf: boxLookupOf(assetRow.analysis_meta?.v3Evidence) } : {}),
+    ...(assetRow.format === "static" && recordedV3 ? { boxOf: boxLookupOf(assetRow.analysis_meta?.v3Evidence) } : {}),
     brandNames,
     visualsRead,
     availability,

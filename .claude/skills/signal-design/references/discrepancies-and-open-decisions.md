@@ -466,3 +466,14 @@ The review workflow (eight statuses, reviewers, approval for testing) is replace
   usual line; cleared versions read "Version N · cleared" in Version history.
 - **Logo**: a "Remove" link (`variant="link"`, like Remove on a source document) beside a logo found on a website. Before this a logo could
   not be removed, so a cleared-by-hand profile kept another site's logo.
+
+## Found in the live review of 16 December 2026 (not changed: approved-screen pixels and scoring need the owner's say)
+
+- **Report hero preview crops the creative.** The Overview's creative preview is an `<img>` with `object-fit: cover` in a 248 × 403 box,
+  so a 9:16 creative loses about 8% of its height, against "Creative previews are shown at their own ratio, uncropped". The lost strip is
+  the bottom, where safe-zone findings sit. Recommendation: `contain` on the dark stage, as Compare and the library do. Owner decision.
+- **Safe-zone finding names only the element nearest the edge.** On 7 of 21 live placements a disclosure or the hook sat in the margin
+  but the recommendation named a packshot. Recommendation: name the most material element (disclosure or claim, then CTA, hook, logo,
+  product, decoration), or list each, without changing the check's level. Owner decision (it changes recommendation text, not scores).
+- **Partly labelled creatives** get one "Classify" pass on Creative opportunities; afterwards the panel points to Creative labels on the
+  report. Same panel and button, no new component.

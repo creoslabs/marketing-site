@@ -216,8 +216,11 @@ describe("SIG-010 why a creative is not fully classified", () => {
     expect(classificationGapText(["missing"], 40)).toMatch(/^It was analysed recently, but no labels were saved with the analysis\./);
     expect(classificationGapText(["missing"], 40)).not.toMatch(/before Signal described creative/);
     expect(classificationGapText(["earlier"], 40)).toMatch(/^It was analysed before Signal described creative this way\./);
-    expect(classificationGapText(["partial"], 40)).toMatch(/set it on the creative's report/);
-    expect(classificationGapText(["earlier", "missing", "partial"], 40)).toMatch(/Signal can classify the other 2/);
+    // A partly labelled creative is offered one look at its kept frames (labels kept); after that look it is set by hand on its report.
+    expect(classificationGapText(["partial"], 40)).toMatch(/Signal can look at the frames it kept once more/);
+    expect(classificationGapText(["partial_checked"], 40)).toMatch(/set it on the creative's report/);
+    expect(classificationGapText(["earlier", "missing", "partial_checked"], 40)).toMatch(/Signal can classify the other 2/);
+    expect(classificationGapText(["earlier", "missing", "partial"], 40)).toMatch(/Signal can classify them/);
   });
 });
 

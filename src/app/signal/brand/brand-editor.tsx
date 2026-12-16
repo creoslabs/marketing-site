@@ -150,7 +150,7 @@ export function BrandEditor({ clientId, clientName, draft, approved, versions, d
           flat
           overline="Status"
           title={draft ? `Draft · version ${draft.version}` : approved ? `Approved · version ${approved.version}` : versions.length > 0 ? "No profile in use" : "No profile yet"}
-          sub={shown ? `Updated ${date(shown.created_at)}${approved?.approved_at ? `. Approved ${date(approved.approved_at)}` : ""}.${draft && approved ? ` Version ${approved.version} is still in use.` : ""}` : `${clearedAt ? `Cleared ${date(clearedAt)}. ` : ""}Add a profile for ${clientName} to check its creative against the brand.`}
+          sub={shown ? `Updated ${date(shown.created_at)}${approved?.approved_at ? `. Approved ${date(approved.approved_at)}` : ""}.${draft && approved ? ` Version ${approved.version} is still in use.` : ""}` : `${clearedAt ? `Cleared ${date(clearedAt)}. ` : ""}Add a brand profile to give Signal additional context about your products, messaging and brand requirements. You can analyse creatives without one.`}
           action={draft ? <Pill tone="amber">Not in use yet</Pill> : approved ? <Pill tone="good">In use</Pill> : undefined}
         />
         <p className={b.note}>

@@ -131,6 +131,14 @@ export function tidyRefs(text: string): string {
     .replace(/\bat (\d{1,2}:\d{2}) at (\d{1,2}:\d{2})\b/g, (_m, a: string, b: string) => (a === b ? `at ${a}` : `at ${a} and ${b}`))
     // "0:19.3" is "0:19": moments are given to the second the sampling supports.
     .replace(/\b(\d{1,2}:\d{2})\.\d+\b/g, "$1")
+    // "0:13-18s" and "0:25-28s" (a range whose end lost its minutes) are "0:13–0:18": both ends are written as moments.
+    .replace(/\b(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2})s\b/g, (m, mm: string, a: string, b: string) => (Number(b) > Number(a) && Number(b) < 60 ? `${mm}:${a}–${mm}:${b}` : m))
+    // A moment Signal measured, written in seconds ("said at 36.0s (transcript)"), is written as a moment ("first said at 0:36").
+    .replace(/\bsaid at (\d{1,4})(?:\.\d+)?s \(transcript\)/g, (_m, sec: string) => `first said at ${Math.floor(Number(sec) / 60)}:${String(Number(sec) % 60).padStart(2, "0")} (transcript)`)
+    // "Meta Stories's window is 3s." (Signal's own template) is "the Meta Stories opening window is 3 seconds."
+    .replace(/;\s*([A-Z][\w&]*(?: [A-Z][\w&]*){0,3})'s window is (\d+)s\./g, "; the $1 opening window is $2 seconds.")
+    // A full stop inside brackets before a lower-case word ("(colour correction. oxidation)") is a list, not two sentences.
+    .replace(/\(([^()]*?)\b([a-z]{3,})\. (?=[a-z])([^()]*)\)/g, (m, before: string, word: string, after: string) => (/^(?:etc|approx|incl|vs)$/i.test(word) ? m : `(${before}${word}, ${after})`))
     // A moment named twice in a row ("until 0:06 at 0:06", "at 0:23 (at 0:23)") is named once.
     .replace(/\b(\d{1,2}:\d{2})(\s+at\s+|\s*\((?:at\s+)?)\1\)?/g, "$1")
     // "0:60" is "1:00".
@@ -181,6 +189,7 @@ export type EditorialProblem =
   | "placeholder"
   | "internal_id"
   | "broken_time"
+  | "stray_period"
   | "cut_word";
 
 // Doubled words that English uses on purpose ("had had", "that that") are not errors.
@@ -198,7 +207,8 @@ export function sentenceProblems(text: string, opts: { sentence?: boolean } = { 
   for (const m of plain.toLowerCase().matchAll(/\b([a-z]+)\s+\1\b/g)) if (!LEGIT_DOUBLE.has(m[1])) out.add("duplicate_word");
   if (/\{\{|\}\}|\$\{|<%|%>|\bundefined\b|\bNaN\b|\[object Object\]|\bnull\b(?![- ]?(?:hypothes|result))|\bTODO\b|\bXX+\b|\[(?:placeholder|insert[^\]]*|brand|product|name)\]/i.test(plain)) out.add("placeholder");
   if (/(?<![\w@#])(?:F@\d+|T@\d+#\d+|M:[A-Za-z]+|X:[a-z]+)(?![\w@#])|\bv3-(?:m-)?[a-z_]+|\b[a-z]+_[a-z_]+\b(?=[^“”]*$)/.test(plain)) out.add("internal_id");
-  if (/\b\d{1,2}:\d(?!\d)|\b\d{1,2}:[6-9]\d\b|\b\d{1,2}:\d{2}\.\d|(?:^|\s)(?:at|from|until|(?<!\bin )between)\s*(?=[,.;)]|$)/.test(plain)) out.add("broken_time");
+  if (/\b\d{1,2}:\d(?!\d)|\b\d{1,2}:[6-9]\d\b|\b\d{1,2}:\d{2}\.\d|\b\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}s\b|\b\d+\.\ds \(transcript\)|(?:^|\s)(?:at|from|until|(?<!\bin )between)\s*(?=[,.;)]|$)/.test(plain)) out.add("broken_time");
+  if (/\([^()]*\b(?!(?:etc|approx|incl|vs)\.)[a-z]{3,}\. [a-z][^()]*\)/.test(plain)) out.add("stray_period");
   if (/\b[a-z]{2,}-(?=[.,;]|$)/.test(plain)) out.add("cut_word");
   return [...out];
 }
