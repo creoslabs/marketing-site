@@ -3,7 +3,7 @@
 // On the Hobby plan an analysis has one 300-second request, and reading a long video's frames takes about a minute, so a second
 // attempt never fits after the first (request-guards.ts roomForAnotherAttempt). When the first reading comes back unusable, the run is
 // saved as incomplete (not charged) and, once, handed to a fresh request with its own time: the internal route
-// /api/cron/analysis-recover, which reads the video again from its saved frames (recover-run.ts) and charges only if it can be scored.
+// /api/cron/analysis-retry, which reads the video again from its saved frames (recover-run.ts) and charges only if it can be scored.
 //
 // Bounded: one automatic recovery per analysis, recorded in analysis_meta.autoRecoveries; the atomic claim in recover-run.ts stops two
 // runs of the same analysis; a recovery is never itself followed by another automatic one.
@@ -43,7 +43,7 @@ export async function requestAutoRecovery(assetId: string, fetcher: typeof fetch
   const secret = process.env.CRON_SECRET;
   if (!base || !secret) return { ok: false, reason: !base ? "no_base_url" : "no_secret" };
   try {
-    const res = await fetcher(`${base}/api/cron/analysis-recover`, { method: "POST", headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" }, body: JSON.stringify({ assetId }) });
+    const res = await fetcher(`${base}/api/cron/analysis-retry`, { method: "POST", headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" }, body: JSON.stringify({ assetId }) });
     return res.ok ? { ok: true } : { ok: false, reason: `status_${res.status}` };
   } catch (err) {
     return { ok: false, reason: err instanceof Error ? err.name : "request_failed" };

@@ -101,7 +101,7 @@ describe("automatic recovery is offered once, only for a reading another attempt
     process.env.CRON_SECRET = "s3cret";
     const fetcher = vi.fn(async () => new Response(null, { status: 202 }));
     expect(await requestAutoRecovery("a66ba448-f097-4d7c-bcd8-272b67b194ce", fetcher as unknown as typeof fetch)).toEqual({ ok: true });
-    expect(fetcher).toHaveBeenCalledWith("https://signal.example.test/api/cron/analysis-recover", expect.objectContaining({ method: "POST", headers: expect.objectContaining({ authorization: "Bearer s3cret" }) }));
+    expect(fetcher).toHaveBeenCalledWith("https://signal.example.test/api/cron/analysis-retry", expect.objectContaining({ method: "POST", headers: expect.objectContaining({ authorization: "Bearer s3cret" }) }));
     delete process.env.CRON_SECRET;
     expect(await requestAutoRecovery("x", fetcher as unknown as typeof fetch)).toEqual({ ok: false, reason: "no_secret" });
     process.env = env;

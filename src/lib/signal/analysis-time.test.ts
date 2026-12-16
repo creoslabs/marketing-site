@@ -8,7 +8,7 @@ import { ANALYSIS_MAX_SECONDS, analysisDeadline, roomForAnotherAttempt, SAVE_RES
 
 describe("the time limit is the same everywhere an analysis runs", () => {
   const root = path.resolve(__dirname, "../../..");
-  for (const route of ["src/app/api/signal/analyze/route.ts", "src/app/api/signal/assets/[id]/retry/route.ts", "src/app/api/cron/analysis-retry/route.ts", "src/app/api/cron/analysis-recover/route.ts"]) {
+  for (const route of ["src/app/api/signal/analyze/route.ts", "src/app/api/signal/assets/[id]/retry/route.ts", "src/app/api/cron/analysis-retry/route.ts"]) {
     it(route, () => {
       const m = readFileSync(path.join(root, route), "utf8").match(/export const maxDuration = (\d+);/);
       expect(Number(m?.[1])).toBe(ANALYSIS_MAX_SECONDS);
