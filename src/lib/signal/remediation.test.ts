@@ -170,3 +170,22 @@ describe("the PDF summary says nothing twice (audit: the readiness heading and t
     expect(renderFigmaReportHtml(m)).not.toMatch(/<p class="assessText"><\/p>/);
   });
 });
+
+describe("a report page is not sent the stored findings' text (live check after deploy: ids such as 'S11' rode along unseen)", () => {
+  it("keeps where each finding is and what it is about, and drops its text", async () => {
+    const { findingsForPage } = await import("@/app/signal/live-data");
+    const out = findingsForPage([{ id: "f1", t: 12, criterion: "Pacing", tier: 2, failure: true, body: "The segment (S11, 29.4-34.1s) runs long." }]);
+    expect(out).toEqual([{ id: "f1", t: 12, criterion: "Pacing", tier: 2, failure: true, body: "" }]);
+  });
+});
+
+describe("a count that covers every creative says 'all' (live Insights read 'weak in 16 of the 16')", () => {
+  it("reads 'all 16' when every creative assessed has the weakness, and 'N of the M' otherwise", async () => {
+    const { strategicItems } = await import("./strategic-insights");
+    const ids = Array.from({ length: 16 }, (_, i) => `a${i}`);
+    const all = strategicItems({ assets: [], weaknesses: [{ label: "Placement framing and safe zones", names: [], ids, applicable: 16 }] as never }).items[0];
+    expect(all.observed).toBe("Placement framing and safe zones is weak in all 16 creatives assessed on it.");
+    const most = strategicItems({ assets: [], weaknesses: [{ label: "Placement framing and safe zones", names: [], ids: ids.slice(0, 12), applicable: 16 }] as never }).items[0];
+    expect(most.observed).toBe("Placement framing and safe zones is weak in 12 of the 16 creatives assessed on it.");
+  });
+});

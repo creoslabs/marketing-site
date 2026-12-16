@@ -59,7 +59,8 @@ describe("strategic insights", () => {
     expect(w.observed).toMatch(/10 of the 11/);
     expect(w.href).toBe("/signal?issue=Placement%20framing%20and%20safe%20zones");
     const angle = items.find((x) => x.id === "concentration-messagingAngle")!;
-    expect(angle.observed).toMatch(/11 of 11 classified creatives use the product benefits angle/);
+    // Every classified creative: "All 11", never "11 of 11".
+    expect(angle.observed).toMatch(/^All 11 classified creatives use the product benefits angle/);
     expect(angle.nextKind).toBe("test");
     expect(angle.why).toMatch(/says nothing about how well it works/);
     for (const i of items) expect(`${i.observed} ${i.why} ${i.next}`).not.toMatch(/ROAS|conversion|perform better|more effective/i);

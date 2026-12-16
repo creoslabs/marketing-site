@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getUser } from "@/lib/supabase/data";
 import { track } from "@/lib/analytics";
 import { notFound } from "next/navigation";
-import { comparablePeers, getAssetDetail, getClients, getFormatScores, percentileWithin } from "../../live-data";
+import { comparablePeers, findingsForPage, getAssetDetail, getClients, getFormatScores, percentileWithin } from "../../live-data";
 import { getActiveOrg } from "@/lib/signal/org";
 import { can } from "@/lib/signal/roles";
 import { getActiveShare } from "@/lib/signal/shares";
@@ -68,9 +68,9 @@ export default async function ReportPage(props: PageProps<"/signal/report/[id]">
       frames={live.asset.format === "video" ? live.frames : undefined}
       durationSeconds={live.asset.format === "video" ? live.durationSeconds : null}
       momentum={live.asset.format === "video" ? live.momentum : undefined}
-      findings={live.asset.format === "video" ? (live.findings as import("../../data").VideoFinding[]) : undefined}
+      findings={live.asset.format === "video" ? findingsForPage(live.findings as import("../../data").VideoFinding[]) : undefined}
       slides={live.asset.format === "carousel" ? live.slides : undefined}
-      slideFindings={live.asset.format === "carousel" ? (live.findings as import("../../data").StaticFinding[]) : undefined}
+      slideFindings={live.asset.format === "carousel" ? findingsForPage(live.findings as import("../../data").StaticFinding[]) : undefined}
       percentile={percentile}
       testIdeas={live.testIdeas}
       assetUrl={live.assetUrl}

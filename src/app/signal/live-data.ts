@@ -152,6 +152,13 @@ async function activeOrgId(): Promise<string | null> {
 
 // `signFor` decides whose thumbnails are prepared, because each is a request to storage: "all" (every creative), "none" (a page that shows few or
 // no thumbnails and signs those itself with signPreviews), or a client workspace id (only that workspace's, which is all a page for one workspace needs).
+// What a report page sends of the stored findings: where each is (time, slide, region) and what it is about. Their text is not shown on
+// the page (the recommendations carry each edit), and a stored finding can hold internal references (transcript ids such as "S11"), so
+// it is left out rather than sent and hidden. The PDF and the export read the findings on the server.
+export function findingsForPage<T extends { body: string }>(findings: T[]): T[] {
+  return findings.map((f) => ({ ...f, body: "" }));
+}
+
 export const getLibrary = cache(async (signFor: string = "all"): Promise<{ assets: Asset[]; isLive: boolean }> => {
   if (!isSupabaseConfigured()) return { assets: [], isLive: false };
 

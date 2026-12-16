@@ -193,12 +193,12 @@ export function insights(args: {
     const formats = distribution("visualFormat", resolved);
     const formatTotal = formats.reduce((n, f) => n + f.count, 0);
     if (formatTotal >= MIN_CLASSIFIED && formats[0] && formats[0].count / formatTotal >= SHARE) {
-      out.push({ id: "format", tone: "neutral", text: `${formats[0].count} of ${formatTotal} classified creatives are ${inSentence(formats[0].label)}. Little else has been tried.`, basis: formatTotal });
+      out.push({ id: "format", tone: "neutral", text: `${formats[0].count >= formatTotal ? `All ${formatTotal}` : `${formats[0].count} of ${formatTotal}`} classified creatives are ${inSentence(formats[0].label)}. Little else has been tried.`, basis: formatTotal });
     }
     const angles = distribution("messagingAngle", resolved);
     const angleTotal = angles.reduce((n, f) => n + f.count, 0);
     if (angleTotal >= MIN_CLASSIFIED && angles[0] && (angles[0].count / angleTotal >= SHARE || angles.length <= 2)) {
-      out.push({ id: "angle", tone: "neutral", text: `${angles[0].count} of ${angleTotal} classified creatives use the ${inSentence(labelFor("messagingAngle", angles[0].value))} angle${angles.length <= 2 ? `, and only ${angles.length} angle${angles.length === 1 ? " has" : "s have"} been used` : ""}.`, basis: angleTotal });
+      out.push({ id: "angle", tone: "neutral", text: `${angles[0].count >= angleTotal ? `All ${angleTotal}` : `${angles[0].count} of ${angleTotal}`} classified creatives use the ${inSentence(labelFor("messagingAngle", angles[0].value))} angle${angles.length <= 2 ? `, and only ${angles.length} angle${angles.length === 1 ? " has" : "s have"} been used` : ""}.`, basis: angleTotal });
     }
   } else {
     withheld.push(`Patterns in creative formats and messaging angles appear once at least ${MIN_CLASSIFIED} creatives have been classified (${classified.length} so far).`);

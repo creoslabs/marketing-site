@@ -284,7 +284,7 @@ export function DashboardView({
                 {topWeakness.label}
               </h2>
               <p className={o.insightBody}>
-                Found in {topWeakness.weak} of the {topWeakness.applicable} creatives assessed on it. A recurring pattern, not a measure of results.
+                Found in {topWeakness.weak >= topWeakness.applicable ? `all ${topWeakness.applicable}` : `${topWeakness.weak} of the ${topWeakness.applicable}`} creatives assessed on it. A recurring pattern, not a measure of results.
               </p>
               <div className={o.cardFoot}>
                 <span className={o.footNote}>Assessed on {topWeakness.applicable} creatives</span>

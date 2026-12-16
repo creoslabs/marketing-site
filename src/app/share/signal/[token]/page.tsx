@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { THEME_COOKIE, savedTheme } from "@/components/app/theme-pref";
-import { getSharedAssetDetail } from "@/app/signal/live-data";
+import { findingsForPage, getSharedAssetDetail } from "@/app/signal/live-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { signedLogoUrl } from "@/lib/signal/org";
 import { SIGNAL_ACCENT, unbrand } from "@/app/signal/report-branding";
@@ -123,9 +123,9 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
           frames={isVideo ? detail.frames : undefined}
           durationSeconds={isVideo ? detail.durationSeconds : null}
           momentum={isVideo ? detail.momentum : undefined}
-          findings={isVideo ? clean(detail.findings as VideoFinding[]) : undefined}
+          findings={isVideo ? clean(findingsForPage(detail.findings as VideoFinding[])) : undefined}
           slides={detail.asset.format === "carousel" ? clean(detail.slides) : undefined}
-          slideFindings={detail.asset.format === "carousel" ? clean(detail.findings as StaticFinding[]) : undefined}
+          slideFindings={detail.asset.format === "carousel" ? clean(findingsForPage(detail.findings as StaticFinding[])) : undefined}
           // Never compared with the workspace's other work on a page a client sees.
           percentile={null}
           testIdeas={clean(detail.testIdeas)}

@@ -63,7 +63,8 @@ export function strategicItems(args: { assets: Asset[]; weaknesses: { label: str
     items.push({
       id: `weakness-${top.label}`,
       kind: "weakness",
-      observed: `${top.label} is weak in ${top.ids.length} of the ${top.applicable} creatives assessed on it.`,
+      // "all 16", never "16 of the 16" (the same wording as the dashboard, lib/signal/dashboard.ts).
+      observed: `${top.label} is weak in ${top.ids.length >= top.applicable ? `all ${top.applicable}` : `${top.ids.length} of the ${top.applicable}`} creatives assessed on it.`,
       why: pick(WHY, top.label, "It recurs across this workspace's creative, so a fix applies to most new edits."),
       next: pick(NEXT, top.label, "Address it on the next edits."),
       nextKind: "fix",
@@ -92,7 +93,7 @@ export function strategicItems(args: { assets: Asset[]; weaknesses: { label: str
     items.push({
       id: `concentration-${dim}`,
       kind: "concentration",
-      observed: `${n} of ${classified.length} classified creatives use ${dim === "messagingAngle" ? `the ${label.toLowerCase()} angle` : `the ${label.toLowerCase()} format`}${used <= 2 ? `; only ${used} ${dim === "messagingAngle" ? "angles are" : "formats are"} represented` : ""}.`,
+      observed: `${n >= classified.length ? `All ${n}` : `${n} of ${classified.length}`} classified creatives use ${dim === "messagingAngle" ? `the ${label.toLowerCase()} angle` : `the ${label.toLowerCase()} format`}${used <= 2 ? `; only ${used} ${dim === "messagingAngle" ? "angles are" : "formats are"} represented` : ""}.`,
       why: "When almost every creative takes the same approach, the workspace has nothing to compare it with, so there is no way to tell from this creative whether another approach would read better. How often an approach is used says nothing about how well it works.",
       next: dim === "messagingAngle"
         ? `Test a ${other ? `${other.toLowerCase()}` : "different"}-led version in the same format, so the angle is the only thing that changes.`
