@@ -17,7 +17,7 @@ import { publicError } from "@/lib/signal/public-error";
 // Pro plan for the higher maxDuration to take effect.
 export const runtime = "nodejs";
 // Equal to ANALYSIS_MAX_SECONDS (lib/signal/request-guards.ts): a literal, because Next reads it at build time.
-export const maxDuration = 800;
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   // Viewers can look but not analyse; everyone else needs a workspace role.

@@ -316,7 +316,7 @@ export async function analyzeCarousel(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ format: "carousel", slides: uploaded, platforms, clientId: grouping.clientId ?? null, campaign: grouping.campaign ?? null, objective: grouping.objective ?? null }),
       },
-      830_000
+      330_000
     );
     const data = await readJson<{ error?: string; assetId: string; score: number; counts: { pass: number; partial: number; fail: number } }>(analyzeRes);
     if (!analyzeRes.ok || !data) throw new Error(serverMessage(data, analyzeRes, "The analysis didn't complete. Your slides were uploaded safely; try again."));
@@ -338,7 +338,8 @@ async function analyzeSteps(
 
   onStage?.("analysing");
   // An analysis can legitimately take a couple of minutes. It still gets a ceiling,
-  // so a stalled request ends with a clear message instead of an endless spinner.
+  // so a stalled request ends with a clear message instead of an endless spinner:
+  // the server's limit (ANALYSIS_MAX_SECONDS, 300) and half a minute more.
   const analyzeRes = await fetchWithTimeout(
     "/api/signal/analyze",
     {
@@ -346,7 +347,7 @@ async function analyzeSteps(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path: urlData.path, filename: file.name, format, revisionOf, platforms, clientId: grouping.clientId ?? null, campaign: grouping.campaign ?? null, objective: grouping.objective ?? null }),
     },
-    830_000
+    330_000
   );
   const analyzeData = await readJson<{ error?: string; assetId: string; score: number; counts: { pass: number; partial: number; fail: number } }>(analyzeRes);
   if (!analyzeRes.ok || !analyzeData) throw new Error(serverMessage(analyzeData, analyzeRes, "The analysis didn't complete. Your file was uploaded safely; try again."));

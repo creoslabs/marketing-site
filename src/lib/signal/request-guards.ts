@@ -9,9 +9,11 @@
 export const STALE_MINUTES = 10;
 
 // The longest a request that runs an analysis may take: the analyze, retry and retry-cron routes' maxDuration (each route must state it
-// as a literal; analysis-time.test.ts keeps them equal to this). 800 seconds is the most Vercel allows (Pro, Fluid compute). A 78-second
-// video needing a second reading of its frames and of its assessment passed the earlier 300 and was cut off with nothing saved.
-export const ANALYSIS_MAX_SECONDS = 800;
+// as a literal; analysis-time.test.ts keeps them equal to this). 300 seconds is the most the Hobby plan allows: a deploy with 800 was
+// refused (2026-12-16, "maxDuration between 1 and 300 for plan hobby"). A run that would not fit ends as incomplete (not charged,
+// retryable) before the host cuts it off, using the deadline below. On Pro with Fluid compute this can go up to 800: change it here and
+// in the three routes together.
+export const ANALYSIS_MAX_SECONDS = 300;
 // Kept back at the end for saving the result and closing the run.
 export const SAVE_RESERVE_MS = 40_000;
 // When a run that started at `startedAt` must have finished its model calls.
