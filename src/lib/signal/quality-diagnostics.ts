@@ -29,7 +29,7 @@ export function qualityCounts(meta: { v3?: unknown; v3Evidence?: unknown } | nul
   if (assessments.length === 0) return null;
   const spoken = transcriptOf(meta?.v3Evidence);
   const input = v3Recommendations(stored, ctx.objective);
-  const refineCtx = { assessment: assessments[0], assessments, objective: ctx.objective, durationSeconds: ctx.durationSeconds, transcript: spoken.segments, uncertainSpeech: spoken.uncertainText, format: ctx.format };
+  const refineCtx = { assessment: assessments[0], assessments, objective: ctx.objective, durationSeconds: ctx.durationSeconds, transcript: spoken.segments, uncertainSpeech: spoken.uncertainText, uncertainSpans: spoken.uncertain, format: ctx.format };
   const { recs, notes } = refineRecommendations(input, refineCtx);
   const count = (code: string) => notes.filter((n) => n.code === code).length;
   return {

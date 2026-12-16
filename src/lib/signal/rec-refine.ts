@@ -60,6 +60,9 @@ export type RefineContext = {
   // Text the transcriber wrote that could not be confirmed as speech (v3/speech-quality.ts). A recommendation that quotes it is founded
   // on something the creative may never say, and is withheld; an evidence line quoting it is dropped.
   uncertainSpeech?: string[];
+  // Where that text was (seconds). A recommendation about speech in one of these stretches rests on it even when it does not quote it
+  // ("From 0:50 onward, keep the narration relevant rather than switching to unrelated phrases"), and is withheld too.
+  uncertainSpans?: { start: number; end: number }[];
   // A still image or a carousel has no timeline, sound or edit: no timestamps, and no advice that only a video can take.
   format?: "video" | "static" | "carousel";
   // The file has no audio track or is silent: spoken audio is a choice to test, never a required correction.
@@ -1350,6 +1353,15 @@ export function withoutUnconfirmedSpeech<T>(value: T, unconfirmed: string[]): T 
   return walk(value) as T;
 }
 
+// A recommendation about what is said (narration, spoken lines, phrases) whose every moment falls in a stretch where speech could not be
+// confirmed: it describes speech the creative may not contain.
+const ABOUT_SPEECH = /\b(?:narrat\w*|spoken|speech|voice-?over|phrases?|dialogue|audio track|what (?:is|was) said|says|said)\b/i;
+export function aboutUnconfirmedSpeech(r: Recommendation, text: string, spans: { start: number; end: number }[]): boolean {
+  if (spans.length === 0 || !ABOUT_SPEECH.test(text)) return false;
+  const moments = [...r.timestamps, ...[...text.matchAll(/\b(\d{1,2}):(\d{2})\b/g)].map((m) => Number(m[1]) * 60 + Number(m[2]))];
+  return moments.length > 0 && moments.every((t) => spans.some((s) => t >= s.start - 1 && t <= s.end + 1));
+}
+
 export function quotesUnconfirmed(text: string, unconfirmed: string[]): boolean {
   if (!text || unconfirmed.length === 0) return false;
   const hay = ` ${normWords(text).join(" ")} `;
@@ -1441,8 +1453,11 @@ export function sameProblem(a: Recommendation, b: Recommendation): "pace" | "ear
 }
 // The other recommendation folded into the lead: its checks, evidence, moments and placements are kept; its instruction is kept only when
 // it adds something the lead does not say, and an instruction for some of the placements only is labelled with them.
-function consolidate(lead: Recommendation, other: Recommendation, problem: "pace" | "earlier" | "speech_text"): Recommendation {
+function consolidate(lead: Recommendation, other: Recommendation, problem: "pace" | "earlier" | "speech_text", otherOptional = false): Recommendation {
   const merged = merge(lead, other, false, "duplicate");
+  // An optional refinement (an area already assessed as strong) folded into a measured finding adds its instruction, not its checks: its
+  // check would otherwise turn a placement finding into a material weakness (live, 16 Dec: "State the main message in the opening seconds").
+  const leadChecksOnly = otherOptional && /^v3-m-/.test(lead.id) && openingMoment(lead) != null;
   const placementOnly = other.placements.length > 0 && lead.placements.length > 0 && other.placements.length < merged.placements.length && other.placements.every((p) => merged.placements.includes(p));
   const actions = [...lead.actions];
   for (const a of other.actions) {
@@ -1459,7 +1474,7 @@ function consolidate(lead: Recommendation, other: Recommendation, problem: "pace
     if (actions.some((x) => textSimilarity(x.text, a.text) >= 0.85)) continue;
     actions.push(placementOnly && !/^for /i.test(a.text) ? { ...a, text: `For ${placementNames(other.placements)}: ${lowerFirst(a.text)}` } : a);
   }
-  return { ...merged, actions, edit: actions.map((a) => a.text).join(" ") };
+  return { ...merged, actions, edit: actions.map((a) => a.text).join(" "), ...(leadChecksOnly ? { criteria: lead.criteria, criteriaRaw: lead.criteriaRaw } : {}) };
 }
 
 export function refineRecommendations(input: Recommendation[], ctx: RefineContext): { recs: Recommendation[]; notes: RefineNote[] } {
@@ -1476,10 +1491,11 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
   // 0: speech that could not be confirmed (SIG-001). A recommendation whose own words quote it rests on something the creative may never
   // say: it is withheld, not reworded. An evidence line quoting it is dropped from any recommendation that stands on other evidence.
   const unconfirmed = (ctx.uncertainSpeech ?? []).filter((t) => normWords(t).length >= 3);
-  if (unconfirmed.length > 0) {
+  const spans = ctx.uncertainSpans ?? [];
+  if (unconfirmed.length > 0 || spans.length > 0) {
     input = input.filter((orig) => {
       const own = [orig.title, orig.issue, orig.summary, orig.edit, ...orig.actions.map((a) => a.text)].join(" ");
-      if (!quotesUnconfirmed(own, unconfirmed)) return true;
+      if (!quotesUnconfirmed(own, unconfirmed) && !aboutUnconfirmedSpeech(orig, own, spans)) return true;
       notes.push({ code: "UNCONFIRMED_SPEECH", message: "A recommendation founded on speech that could not be confirmed was withheld.", recId: orig.id });
       return false;
     }).map((orig) => ({ ...orig, evidenceRefs: orig.evidenceRefs.filter((e) => !quotesUnconfirmed(e.evidence, unconfirmed)) }));
@@ -1717,7 +1733,7 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
       const i = out.findIndex((m) => sameProblem(m, r) !== null);
       if (i < 0) { out.push(r); continue; }
       const problem = sameProblem(out[i], r)!;
-      out[i] = consolidate(out[i], r, problem);
+      out[i] = consolidate(out[i], r, problem, !!r.optional || tierOf(r, ctx).optional);
       notes.push({ code: "CONSOLIDATED", message: `Folded into one recommendation with another that the same edit resolves (${problem}).`, recId: r.id });
     }
     recs = out;

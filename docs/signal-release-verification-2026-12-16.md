@@ -148,3 +148,39 @@ No database change, no migration, no historical record modified.
 | 5 Output consistency | UNVERIFIED | Actual PDFs not inspected |
 | 6 Regression protection | PASS (local) | Suites pass; new regressions fail on the deployed code |
 | 7 Real-world verification | PARTIAL | Deployed version confirmed and 8 reports reviewed; this sprint not deployed; PDFs and fresh analyses outstanding |
+
+## Production verification of `8478467` (17 December)
+
+Pushed by the owner; production confirmed serving it (report 2's new title live; the corn page's echoed text down from 21
+occurrences to 1). All 8 reports re-read live, all 8 client PDFs exported from production and inspected.
+
+**Reports (live):** 59 recommendations (40 recommended changes, 19 optional). Scores unchanged. No cut-off title, no broken time, no
+"Stories's", no stray full stop, no "Optional" note on a recommended change; report 5's material weakness is back with a specific title
+("Keep a continuous shot of the man gargling the mouthwash"). One generic title remains (below).
+
+**Found on the deployed build, fixed in the next commit (local, tested; needs a push):**
+
+| ID | Finding | Fix |
+|---|---|---|
+| SIG-022 | Corn report: optional "Improve sound-on and sound-off experience" says "From 0:50 onward … rather than switching to unrelated phrases": advice built on the unconfirmed speech without quoting it | A recommendation about speech whose every moment lies in an unconfirmed stretch is withheld (`aboutUnconfirmedSpeech`) |
+| SIG-023 | Merging the optional "say it earlier" into the measured opening-window finding added the optional's "Message clarity" check and turned a placement finding into "Material weakness" and "Fix first" (corn, PAP+) | An optional refinement folded into a measured finding keeps the finding's checks; classification unchanged by the merge |
+| SIG-024 | The unconfirmed transcript text itself was still in the page data sent to the browser (never displayed; a shared link's page source included) | Dropped after the server-side checks use it (`withoutUnconfirmedText`) |
+
+**Actual PDFs (8 reports, light, Signal-branded, as the Export dialog sends; 48 pages):**
+
+| Check | Result |
+|---|---|
+| Export | 8 of 8 returned a PDF (7, 4, 4, 5, 6, 7, 8, 7 pages) |
+| Recommended changes and optional counts | identical to the app on all 8 |
+| Classification labels and numbering | identical to the app, numbered 01–N without gaps |
+| Recommendation titles | every app title present in its PDF |
+| Score breakdown ("Average of N placements …") | identical on all 8 |
+| Ranking wording | identical; statics "Not ranked …", videos "Nth of 5 comparable videos …"; no "Top X%" |
+| Banned text (echo, "Stories's", broken ranges, "said at N.Ns") | none |
+| White label (report 5) | 0 mentions of Signal or Creos Labs |
+| Dark PDF | not offered by the Export dialog (light only); not tested |
+| Layout | no overlap, clipping or broken wrapping found. On 6 of 8 the "Safe areas & export details" card moves to a final page of its own, leaving the Technical page about half empty; some pages ending an optional-refinements section are half empty. Logged, not changed (approved PDF layout) |
+| Inherited | the corn PDF carries SIG-022 and SIG-023 exactly as the app does; both fixed with the app |
+
+Method: the PDF text was decoded in the page from the PDF's own font maps and compared with the live app text; every page was viewed
+in the browser's PDF viewer (one page at 85%, the rest at 30% for layout).

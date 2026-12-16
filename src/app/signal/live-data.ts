@@ -517,7 +517,7 @@ export function restsOnUnreadVisuals(r: Recommendation): boolean {
 // read, nothing visual is presented as observed: no "working well" verdicts, no visual-momentum peak, and each category's observation
 // says why it is missing (the recommendations are filtered the same way, below).
 export function withRecommendations(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
-  const out = forDisplay(briefOf(raw), { still: raw.asset.format !== "video", recorded: raw.recordedText ?? [] });
+  const out = withoutUnconfirmedText(forDisplay(briefOf(raw), { still: raw.asset.format !== "video", recorded: raw.recordedText ?? [] }));
   if (raw.visualsRead !== false) return out;
   const unread = "Not assessed: the sampled frames could not be read.";
   const assessments = out.assessments.map((a) => ({ ...a, strategic: a.strategic.map((x) => ({ ...x, evidence: /^Said at/i.test(x.evidence ?? "") ? x.evidence : unread })) }));
@@ -549,6 +549,14 @@ export function stillWording(t: string, still: boolean): string {
 // What leaves the server once the brief is built. The stored assessment's raw recommendations, summary and reading of the creative
 // were turned into the brief above (claims checked, references resolved, headings written); the page never needs them, so they are
 // not sent, and the text the page does show from the assessment passes the same reference clean-up. Scores are untouched.
+// Speech the screen could not confirm is read by the checks in briefOf (anything quoting it is withheld) and then dropped: it is never sent
+// to the browser, a shared report's page source included (SIG-001).
+export function withoutUnconfirmedText(d: Omit<AssetDetail, "access">): Omit<AssetDetail, "access"> {
+  if (!d.v3?.uncertainText) return d;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- taken out of what is sent, not used here
+  const { uncertainText: _unconfirmed, ...v3 } = d.v3;
+  return { ...d, v3 };
+}
 function forDisplay(d: Omit<AssetDetail, "access">, opts: { still: boolean; recorded: string[] } = { still: false, recorded: [] }): Omit<AssetDetail, "access"> {
   const tx = d.v3?.transcript;
   // One rule for every sentence the page, the share page and the PDF show: references as moments (no time on a still), quotations
@@ -596,7 +604,7 @@ function briefOf(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
   // The last step before anything is shown: safeguards, duplicates, contradictions and ordering (lib/signal/rec-refine.ts).
   const refine = (recs: Recommendation[]) => refineSpelled(recs);
   const refineSpelled = (recs: Recommendation[]) => {
-    const out = refineRecommendations(recs, { assessment: primary, assessments: detail.assessments, objective, durationSeconds: detail.durationSeconds, corpus: claimCorpus, transcript: detail.v3?.transcript, uncertainSpeech: detail.v3?.uncertainText, format: detail.asset.format, silent: detail.silentFile, deliberateStyle: styleIsDeliberate(detail.creativeContext) });
+    const out = refineRecommendations(recs, { assessment: primary, assessments: detail.assessments, objective, durationSeconds: detail.durationSeconds, corpus: claimCorpus, transcript: detail.v3?.transcript, uncertainSpeech: detail.v3?.uncertainText, uncertainSpans: detail.v3?.uncertainSpeech, format: detail.asset.format, silent: detail.silentFile, deliberateStyle: styleIsDeliberate(detail.creativeContext) });
     return { recs: supported(out.recs).map(spellRec), notes: out.notes };
   };
   // Alternative lines and concepts pass the same claim and disclosure safeguards.

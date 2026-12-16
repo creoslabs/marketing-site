@@ -3,6 +3,7 @@ import type { Recommendation } from "@/app/signal/presentation";
 import { sentenceProblems, tidyRefs } from "./editorial";
 import { onlyPreserves, refineRecommendations, sameProblem, titleProblems, withoutUnconfirmedSpeech } from "./rec-refine";
 import { assembleV3 } from "./v3/pipeline";
+import { withoutUnconfirmedText } from "@/app/signal/live-data";
 import { fixtureEvidence, fixtureJudgements } from "./v3/fixtures";
 
 // Defects found by reading the deployed reports on 16 December 2026 (the production check the audit asked for), each reproduced here with
@@ -126,5 +127,42 @@ describe("no displayed text quotes speech that could not be confirmed (SIG-001, 
     // The record itself is not changed.
     expect(stored.strategy[0].observation).toMatch(/Garden hoses/);
     expect(withoutUnconfirmedSpeech(stored, [])).toBe(stored);
+  });
+});
+
+describe("the unconfirmed text itself never reaches the browser", () => {
+  it("is dropped from the page data once the checks have used it", () => {
+    const detail = { asset: { id: "a" }, v3: { transcript: [], uncertainText: ["Garden hoses, Patio furniture, Outdoor lighting solutions"], speechNote: "Speech could not be confirmed 0:50–1:18." } } as never;
+    const sent = withoutUnconfirmedText(detail) as unknown as { v3: Record<string, unknown> };
+    expect("uncertainText" in sent.v3).toBe(false);
+    expect(JSON.stringify(sent)).not.toMatch(/Garden hoses/);
+    expect(sent.v3.speechNote).toMatch(/could not be confirmed/);
+  });
+});
+
+describe("found on the deployed build, 17 December", () => {
+  const spans = [{ start: 50, end: 78.3 }];
+  const refineWith = (recs: Recommendation[]) => refineRecommendations(recs, { assessment: { platform: "x", objective: "general", technical: [], strategic: [], evidence: {} } as never, corpus: "", uncertainSpans: spans });
+  it("advice about speech inside an unconfirmed stretch is withheld even when it quotes nothing", () => {
+    const echoBased = rec({ optional: true, criteria: [], timestamps: [50], text: "From 0:50 onward, ensure the audio track continues narration relevant to the demonstration rather than switching to unrelated phrases, so the spoken content stays connected." });
+    const elsewhere = rec({ optional: true, criteria: [], timestamps: [23], text: "Between 0:23 and 0:30, add a caption carrying the comparison made in speech so muted viewers get it." });
+    const straddles = rec({ optional: true, criteria: [], timestamps: [40, 55], text: "Keep the narration from 0:40 to 0:55 on the product rather than the setup." });
+    const out = refineWith([echoBased, elsewhere, straddles]);
+    expect(out.recs.map((r) => r.id)).toEqual(expect.arrayContaining([elsewhere.id, straddles.id]));
+    expect(out.recs.map((r) => r.id)).not.toContain(echoBased.id);
+    expect(out.notes.find((x) => x.recId === echoBased.id)?.code).toBe("UNCONFIRMED_SPEECH");
+    // A visual edit in the same stretch is not about speech and stays.
+    const visual = rec({ optional: true, criteria: [], timestamps: [60], text: "At 1:00, hold the packshot a beat longer." });
+    expect(refineWith([visual]).recs).toHaveLength(1);
+  });
+  it("an optional refinement folded into the measured opening-window finding does not change its classification", () => {
+    const opening = () => rec({ id: "v3-m-message_timing-y", failedCheck: true, findingClass: "execution", criteria: ["Opening window and timing"], issue: "The primary message is first said at 0:36 (transcript); the Meta Reels opening window is 3 seconds.", text: "The main message first appears at 0:36. State it in the opening seconds, on screen or in the first spoken line." });
+    const strongArea = rec({ optional: true, findingClass: "strategic", criteria: ["Message clarity"], issue: "The outcome statement doesn't land until 0:36.", text: "Consider moving a shorter version of the outcome statement earlier, around 0:15, so the takeaway is clear sooner." });
+    const alone = refine([opening()]).recs[0];
+    const merged = refine([opening(), strongArea]).recs;
+    expect(merged).toHaveLength(1);
+    expect(merged[0].tier).toBe(alone.tier);
+    expect(merged[0].criteriaRaw).toEqual(["Opening window and timing"]);
+    expect(merged[0].actions.map((a) => a.text).join(" ")).toMatch(/outcome statement/);
   });
 });
