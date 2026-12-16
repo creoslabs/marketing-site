@@ -38,8 +38,13 @@ const mayDelete = (d: Deleter, a: Asset) => !!d && (d.any || (!!a.uploadedBy && 
 // The actions on one creative, behind a small "more" button: open the report, compare it with another, rename it (members), delete it
 // (who may delete decides). A sibling of the card's link, never inside it, so the card still opens the report.
 // An analysis that could not be scored says what gets it a score: the creative uploaded again (a video's file is not kept after analysis).
+// The action is the one Signal can actually take (completeness.ts recoveryAction), the same one the report offers.
 const REUPLOAD = "Reupload to score";
 const REUPLOAD_WHY = "Not enough could be assessed for a readiness score. Upload the creative again to score it.";
+const RETRY = "Retry to score";
+const RETRY_WHY = "Signal could not read enough of this creative to score it. Open the report to retry; it won’t count towards your analyses unless it can be scored.";
+const unscoredLabel = (a: Pick<Asset, "recovery">) => (a.recovery === "retry" ? RETRY : REUPLOAD);
+const unscoredWhy = (a: Pick<Asset, "recovery">) => (a.recovery === "retry" ? RETRY_WHY : REUPLOAD_WHY);
 
 function AssetActions({ asset, title, canDelete, canRename, onCompare }: { asset: Asset; title: string; canDelete: boolean; canRename: boolean; onCompare: (id: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -154,7 +159,7 @@ function Card({ asset, canDelete, canRename, picking, onCompare, selection }: { 
       </div>
       <div className={l.foot}>
         <span>{asset.postedAt}</span>
-        <span title={scored ? band.label : REUPLOAD_WHY}>{scored ? band.short : REUPLOAD}</span>
+        <span title={scored ? band.label : unscoredWhy(asset)}>{scored ? band.short : unscoredLabel(asset)}</span>
       </div>
     </>
   );
@@ -173,7 +178,7 @@ function Card({ asset, canDelete, canRename, picking, onCompare, selection }: { 
     <Link
       href={picking && picking !== asset.id ? `/signal/compare?ids=${picking},${asset.id}` : `/signal/report/${asset.id}`}
       className={`${l.card} ${picking === asset.id ? l.cardPicked : ""}`}
-      aria-label={picking && picking !== asset.id ? `Compare with ${title}` : `${title}, ${scored ? `readiness ${score}, ${band.label}` : `analysis incomplete, ${REUPLOAD.toLowerCase()}`}. Open report`}
+      aria-label={picking && picking !== asset.id ? `Compare with ${title}` : `${title}, ${scored ? `readiness ${score}, ${band.label}` : `analysis incomplete, ${unscoredLabel(asset).toLowerCase()}`}. Open report`}
     >
       {inner}
     </Link>
@@ -240,7 +245,7 @@ function ListRows({ assets, deleter, canRename, picking, onCompare, selection }:
               <Cell>
                 <span className={l.rowScore}>{scored ? score : "—"}</span>
               </Cell>
-              <Cell>{scored ? <Pill tone={BAND_PILL[band.tone]}>{band.short}</Pill> : <span className={l.rowReupload} title={REUPLOAD_WHY}>{REUPLOAD}</span>}</Cell>
+              <Cell>{scored ? <Pill tone={BAND_PILL[band.tone]}>{band.short}</Pill> : <span className={l.rowReupload} title={unscoredWhy(a)}>{unscoredLabel(a)}</span>}</Cell>
               <Cell>{a.postedAt}</Cell>
               <Cell>
                 {selection?.on ? (

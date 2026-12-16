@@ -118,6 +118,13 @@ function intro(kicker: string, title: string, size: number, sub?: string, extra 
 // last blocks move on: the executive summary's onto the creative findings page (so one step never gets a page of its own), every
 // other section's onto a continuation page of that section. A list moves item by item, a heading never stays alone at the foot of a page, and every footer is
 // numbered from the real count. The printed file has exactly as many pages as were laid out.
+// Where one section ends on a continuation page and the next section starts, the two are laid out both ways (joined on one page, or the
+// next section on its own page) and the better layout is printed (SIG-026): fewer pages; then no page holding a single finding or card;
+// then sections kept whole (the safe-areas card is not pushed off a Technical page that would hold all of its section); then more of
+// the report kept; then the earlier rule (a mostly empty continuation page joins the next section). Before a block is pushed to a new
+// page, details inside it that the report says elsewhere give way (data-drop inside it); closing notes left out of a full page go on
+// that section's continuation page when it has one.
+
 // A priority step on page 1 says what the change is for, never the same paragraph the change itself prints in full on page 2 (its edit
 // always, its summary when frames and findings are included): the summary's first sentence only when it is an excerpt of something
 // longer that does not repeat the title or the edit; otherwise the title and the pointer to the full change.
@@ -159,24 +166,37 @@ const PAGINATE = `(function () {
     nb.insertBefore(el, flowStart(nb));
   }
   function isHeading(el) { return /^H[1-3]$/.test(el.tagName) || el.classList.contains('intro') || (el.hasAttribute('data-split') && Array.prototype.every.call(el.children, function (c) { return c.hasAttribute('data-keep'); })); }
-  var pages = Array.prototype.slice.call(document.querySelectorAll('.page'));
+  function kids(el, keep) { return Array.prototype.filter.call(el.children, keep); }
+  // Before a block is pushed to a new page, what the report gives elsewhere makes room for it: details inside it (data-drop inside it),
+  // then closing notes that arrived earlier on this page, last first. If it still does not fit, everything goes back and the block
+  // moves whole, to a page with room for all of it.
+  function shrink(body, block) {
+    var gone = [], drops = Array.prototype.slice.call(block.querySelectorAll('[data-drop]')).reverse().concat(kids(body, function (x) { return x !== block && x.hasAttribute('data-drop'); }).reverse());
+    for (var d = 0; d < drops.length && over(body); d++) { gone.push([drops[d], drops[d].parentNode, drops[d].nextSibling]); drops[d].remove(); }
+    if (!over(body)) return true;
+    for (var g = gone.length - 1; g >= 0; g--) gone[g][1].insertBefore(gone[g][0], gone[g][2]);
+    return false;
+  }
+  var pages;
   function settle(i) {
-    var page = pages[i], body = page.querySelector('.body'), guard = 0;
+    // Closing details left out of this page (page._trail) are kept aside, in order, in case the section later gets a continuation page.
+    var page = pages[i], body = page.querySelector('.body'), guard = 0, trailing = page._trail || (page._trail = []);
     while (over(body) && guard++ < 300) {
       var last = body.lastElementChild;
       // The page's own heading never leaves it; a later section's heading on this page can move with its section.
       if (!last || (last.hasAttribute('data-stay') && last === body.firstElementChild)) break;
       // Something said elsewhere in the report (a summary step repeated on page 2, closing notes) is left out rather than given a page.
-      if (last.hasAttribute('data-drop')) { last.remove(); continue; }
+      if (last.hasAttribute('data-drop')) { if (!page._moved) trailing.unshift(last); last.remove(); continue; }
       if (last.hasAttribute('data-split')) {
-        var droppable = Array.prototype.filter.call(last.children, function (c) { return c.hasAttribute('data-drop'); });
+        var droppable = kids(last, function (c) { return c.hasAttribute('data-drop'); });
         if (droppable.length) { droppable[droppable.length - 1].remove(); continue; }
       }
+      var items = last.hasAttribute('data-split') ? kids(last, function (c) { return !c.hasAttribute('data-keep'); }) : [];
+      if (items.length < 2 && shrink(body, last)) break;
       // The executive summary's overflow (its next steps, which are creative findings) flows onto the creative findings page, under
       // that page's heading, instead of taking a page of its own. Every other section continues on a continuation page.
       var next = (i === 0 && pages[1] && !pages[1].hasAttribute('data-cont-of')) ? pages[1] : cont(page); var nb = next.querySelector('.body');
       if (pages.indexOf(next) < 0) pages.splice(i + 1, 0, next);
-      var items = last.hasAttribute('data-split') ? Array.prototype.filter.call(last.children, function (c) { return !c.hasAttribute('data-keep'); }) : [];
       if (items.length > 1) {
         var target = flowStart(nb);
         if (!target || target.getAttribute('data-split-of') !== last.id) {
@@ -187,23 +207,72 @@ const PAGINATE = `(function () {
       } else {
         moveInto(nb, last);
       }
+      page._moved = true;
       // A heading (or a section's intro, or a list left with only its heading) never stays alone at the foot of a page.
       var tail = body.lastElementChild;
       if (tail && tail !== body.firstElementChild && isHeading(tail)) moveInto(nb, tail);
     }
+    // Closing details that came after everything moved (the Technical page's notes and scoring method) follow the section onto its
+    // continuation page, at the end, rather than leaving a card alone there; if that page is full they give way again.
+    var c = page.nextElementSibling;
+    if (page._moved && trailing.length && c && c.getAttribute('data-cont-of') === page.id) { var cbody = c.querySelector('.body'); trailing.splice(0).forEach(function (el) { cbody.appendChild(el); }); }
   }
-  for (var i = 0; i < pages.length; i++) settle(i);
-  // A section's last continuation page that is mostly empty joins the top of the next section's page, which then reflows: a few
-  // findings never take a page of their own, and each still sits under its own section's "(continued)" heading.
-  for (var j = 0; j < pages.length - 1; j++) {
-    var c = pages[j], n = pages[j + 1];
-    if (!c.hasAttribute('data-cont-of') || n.hasAttribute('data-cont-of')) continue;
-    var cb = c.querySelector('.body'), nbody = n.querySelector('.body');
-    if (fill(cb) >= 0.5) continue;
-    var moving = Array.prototype.slice.call(cb.children);
-    for (var m = moving.length - 1; m >= 0; m--) nbody.insertBefore(moving[m], nbody.firstElementChild);
-    c.remove(); pages.splice(j, 1);
-    for (var k = j; k < pages.length; k++) settle(k);
+  // One complete layout from the pages as written. A section's last continuation page joins the top of the next section's page (which
+  // then reflows, each part still under its own section's heading) only where joins[id] says so; the first boundary not yet decided is
+  // returned in pending, laid out unjoined. Every block is tagged with the section it was written in, so a layout can say which
+  // sections it splits across pages.
+  Array.prototype.forEach.call(document.querySelectorAll('.page'), function (p) { kids(p.querySelector('.body'), function () { return true; }).forEach(function (x) { x.setAttribute('data-sec', p.id); }); });
+  var originals = Array.prototype.map.call(document.querySelectorAll('.page'), function (p) { return p.cloneNode(true); });
+  var joins = {}, pending = null;
+  function layout() {
+    Array.prototype.forEach.call(document.querySelectorAll('.page'), function (p) { p.remove(); });
+    var at = document.body.firstChild;
+    originals.forEach(function (p) { document.body.insertBefore(p.cloneNode(true), at); });
+    pages = Array.prototype.slice.call(document.querySelectorAll('.page'));
+    for (var i = 0; i < pages.length; i++) settle(i);
+    pending = null;
+    for (var j = 0; j < pages.length - 1; j++) {
+      var c = pages[j], n = pages[j + 1];
+      if (!c.hasAttribute('data-cont-of') || n.hasAttribute('data-cont-of')) continue;
+      if (!(c.id in joins)) { if (!pending) pending = c.id; continue; }
+      if (!joins[c.id]) continue;
+      var cb = c.querySelector('.body'), nbody = n.querySelector('.body');
+      var moving = Array.prototype.slice.call(cb.children);
+      for (var m = moving.length - 1; m >= 0; m--) nbody.insertBefore(moving[m], nbody.firstElementChild);
+      c.remove(); pages.splice(j, 1);
+      for (var k = j; k < pages.length; k++) settle(k);
+    }
+    // What the layout is judged on: pages still too full (never expected), pages printed, continuation pages holding one card or finding
+    // and nothing else, how many extra pages the sections run onto (a section that fits on one page is not split), and how many of the
+    // details that may be left out are still in.
+    var clipped = 0, split = 0, lone = 0, spans = {};
+    pages.forEach(function (p, at) {
+      var b = p.querySelector('.body'), units = 0, intro = false;
+      if (over(b)) clipped++;
+      kids(b, function (x) { return !x.classList.contains('contKick'); }).forEach(function (x) {
+        var sec = x.getAttribute('data-sec');
+        if (sec) (spans[sec] = spans[sec] || {})[at] = true;
+        if (x.classList.contains('intro')) intro = true;
+        units += x.hasAttribute('data-split') ? kids(x, function (y) { return !y.hasAttribute('data-keep'); }).length : 1;
+      });
+      if (p.hasAttribute('data-cont-of') && !intro && units < 2) lone++;
+    });
+    for (var sec in spans) split += Object.keys(spans[sec]).length - 1;
+    return { clipped: clipped, pages: pages.length, split: split, lone: lone, kept: document.querySelectorAll('.page [data-drop]').length };
+  }
+  function better(a, b, mostlyEmpty) {
+    var keys = ['clipped', 'pages', 'lone', 'split'];
+    for (var q = 0; q < keys.length; q++) if (a[keys[q]] !== b[keys[q]]) return a[keys[q]] < b[keys[q]];
+    if (a.kept !== b.kept) return a.kept > b.kept;
+    return mostlyEmpty;
+  }
+  var best = layout();
+  for (var round = 0; pending && round < 6; round++) {
+    var id = pending, apart = best, mostlyEmpty = fill(document.getElementById(id).querySelector('.body')) < 0.5;
+    joins[id] = true;
+    var joined = layout();
+    if (better(joined, apart, mostlyEmpty)) best = joined;
+    else { joins[id] = false; best = layout(); }
   }
   pages = Array.prototype.slice.call(document.querySelectorAll('.page'));
   pages.forEach(function (p, k) { var n = p.querySelector('.footNum'); if (n) n.textContent = String(k + 1).padStart(2, '0') + ' / ' + String(pages.length).padStart(2, '0'); });
@@ -349,7 +418,8 @@ export function renderFigmaReportHtml(m: ReportModel): string {
   const safeFrame = safeT != null && m.frames.length ? m.frames.reduce((b, f) => (Math.abs(f.t - safeT) < Math.abs(b.t - safeT) ? f : b), m.frames[0]) : null;
   const illo = safeFrame?.dataUrl ?? m.cover?.dataUrl ?? m.hero?.dataUrl ?? m.frames[0]?.dataUrl ?? null;
   const readings = (techFirst?.rows ?? []).slice(0, 3);
-  const notes = [...technical.slice(0, 2).map((r) => ({ t: r.title, b: r.summary })), ...m.exec.priorities.slice(0, 2).map((r) => ({ t: r.name, b: r.detail }))].slice(0, 2);
+  // Two notes at most, never the same one twice (a technical change and the summary's priority can carry the same title).
+  const notes = [...technical.slice(0, 2).map((r) => ({ t: r.title, b: r.summary })), ...m.exec.priorities.slice(0, 2).map((r) => ({ t: r.name, b: r.detail }))].filter((n, i, all) => all.findIndex((x) => x.t.trim().toLowerCase() === n.t.trim().toLowerCase()) === i).slice(0, 2);
   // The first assessed placement's frame with the creative drawn whole inside it (never cropped) and that placement's margins shaded:
   // the same geometry as the report's placement preview.
   const firstPlatform = (safeRec?.placements[0] && m.platforms.some((p) => p.assessment.platform === safeRec.placements[0]) ? safeRec.placements[0] : null) ?? m.platforms[0]?.assessment.platform;
@@ -373,7 +443,8 @@ export function renderFigmaReportHtml(m: ReportModel): string {
     const frameNote = safeFrame ? `Sampled frame at ${fmt(safeFrame.t)}${safeT != null && Math.abs(safeFrame.t - safeT) >= 0.5 ? ` (nearest to ${fmt(safeT)})` : ""}. Positions are estimated from sampled frames.` : m.file.kind === "video" ? "Opening frame." : "";
     const bands = guide ? guideMarkup : `<i style="left:0;right:0;top:0;height:${sz.topPct}%;background:rgba(18,14,10,.45)"></i><i style="left:0;right:0;bottom:0;height:${sz.bottomPct}%;background:rgba(18,14,10,.45)"></i>${sideBands}<i style="left:${side}%;right:${side}%;top:${sz.topPct}%;bottom:${sz.bottomPct}%;border:.6px dashed #8eddb0"></i>`;
     const caption = guide ? `Safe zone guide: ${SAFE_ZONE_GUIDES[guide].short}.` : `Shaded: ${covered} the interface may cover (${m.brand.showSignal ? "Signal's guideline" : "published guidance"}).`;
-    return `<div class="diagram"><div class="phone" style="width:${fw.toFixed(1)}px;height:${fh.toFixed(1)}px">${pic}${bands}</div><div class="diagText"><b>${esc(shown.label)}</b><span>${esc(caption)}${others}</span>${frameNote ? `<em>${esc(frameNote)}</em>` : ""}${fit?.note ? `<em>${esc(fit.note)}</em>` : ""}</div></div>`;
+    // The pointer to the other placements is said by the report itself: it gives way before the card would be pushed off the page.
+    return `<div class="diagram"><div class="phone" style="width:${fw.toFixed(1)}px;height:${fh.toFixed(1)}px">${pic}${bands}</div><div class="diagText"><b>${esc(shown.label)}</b><span>${esc(caption)}${others ? `<span data-drop>${esc(others)}</span>` : ""}</span>${frameNote ? `<em>${esc(frameNote)}</em>` : ""}${fit?.note ? `<em>${esc(fit.note)}</em>` : ""}</div></div>`;
   })();
   const p3 = page(
     m,

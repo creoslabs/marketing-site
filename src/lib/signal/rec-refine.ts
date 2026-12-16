@@ -25,6 +25,7 @@
 //                scored weakness is marked optional, so it never reads as a route to a higher score.
 //   7. Titles    A short editorial title (under 70 characters) that never ends mid-phrase and never carries a placement list.
 
+import { buildHeading, chooseHeading, headingProblems, isCategoryHeading, type HeadingCandidate } from "./rec-heading";
 import { isPlacementCriterion, PLATFORM_LABEL, type Platform } from "@/app/signal/data";
 import { formatClock } from "@/app/signal/format";
 import type { Assessment, StrategicStatus } from "@/app/signal/methodology";
@@ -79,7 +80,10 @@ export type RefineNote = { code: "DISCLOSURE_PROTECTED" | "CLAIM_CONDITIONAL" | 
 
 // The version of the checks below (titles, classification, consolidation, editorial validation). Recorded with each analysis's quality
 // diagnostics so a recurring problem can be traced to the rules that were in force; it changes how a report reads, never its scores.
-export const VALIDATION_VERSION = "2026-12-16.1";
+// 2026-12-17.1: headings built from the instruction's change and checked by one grammar check (rec-heading.ts, SIG-030); quote-aware
+// sentences and reference handling (SIG-031); per-placement length advice (SIG-033); prioritised safe-zone elements (SIG-020). The
+// rules of 8478467 and a4b03a9 had kept 2026-12-16.1 (SIG-028).
+export const VALIDATION_VERSION = "2026-12-17.1";
 
 // ---------------------------------------------------------------------
 // 1. Readable text
@@ -185,7 +189,8 @@ export function humaniseRefs(text: string, transcript?: RefineContext["transcrip
   let s = text.replace(/(?<![\w@#:])(?:the frame at\s+)?F@(\d+)\s*[-–]\s*(?:the frame at\s+)?F@(\d+)(?![\w@#])/g, (_m, a: string, b: string) => `${formatClock(Number(a))}–${formatClock(Number(b))}`);
   // A bracket of ids that names only moments the sentence already gives is removed, and with it the word that introduced it ("…against
   // the dark background, per (F@11, T@11#2)." was "…background, per.", SIG-005).
-  s = s.replace(new RegExp(String.raw`(,?\s*\b(?:per|see|via|according to|as (?:seen|shown|noted|recorded) (?:in|at|by))\s*)?(${GROUP.source})`, "g"), (_m, lead: string | undefined, group: string) => {
+  // "see" is a reference's introducer only after a comma ("…, see (F@12)"); "easier to see (F@59)" keeps its verb (SIG-031).
+  s = s.replace(new RegExp(String.raw`((?:,\s*\b(?:per|see|via)|,?\s*\b(?:according to|as (?:seen|shown|noted|recorded) (?:in|at|by)))\s*)?(${GROUP.source})`, "g"), (_m, lead: string | undefined, group: string) => {
     // "per", "see", "via" introduce the reference itself: the moment it leaves stands on its own ("…each (at 0:54)", not "…each, per (at 0:54)").
     return replaceGroup(group);
   });
@@ -1010,12 +1015,57 @@ export function titleProblems(title: string, instruction = ""): TitleProblem[] {
 
 // The title shown: the first candidate, in order of preference, with no problem; otherwise a conservative title made from what the
 // instruction does to which element, or from the check it addresses (never a fragment, never invented specificity).
-function titleFor(r: Recommendation): { title: string; fallback: boolean } {
+// SIG-030: every candidate is checked by one grammar check (rec-heading.ts headingProblems) and the most specific complete one wins:
+// the model's own heading (new analyses), the earlier candidates made from the instruction's words, and a heading built from the
+// instruction's parts (what to change, not what to keep). A measured finding keeps Signal's own wording. Only when none is complete is
+// a structured title used, then a complete action for the check (counted as a fallback, never "Improve <check>").
+function titleFor(r: Recommendation): { title: string; fallback: boolean; source: string } {
   const full = [...r.actions.map((a) => a.text), r.edit].filter(Boolean).join(" ");
-  for (const t of titleCandidates(r)) if (t && titleProblems(t, full).length === 0) return { title: t, fallback: false };
-  const c = r.criteria[0];
-  const generic = c ? `Improve ${keepCase(c.split(" ")[0])}${c.slice(c.split(" ")[0].length)}` : "Revise this part of the creative";
-  return { title: generic, fallback: true };
+  const measured = /^v3-m-|^group-/.test(r.id);
+  const candidates: HeadingCandidate[] = [];
+  // The earlier method's candidates come in its order of preference: its first complete one stands for all of them.
+  const earlier = titleCandidates(r).find((t) => t && titleProblems(t, full).length === 0 && headingProblems(t).length === 0);
+  if (measured && earlier) return { title: earlier, fallback: false, source: "existing" };
+  if (r.modelHeading && !measured) candidates.push({ text: r.modelHeading, source: "model" });
+  if (earlier) candidates.push({ text: earlier, source: "existing" });
+  if (!measured) {
+    const built = buildHeading({ instruction: r.actions.map((a) => a.text).join(" ") || r.edit });
+    if (built) candidates.push({ text: built.heading, source: built.source });
+  }
+  const chosen = chooseHeading(candidates, full, r.criteria);
+  if (chosen && !chosen.fallback) return { title: chosen.heading, fallback: false, source: chosen.source };
+  const structured = fallbackTitle(r);
+  if (headingProblems(structured).length === 0 && !isCategoryHeading(structured, r.criteria)) return { title: structured, fallback: false, source: "structured" };
+  return { title: categoryAction(r.criteria[0]), fallback: true, source: "category" };
+}
+
+// A complete action for a check, for the rare instruction no heading can be built from. Named as an action, never as the check.
+const CATEGORY_ACTION: Record<string, string> = {
+  "Hook effectiveness": "Strengthen the opening hook",
+  "Message clarity": "State the main message more plainly",
+  "Value proposition": "Make the product's benefit explicit",
+  "Credibility and persuasion": "Support the main claim with visible proof",
+  "CTA and objective alignment": "Make the call to action explicit",
+  "Product and brand presence": "Show the product and brand more clearly",
+  "Narrative structure": "Tighten the order of the story",
+  "Sound-on and sound-off experience": "Caption the key spoken lines",
+  "Pacing and duration suitability": "Tighten the pacing",
+  "Placement framing and safe zones": "Keep key content inside the safe zones",
+  "Text presentation and legibility": "Make the on-screen text easier to read",
+  "Platform-native execution": "Make the edit feel native to the placement",
+  "Opening window and timing": "Bring the main message into the opening seconds",
+  "Audience relevance": "Speak more directly to the intended audience",
+};
+export function categoryAction(criterion: string | undefined): string {
+  return (criterion && CATEGORY_ACTION[criterion]) ?? "Revise this part of the creative";
+}
+
+// The last check before a heading is shown (live-data.ts, the PDF and the shared page read the same recommendations): a heading that
+// fails the grammar check, or names only the check, is rebuilt. Never a broken sentence on screen.
+export function ensureHeading(r: Recommendation): { rec: Recommendation; rebuilt: boolean } {
+  if (headingProblems(r.title).length === 0 && !isCategoryHeading(r.title, r.criteria)) return { rec: r, rebuilt: false };
+  const t = titleFor(r);
+  return { rec: { ...r, title: formatTitle(t.title) }, rebuilt: true };
 }
 
 // An edit whose only work is to make a disclosure or qualifier easier to read (larger, more contrast), never to reduce it.
@@ -1756,7 +1806,7 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
   recs = recs.map((r) => {
     if (r.title === "Keep the disclosure fully legible" || r.title === LAYOUT_TITLE_CTA || r.title === LAYOUT_TITLE || Object.values(CLAIM_TITLE).includes(r.title) || r.title === SOURCE_TITLE) return { ...r, title: formatTitle(r.title) };
     const t = titleFor(r);
-    if (t.fallback) notes.push({ code: "TITLE_FALLBACK", message: "No title made from the recommendation's own words passed validation; a conservative title was used.", recId: r.id });
+    if (t.fallback) notes.push({ code: "TITLE_FALLBACK", message: "No complete heading could be made from the recommendation's own words; a complete action for its check was used.", recId: r.id });
     return { ...r, title: formatTitle(t.title) };
   });
 
@@ -1783,6 +1833,12 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
 
   // 6: order. Technical blockers first, then the tiers; within a tier, priority and strength of evidence.
   recs.sort(compare);
+  // Last: every heading passes the grammar check immediately before it leaves the refiner (SIG-030); a failure is rebuilt and noted.
+  recs = recs.map((r) => {
+    const g = ensureHeading(r);
+    if (g.rebuilt) notes.push({ code: "TITLE_FALLBACK", message: "A heading failed the final check and was rebuilt from the instruction.", recId: r.id });
+    return g.rec;
+  });
   return { recs, notes };
 }
 

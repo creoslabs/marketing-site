@@ -8,6 +8,7 @@ import { useToast } from "@/components/ws-toast";
 import type { StoredCorrection } from "@/lib/signal/context-correction";
 import type { CreativeContext } from "@/lib/signal/applicability";
 import { adaptationNote, ARCHETYPE_LABEL, AUDIO_LABEL, contextRows, OFFERING_LABEL, setAsideCriteria, STYLE_LABEL } from "@/lib/signal/context-summary";
+import { calendarDate } from "../../dates";
 
 type Strategic = { name: string; status: string; applicability?: "optional"; evidence: string }[];
 
@@ -114,7 +115,7 @@ export function CreativeContextCard({ context, objective, strategic, assetId, ca
       {note && <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: "var(--ws-ink-60)", maxWidth: 720 }}>{note}</p>}
       {correction && (
         <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: "var(--ws-ink-60)", maxWidth: 720 }}>
-          Corrected by your team{correction.at ? ` on ${new Date(correction.at).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}` : ""}
+          Corrected by your team{correction.at ? ` on ${calendarDate(correction.at, { day: "numeric", month: "short" })}` : ""}
           {correction.current.note ? `: “${correction.current.note}”` : ""}. The saved score reflects Signal’s original reading; upload the file as a revision to score it under the corrected one.
         </p>
       )}

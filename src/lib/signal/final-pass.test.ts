@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { headingProblems } from "./rec-heading";
 import type { Recommendation } from "@/app/signal/presentation";
 import type { Asset } from "@/app/signal/data";
 import { cutMidPhrase, formatTitle, isGoodTitle, refineRecommendations, withoutPerformancePromises } from "./rec-refine";
@@ -80,7 +81,8 @@ describe("recommendation headings (audit P0)", () => {
     expect(refineOne(rec("Add a CTA", cases[6][1])).title).toMatch(/call to action\b/);
   });
   it("write acronyms and platforms as they are written", () => {
-    expect(refineOne(rec("Improve cTA and objective alignment", "Improve cTA and objective alignment", { criteria: ["CTA and objective alignment"], criteriaRaw: ["CTA and objective alignment"] })).title).toBe("Improve CTA and objective alignment");
+    // An instruction with no action of its own gets a complete action for its check, never "Improve <check>" (SIG-032, 17 Dec).
+    expect(refineOne(rec("Improve cTA and objective alignment", "Improve cTA and objective alignment", { criteria: ["CTA and objective alignment"], criteriaRaw: ["CTA and objective alignment"] })).title).toBe("Make the call to action explicit");
     expect(formatTitle("shorten the opening for meta stories and tiktok, and fix the cta")).toBe("Shorten the opening for Meta Stories and TikTok, and fix the CTA");
   });
   it("recognises a title that stops mid-phrase, but not one that stops at a clause boundary", () => {
@@ -189,7 +191,9 @@ describe("headings from the live check (821b9e34, b63e246b)", () => {
   it("are specific and complete", () => {
     const h1 = t("Add on-screen text reinforcing", "At 0:59-1:04 where the CTA is spoken, add on-screen text reinforcing 'Shop HiSmile V34 strips — link in bio/caption' to give a clear next step beyond the verbal mention.");
     expect(h1).not.toBe("Add on-screen text");
-    expect(isGoodTitle(h1)).toBe(true);
+    // Complete and specific by the heading check (rec-heading.ts). Since SIG-030 (17 Dec) a heading may run past the old 70-character
+    // cap when that is what keeps it whole (here, the quoted on-screen line); length is a preference, not a reason to cut.
+    expect(headingProblems(h1)).toEqual([]);
     expect(t("Add an on-screen brand", "At 0:04 or 0:05, where the 'Temporary results, results may vary' caption first appears, add a small persistent on-screen brand/product name text (e.g., 'HiSmile V34 Whitening Strips') rather than waiting for the box reveal at 1:02")).toBe("Add a small persistent on-screen brand/product name text");
     expect(t("Trim or condense the explanation since the visual contrast", "Trim or condense the explanation at 0:16-0:20 ('off just so I can see the difference between the color') since the visual contrast of top vs bottom teeth makes the same point more quickly later.")).toBe("Trim or condense the explanation");
     expect(t("Improve CTA and objective alignment", "At 0:42-45, replace or add to 'work the hype' a direct instruction such as 'link in bio to shop' alongside the box shot (at 0:44).")).not.toBe("Improve CTA and objective alignment");

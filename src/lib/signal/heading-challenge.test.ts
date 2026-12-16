@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { buildHeading, chooseHeading, headingProblems, isCategoryHeading, sharesContent } from "./rec-heading";
+import { sentenceProblems, sentencesOf, withoutDamagedClauses } from "./editorial";
+import { humaniseRefs } from "./rec-refine";
+import { CHALLENGE_CASES } from "./heading-challenge.fixtures";
+
+// SIG-030 / SIG-031. Dataset A: the known production failures, as the general patterns they belong to (no production wording, IDs or
+// brands). Dataset B: 100+ independent challenge cases (heading-challenge.fixtures.ts). Every heading must be complete by the grammar
+// check, do the instruction's action (never only "keep"), use the instruction's own words, and name the expected object.
+
+const PRESERVE_VERBS = /^(?:keep|leave|retain|preserve|maintain)\b/i;
+
+function headingFor(instruction: string, existing?: string): string | null {
+  const built = buildHeading({ instruction });
+  const chosen = chooseHeading([...(existing ? [{ text: existing, source: "existing" as const }] : []), ...(built ? [{ text: built.heading, source: built.source }] : [])], instruction);
+  return chosen && !chosen.fallback ? chosen.heading : null;
+}
+
+describe("dataset A: the production failure patterns", () => {
+  const cases: [string, string, RegExp][] = [
+    ["a slash compound is never cut", "If more examples exist, consider showing a second person's before/after alongside the existing demo while keeping the disclaimer as it is now.", /before\/after/],
+    ["a correlative keeps both halves", "At 0:59-1:04, frame the shot so both the top and bottom rows are visible together in the same close-up.", /both the top and bottom/],
+    ["a relative clause keeps its object", "Consider adding a single summary line late in the video that states plainly how the two parts work together, before the CTA.", /^Add a single summary line/],
+    ["a quotation is never left open", "Between 0:25 and 0:34, add an on-screen caption summarizing the spoken line 'They've got two formulas in one strip, so you don't have to choose between them' for muted viewers.", /^Add an on-screen caption summarizing the spoken line$/],
+    ["an element's description is not stacked with the direction", "Move the purple product box held upside down at 1:01 up so it sits inside the safe zone.", /^Move the purple product box up$/],
+    ["the change, not the constraint, is the heading", "At 0:44-0:48, keep the 'staff results' disclosure exactly as shown, and adjust the caption to reflect that the examples are from staff.", /^Adjust the caption/],
+  ];
+  for (const [name, instruction, expected] of cases) {
+    it(name, () => {
+      const h = headingFor(instruction);
+      expect(h, instruction).not.toBeNull();
+      expect(headingProblems(h!)).toEqual([]);
+      expect(h).toMatch(expected);
+    });
+  }
+  it("the broken headings seen live all fail the check", () => {
+    for (const bad of ["Show a second person's before/", "Frame the shot so both the top", "Add a single summary line late in the video that states plainly", "Add an on-screen caption to see a difference'", "Move the purple product box upside down up", "Keep the disclosure exactly as shown", "Keep the disclosure wording in full but adjust its to feel native", "Add a brief", "Trim the repeated", "Move the product boxes in"]) {
+      expect(headingProblems(bad), bad).not.toEqual([]);
+    }
+  });
+  it("category names are never chosen when an action exists", () => {
+    const h = headingFor("At 0:03-0:05, angle or hold the jar so the label is legible as soon as the product appears.", "Improve product and brand presence");
+    expect(h).toMatch(/^Angle or hold the jar/);
+    expect(isCategoryHeading("Improve product and brand presence")).toBe(true);
+  });
+});
+
+describe("dataset A: sentences Signal writes stay whole (SIG-031)", () => {
+  it("keeps the verb 'see' when it is a verb, and still drops a reference's introducer", () => {
+    expect(humaniseRefs("Frame the shot, making the difference easier to see (F@59, F@61).")).toBe("Frame the shot, making the difference easier to see (at 0:59, 1:01).");
+    expect(humaniseRefs("The text sits low against the background, per (F@11).")).toBe("The text sits low against the background (at 0:11).");
+  });
+  it("never splits a sentence inside a quotation, straight or curly", () => {
+    expect(sentencesOf("Raise the contrast of 'Terms apply. See site.' so it reads. Then stop.")).toEqual(["Raise the contrast of 'Terms apply. See site.' so it reads.", "Then stop."]);
+    expect(sentencesOf('Move "Offer ends soon. Limits apply." up.')).toHaveLength(1);
+  });
+  it("flags an infinitive left without its verb, and not a preposition English allows at the end", () => {
+    expect(sentenceProblems("Making the colour difference easier to.")).toContain("unfinished");
+    expect(sentenceProblems("So viewers are able to.")).toContain("unfinished");
+    expect(sentenceProblems("Show the page it links to.")).not.toContain("unfinished");
+  });
+  it("leaves out only a damaged last clause, when what remains is whole", () => {
+    expect(withoutDamagedClauses("Frame the shot so both rows are visible, making the difference easier to.")).toEqual({ text: "Frame the shot so both rows are visible.", repaired: true });
+    expect(withoutDamagedClauses("Add the caption 'easier to.' at 0:02.").repaired).toBe(false);
+  });
+});
+
+describe(`dataset B: ${CHALLENGE_CASES.length} independent challenge cases`, () => {
+  it("has at least 100 cases", () => expect(CHALLENGE_CASES.length).toBeGreaterThanOrEqual(100));
+  for (const c of CHALLENGE_CASES) {
+    it(c.instruction.slice(0, 80), () => {
+      const h = headingFor(c.instruction, c.keep);
+      if (c.must.length === 0) {
+        // No complete heading can be made: the caller falls back, it never shows a fragment.
+        if (h) expect(headingProblems(h)).toEqual([]);
+        for (const n of c.not ?? []) if (h) expect(h).not.toBe(n);
+        return;
+      }
+      expect(h, c.instruction).not.toBeNull();
+      expect(headingProblems(h!), h!).toEqual([]);
+      if (c.keep) expect(h).toBe(c.keep);
+      if (c.verb) expect(h!.split(/\s+/)[0]).toBe(c.verb);
+      if (!c.verb || !/^Keep$/.test(c.verb)) expect(PRESERVE_VERBS.test(h!) && /\b(?:exactly|as it is|unchanged|verbatim|in full)\b/i.test(h!)).toBe(false);
+      for (const w of c.must) expect(h!.toLowerCase(), h!).toContain(w.toLowerCase());
+      for (const n of c.not ?? []) expect(h!.startsWith(n), h!).toBe(false);
+      expect(sharesContent(h!, c.instruction)).toBe(true);
+    });
+  }
+});

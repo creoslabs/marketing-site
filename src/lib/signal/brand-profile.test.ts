@@ -272,3 +272,12 @@ describe("brand profile reaching an analysis", () => {
     expect(empty.brand.audienceVerified).toBe(false);
   });
 });
+
+describe("the analysis cache is kept per client workspace (sprint 17 Dec, section 12)", async () => {
+  const { cacheScope } = await import("./run-analysis");
+  it("never shares a scope between two workspaces of one organisation", () => {
+    expect(cacheScope("org-1", "client-a")).not.toBe(cacheScope("org-1", "client-b"));
+    expect(cacheScope("org-1", "client-a")).toBe(cacheScope("org-1", "client-a"));
+    expect(cacheScope("org-1", null)).toBe("org-1:none");
+  });
+});

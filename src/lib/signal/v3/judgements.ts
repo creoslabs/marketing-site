@@ -12,6 +12,7 @@
 //
 // Pure: no I/O.
 
+import { sentencesOf } from "../editorial";
 import { boundText } from "../editorial";
 import type { Platform } from "@/app/signal/data";
 import { FORBIDDEN_CLAIMS, GENERIC_ADVICE, type Level } from "./config";
@@ -25,7 +26,8 @@ export type JudgementKey = (typeof JUDGEMENT_KEYS)[number];
 // Judged once per chosen placement; every other key is judged once for the creative.
 export const PER_PLACEMENT_KEYS: JudgementKey[] = ["platform_native"];
 
-export type Issue = { problem: string; edit: string; evidenceIds: string[]; severity: "major" | "minor" };
+// heading and preserve come from the model since assess prompt 2026-12-17 (SIG-030): the action as a heading, and what must not change.
+export type Issue = { problem: string; edit: string; evidenceIds: string[]; severity: "major" | "minor"; heading?: string; preserve?: string };
 export type Judgement = {
   key: JudgementKey;
   placement: Platform | null;
@@ -62,7 +64,8 @@ export function isAbsenceOnly(issue: Issue, ctx: { format: AssetEvidence["format
 // Removes sentences that predict performance Signal has no evidence for.
 export function withoutForbiddenClaims(text: string): { text: string; removed: boolean } {
   if (!FORBIDDEN_CLAIMS.test(text)) return { text, removed: false };
-  const kept = text.split(/(?<=[.!?])\s+/).filter((s) => !FORBIDDEN_CLAIMS.test(s));
+  // Split where sentences end, never inside a quotation (editorial.ts sentencesOf, SIG-031).
+  const kept = sentencesOf(text).filter((s) => !FORBIDDEN_CLAIMS.test(s));
   return { text: kept.join(" ").trim(), removed: true };
 }
 
@@ -108,9 +111,12 @@ export function validateJudgements(
       level = null;
       adjustments.push("The judgement cited no evidence Signal recorded, so it is not scored.");
     }
-    let issues: Issue[] = asList(j.issues).map((x) => {
+    // At most three issues: the schema asked for that before strict tool use, which refuses list sizes (strict-schema.ts).
+    let issues: Issue[] = asList(j.issues).slice(0, 3).map((x) => {
       const i = (x ?? {}) as Record<string, unknown>;
-      return { problem: clean(str(i.problem, 400)), edit: clean(str(i.edit, 500)), evidenceIds: cite(i.evidenceIds), severity: i.severity === "major" ? ("major" as const) : ("minor" as const) };
+      const heading = clean(str(i.heading, 160));
+      const preserve = clean(str(i.preserve, 300));
+      return { problem: clean(str(i.problem, 400)), edit: clean(str(i.edit, 500)), evidenceIds: cite(i.evidenceIds), severity: i.severity === "major" ? ("major" as const) : ("minor" as const), ...(heading ? { heading } : {}), ...(preserve ? { preserve } : {}) };
     });
     const before = issues.length;
     const absence = issues.filter((i) => isAbsenceOnly(i, { format: ctx.evidence.format, objective: ctx.objective }));

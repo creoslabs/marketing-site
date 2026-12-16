@@ -14,6 +14,7 @@ import { CONTEXT_SCHEMA, sanitiseContext, type CreativeContext } from "../applic
 import { CLASSIFICATION_SCHEMA, sanitiseClassification, type Classification } from "../taxonomy";
 import { normaliseBeats } from "../claude";
 import { readToolInput } from "../tool-input";
+import { isSchemaRejection, strictSchema } from "../strict-schema";
 import { EVIDENCE_VERSION } from "./config";
 import {
   ELEMENT_KINDS, HOOK_TYPES, MESSAGING_ANGLES, MOMENT_KEYS, NARRATIVES, PERSUASION, TEXT_ROLES,
@@ -63,11 +64,13 @@ const frameSchema = (unit: "seconds" | "card") => ({
   required: ["t", "description", "text", "elements", "brandVisible", "productVisible"],
 });
 
+// "Never" is -1 rather than null: strict tool use allows at most 16 fields that can be null per request, and these would be 14 on
+// their own. sanitiseMoments reads any frame or segment that does not exist (-1 included) as never.
 const momentSchema = (unit: "seconds" | "card") => ({
   type: "object" as const,
   properties: {
-    frameT: { type: ["integer", "null"], description: unit === "seconds" ? "Timestamp of the EARLIEST provided frame that shows it, exactly as labelled, or null if no frame shows it." : "The first card that shows it, or null." },
-    speechSegment: { type: ["integer", "null"], description: "Number of the EARLIEST transcript segment that says it (as numbered in the transcript), or null if it is never said or there is no transcript." },
+    frameT: { type: "integer", description: unit === "seconds" ? "Timestamp of the EARLIEST provided frame that shows it, exactly as labelled, or -1 if no frame shows it." : "The first card that shows it, or -1 if none does." },
+    speechSegment: { type: "integer", description: "Number of the EARLIEST transcript segment that says it (as numbered in the transcript), or -1 if it is never said or there is no transcript." },
     what: { type: "string", description: "What it is, in a few words, quoted where possible. Empty if absent." },
   },
   required: ["frameT", "speechSegment", "what"],
@@ -136,9 +139,13 @@ const RULES =
   "the EARLIEST PROVIDED FRAME that shows it, never a time between frames. Positions are percentages of the frame. " +
   "The transcript, when given, was measured from the audio by a speech recogniser; it can contain errors. Use it for what is said and when. ";
 
+// One model attempt at reading the frames (SIG-029): what came of it, how long it took and how much it wrote. Counts only: no content.
+export type EvidenceAttempt = { problem: EvidenceProblem | null; ms: number; outputTokens: number; stop: string | null };
+
 export type ExtractedEvidence = {
   // Set when the model's answer could not support an assessment after the bounded retries (evidenceProblem).
   problem?: string;
+  attempts?: EvidenceAttempt[];
   frames: FrameObservation[];
   understanding: Understanding | null;
   moments: Record<MomentKey, Moment>;
@@ -155,6 +162,33 @@ function transcriptText(speech: SpeechEvidenceV3): string {
   return `Speech was not measured: ${speech.reason}`;
 }
 
+// The evidence tool, in strict mode (strict-schema.ts): the API guarantees the answer matches this schema, so the frames list cannot
+// arrive as a string that does not parse. Exported so a test can keep it inside strict mode's limits.
+export function evidenceTool(args: { format: "video" | "static" | "carousel"; count: number; strict?: boolean }): Anthropic.Messages.Tool {
+  const unit = args.format === "carousel" ? "card" : "seconds";
+  const video = args.format === "video";
+  const properties: Record<string, unknown> = {
+    frames: { type: "array", minItems: args.count, maxItems: args.count, description: `Exactly one entry per provided ${video ? "frame" : args.format === "carousel" ? "card" : "image (t = 0)"}.`, items: frameSchema(unit) },
+    understanding: understandingSchema,
+    moments: { type: "object", description: "When each thing first appears; -1 when it never does.", properties: Object.fromEntries(MOMENT_KEYS.map((k) => [k, momentSchema(unit)])), required: [...MOMENT_KEYS] },
+    creativeContext: CONTEXT_SCHEMA,
+    classification: CLASSIFICATION_SCHEMA,
+  };
+  const required = ["frames", "understanding", "moments", "creativeContext", "classification"];
+  if (video) {
+    properties.beats = beatsSchema;
+    properties.momentum = momentumSchema;
+    required.push("beats", "momentum");
+  }
+  if (args.strict === false) return { name: "submit_evidence", description: "Submit the observed evidence.", input_schema: { type: "object", properties, required } as Anthropic.Messages.Tool.InputSchema };
+  return {
+    name: "submit_evidence",
+    description: "Submit the observed evidence.",
+    input_schema: strictSchema({ type: "object", properties, required }) as Anthropic.Messages.Tool.InputSchema,
+    strict: true,
+  };
+}
+
 export async function extractEvidence(args: {
   format: "video" | "static" | "carousel";
   images: { t: number; buffer: Buffer; label: string }[];
@@ -166,7 +200,6 @@ export async function extractEvidence(args: {
   deadline?: number;
 }): Promise<ExtractedEvidence> {
   const client = createAnthropicClient(requireServerKey("ANTHROPIC_API_KEY"));
-  const unit = args.format === "carousel" ? "card" : "seconds";
   const video = args.format === "video";
   const frameTimes = args.images.map((i) => i.t);
   const content: Anthropic.Messages.ContentBlockParam[] = [
@@ -176,36 +209,38 @@ export async function extractEvidence(args: {
       { type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: img.buffer.toString("base64") } },
     ]),
   ];
-  const properties: Record<string, unknown> = {
-    frames: { type: "array", minItems: args.images.length, maxItems: args.images.length, description: `Exactly one entry per provided ${video ? "frame" : args.format === "carousel" ? "card" : "image (t = 0)"}.`, items: frameSchema(unit) },
-    understanding: understandingSchema,
-    moments: { type: "object", description: "When each thing first appears. Null fields when it never does.", properties: Object.fromEntries(MOMENT_KEYS.map((k) => [k, momentSchema(unit)])), required: [...MOMENT_KEYS] },
-    creativeContext: CONTEXT_SCHEMA,
-    classification: CLASSIFICATION_SCHEMA,
-  };
-  const required = ["frames", "understanding", "moments", "creativeContext", "classification"];
-  if (video) {
-    properties.beats = beatsSchema;
-    properties.momentum = momentumSchema;
-    required.push("beats", "momentum");
-  }
-  // Up to two attempts. The answer must be whole (not cut off at the token limit), every list and object must be the thing itself (a
-  // large answer sometimes arrives with them written as JSON strings: readToolInput parses them back), and it must describe the frames
-  // it was shown. An answer that fails any of these is not used: it would score the creative on evidence that was never read.
-  const create = (maxTokens: number) =>
+  const tool = evidenceTool({ format: args.format, count: args.images.length });
+  // Up to two attempts. The answer must be whole (not cut off at the token limit) and must describe the frames it was shown. Strict
+  // tool use guarantees its shape; readToolInput still checks it, for an answer cut off at the token limit. An answer that fails any of
+  // these is not used: it would score the creative on evidence that was never read.
+  // Strict mode first; if the API refuses the schema itself, the same request without it (the earlier behaviour), once per run.
+  let strict = true;
+  const send = (t: Anthropic.Messages.Tool, maxTokens: number) =>
     client.messages.create({
       ...aiParams(args.ai, "signal_v3_evidence"),
       model: MODEL,
       max_tokens: maxTokens,
       system: RULES,
-      tools: [{ name: "submit_evidence", description: "Submit the observed evidence.", input_schema: { type: "object", properties, required } as Anthropic.Messages.Tool.InputSchema }],
-      tool_choice: { type: "tool", name: "submit_evidence" },
+      tools: [t],
+      tool_choice: { type: "tool", name: t.name },
       messages: [{ role: "user", content }],
     });
+  const create = async (maxTokens: number) => {
+    if (!strict) return send(evidenceTool({ format: args.format, count: args.images.length, strict: false }), maxTokens);
+    try {
+      return await send(tool, maxTokens);
+    } catch (err) {
+      if (!isSchemaRejection(err)) throw err;
+      strict = false;
+      console.warn("[signal] the API refused the strict evidence schema; reading without strict mode");
+      return send(evidenceTool({ format: args.format, count: args.images.length, strict: false }), maxTokens);
+    }
+  };
   const tokens = { input: 0, output: 0 };
   let last: ExtractedEvidence | null = null;
-  let lastProblem = "";
+  let lastProblem: EvidenceProblem | "" = "";
   let lastAttemptMs = 0;
+  const attempts: EvidenceAttempt[] = [];
   for (let attempt = 1; attempt <= EVIDENCE_ATTEMPTS; attempt++) {
     // A second attempt only when it fits before the deadline with time left for the assessment after it: otherwise the run ends as
     // incomplete (not charged, retryable) rather than being cut off by the host with nothing saved.
@@ -216,21 +251,26 @@ export async function extractEvidence(args: {
     lastAttemptMs = Date.now() - started;
     tokens.input += message.usage?.input_tokens ?? 0;
     tokens.output += message.usage?.output_tokens ?? 0;
+    const record = (problem: EvidenceProblem | null) => attempts.push({ problem, ms: lastAttemptMs, outputTokens: message.usage?.output_tokens ?? 0, stop: message.stop_reason ?? null });
     let input: Record<string, unknown>;
     try {
       input = readToolInput(message, { lists: ["frames"], structured: ["understanding", "moments", "creativeContext", "classification", "beats", "momentum"] });
     } catch {
-      lastProblem = message.stop_reason === "max_tokens" ? "cut_off" : "unreadable";
+      // Why the answer could not be used, as precisely as the response says: cut off at the token limit, declined by the model's safety
+      // checks, or returned in a shape that could not be read.
+      lastProblem = message.stop_reason === "max_tokens" ? "cut_off" : (message.stop_reason as string) === "refusal" ? "refused" : "unreadable";
+      record(lastProblem);
       continue;
     }
     const parsed = parseEvidence(input, frameTimes, args.speech, args.durationSeconds, tokens);
     const problem = evidenceProblem(parsed, frameTimes.length);
     last = parsed;
-    if (!problem) return { ...parsed, tokens: { ...tokens } };
+    record(problem);
+    if (!problem) return { ...parsed, tokens: { ...tokens }, attempts };
     lastProblem = problem;
   }
   // Both attempts fell short: what was read is returned with the reason, so the analysis is recorded as incomplete rather than scored.
-  return { ...(last ?? emptyExtracted()), tokens: { ...tokens }, problem: lastProblem || "unreadable" };
+  return { ...(last ?? emptyExtracted()), tokens: { ...tokens }, problem: lastProblem || "unreadable", attempts };
 }
 
 export const EVIDENCE_ATTEMPTS = 2;
@@ -245,7 +285,18 @@ export function evidenceProblem(e: Pick<ExtractedEvidence, "frames" | "understan
   if (!e.understanding) return "no_understanding";
   return null;
 }
-export type EvidenceProblem = "no_frames" | "few_frames" | "no_understanding" | "cut_off" | "unreadable";
+export type EvidenceProblem = "no_frames" | "few_frames" | "no_understanding" | "cut_off" | "unreadable" | "refused";
+
+// The stage an unusable frame reading failed at, for diagnostics and for what the person is told (SIG-029). A provider that is down,
+// slow or limiting requests is not here: that throws, and the whole run is recorded as failed and retried (run-analysis.ts).
+export const EVIDENCE_FAILURE: Record<EvidenceProblem, { stage: "response_validation" | "response_cut_off" | "provider_refusal" | "insufficient_visual_evidence" | "partial_visual_evidence"; recoverable: boolean }> = {
+  unreadable: { stage: "response_validation", recoverable: true },
+  no_understanding: { stage: "response_validation", recoverable: true },
+  cut_off: { stage: "response_cut_off", recoverable: true },
+  refused: { stage: "provider_refusal", recoverable: false },
+  no_frames: { stage: "insufficient_visual_evidence", recoverable: true },
+  few_frames: { stage: "partial_visual_evidence", recoverable: true },
+};
 
 function emptyExtracted(): ExtractedEvidence {
   return { frames: [], understanding: null, moments: emptyMoments(), beats: [], momentum: [], context: null, classification: null, tokens: { input: 0, output: 0 } };
@@ -255,7 +306,8 @@ function emptyExtracted(): ExtractedEvidence {
 export function parseEvidence(input: unknown, frameTimes: number[], speech: SpeechEvidenceV3, durationSeconds: number | null, tokens: { input: number; output: number }): ExtractedEvidence {
   const r = (input ?? {}) as Record<string, unknown>;
   const frameSet = new Set(frameTimes);
-  const beatsRaw = Array.isArray(r.beats) ? (r.beats as { name: string; startSeconds: number; endSeconds: number; score: number; summary: string }[]) : [];
+  // At most six beats: the schema asked for that before strict tool use, which refuses list sizes (strict-schema.ts).
+  const beatsRaw = Array.isArray(r.beats) ? (r.beats as { name: string; startSeconds: number; endSeconds: number; score: number; summary: string }[]).slice(0, 6) : [];
   const beats = durationSeconds ? normaliseBeats(beatsRaw.map((b) => ({ name: b.name, start: b.startSeconds, end: b.endSeconds, score: b.score, summary: b.summary })), durationSeconds) : [];
   const momentum = (Array.isArray(r.momentum) ? (r.momentum as { t: number; momentum: number }[]) : [])
     .filter((m) => frameSet.has(m.t))

@@ -284,6 +284,8 @@ export type Asset = {
   versionLabel?: string | null;
   // Whether this analysis carries a readiness score (lib/signal/completeness.ts). Absent: read as scored (older fixtures, other readers).
   completeness?: { state: "complete" | "limited" | "incomplete" | "failed"; scored: boolean };
+  // For an analysis with no score: whether it can be retried from what Signal kept, or needs the file again (completeness.ts recoveryAction).
+  recovery?: "retry" | "reupload" | null;
   // What the creative advertises, as the analysis read it (3.x). Used to name a test brief's product; never shown as a claim.
   offering?: string | null;
 };

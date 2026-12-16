@@ -19,7 +19,9 @@ export function sentencesOf(text: string): string[] {
     .replace(/\s+/g, " ")
     .trim()
     .replace(ABBREVIATION, (m) => m.replace(/\./g, HELD))
-    .replace(/“[^”]{0,600}”/g, (q) => q.replace(/[.!?]/g, (c) => QUOTE_HOLD[c]));
+    // Straight quotations too ("…" and '…', an apostrophe inside one included): a quoted disclaimer split at its own full stop lost its
+    // first half to a claim filter and left "T&Cs apply only at hismileteeth.com' so it is…" (SIG-031, 17 Dec).
+    .replace(/“[^”]{0,600}”|"[^"]{1,600}"|(?<![\w])'(?:[^']|'(?=[A-Za-z])){1,600}?'(?![A-Za-z])/g, (q) => q.replace(/[.!?]/g, (c) => QUOTE_HOLD[c]));
   return held
     .split(SPLIT)
     .filter(Boolean)
@@ -194,10 +196,15 @@ export type EditorialProblem =
 
 // Doubled words that English uses on purpose ("had had", "that that") are not errors.
 const LEGIT_DOUBLE = new Set(["had", "that", "is", "do", "very", "so", "no", "bye", "ha", "go", "knock", "really", "far", "more", "again"]);
+// A sentence that stops on an infinitive's "to" ("making the difference easier to.", "so viewers are able to."): the verb is missing.
+// A preposition English allows at the end ("the line it points to.") follows a noun or verb, not an adjective or a verb that takes an
+// infinitive.
+const UNFINISHED_TO = /\b(?:[a-z]+(?:er|ble)|easy|hard|clear|ready|likely|enough|need|needs|want|wants|try|tries|aim|aims|how|what|where|order|so as|have|has|had|going|able|unable|meant|designed|used)\s+to(?:\s*\([^)]*\))?\s*[.!?]["'’”)]*(?:\s|$)/i;
 export function sentenceProblems(text: string, opts: { sentence?: boolean } = { sentence: true }): EditorialProblem[] {
   const t = (text ?? "").replace(/\s+/g, " ").trim();
   if (!t) return [];
   const out = new Set<EditorialProblem>();
+  if (UNFINISHED_TO.test(t)) out.add("unfinished");
   const plain = t.replace(/“[^”]*”|"[^"]*"/g, "“q”");
   if (opts.sentence !== false && !isFinished(t)) out.add("unfinished");
   if (withoutDanglingEnds(t) !== t) out.add("dangling_end");
@@ -283,4 +290,24 @@ export function repairedText(text: string | null | undefined): string {
   if (clause > base.length * 0.5) base = base.slice(0, clause);
   for (let i = 0; i < 3 && TRAILING_CONNECTIVE.test(base); i++) base = base.replace(TRAILING_CONNECTIVE, "");
   return `${base.replace(/[\s,;:–—-]+$/, "")}.`;
+}
+
+// The last line of defence for Signal's own sentences (SIG-031): a sentence that still reads unfinished after every repair loses only
+// its last clause (after the last comma outside a quotation), and only when what remains is itself a whole sentence. Quotations are
+// never altered. Returns whether anything was repaired, so it can be counted.
+export function withoutDamagedClauses(text: string): { text: string; repaired: boolean } {
+  if (!text) return { text, repaired: false };
+  let repaired = false;
+  const out = sentencesOf(text).map((s) => {
+    const problems = sentenceProblems(s);
+    if (!problems.some((p) => p === "unfinished" || p === "dangling_end" || p === "cut_word")) return s;
+    const masked = s.replace(/“[^”]*”|"[^"]*"|(?<![\w])'(?:[^']|'(?=[A-Za-z]))+?'(?![A-Za-z])/g, (q) => "\uE300".repeat(q.length));
+    const k = masked.lastIndexOf(", ");
+    if (k <= 0) return s;
+    const kept = `${s.slice(0, k).replace(/[,;:\s]+$/, "")}.`;
+    if (sentenceProblems(kept).length > 0 || kept.split(/\s+/).length < 4) return s;
+    repaired = true;
+    return kept;
+  });
+  return { text: out.join(" "), repaired };
 }

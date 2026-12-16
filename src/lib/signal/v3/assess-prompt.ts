@@ -16,6 +16,7 @@ import { objectiveLabel, type Objective } from "@/app/signal/methodology";
 import type { BrandFields } from "../brand";
 import { MODEL } from "../model";
 import { INCOMPLETE_ANALYSIS, readToolInput } from "../tool-input";
+import { isSchemaRejection, strictSchema } from "../strict-schema";
 import { RECOMMENDATION_SAFEGUARDS } from "../prompt-safeguards";
 import {
   ANCHORS, ASSESS_PROMPT_VERSION, FORMAT_RUBRIC, LEVEL_MEANING, NEVER_PENALISE_ABSENCE_OF, OBJECTIVE_RUBRIC, TYPE_RUBRIC, V3_VERSION,
@@ -147,13 +148,62 @@ const SYSTEM =
 const issueSchema = {
   type: "object" as const,
   properties: {
+    heading: { type: "string", description: "The action as a complete heading of about 4 to 12 words: an imperative verb, the element it changes, and where or how when that is what makes it clear (\"Show the product box in the opening seconds\", \"Move the guarantee disclosure above the bottom interface\"). A whole phrase, never cut short; no timestamps; never a 'keep as it is' instruction; never the name of a check (\"Improve message clarity\")." },
     problem: { type: "string", description: "What is wrong, citing the evidence." },
     edit: { type: "string", description: "The specific edit: the moment, the element, and exactly what to change." },
+    preserve: { type: "string", description: "Anything that must stay exactly as it is while making this edit (a mandatory disclosure, an approved claim's wording). Empty when nothing needs saying." },
     evidenceIds: { type: "array", items: { type: "string" } },
     severity: { type: "string", enum: ["major", "minor"] },
   },
-  required: ["problem", "edit", "evidenceIds", "severity"],
+  required: ["heading", "problem", "edit", "preserve", "evidenceIds", "severity"],
 };
+
+// The assessment's input schema as written (list sizes and all); strictSchema makes the strict copy.
+function looseAssessmentSchema(placements: Platform[]): Anthropic.Messages.Tool.InputSchema {
+  return {
+    type: "object",
+    properties: {
+      judgements: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            key: { type: "string", enum: [...JUDGEMENT_KEYS] },
+            placement: { type: ["string", "null"], enum: [...placements, null], description: "Only for platform_native: the placement judged. Null otherwise." },
+            status: { type: "string", enum: ["assessed", "insufficient_evidence", "not_applicable"] },
+            level: { type: ["integer", "null"], description: "0-4 rubric level when assessed, otherwise null." },
+            evidenceIds: { type: "array", items: { type: "string" } },
+            observation: { type: "string" },
+            rationale: { type: "string" },
+            issues: { type: "array", maxItems: 3, items: issueSchema },
+          },
+          required: ["key", "placement", "status", "level", "evidenceIds", "observation", "rationale", "issues"],
+        },
+      },
+      alternativeTests: {
+        type: "array",
+        maxItems: 3,
+        items: { type: "object", properties: { idea: { type: "string", description: "A different concept to test as a separate version, beginning 'Test'." }, rationale: { type: "string" }, evidenceIds: { type: "array", items: { type: "string" } } }, required: ["idea", "rationale", "evidenceIds"] },
+      },
+      summary: { type: "string", description: "Two sentences for a client: what this creative does well and the main thing holding it back. No scores, no predictions." },
+    },
+    required: ["judgements", "alternativeTests", "summary"],
+  } as Anthropic.Messages.Tool.InputSchema;
+}
+
+// The assessment tool, in strict mode (strict-schema.ts): the API guarantees the answer matches this schema, so the judgements list
+// cannot arrive as a string that does not parse. Exported so a test can keep it inside strict mode's limits.
+export function assessmentTool(placements: Platform[], strict = true): Anthropic.Messages.Tool {
+  const tool = {
+    name: "submit_assessment",
+    description: "Submit the rubric judgements.",
+    input_schema: strictSchema(looseAssessmentSchema(placements)) as Anthropic.Messages.Tool.InputSchema,
+    strict: true,
+  };
+  if (strict) return tool;
+  // Without strict mode (the fallback when the API refuses the strict schema): the schema as written, list sizes included.
+  return { name: tool.name, description: tool.description, input_schema: looseAssessmentSchema(placements) };
+}
 
 export async function assessWithModel(args: {
   evidence: AssetEvidence;
@@ -175,49 +225,29 @@ export async function assessWithModel(args: {
       { type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: k.buffer.toString("base64") } },
     ]),
   ];
-  const create = (maxTokens: number) => client.messages.create({
+  const tool = assessmentTool(placements);
+  // Strict mode first; if the API refuses the schema itself, the same request without it (the earlier behaviour), once per run.
+  let strict = true;
+  const send = (t: Anthropic.Messages.Tool, maxTokens: number) => client.messages.create({
     ...aiParams(args.ai, "signal_v3_assess"),
     model: MODEL,
     max_tokens: maxTokens,
     system: SYSTEM,
-    tools: [
-      {
-        name: "submit_assessment",
-        description: "Submit the rubric judgements.",
-        input_schema: {
-          type: "object",
-          properties: {
-            judgements: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  key: { type: "string", enum: [...JUDGEMENT_KEYS] },
-                  placement: { type: ["string", "null"], enum: [...placements, null], description: "Only for platform_native: the placement judged. Null otherwise." },
-                  status: { type: "string", enum: ["assessed", "insufficient_evidence", "not_applicable"] },
-                  level: { type: ["integer", "null"], description: "0-4 rubric level when assessed, otherwise null." },
-                  evidenceIds: { type: "array", items: { type: "string" } },
-                  observation: { type: "string" },
-                  rationale: { type: "string" },
-                  issues: { type: "array", maxItems: 3, items: issueSchema },
-                },
-                required: ["key", "placement", "status", "level", "evidenceIds", "observation", "rationale", "issues"],
-              },
-            },
-            alternativeTests: {
-              type: "array",
-              maxItems: 3,
-              items: { type: "object", properties: { idea: { type: "string", description: "A different concept to test as a separate version, beginning 'Test'." }, rationale: { type: "string" }, evidenceIds: { type: "array", items: { type: "string" } } }, required: ["idea", "rationale", "evidenceIds"] },
-            },
-            summary: { type: "string", description: "Two sentences for a client: what this creative does well and the main thing holding it back. No scores, no predictions." },
-          },
-          required: ["judgements", "alternativeTests", "summary"],
-        } as Anthropic.Messages.Tool.InputSchema,
-      },
-    ],
-    tool_choice: { type: "tool", name: "submit_assessment" },
+    tools: [t],
+    tool_choice: { type: "tool", name: t.name },
     messages: [{ role: "user", content }],
   });
+  const create = async (maxTokens: number) => {
+    if (!strict) return send(assessmentTool(placements, false), maxTokens);
+    try {
+      return await send(tool, maxTokens);
+    } catch (err) {
+      if (!isSchemaRejection(err)) throw err;
+      strict = false;
+      console.warn("[signal] the API refused the strict assessment schema; assessing without strict mode");
+      return send(assessmentTool(placements, false), maxTokens);
+    }
+  };
   // Up to two attempts. An answer cut off at the token limit, or with its lists written as JSON strings, is read safely
   // (readToolInput); one that assesses no creative-strategy category at all from evidence that was read is asked once more, because a
   // score built only from measurements would not be a readiness score.

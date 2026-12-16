@@ -335,6 +335,10 @@ export type RecommendationType = "scored" | "refinement";
 export const RECOMMENDATION_TYPE_LABEL: Record<RecommendationType, string> = { scored: "Scored improvement", refinement: "Creative refinement" };
 
 export type Recommendation = {
+  // The model's own heading for the action, used when it passes the heading checks (rec-heading.ts, SIG-030), and what must stay as it
+  // is while making the edit (a constraint, never the heading).
+  modelHeading?: string;
+  preserve?: string;
   // Stable across re-renders so a status can be stored against it.
   id: string;
   type: RecommendationType;

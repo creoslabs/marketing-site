@@ -7,6 +7,7 @@ import { TYPE } from "./report-type";
 import { useToast } from "@/components/ws-toast";
 import type { AlignmentStatus } from "@/lib/signal/brand";
 import type { BrandReportData } from "@/lib/signal/brand-server";
+import { calendarDate } from "../../dates";
 
 const WORD: Record<AlignmentStatus, string> = { aligned: "Aligned", partial: "Partly aligned", misaligned: "Not aligned", unverified: "Unable to verify", na: "Not applicable" };
 const TONE: Record<AlignmentStatus, "good" | "amber" | "bad" | "neutral"> = { aligned: "good", partial: "amber", misaligned: "bad", unverified: "neutral", na: "neutral" };
@@ -25,7 +26,8 @@ export function BrandTab({ assetId, data, canCheck }: { assetId: string; data: B
     if (!res.ok) return toast(j?.error ?? "That didn’t work.", "error");
     router.refresh();
   }
-  const checked = data.checkedAt ? new Date(data.checkedAt).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" }) : null;
+  // The day it was checked, in UTC on the server and in the browser alike (dates.ts, rule 1).
+  const checked = data.checkedAt ? calendarDate(data.checkedAt) : null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {/* One compact row: the title, the state, and the action. Nothing is checked until someone asks. */}

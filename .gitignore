@@ -44,3 +44,6 @@ next-env.d.ts
 # tests
 e2e/.auth/
 e2e/.results/
+
+# Local audit captures of live customer output (never committed)
+/.signal-audit/

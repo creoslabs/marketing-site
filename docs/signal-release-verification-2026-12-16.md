@@ -205,3 +205,46 @@ remain; the Clear button no longer shows (nothing to clear). SIG-012 is verified
 failed to hydrate (React error #418). Dates on the brand page are now written in UTC, as Signal's other dates are (next commit). The same
 pattern exists in five other client components that show dates or times (greeting, report context, share button, report brand section,
 review history); no error was observed on the report page, and times of day cannot simply move to UTC, so they are logged, not changed.
+
+## Production verification of `6e4220d` (17 December)
+
+Pushed by the owner and confirmed live: the deployed brand page bundle formats dates with `timeZone: "UTC"`.
+
+| Check | Result (live, browser in Australia/Sydney) |
+|---|---|
+| Server-rendered date | "Cleared 16 Dec 2026" |
+| Date after the page loads in the browser | "Cleared 16 Dec 2026": the same as the server |
+| React error #418 (hydration) | None, on a fresh load and on a reload; the console shows only two Next.js warnings about a stylesheet preloaded and not used |
+| Page interactive | Yes: React is attached to the page; status reads "No profile in use" |
+
+The five other client components with time-zone-dependent dates remain logged, not changed (see the discrepancies log).
+
+## Unscored fresh analyses: cause and fix (17 December)
+
+**Found.** 3 of the owner's first 15 fresh HiSmile videos have no score ("Reupload to score"): the frame reading failed, so nothing
+visual was assessed. The owner's database query gives the stored reason and size for every video:
+
+| | Failure reason | Answer tokens | Reading time |
+|---|---|---|---|
+| The 3 unscored (`a66ba448`, `80f902b8`, `bce0d36c`) | `unreadable` | 6,058 to 6,630 | 55 to 62 s |
+| The 11 scored | none | 5,215 to 8,408 | 53 to 77 s |
+
+- **Not a cut-off.** The answers were complete and of normal length; the 12,000-token limit was never reached.
+- **What "unreadable" means.** The answer came back whole, but its frame list was not a list: the model wrote it as text that did not
+  parse back into one (`readToolInput`). The "_1080" filenames are a coincidence: a "_1080" video also scored 67.
+- **Why there was no second try.** A second attempt runs only if it fits before the deadline (`roomForAnotherAttempt`). Under the
+  300-second Hobby limit it needs the first reading to end within about 44 s of the run starting; every reading took 53 s or more.
+  So on Hobby every bad answer ends the analysis.
+
+**Fix (local, not deployed).** Strict tool use (`strict: true`) on the frame-reading and assessment tools. With it, the API guarantees
+the answer matches the schema, so a list cannot arrive as text. `src/lib/signal/strict-schema.ts` makes the schemas acceptable to
+strict mode:
+- every object is closed to extra fields;
+- the list sizes strict mode refuses are dropped, kept in the field's description, and enforced in code (at most 6 beats, at most 3
+  issues per judgement; frame count, 2 secondary archetypes and 3 test ideas were already enforced);
+- the first-appearance moments say "never" with -1 instead of null, because strict mode allows at most 16 nullable fields per request
+  and these were 14 of 20. `sanitiseMoments` already reads any frame or segment that does not exist as never.
+
+Scoring rules unchanged. Tests: `strict-schema.test.ts` (13), each checked to fail when its change is undone; full unit suite 915
+passed. **UNVERIFIED:** that the API accepts the strict schemas. `scripts/check-strict-tools.ts` checks it in four calls at a 16-token
+answer limit (a few cents); it needs the API key, which engineering cannot read.

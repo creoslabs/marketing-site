@@ -9,8 +9,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sanitiseStored } from "@/lib/signal/context-correction";
 import { runVideoPipeline, runStaticPipeline, type JudgementCache } from "@/lib/signal/pipeline";
 import { AI_VERSION } from "@/lib/signal/claude";
-import { runV3Pipeline, type V3Cache } from "@/lib/signal/v3/pipeline";
-import { EVIDENCE_AI_VERSION } from "@/lib/signal/v3/evidence-prompt";
+import { runV3Pipeline, type RetainedVideo, type V3Cache, type V3RunStats } from "@/lib/signal/v3/pipeline";
+import { EVIDENCE_AI_VERSION, EVIDENCE_FAILURE, type EvidenceProblem } from "@/lib/signal/v3/evidence-prompt";
 import { TRANSCRIBE_CONFIG } from "@/lib/signal/v3/transcribe";
 import { VALIDATION_VERSION } from "@/lib/signal/rec-refine";
 import { qualityCounts } from "@/lib/signal/quality-diagnostics";
@@ -20,6 +20,7 @@ import { V3_VERSION } from "@/lib/signal/v3/config";
 import { approvedProfile } from "@/lib/signal/brand-server";
 import { hasBrandContent, sanitiseFields } from "@/lib/signal/brand";
 import { analysisDeadline, errorClassOf, retryDecision, type ErrorClass } from "@/lib/signal/request-guards";
+import { requestAutoRecovery, shouldAutoRecover } from "@/lib/signal/auto-recover";
 import type { Objective } from "@/app/signal/methodology";
 import type { Platform, StaticFinding, VideoFinding } from "@/app/signal/data";
 import { shouldNotify } from "@/lib/notification-prefs";
@@ -52,6 +53,11 @@ export type AnalysisJob = {
   // When the model calls must be done (epoch ms). A job run inside a longer batch (the retry cron) passes the batch's own deadline;
   // otherwise it is the request's limit from when this run starts (request-guards.ts analysisDeadline).
   deadline?: number;
+  // A video read again from what its earlier run kept (recover-run.ts): its saved frames, transcript and measurements. No original file
+  // is needed, nothing is measured or saved twice, and only the model stages run (SIG-029).
+  retained?: Omit<RetainedVideo, "frames"> & { frames: { t: number; storagePath: string }[] };
+  // Set on a recovery run (recover-run.ts), which is never followed by an automatic recovery of its own.
+  recovery?: boolean;
 };
 
 export type AnalysisOutcome =
@@ -94,7 +100,18 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
   const slideTemps: string[] = [];
 
   try {
-    if (format === "carousel") {
+    // The saved frames of a video being read again; empty for a fresh run.
+    let retainedFrames: { t: number; buffer: Buffer }[] = [];
+    if (job.retained) {
+      if (format !== "video") throw new Error("Only a video can be read again from its saved frames.");
+      retainedFrames = await Promise.all(
+        job.retained.frames.map(async (f) => {
+          const { data, error } = await admin.storage.from("signal-assets").download(f.storagePath);
+          if (error || !data) throw new Error("Could not read a saved frame of this video.");
+          return { t: f.t, buffer: Buffer.from(await data.arrayBuffer()) };
+        })
+      );
+    } else if (format === "carousel") {
       const { data: slideRows, error: slidesError } = await admin.from("signal_asset_slides").select("position, storage_path").eq("asset_id", assetId).order("position");
       if (slidesError || !slideRows || slideRows.length === 0) throw new Error("Could not read this carousel's slides.");
       for (const row of slideRows as { position: number; storage_path: string }[]) {
@@ -162,10 +179,12 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
     const result =
       method.version === V3_VERSION
         ? await runV3Pipeline(
-            format === "carousel" ? { format, slidePaths: slideTemps } : { format, filePath: tempPath },
+            job.retained ? { format: "video", retained: { ...job.retained, frames: retainedFrames } } : format === "carousel" ? { format, slidePaths: slideTemps } : format === "video" ? { format, filePath: tempPath } : { format, filePath: tempPath },
             chosen,
-            { objective: objective ?? "general", cache: v3Cache(admin, scopeId), ai: pipelineOptions.ai, contextCorrection, brand: await brandFor(admin, assetId), deadline: Math.min(job.deadline ?? Infinity, analysisDeadline(runStartedAt)) }
+            { objective: objective ?? "general", cache: v3Cache(admin, cacheScope(scopeId, await workspaceOf(admin, assetId))), ai: pipelineOptions.ai, contextCorrection, brand: await brandFor(admin, assetId), deadline: Math.min(job.deadline ?? Infinity, analysisDeadline(runStartedAt)) }
           )
+        : job.retained
+          ? (() => { throw new Error("A video can be read again from its saved frames only under methodology 3."); })()
         : format === "carousel"
           ? await runCarouselPipeline(slideTemps, chosen, pipelineOptions)
           : format === "video"
@@ -304,7 +323,8 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
       // continuous video, only these frames, and they're a fraction of the
       // storage cost of the source file.
       const frames = result.frames ?? [];
-      if (frames.length > 0) {
+      // A video read again from its saved frames keeps them as they are: they are its only visual record and are already saved.
+      if (frames.length > 0 && !job.retained) {
         // .upload() resolves with an { error } field on failure rather than
         // throwing — awaiting it without checking silently produced
         // signal_frames rows pointing at files that were never written,
@@ -407,6 +427,21 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
       const meta = result.meta as { v3?: unknown; v3Evidence?: unknown; durationSeconds?: number | null };
       const q = qualityCounts(meta, { platforms, objective: objective ?? "general", format, durationSeconds: meta.durationSeconds ?? null });
       if (q) logEvent("info", "signal analysis quality", { posthogDistinctId: user.id, asset_id: assetId, format, ...q });
+      // Reliability (SIG-029): how the frame reading went, attempt by attempt, and what the run cost in time and tokens. Counts and codes
+      // only, never the creative's content, so first-attempt and eventual completion can be measured from the logs.
+      const run = (result.meta as { v3Run?: V3RunStats }).v3Run;
+      const problem = (result.meta as { v3Evidence?: { problem?: string } }).v3Evidence?.problem ?? null;
+      if (run) {
+        const attempts = run.evidence.attempts ?? [];
+        logEvent("info", "signal analysis reliability", {
+          posthogDistinctId: user.id, asset_id: assetId, format, attempt: job.attempts, recovery: !!job.recovery, source: run.evidence.source ?? "file",
+          scored: result.meta.completeness?.scored !== false, evidence_problem: problem, evidence_stage: problem ? (EVIDENCE_FAILURE[problem as EvidenceProblem]?.stage ?? "unknown") : null,
+          evidence_attempts: attempts.length, evidence_first_attempt_ok: attempts.length > 0 ? attempts[0].problem === null : null, evidence_attempt_problems: attempts.map((a) => a.problem ?? "ok").join(","),
+          evidence_cached: run.evidence.cached, assessment_cached: run.assessment.cached, evidence_ms: run.evidence.ms, assessment_ms: run.assessment.ms, transcription_ms: run.transcription.ms, total_ms: run.totalMs,
+          input_tokens: run.evidence.tokens.input + run.assessment.tokens.input, output_tokens: run.evidence.tokens.output + run.assessment.tokens.output,
+          methodology: result.meta.methodologyVersion ?? null, validation: VALIDATION_VERSION,
+        });
+      }
     } catch {
       // Diagnostics never affect an analysis.
     }
@@ -416,6 +451,13 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
     const pass = result.criteria.filter((c) => c.verdict === "pass").length;
     const partial = result.criteria.filter((c) => c.verdict === "partial").length;
     const fail = result.criteria.filter((c) => c.verdict === "fail").length;
+    // A frame reading that came back unusable is read again once, in a request of its own (auto-recover.ts, SIG-029).
+    if (shouldAutoRecover({ meta: result.meta as Record<string, unknown>, format, automatic: job.recovery })) {
+      job.schedule(async () => {
+        const asked = await requestAutoRecovery(assetId);
+        logEvent(asked.ok ? "info" : "warn", "signal analysis auto recovery requested", { posthogDistinctId: user.id, asset_id: assetId, format, ok: asked.ok, reason: asked.reason ?? null });
+      });
+    }
     return { ok: true, body: { assetId, score: result.score, failedChecks: result.failedChecks, counts: { pass, partial, fail }, scored: result.meta.completeness?.scored !== false } };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Analysis failed.";
@@ -469,6 +511,19 @@ function v3Cache(admin: Db, scopeId: string): V3Cache {
 // The workspace's approved brand profile, when there is one and it says something an analysis can use: verified context for the
 // assessment and the recogniser's spelling hint. Read by the asset's own workspace only, never the organisation's or another
 // workspace's. An empty or cleared profile is no profile. Never fatal.
+// The client workspace an analysis belongs to, for the cache scope (null when it has none).
+async function workspaceOf(admin: Db, assetId: string): Promise<string | null> {
+  const { data } = await admin.from("signal_assets").select("client_id").eq("id", assetId).maybeSingle<{ client_id: string | null }>();
+  return data?.client_id ?? null;
+}
+
+// The analysis cache is kept per client workspace, not per organisation (sprint 17 Dec, section 12): a reading or assessment made in one
+// workspace is never reused in another, even for the same file, so nothing one workspace's analysis produced can surface in another's.
+// The cost is a fresh analysis the first time the same file is analysed in a second workspace.
+export function cacheScope(orgScope: string, workspaceId: string | null): string {
+  return `${orgScope}:${workspaceId ?? "none"}`;
+}
+
 async function brandFor(admin: Db, assetId: string): Promise<BrandContext> {
   try {
     const { data } = await admin.from("signal_assets").select("client_id").eq("id", assetId).maybeSingle();

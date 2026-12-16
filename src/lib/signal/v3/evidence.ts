@@ -228,10 +228,32 @@ export function clearanceOf(f: FrameObservation): { top: number; bottom: number;
 // (intentional full-bleed imagery stays recognisable when an edge is covered). A face or person is framing, not content at risk.
 const MEANINGFUL_TEXT = new Set(["headline", "caption", "subtitle", "offer", "cta", "brand", "price", "legal"]);
 const MEANINGFUL_KINDS: ElementKind[] = ["product", "packshot", "logo", "brand_name", "cta_button"];
-export type KeyBox = { box: Box; what: string };
+// How much it matters that an element is covered (SIG-020, owner decision 17 Dec): 1 mandatory disclosures, 2 the headline (claims and
+// the primary message), 3 offers, prices and calls to action, 4 the product and brand, 5 supporting captions and subtitles, 6 anything else.
+export type KeyBox = { box: Box; what: string; name: string; priority: 1 | 2 | 3 | 4 | 5 | 6 };
+const TEXT_PRIORITY: Record<string, KeyBox["priority"]> = { legal: 1, headline: 2, offer: 3, price: 3, cta: 3, brand: 4, caption: 5, subtitle: 5 };
+const KIND_PRIORITY: Partial<Record<ElementKind, KeyBox["priority"]>> = { cta_button: 3, product: 4, packshot: 4, logo: 4, brand_name: 4 };
+// An element's own name, without what it is doing in the frame ("the purple product box held upside down" → "the purple product box"),
+// so a heading never stacks a pose with a direction.
+export function elementName(label: string): string {
+  return label
+    .replace(/\s+(?:held|shown|placed|positioned|sitting|stacked|upside[- ]down|seen|appearing|lying|propped|being|tilted|angled|turned|facing|visible|partly|partially|cropped|in (?:the|a|her|his|their) (?:hand|hands|frame|corner|background|foreground)|on (?:the|a) (?:table|counter|shelf|sink|screen)|at (?:the )?(?:bottom|top|left|right|edge)|near (?:the )?(?:bottom|top|edge)|with\b|beside\b|next to\b)\b.*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 export function meaningfulBoxes(f: FrameObservation): KeyBox[] {
-  const text = f.text.filter((t) => MEANINGFUL_TEXT.has(t.role) && t.text.trim().length > 0).map((t) => ({ box: t.box, what: `the ${t.role === "cta" ? "call to action" : t.role === "legal" ? "disclaimer" : t.role} “${quoteText(t.text)}”` }));
-  const els = f.elements.filter((e) => MEANINGFUL_KINDS.includes(e.kind) && e.box.w * e.box.h < 5000).map((e) => ({ box: e.box, what: `the ${e.label ? e.label : e.kind.replace("_", " ")}` }));
+  const text = f.text
+    .filter((t) => MEANINGFUL_TEXT.has(t.role) && t.text.trim().length > 0)
+    .map((t) => {
+      const noun = t.role === "cta" ? "call to action" : t.role === "legal" ? "disclaimer" : t.role;
+      return { box: t.box, what: `the ${noun} “${quoteText(t.text)}”`, name: `the ${noun}`, priority: TEXT_PRIORITY[t.role] ?? 6 };
+    });
+  const els = f.elements
+    .filter((e) => MEANINGFUL_KINDS.includes(e.kind) && e.box.w * e.box.h < 5000)
+    .map((e) => {
+      const name = `the ${elementName(e.label ? e.label : e.kind.replace("_", " "))}`;
+      return { box: e.box, what: name, name, priority: KIND_PRIORITY[e.kind] ?? 6 };
+    });
   return [...text, ...els];
 }
 

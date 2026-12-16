@@ -136,6 +136,16 @@ export function videoFixture(opts: { example?: boolean; placements?: Platform[] 
   return gateAssetDetail(withRecommendations(raw as unknown as Parameters<typeof withRecommendations>[0]), FULL_ACCESS);
 }
 
+// A made-up creative at a given size, for checking that a preview shows all of it (SIG-021): a hairline at each edge, "TOP" and "BOTTOM"
+// inside the edges and a circle in the middle, so a crop loses the edge words and a stretch turns the circle into an oval. Fixture art only.
+export function creativeSvg(width: number, height: number, label = "Fixture creative"): string {
+  const m = Math.round(Math.min(width, height) * 0.05);
+  const r = Math.round(Math.min(width, height) * 0.22);
+  const f = Math.round(Math.min(width, height) * 0.07);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(205,40%,38%)"/><stop offset="1" stop-color="hsl(250,32%,18%)"/></linearGradient></defs><rect width="${width}" height="${height}" fill="url(#g)"/><rect x="6" y="6" width="${width - 12}" height="${height - 12}" fill="none" stroke="#f2dd55" stroke-width="12"/><text x="50%" y="${m + f}" text-anchor="middle" font-family="Helvetica" font-size="${f}" font-weight="700" fill="#fff">TOP</text><text x="50%" y="${height - m}" text-anchor="middle" font-family="Helvetica" font-size="${f}" font-weight="700" fill="#fff">BOTTOM</text><circle cx="${width / 2}" cy="${height / 2}" r="${r}" fill="none" stroke="#fff" stroke-width="${Math.max(6, Math.round(r / 12))}"/><text x="50%" y="${height / 2 + f / 3}" text-anchor="middle" font-family="Helvetica" font-size="${Math.round(f * 0.6)}" fill="rgba(255,255,255,0.8)">${label} ${width}×${height}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
 // ----- A made-up three-slide carousel, run through the real carousel assessment (dev only, like the video above). -----
 const slideSvg = (n: number, line: string) => {
   const hue = 28 + n * 22;

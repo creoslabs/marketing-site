@@ -1,4 +1,7 @@
 import { isV3 } from "@/lib/signal/v3/config";
+import { VALIDATION_VERSION } from "@/lib/signal/rec-refine";
+import { withoutDamagedClauses } from "@/lib/signal/editorial";
+import { ensureHeading } from "@/lib/signal/rec-refine";
 import { boxLookupOf, evidenceExtrasOf, readStoredV3, type BoxLookup, transcriptOf, v3Assessments, v3Exec, v3Recommendations, v3TestIdeas, type V3Detail } from "@/lib/signal/v3/view";
 import { MOMENT_LABEL } from "@/lib/signal/v3/evidence";
 import { rederiveV3 } from "@/lib/signal/v3/assemble";
@@ -15,7 +18,7 @@ import { validateRecommendations, validateReportConsistency, type IntegrityRepor
 import { brandEntities, normaliseBrandMentions } from "@/lib/signal/v3/brand-names";
 import { completeQuotes, withoutLeadingSentence } from "@/lib/signal/editorial";
 import { corpusOf, humaniseRefs, refineRecommendations, safeCopyLines, safeTestIdeas, withoutPerformancePromises, withoutUnconfirmedSpeech, withoutUnsupportedClaims } from "@/lib/signal/rec-refine";
-import { availabilityOf, type Availability, completenessOfV2, completenessOfV3, ELIGIBILITY_COLUMNS, ELIGIBILITY_META_COLUMNS, eligibilityFactsFromMeta, eligibilityFactsFromRow, resolveEligibility, type Completeness, type EligibilityRow } from "@/lib/signal/completeness";
+import { availabilityOf, type Availability, completenessOfV2, completenessOfV3, ELIGIBILITY_COLUMNS, ELIGIBILITY_META_COLUMNS, eligibilityFactsFromMeta, eligibilityFactsFromRow, recoveryAction, resolveEligibility, type Completeness, type EligibilityRow } from "@/lib/signal/completeness";
 import { buildRecommendations, reportCounts, styleIsDeliberate, testIdeasOf, topFixView, type Recommendation } from "./presentation";
 import { FULL_ACCESS, gateAssetDetail, type AccessFlags } from "@/lib/signal/entitlements";
 import { getOrgEntitlements, type OrgEntitlements } from "@/lib/signal/entitlements-server";
@@ -301,6 +304,11 @@ export const getLibrary = cache(async (signFor: string = "all"): Promise<{ asset
       const e = resolveEligibility(eligibilityFactsFromRow(row as EligibilityRow));
       return { state: e.state === "processing" || e.state === "failed_run" ? ("failed" as const) : e.state, scored: e.scored };
     })(),
+    recovery: (() => {
+      const e = resolveEligibility(eligibilityFactsFromRow(row as EligibilityRow));
+      const r = row as EligibilityRow & { format?: unknown };
+      return recoveryAction({ scored: e.scored, format: r.format, methodologyVersion: r.methodology_version, completeness: r.completeness, evidenceProblem: r.v3EvidenceProblem, recoveries: r.recoveries });
+    })(),
     offering: typeof row.v3Offering === "string" && row.v3Offering.trim() ? row.v3Offering.trim() : null,
     criteria: [],
     assetUrl:
@@ -402,6 +410,9 @@ type VersionLink = { id: string; filename: string; score: number | null };
 export type VersionStep = { id: string; filename: string; score: number | null; postedAt: string; current: boolean };
 
 export type AssetDetail = {
+  // SIG-028: the versions the analysis was made with (stored at generation), and the validation rules its text is presented with now.
+  // A historical report is re-presented, never regenerated: the two are kept apart so neither is mistaken for the other.
+  versions?: { generated: Record<string, string> | null; presentation: { validation: string } };
   asset: Asset;
   criteria: Criterion[];
   // Only present for platforms beyond the primary one (asset.platforms[0]) —
@@ -516,8 +527,30 @@ export function restsOnUnreadVisuals(r: Recommendation): boolean {
 // Builds and validates the revision brief from a loaded analysis. Pure: no model call, no query. When the sampled frames could not be
 // read, nothing visual is presented as observed: no "working well" verdicts, no visual-momentum peak, and each category's observation
 // says why it is missing (the recommendations are filtered the same way, below).
+// The last check before anything is shown (SIG-030): every heading is complete, and Fix First names the same heading as the first
+// recommendation. The report, the shared page and the PDF all read through here.
+function gateHeadings<T extends { recommendations: Recommendation[]; topFix?: { title: string } }>(d: T): T {
+  const before = d.recommendations.map((r) => r.title);
+  let changed = false;
+  const recommendations = d.recommendations.map((r) => {
+    const g = ensureHeading(r);
+    changed ||= g.rebuilt;
+    // Every sentence Signal wrote is whole (SIG-031): a damaged last clause is left out rather than shown.
+    const fix = (t: string) => {
+      const x = withoutDamagedClauses(t);
+      changed ||= x.repaired;
+      return x.text;
+    };
+    const rec = g.rec;
+    return { ...rec, issue: fix(rec.issue), summary: fix(rec.summary), edit: fix(rec.edit), benefit: fix(rec.benefit), actions: rec.actions.map((a) => ({ ...a, text: fix(a.text) })) };
+  });
+  if (!changed) return d;
+  const topFix = d.topFix && recommendations[0] && d.topFix.title === before[0] ? { ...d.topFix, title: recommendations[0].title } : d.topFix;
+  return { ...d, recommendations, ...(d.topFix ? { topFix } : {}) };
+}
+
 export function withRecommendations(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
-  const out = withoutUnconfirmedText(forDisplay(briefOf(raw), { still: raw.asset.format !== "video", recorded: raw.recordedText ?? [] }));
+  const out = gateHeadings(withoutUnconfirmedText(forDisplay(briefOf(raw), { still: raw.asset.format !== "video", recorded: raw.recordedText ?? [] })));
   if (raw.visualsRead !== false) return out;
   const unread = "Not assessed: the sampled frames could not be read.";
   const assessments = out.assessments.map((a) => ({ ...a, strategic: a.strategic.map((x) => ({ ...x, evidence: /^Said at/i.test(x.evidence ?? "") ? x.evidence : unread })) }));
@@ -897,6 +930,8 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
   const visualsRead = availability.frames;
   if (!visualsRead && v3?.moments) v3 = { ...v3, moments: v3.moments.map((m) => ({ ...m, seenAt: null })) };
   asset.completeness = { state: completeness.state, scored: completeness.scored };
+  // The same action the library offers (completeness.ts recoveryAction): retry from what Signal kept, or upload again.
+  asset.recovery = recoveryAction({ scored: completeness.scored, format: assetRow.format, methodologyVersion: asset.methodologyVersion, completeness, evidenceProblem: assetRow.analysis_meta?.v3Evidence?.problem ?? null, recoveries: assetRow.analysis_meta?.recoveries ?? 0 });
 
   const findings =
     assetRow.format === "video"
@@ -998,6 +1033,7 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
     // on-screen text was kept, so the recorded evidence lines stand in for it.
     // Each recorded line of on-screen text, whole: a quotation stored cut short is completed from it when the report is read.
     recordedText: recordedScreenText(assetRow.analysis_meta?.v3Evidence),
+    versions: { generated: (assetRow.analysis_meta?.versions as Record<string, string> | undefined) ?? null, presentation: { validation: VALIDATION_VERSION } },
     claimCorpus: corpusOf(
       observedText(assetRow.analysis_meta?.v3Evidence).length > 0
         ? observedText(assetRow.analysis_meta?.v3Evidence)

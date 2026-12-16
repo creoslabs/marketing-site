@@ -300,7 +300,7 @@ function placementsPhrase(ps: Platform[]): string {
   const names = [...new Set(ps.map((p) => PLATFORM_LABEL[p]))];
   return names.length === 0 ? "" : names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
-export function specificMeasured(f: Pick<FindingV3, "id" | "edit" | "title" | "evidence" | "timestamps" | "placements"> & { problem?: string | null }): { title: string; edit: string } | null {
+export function specificMeasured(f: Pick<FindingV3, "id" | "edit" | "title" | "evidence" | "timestamps" | "placements" | "durationAdvice"> & { problem?: string | null }): { title: string; edit: string } | null {
   // The measurement is recorded in the finding's problem ("Closest key content is 3% from the bottom", "1:18; Signal's guideline...")
   // and the frames in its evidence; both are read.
   const lines = [f.problem ?? "", ...f.evidence].filter(Boolean);
@@ -321,6 +321,29 @@ export function specificMeasured(f: Pick<FindingV3, "id" | "edit" | "title" | "e
   const side = lines.map((ev) => ev.match(/\b\d+(?:\.\d+)?(?:%|px) from the (top|bottom|left|right)\b/i)?.[1]?.toLowerCase()).find(Boolean);
   const besideButtons = lines.some((ev) => /from the right, beside the buttons/i.test(ev));
   if (/-safe_zone$/.test(f.id)) {
+    // SIG-020 (owner decision, 17 Dec): every element under the interface, most important first, in one recommendation. The check lists
+    // them ("Under the interface, most important first: the disclaimer “…” (bottom at 1:15); the call to action “…” (bottom at 1:14)").
+    // The list ends where Signal's next sentence begins (a quoted disclaimer may contain full stops of its own).
+    const listed = lines.map((ev) => ev.match(/Under the interface, most important first: (.+?)\. The safe-zone edges are exact/)?.[1]).find(Boolean);
+    if (listed) {
+      const items = listed.split(/;\s+/).map((x) => x.match(/^(the [^“"(]+?)(?:\s+[“"](.+?)[”"])?\s+\((top|bottom|left|right)(, beside the buttons)?(?: at (\d{1,2}:\d{2}))?\)$/)).filter((m): m is RegExpMatchArray => !!m);
+      if (items.length) {
+        const edgeOf = (m: RegExpMatchArray) => (m[4] ? "buttons" : m[3]);
+        const lead = edgeOf(items[0]);
+        const same = items.filter((m) => edgeOf(m) === lead);
+        const others = items.filter((m) => edgeOf(m) !== lead);
+        const toward = lead === "buttons" ? "away from the button column" : lead === "bottom" ? "above the bottom interface" : lead === "top" ? "below the top interface" : `in from the ${lead} edge`;
+        const short = (m: RegExpMatchArray) => m[1].trim();
+        const full = (m: RegExpMatchArray) => (m[2] && (m[2].length <= 60 || /disclaimer/.test(m[1])) ? `${m[1].trim()} “${m[2]}”` : m[1].trim());
+        const names = [...new Set(same.map(short))];
+        const titleNames = names.slice(0, 2);
+        const title = `Move ${titleNames.length === 2 ? `${titleNames[0]} and ${titleNames[1]}` : titleNames[0]} ${toward}`;
+        const listText = (ms: RegExpMatchArray[]) => { const xs = ms.map((m) => `${full(m)}${m[5] ? ` (at ${m[5]})` : ""}`); return xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`; };
+        const disclosure = items.some((m) => /disclaimer/.test(m[1]));
+        const edit = `Move ${listText(same)} ${toward} so ${same.length > 1 ? "they sit" : "it sits"} inside the ${where ? `${where} ` : ""}safe zone, clear of the placement's interface${disclosure ? ", keeping the disclaimer's wording complete and legible" : ""}.${others.length ? ` Also move ${listText(others)} clear of the ${edgeOf(others[0]) === "buttons" ? "button column" : `${edgeOf(others[0])} margin`}.` : ""} The safe-zone edges are exact; the elements' positions are estimated from sampled frames, so check the final framing against the guide.`;
+        return { title: title.length <= 80 ? title : `Move ${titleNames[0]} ${toward}`, edit };
+      }
+    }
     // SIG-003: the element the measurement itself names is the one to move ("The disclaimer “Money back guarantee…” sits 77px from the
     // bottom at 1:15"). Another caption sampled in the same frame ("it actually makes.") is not: following an edit that names it would
     // leave the measured problem in place. The measurement sentence is Signal's own (v3/score.ts safeZoneCheck*), so it is read exactly.
@@ -366,6 +389,8 @@ export function specificMeasured(f: Pick<FindingV3, "id" | "edit" | "title" | "e
   if (/-hook_timing$/.test(f.id) && at != null && at > 0) return { title: `Bring the hook at ${clock(at)} into the opening`, edit: `Open on the moment at ${clock(at)}, or move it forward, so the hook lands inside the opening window${where ? ` for ${where}` : ""}.` };
   // Placements are listed in their own field, so the sentence does not end on them (a list removed later would leave ",.").
   if (/-message_timing$/.test(f.id) && at != null && at > 0) return { title: "State the main message in the opening seconds", edit: `The main message first appears at ${clock(at)}. State it in the opening seconds, on screen or in the first spoken line.` };
+  // A length finding already written per placement (duration-advice.ts) is used as it is.
+  if (/-duration$/.test(f.id) && f.durationAdvice) return { title: f.title, edit: f.edit };
   if (/-duration$/.test(f.id)) {
     // "1:18; Signal's guideline for Meta Stories is 15s or less, and up to 60s is workable."
     const g = lines.map((ev) => ev.match(/^(\d{1,2}:\d{2});.*?guideline for (.+?) is (\d+)s or less(?:, and up to (\d+)s is workable)?/i)).find(Boolean);
@@ -404,6 +429,8 @@ export function v3Recommendations(v3: V3Assessment, objective: Objective | null,
         type: f.category || f.requirement ? "scored" : "refinement",
         kind: f.class === "mandatory" ? "technical" : i === 0 ? "top" : "edit",
         title: specific?.title ?? f.title,
+        ...(f.modelHeading && !specific ? { modelHeading: f.modelHeading } : {}),
+        ...(f.preserve ? { preserve: f.preserve } : {}),
         priority: f.priority,
         timestamps: f.timestamps,
         frameT: nearest(f.timestamps[0]),

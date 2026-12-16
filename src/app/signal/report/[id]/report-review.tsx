@@ -9,8 +9,9 @@ import { useToast } from "@/components/ws-toast";
 import { REVIEW_LABEL, normaliseStatus, type ReviewStatus } from "@/lib/signal/review";
 import { DIMENSIONS, labelFor } from "@/lib/signal/taxonomy";
 import type { ReviewData } from "@/lib/signal/review-server";
+import { momentLabel } from "../../dates";
+import { useViewerZone } from "../../use-viewer-zone";
 
-const when = (iso: string) => new Date(iso).toLocaleString("en-AU", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const initials = (name: string) => name.split(" ").filter(Boolean).map((p) => p[0]).join("").slice(0, 2).toUpperCase() || "?";
 const muted = { fontSize: 13, color: "var(--ws-ink-60)", lineHeight: 1.5 } as const;
 
@@ -58,6 +59,10 @@ export function ReviewTab({
 }) {
   const router = useRouter();
   const toast = useToast();
+  // Times of day are the viewer's, so they are written once the page has mounted; the server's HTML carries the UTC time, marked UTC
+  // (dates.ts, rule 2).
+  const zone = useViewerZone();
+  const when = (iso: string) => momentLabel(iso, zone);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [tag, setTag] = useState("");

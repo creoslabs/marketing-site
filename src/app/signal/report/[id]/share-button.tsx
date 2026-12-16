@@ -8,6 +8,7 @@ import { Button } from "@/components/app/ui";
 import { ActionButton, Callout, Field, SelectInput, TextInput } from "@/components/signal/signal-ui";
 import { Modal } from "@/components/app/modal";
 import type { ShareState } from "@/lib/signal/shares";
+import { calendarDate } from "../../dates";
 
 const EXPIRY_OPTIONS: { value: string; label: string }[] = [
   { value: "", label: "Never expires" },
@@ -16,9 +17,10 @@ const EXPIRY_OPTIONS: { value: string; label: string }[] = [
   { value: "90", label: "Expires in 90 days" },
 ];
 
+// Calendar dates, written in UTC on the server and in the browser alike (dates.ts, rule 1).
 function when(iso: string | null) {
   if (!iso) return null;
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return calendarDate(iso, { month: "short", day: "numeric", year: "numeric" }, "en-US");
 }
 
 // Sends a read-only copy of this report to someone without an account: a link

@@ -26,7 +26,7 @@ import { completenessOfV3 } from "../completeness";
 import { completenessMeta } from "../pipeline";
 import { CATEGORIES, EVIDENCE_VERSION, LEVEL_LABEL, V3_VERSION, categoryDef } from "./config";
 import { coverageOf, emptyMoments, planFrameTimesV3, type AssetEvidence, type SpeechEvidenceV3 } from "./evidence";
-import { EVIDENCE_AI_VERSION, extractEvidence } from "./evidence-prompt";
+import { EVIDENCE_AI_VERSION, extractEvidence, type EvidenceAttempt } from "./evidence-prompt";
 import type { Judgements } from "./judgements";
 import { probeImageFile, probeVideoFile } from "./probe";
 import { assembleV3 } from "./assemble";
@@ -50,7 +50,7 @@ export type V3RunStats = {
   totalMs: number;
   measureMs: number;
   transcription: { status: SpeechEvidenceV3["status"]; ms: number };
-  evidence: { cached: boolean; ms: number; tokens: { input: number; output: number } };
+  evidence: { cached: boolean; ms: number; tokens: { input: number; output: number }; attempts?: EvidenceAttempt[]; source?: "retained" };
   assessment: { cached: boolean; ms: number; tokens: { input: number; output: number } };
   frames: number;
 };
@@ -95,8 +95,22 @@ const isUsableEvidence = (e: unknown): e is AssetEvidence =>
   !!e && typeof e === "object" && (e as AssetEvidence).evidenceVersion === EVIDENCE_VERSION && (e as AssetEvidence).aiVersion === EVIDENCE_AI_VERSION && Array.isArray((e as AssetEvidence).frames) && (e as AssetEvidence).frames.length > 0 && !!(e as AssetEvidence).understanding && !(e as AssetEvidence).problem;
 const isUsableJudgements = (j: unknown): j is Judgements => !!j && typeof j === "object" && Array.isArray((j as Judgements).items) && strategyAssessed(j as Judgements) > 0;
 
+// A video whose original file is no longer kept (it is deleted once its frames are saved) can still be read again from what was kept
+// with its analysis: the sampled frames, the transcript and the file's measurements. Only the model stages run again (SIG-029): nothing
+// is transcribed, measured or saved twice.
+export type RetainedVideo = {
+  contentHash: string;
+  file: AssetEvidence["file"];
+  audio: AssetEvidence["audio"];
+  cuts: AssetEvidence["cuts"];
+  motionOnsetSeconds: number | null;
+  speech: SpeechEvidenceV3;
+  frames: { t: number; buffer: Buffer }[];
+};
+
 type Input =
   | { format: "video"; filePath: string }
+  | { format: "video"; retained: RetainedVideo }
   | { format: "static"; filePath: string }
   | { format: "carousel"; slidePaths: string[] };
 
@@ -116,7 +130,15 @@ export async function runV3Pipeline(input: Input, placements: Platform[], option
   let speech: SpeechEvidenceV3 = { status: "not_measured", reason: "Not a video." };
   let transcriptionMs = 0;
   let frameTimes: number[] = [];
-  if (input.format === "video") {
+  const retained = "retained" in input ? input.retained : null;
+  const videoPath = "filePath" in input ? input.filePath : "";
+  if (retained) {
+    file = retained.file;
+    contentHash = retained.contentHash;
+    audio = retained.audio;
+    cuts = retained.cuts;
+    motionOnsetSeconds = retained.motionOnsetSeconds;
+  } else if (input.format === "video" && "filePath" in input) {
     const [facts, shots, hash] = await Promise.all([probeVideoFile(input.filePath), analyseShots(input.filePath), hashFile(input.filePath)]);
     file = facts;
     contentHash = hash;
@@ -127,16 +149,20 @@ export async function runV3Pipeline(input: Input, placements: Platform[], option
     const [facts, hash] = await Promise.all([probeImageFile(input.filePath), hashFile(input.filePath)]);
     file = facts;
     contentHash = hash;
-  } else {
+  } else if (input.format === "carousel") {
     const prepared = await Promise.all(input.slidePaths.map(async (p) => ({ facts: await probeImageFile(p), hash: await hashFile(p) })));
     cards = prepared.map((p) => ({ width: p.facts.width, height: p.facts.height }));
     file = { ...prepared[0].facts, sizeBytes: prepared.reduce((a, p) => a + (p.facts.sizeBytes ?? 0), 0) || null };
     contentHash = createHash("sha256").update(`carousel-v3:${prepared.length}:${prepared.map((p) => p.hash).join(",")}`).digest("hex");
+  } else {
+    throw new Error("Unsupported analysis input.");
   }
   const measureMs = now() - t0;
 
   // ---- 2. Evidence -----------------------------------------------------------------------------------------------------------------
   const tE = now();
+  // Each model attempt at reading the frames: its outcome, time and size (SIG-029), so first-attempt completion can be measured.
+  let evidenceAttempts: EvidenceAttempt[] = [];
   // Only a video is transcribed, so only a video's evidence depends on the hint.
   const brand = usableBrand(options.brand);
   const vocabulary = input.format === "video" ? transcriptionVocabulary(brand) : [];
@@ -147,12 +173,19 @@ export async function runV3Pipeline(input: Input, placements: Platform[], option
   if (isUsableEvidence(cachedEvidence)) {
     evidence = { ...cachedEvidence, audio: audio ?? cachedEvidence.audio, cuts: cuts ?? cachedEvidence.cuts, motionOnsetSeconds: input.format === "video" ? motionOnsetSeconds : cachedEvidence.motionOnsetSeconds, file };
     frameTimes = evidence.frames.map((f) => f.t);
-    if (input.format === "video") images = await extractFrames(input.filePath, frameTimes);
+    if (retained) images = retained.frames.filter((f) => frameTimes.includes(f.t));
+    else if (input.format === "video") images = await extractFrames(videoPath, frameTimes);
     else if (input.format === "static") images = [{ t: 0, buffer: Buffer.from((await imageToDataUrl(input.filePath)).split(",")[1], "base64") }];
     else images = await Promise.all(input.slidePaths.map(async (p, i) => ({ t: i + 1, buffer: Buffer.from((await imageToDataUrl(p)).split(",")[1], "base64") })));
   } else {
     let facts = "";
-    if (input.format === "video") {
+    const videoFacts = () => `A video ad. ${file.width}×${file.height}, ${(file.durationSeconds ?? 0).toFixed(1)}s. Audio (measured): ${audio?.status ?? "unknown"}${audio?.status === "detected" ? `, sound from ${audio.onsetSeconds.toFixed(1)}s` : ""}. Cuts detected (a minimum): ${cuts ? cuts.times.length : "not measured"}.`;
+    if (retained) {
+      speech = retained.speech;
+      images = [...retained.frames].sort((a, b) => a.t - b.t);
+      frameTimes = images.map((i) => i.t);
+      facts = videoFacts();
+    } else if (input.format === "video") {
       const tS = now();
       // `vocabulary` (above): the approved brand profile's product and service names, as a spelling hint for the recogniser (verified
       // workspace context only; none without a usable profile). Names only: categories and descriptions are never sent, because Whisper
@@ -161,16 +194,16 @@ export async function runV3Pipeline(input: Input, placements: Platform[], option
       frameTimes = planFrameTimesV3(file.durationSeconds ?? 0, Math.max(hookWindow, 5), cuts?.times ?? []);
       // The transcript and the frames do not depend on each other, so they are made at the same time (a long video's run is shorter).
       const [heard, frames] = await Promise.all([
-        transcribeSpeech(input.filePath, audio?.status === "detected" || audio?.status === "too_quiet", vocabulary).then((r) => {
+        transcribeSpeech(videoPath, audio?.status === "detected" || audio?.status === "too_quiet", vocabulary).then((r) => {
           transcriptionMs = now() - tS;
           return r;
         }),
-        extractFrames(input.filePath, frameTimes),
+        extractFrames(videoPath, frameTimes),
       ]);
       speech = heard;
       images = frames;
       frameTimes = images.map((i) => i.t);
-      facts = `A video ad. ${file.width}×${file.height}, ${(file.durationSeconds ?? 0).toFixed(1)}s. Audio (measured): ${audio?.status ?? "unknown"}${audio?.status === "detected" ? `, sound from ${audio.onsetSeconds.toFixed(1)}s` : ""}. Cuts detected (a minimum): ${cuts ? cuts.times.length : "not measured"}.`;
+      facts = videoFacts();
     } else if (input.format === "static") {
       images = [{ t: 0, buffer: Buffer.from((await imageToDataUrl(input.filePath)).split(",")[1], "base64") }];
       frameTimes = [0];
@@ -203,6 +236,7 @@ export async function runV3Pipeline(input: Input, placements: Platform[], option
       tokens: extracted.tokens,
       ...(extracted.problem ? { problem: extracted.problem } : {}),
     };
+    evidenceAttempts = extracted.attempts ?? [];
     // Only a reading that can support an assessment is kept for the next run of the same file.
     if (isUsableEvidence(evidence)) await options.cache?.setEvidence(evidenceKey, evidence).catch(() => {});
   }
@@ -229,7 +263,7 @@ export async function runV3Pipeline(input: Input, placements: Platform[], option
     totalMs: now() - t0,
     measureMs,
     transcription: { status: evidence.speech.status, ms: transcriptionMs },
-    evidence: { cached: evidenceCached, ms: evidenceMs, tokens: evidenceCached ? { input: 0, output: 0 } : evidence.tokens },
+    evidence: { cached: evidenceCached, ms: evidenceMs, tokens: evidenceCached ? { input: 0, output: 0 } : evidence.tokens, ...(evidenceAttempts.length ? { attempts: evidenceAttempts } : {}), ...(retained ? { source: "retained" as const } : {}) },
     assessment: { cached: assessmentCached, ms: assessmentMs, tokens: assessmentCached ? { input: 0, output: 0 } : judgements.tokens },
     frames: images.length,
   };

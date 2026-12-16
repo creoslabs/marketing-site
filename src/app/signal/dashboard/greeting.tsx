@@ -1,27 +1,24 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { greetingFor, hourIn, todayLabel } from "../dates";
 
 const subscribe = () => () => {};
-const hourNow = () => new Date().getHours();
+const hourNow = () => hourIn(new Date());
 const noHour = () => null;
 
-// "Good morning, Alex", by the viewer's own clock. The server cannot know their time zone, so it renders the neutral line and the
-// browser swaps in the time of day once it has the hour.
+// "Good morning, Alex", by the viewer's own clock (dates.ts, rule 2). The server cannot know their time zone, so it renders the neutral
+// line and the browser swaps in the time of day once it has the hour, after hydration.
 export function Greeting({ firstName }: { firstName?: string | null }) {
-  const hour = useSyncExternalStore(subscribe, hourNow, noHour);
-  const lead = hour === null ? "Welcome back" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const lead = greetingFor(useSyncExternalStore(subscribe, hourNow, noHour));
   return <>{firstName ? `${lead},` : lead}</>;
 }
 
-const today = () => {
-  const d = new Date();
-  return `${d.toLocaleDateString("en-AU", { weekday: "long" })}, ${d.toLocaleDateString("en-AU", { day: "numeric", month: "long" })}`.toUpperCase();
-};
+const today = () => todayLabel(new Date());
 const noDate = () => null;
 
-// "MONDAY, 9 DECEMBER", by the viewer's own date. Blank on the server, which cannot know their time zone.
+// "MONDAY, 9 DECEMBER", by the viewer's own date (dates.ts, rule 2). Blank on the server, which cannot know their time zone.
 export function TodayLine() {
   const label = useSyncExternalStore(subscribe, today, noDate);
-  return <>{label ?? "\u00a0"}</>;
+  return <>{label ?? " "}</>;
 }

@@ -13,6 +13,7 @@
 //
 // Pure: no I/O.
 
+import { durationAdvice } from "./duration-advice";
 import type { Platform } from "@/app/signal/data";
 import { formatClock } from "@/app/signal/format";
 import { isConceptShift } from "@/app/signal/presentation";
@@ -38,6 +39,9 @@ const STOP = new Set(["the", "and", "into", "with", "that", "this", "for", "from
 function words(t: string): Set<string> {
   return new Set(t.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)).map((w) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w)));
 }
+// An instruction to shorten the whole ad ("cut the ad to 30 seconds", "reduce the overall length"), as opposed to tightening a moment.
+export const WHOLE_LENGTH = /\b(?:shorten|cut|trim|reduce|bring)\b[^.;]{0,50}\b(?:(?:the )?(?:whole|overall|entire|total) (?:ad|video|creative|edit|piece|length|runtime|duration)|(?:the )?(?:ad|video|creative)(?:'s)? (?:length|runtime|duration)|to (?:about |around |under |roughly |at most )?\d{1,3}\s*(?:s|sec|secs|seconds)\b|a (?:shorter|\d{1,3}[- ]second) (?:version|cut|edit))/i;
+
 export function similar(a: string, b: string): boolean {
   const A = words(a);
   const B = words(b);
@@ -122,7 +126,16 @@ function measuredFindings(scored: Scored, e: AssetEvidence): FindingV3[] {
         : checkId === "duration" ? "Cut a shorter version, keeping the hook, the core message and the close."
         : null;
       if (!edit) continue;
-      out.push({ id: `m-${id}-${checkId}`, class: "execution", title: titleOf(edit), edit, problem: sentence(c.evidence), category: id, requirement: null, evidenceIds: c.evidenceIds, evidence: evidenceText(c.evidenceIds, e), timestamps: timesOf(c.evidenceIds, e), placements: where, impact: stakeOf(id, scored), priority: (c.level ?? 4) <= 1 ? "high" : "medium", source: "measured" });
+      // Length (SIG-033): each placement's own target, grouped, never one placement's figure for all (duration-advice.ts).
+      if (checkId === "duration" && e.file.durationSeconds) {
+        const advice = durationAdvice(where, e.file.durationSeconds);
+        if (!advice) continue;
+        out.push({ id: `m-${id}-${checkId}`, class: "execution", title: advice.title, edit: advice.edit, problem: advice.problem, category: id, requirement: null, evidenceIds: c.evidenceIds, evidence: evidenceText(c.evidenceIds, e), timestamps: timesOf(c.evidenceIds, e), placements: advice.placements, impact: stakeOf(id, scored), priority: (c.level ?? 4) <= 1 ? "high" : "medium", source: "measured", durationAdvice: true });
+        continue;
+      }
+      // A disclosure or the headline under the interface outranks a product shot there (SIG-020): the recommendation's priority, not the score.
+      const critical = checkId === "safe_zone" && /(?:^|most important first: )the (?:disclaimer|headline)\b/i.test(c.evidence);
+      out.push({ id: `m-${id}-${checkId}`, class: "execution", title: titleOf(edit), edit, problem: sentence(c.evidence), category: id, requirement: null, evidenceIds: c.evidenceIds, evidence: evidenceText(c.evidenceIds, e), timestamps: timesOf(c.evidenceIds, e), placements: where, impact: stakeOf(id, scored), priority: (c.level ?? 4) <= 1 || critical ? "high" : "medium", source: "measured" });
     }
   }
   return out;
@@ -156,9 +169,15 @@ export function buildFindings(scored: Scored, judgements: Judgements, e: AssetEv
   };
   const owner: Record<string, CategoryId> = { sound_off: "sound_experience", sound_on: "sound_experience", pacing: "pacing_duration" };
   const raw: { id: CategoryId; issue: Issue; placement: Platform | null }[] = [];
+  // Length is Signal's to judge, per placement (duration-advice.ts): a model issue that only says to make the whole ad shorter repeats it
+  // and is left out when Signal's own length check fell short; one about pace within the ad (a pause, a repeated shot) stays (SIG-033).
+  const lengthMeasured = scored.placements.some((p) => p.platform.find((k) => k.id === "pacing_duration")?.checks.some((c) => c.id === "duration" && c.status === "assessed" && (c.level ?? 4) <= 2));
   for (const j of judgements.items) {
     const id = (owner[j.key] ?? j.key) as CategoryId;
-    for (const issue of j.issues) raw.push({ id, issue, placement: j.placement });
+    for (const issue of j.issues) {
+      if (lengthMeasured && id === "pacing_duration" && WHOLE_LENGTH.test(issue.edit)) continue;
+      raw.push({ id, issue, placement: j.placement });
+    }
   }
   raw.sort((a, b) => PRECEDENCE.indexOf(a.id) - PRECEDENCE.indexOf(b.id));
   const kept: typeof raw = [];
@@ -180,12 +199,15 @@ export function buildFindings(scored: Scored, judgements: Judgements, e: AssetEv
     const cls: FindingClass = def.component === "strategy" ? (level <= 2 || r.issue.severity === "major" ? "strategic" : "execution") : "execution";
     const ids = r.issue.evidenceIds.length ? r.issue.evidenceIds : [];
     if (ids.length === 0) return; // an issue with no evidence is not published as a finding
-    const placements = def.perPlacement ? (r.placement ? [r.placement] : placementsWhere(r.id, scored)) : [];
+    // Pace is judged once for the whole creative: its issues are the creative's, not each placement's that fell short only on length.
+    const placements = r.id === "pacing_duration" && !r.placement ? [] : def.perPlacement ? (r.placement ? [r.placement] : placementsWhere(r.id, scored)) : [];
     const stake = stakeOf(r.id, scored);
     findings.push({
       id: `j-${r.id}-${i}`,
       class: cls,
       title: titleOf(r.issue.edit),
+      ...(r.issue.heading ? { modelHeading: r.issue.heading } : {}),
+      ...(r.issue.preserve ? { preserve: r.issue.preserve } : {}),
       edit: sentence(r.issue.edit),
       problem: sentence(r.issue.problem),
       category: r.id,

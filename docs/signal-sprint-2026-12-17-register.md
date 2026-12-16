@@ -1,0 +1,61 @@
+# Signal remediation sprint, 17 December 2026: working defect register
+
+Live document for the "Mandatory analytical reliability and commercial release remediation" sprint. Updated as work lands. Raw
+production captures are kept out of the repository in `.signal-audit/` (git-ignored); only short quoted headings appear here.
+
+## Forensic baseline (production, read-only, HiSmile workspace, captured 17 Dec)
+
+- Library: 18 analyses (15 videos, 3 statics). Scored 15, incomplete 3 (`a66ba448`, `80f902b8`, `bce0d36c`), failed 0.
+- All on methodology 3.0.2; objective "sales"; videos on 4 placements (Meta Stories, Meta Reels, TikTok, YouTube Shorts), statics on 2.
+- 159 recommendations presented (the audit's 13: 124). Capture: page data of each report, `.signal-audit/production-baseline-2026-12-17.json`.
+- Brand profile: cleared (both versions "cleared"); not changed.
+- Credits: 28 of 1,000 used this month at capture.
+
+## Root causes established
+
+| ID | Root cause | Evidence |
+|---|---|---|
+| SIG-029 | Frame-reading answer arrives complete (6,058–6,630 output tokens, same as scored runs) but its `frames` list is not an array (written as text that does not parse), so `readToolInput` rejects it ("unreadable"). The second attempt can never run on Hobby: it needs the first reading to end within ~44 s of the start (deadline 260 s, 1.5× attempt + 150 s reserve), and readings take 53–77 s. | Owner's DB query: `problem = unreadable` on all three; tokens and times per video. |
+| SIG-030 | Headings are prefixes of the edit text cut by heuristics (`titleCandidates` → `titleProblems`), so a cut that the validator misses ships as a fragment, and a cut it rejects falls back to "Improve <check name>". | 23+ "Improve …" headings; fragments such as "Show a second person's before/", "Frame the shot so both the top". |
+| SIG-031 | Suspected: the reference stripper (`humaniseRefs`, rec-refine.ts ~188) reads "see" in "easier to see (F@..)" as a reference introducer and removes the verb with the reference, leaving "easier to.". The validator does not treat a sentence-final infinitive "to" as unfinished. | Report `87e25941` edit ends "…easier to."; raw stored text not readable here. |
+| SIG-032 | Same as SIG-030: the generic heading is the validation fallback, not a lack of specific instructions (the edits carry specific actions). | Edits behind generic headings name concrete actions. |
+| SIG-033 | `measuredFindings` (v3/recommendations.ts:100-128) keeps only the worst placement's evidence sentence and lists every placement that fell short; `specificMeasured` (v3/view.ts:369-381) turns that sentence's "workable" figure into the target for all. TikTok workable 34 wins at 48–60 s; above 60 s Stories' 60 wins (tie order). A test (specific-measured.test.ts:33) locks the inheritance in. No score defect. | Duration trace (subagent), DURATION_THRESHOLDS data.ts:344-365. |
+
+## Platform duration figures (read 2026-12-17)
+
+- TikTok in-feed: up to 10 min (non-Spark); recommends 21–34 s "for most ads". ads.tiktok.com help aid=6669199281502552069; video-advertising-guide.
+- Instagram Reels: 0 s–15 min; no official length recommendation found. Facebook Reels: no maximum stated.
+- Instagram Stories: 1 s–60 min; under 16 s plays in full, longer may be split into cards. Facebook Stories: 1 s–3 min; over 15 s split into cards.
+- YouTube Shorts: up to 3 min; only the first 60 s play in the Shorts feed; under 60 s recommended, 10–30 s for action ads. support.google.com/google-ads/answer/16041697.
+- Signal's coded figures (ideal/workable): Stories 15/60, Reels 30/60, TikTok 15/34, Shorts 30/60. TikTok's 15 s ideal is below TikTok's own 21–34 s; Reels' 30/60 has no official basis. Calibration is an owner decision (scoring).
+
+## Status
+
+| ID | Status | Notes |
+|---|---|---|
+| SIG-029 | built (local) | Strict tool use; per-attempt record and failure stage (`EVIDENCE_FAILURE`); retry of a video from its saved frames (`retainedFromStored`, `RetainedVideo`); one automatic recovery in a fresh request (`auto-recover.ts`, `/api/cron/analysis-recover`); library and report action from one decision (`recoveryAction`); reliability log line per run. Report button wording pending (file shared with presentation work). |
+| SIG-030/032 | built (local) | `rec-heading.ts`: instruction read into change and preserve clauses; heading built from the change; one grammar check (`headingProblems`); chooser across model, earlier and built candidates; category action instead of "Improve <check>"; final gate in the refiner and before display (`ensureHeading`, `gateHeadings`). Model now returns `heading` and `preserve` (assess prompt 5). Local reconstruction on the 121 model-written production recommendations: broken headings 37 → 0, category headings 30 → 0, no complete heading 1 (its edit text is itself damaged, SIG-031). |
+| SIG-031 | built (local) | Root causes fixed (see below); display gate added. |
+| SIG-033 | built (local) | `duration-advice.ts`: each placement's own target (its ideal), grouped, shortest cut first; Signal's guideline said as such, platform behaviour as fact; no jump at 60/61 s; model "shorten the whole ad" lines dropped when Signal's length check fell short; pace issues attributed to the creative, not to placements. 149 tests over every boundary and placement mix. Levels and scores unchanged. |
+| SIG-020 | built (local) | Margin elements ranked (disclosure, headline, offer/price/CTA, product/brand, caption, other); one recommendation moves the top ones together; disclosure or headline in the margin raises the recommendation's priority; element names drop their pose ("held upside down"); edges exact, positions estimated, said so. Level unchanged (tested). |
+| SIG-021 | built (local) | Report preview shows the whole creative at its own ratio on a dark stage: 9:16 crop 8.1% (1280) / 36.0% (390) → 0% at 9:16, 4:5, 1:1, 16:9, statics and frameless videos, both themes. |
+| SIG-026 | built (local) | PDF pagination compares joined and separate layouts; safe-areas card on the Technical page in 12 of 13 fixture PDFs (was alone on the last page in 6); production-shaped 3-placement fixture 5 → 4 pages. Owner trade-off: a short end of the creative section may sit on a page 32–39% full. 5+ placements still put the card on its own page (approved layout limit, logged). |
+| SIG-027 | built (local) | Policy in `src/app/signal/dates.ts`: calendar dates in UTC everywhere; times of day and greetings after mount. Applied to the five components; tests pin 2026-12-16T14:30Z (17 Dec in Sydney) and prove the old code hydrates wrongly. Shared AppSidebar and usage meter have the same pattern (logged, shared components). |
+| Strict fallback | built (local) | If the API refuses a strict schema, the call is sent once without strict mode (tested), so a schema problem cannot stop analyses. |
+| SIG-028 | built (local) | `VALIDATION_VERSION` 2026-12-17.1; per-analysis versions were already recorded at generation; report data now carries `versions.generated` and `versions.presentation` separately. |
+| Cache isolation | built (local) | v3 analysis cache scoped per client workspace (`cacheScope`), not per organisation. |
+| Monitoring | built (local) | `docs/signal-reliability-monitoring.md`: queries for first-attempt and eventual completion, failure stages, time, tokens. |
+
+## Heading generalisation (dataset B, 107 independent cases)
+
+- First run, before any change prompted by the set: 94 of 107 passed (87.9%). Failures recorded below; fixes made after this run are
+  general (word classes, clause handling), and a second run is reported separately because it is no longer independent.
+- First-run failures (13), by cause: locative destination not accepted ("on screen together"); phrasal verbs ("spell out", "walk
+  through"); pronoun objects referring to the previous clause ("…but raise it", "Do not shorten X. Move it"); "re-" verbs
+  ("re-export", "rebalance"); number compounds ("4.8-star"); passive endings ("can be paused"); short headings dropping their content
+  ("Add a lower-third naming …"); "second" treated as a modifier; "lower/raise" treated as movement verbs.
+- Second run after those general fixes: 107 of 107 (not independent). Dataset A (production patterns): all pass.
+- SIG-031 root causes fixed: (1) `humaniseRefs` read "see" in "easier to see (F@59)" as a reference introducer; now only after a comma.
+  (2) `sentencesOf` and `withoutForbiddenClaims` split sentences inside straight quotes, so a claim filter dropped half a quoted
+  disclaimer ("T&Cs apply only at hismileteeth.com' so it is…"); now quote-aware. (3) Validator flags an infinitive without its verb
+  ("easier to."). (4) Display gate leaves out only a damaged last clause when the rest is whole (`withoutDamagedClauses`).

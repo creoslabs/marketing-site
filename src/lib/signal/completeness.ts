@@ -154,10 +154,10 @@ export type Eligibility = {
 
 // The columns a row is read with so that eligibilityFactsFromRow can decide. JSON paths that are missing read as null.
 export const ELIGIBILITY_META_COLUMNS =
-  "completeness:analysis_meta->completeness, v3Version:analysis_meta->v3->>methodologyVersion, v3Coverage:analysis_meta->v3->coverage, v3StrategyScore:analysis_meta->v3->strategyScore, v3Offering:analysis_meta->v3->understanding->>offeringLabel, v3EvidenceFormat:analysis_meta->v3Evidence->>format, v3FirstFrame:analysis_meta->v3Evidence->frames->0->>t, v3EvidenceProblem:analysis_meta->v3Evidence->>problem";
+  "completeness:analysis_meta->completeness, v3Version:analysis_meta->v3->>methodologyVersion, v3Coverage:analysis_meta->v3->coverage, v3StrategyScore:analysis_meta->v3->strategyScore, v3Offering:analysis_meta->v3->understanding->>offeringLabel, v3EvidenceFormat:analysis_meta->v3Evidence->>format, v3FirstFrame:analysis_meta->v3Evidence->frames->0->>t, v3EvidenceProblem:analysis_meta->v3Evidence->>problem, recoveries:analysis_meta->>recoveries";
 export const ELIGIBILITY_COLUMNS = `status, methodology_version, ${ELIGIBILITY_META_COLUMNS}`;
 
-export type EligibilityRow = { status?: unknown; methodology_version?: unknown; completeness?: unknown; v3Version?: unknown; v3Coverage?: unknown; v3StrategyScore?: unknown; v3Offering?: unknown; v3EvidenceFormat?: unknown; v3FirstFrame?: unknown; v3EvidenceProblem?: unknown };
+export type EligibilityRow = { status?: unknown; methodology_version?: unknown; completeness?: unknown; v3Version?: unknown; v3Coverage?: unknown; v3StrategyScore?: unknown; v3Offering?: unknown; v3EvidenceFormat?: unknown; v3FirstFrame?: unknown; v3EvidenceProblem?: unknown; recoveries?: unknown };
 
 const strOrNull = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 const numOrNull = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
@@ -269,3 +269,18 @@ export function availabilityOf(args: { completeness: Pick<Completeness, "reasons
 
 // Whether a completeness record says the frames were read. The same rule as availabilityOf, for callers holding only the record.
 export const framesWereRead = (c: Pick<Completeness, "reasons"> | null | undefined) => !(c?.reasons ?? []).some((r) => r.code === "no_frames" || r.code === "evidence_unreadable");
+
+// What a person can do to get a score for an analysis that has none (SIG-029), decided from what Signal actually kept, so the library
+// and the report say the same thing. "retry": it can be read again without the file (a static's or carousel's original is kept; a
+// methodology-3 video keeps its frames, transcript and measurements), it failed for a reason another attempt can fix, and it has had
+// fewer than two manual retries (recover-run.ts MAX_RECOVERIES). "reupload": none of that holds, so only a new upload can help.
+export const RECOVERY_LIMIT = 2;
+export function recoveryAction(args: { scored: boolean; format: unknown; methodologyVersion: unknown; completeness: unknown; evidenceProblem: unknown; recoveries: unknown }): "retry" | "reupload" | null {
+  if (args.scored) return null;
+  if ((Number(args.recoveries ?? 0) || 0) >= RECOVERY_LIMIT) return "reupload";
+  const c = args.completeness as { recoverable?: unknown } | null | undefined;
+  const recoverable = c?.recoverable === true || (typeof args.evidenceProblem === "string" && args.evidenceProblem.length > 0);
+  if (!recoverable) return "reupload";
+  if (args.format === "video" && !String(args.methodologyVersion ?? "").startsWith("3")) return "reupload";
+  return "retry";
+}

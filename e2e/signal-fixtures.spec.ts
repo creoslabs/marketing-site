@@ -565,3 +565,40 @@ test("a limited analysis keeps its score and says what limits it", async ({ page
   await expect(page.getByRole("img", { name: /^Readiness \d+ out of 100/ })).toBeVisible();
   await expect(page.getByText(/Limited assessment:/)).toBeVisible();
 });
+
+// SIG-021: the report's preview shows the whole creative at its own shape on the dark stage, never cropped to fill its box or stretched,
+// in both themes and on every viewport; a finding's recorded region sits on the creative itself. The fixture draws the picture with its
+// edges marked (creativeSvg), at each shape, as a still and as a video with no stored frames (the preview image).
+for (const q of ["format=static&ratio=9x16", "frames=none&ratio=9x16", "format=static&ratio=4x5", "format=static&ratio=1x1", "frames=none&ratio=16x9", "format=static&ratio=9x16&size=unknown"]) {
+  test(`the report preview shows the whole creative (${q})`, async ({ page }) => {
+    for (const theme of ["dark", "light"]) {
+      await page.context().addCookies([{ name: "signal-theme", value: theme, url: "http://localhost:3000" }]);
+      await page.goto(`/qa/report?${q}`, { waitUntil: "networkidle" });
+      const preview = page.locator("#creative-preview");
+      // The frame takes the picture's measured shape once it has loaded (with no stored size it starts square).
+      await expect.poll(() => preview.evaluate((el) => { const i = el.querySelector("img")!; return i.complete && i.naturalWidth > 0 && Math.abs(i.getBoundingClientRect().width / i.getBoundingClientRect().height - i.naturalWidth / i.naturalHeight) < 0.01; })).toBe(true);
+      const m = await preview.evaluate((el) => {
+        const i = el.querySelector("img")!;
+        const b = i.getBoundingClientRect();
+        const s = el.getBoundingClientRect();
+        return { fit: getComputedStyle(i).objectFit, inside: b.left >= s.left - 0.5 && b.top >= s.top - 0.5 && b.right <= s.right + 0.5 && b.bottom <= s.bottom + 0.5, stretch: Math.abs(b.width / b.height / (i.naturalWidth / i.naturalHeight) - 1) };
+      });
+      expect(m.fit).not.toBe("cover");
+      expect(m.inside).toBe(true);
+      expect(m.stretch).toBeLessThan(0.01);
+      if (q.includes("static")) {
+        // The finding's recorded region (top 74%, left 8%, 84% by 18%) is drawn on the picture, not on the stage around it.
+        await page.locator("summary", { hasText: "Hold the closing offer on screen" }).first().click();
+        await page.getByRole("button", { name: "Show Closing offer on the creative" }).first().click();
+        await expect(preview.locator('[aria-label^="Outlined"]')).toBeVisible();
+        const r = await preview.evaluate((el) => {
+          const i = el.querySelector("img")!.getBoundingClientRect();
+          const g = el.querySelector('[aria-label^="Outlined"]')!.getBoundingClientRect();
+          return [(g.left - i.left) / i.width, (g.top - i.top) / i.height, g.width / i.width, g.height / i.height].map((v) => Math.round(v * 1000) / 10);
+        });
+        expect(r).toEqual([8, 74, 84, 18]);
+      }
+    }
+    await page.context().clearCookies();
+  });
+}

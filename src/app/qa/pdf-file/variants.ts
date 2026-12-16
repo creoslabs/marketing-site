@@ -1,5 +1,6 @@
 import type { ResolvedBrand } from "@/app/signal/report-branding";
 import type { AssetDetail } from "@/app/signal/live-data";
+import type { Platform } from "@/app/signal/data";
 import { carouselFixture, v3VideoFixture, videoFixture } from "../report/fixture";
 
 // Synthetic report variants for rendering real PDFs (the dev route and the render test). Nothing here is a real analysis.
@@ -11,7 +12,22 @@ export const BRANDS: Record<string, ResolvedBrand> = {
   white: { mode: "white_label", displayName: "Brightside Agency", logoDataUrl: AGENCY_LOGO, clientName: "Northline Studio", clientLogoDataUrl: null, accent: "#3b6cf6", footer: "Brightside Agency", contact: "hello@brightside.example", showSignal: false, poweredBy: false } as ResolvedBrand,
 };
 
+// The shape of the audited customer PDFs (SIG-026): a 9:16 video assessed for many placements, with changes tied to placements and two
+// optional refinements, so the Technical page is laid out with a long readiness table. Synthetic, like every variant here.
+const MANY: Platform[] = ["Facebook & Instagram Reels", "Facebook & Instagram Stories", "TikTok", "YouTube Shorts", "Snapchat", "Facebook & Instagram Feed"];
+function manyPlacements(count: number, optional: number): AssetDetail {
+  const base = v3VideoFixture({ placements: MANY.slice(0, count) });
+  const perPlacement = base.recommendations.filter((r) => r.kind !== "technical").slice(0, 1).flatMap((r) =>
+    base.assessments.map((a, k) => ({ ...r, id: `${r.id}-p${k}`, tier: 3 as const, placements: [a.platform], title: `${r.title} (${a.platform})` })),
+  );
+  const recs = [...base.recommendations, ...perPlacement];
+  const tail = recs.length - optional;
+  return { ...base, recommendations: recs.map((r, i) => (i >= tail ? { ...r, optional: true, type: "refinement" as const } : r)) };
+}
+
 export function variant(v: string): AssetDetail {
+  if (v === "placements3") return manyPlacements(3, 2);
+  if (v === "placements6") return manyPlacements(6, 2);
   if (v === "v3") return v3VideoFixture({ placements: ["Facebook & Instagram Reels", "TikTok", "Facebook & Instagram Feed"] });
   if (v === "carousel") return carouselFixture();
   const base = videoFixture({ placements: ["YouTube In-Stream", "YouTube In-Feed"] });

@@ -469,15 +469,50 @@ The review workflow (eight statuses, reviewers, approval for testing) is replace
 
 ## Found in the live review of 16 December 2026 (not changed: approved-screen pixels and scoring need the owner's say)
 
-- **Report hero preview crops the creative.** The Overview's creative preview is an `<img>` with `object-fit: cover` in a 248 × 403 box,
-  so a 9:16 creative loses about 8% of its height, against "Creative previews are shown at their own ratio, uncropped". The lost strip is
-  the bottom, where safe-zone findings sit. Recommendation: `contain` on the dark stage, as Compare and the library do. Owner decision.
+- **Report hero preview crops the creative.** Resolved, see "Presentation fixes (17 December 2026)" below (SIG-021).
 - **Safe-zone finding names only the element nearest the edge.** On 7 of 21 live placements a disclosure or the hook sat in the margin
   but the recommendation named a packshot. Recommendation: name the most material element (disclosure or claim, then CTA, hook, logo,
   product, decoration), or list each, without changing the check's level. Owner decision (it changes recommendation text, not scores).
 - **Partly labelled creatives** get one "Classify" pass on Creative opportunities; afterwards the panel points to Creative labels on the
   report. Same panel and button, no new component.
-- **Dates written by client components** must not depend on the reader's time zone during server rendering, or hydration fails (React
-  #418; seen on the brand page, 17 Dec 2026). Dates use `timeZone: "UTC"` as the overview and portfolio do. Still local and at risk:
-  `dashboard/greeting.tsx`, `report-context.tsx`, `share-button.tsx`, `report-brand.tsx`, `report-review.tsx` (the last shows times of
-  day, which need rendering after mount rather than UTC). Open.
+- **Dates written by client components.** Decided, see "Presentation fixes (17 December 2026)" below (SIG-027).
+
+## Presentation fixes (17 December 2026; owner-approved SIG-021, SIG-026, SIG-027)
+
+- **Report hero preview (SIG-021, approved: show the whole creative).** The Overview's preview box keeps its sizes (250 x 405 for tall
+  creatives, the asset's own ratio otherwise; full width on phones), now as a dark stage (`--sg-surface-inverse`, as the slide and frame
+  viewers), and the creative inside it is drawn whole at its own shape (`.previewFrame`, container units): never cropped or stretched. The
+  frame takes the picture's measured shape once it loads, so an older analysis with no stored size still draws whole, and a finding's
+  recorded region is placed on the picture. Before: a 9:16 creative lost 8.1% of its height at 1280 and 36.0% at 390 (the `cover` crop);
+  after: 0% at every shape (9:16, 4:5, 1:1, 16:9), still and video, both themes, 1280 and 390. A 9:16 creative now shows 11px stage bars at
+  each side in the 250px box (wider on a phone). The sampled-frame viewer was already uncropped and is unchanged. Fixture:
+  `/qa/report?format=static|frames=none|frames=ratio&ratio=9x16|4x5|1x1|16x9[&size=unknown]`.
+- **PDF pagination (SIG-026, approved).** Same pages, type and design; the pagination pass now chooses between layouts instead of applying
+  one rule. Where a section ends on a continuation page and the next begins, both layouts are tried (joined on one page, or the next section
+  on a page of its own) and the better one printed: fewer pages; then no continuation page holding a single finding or card; then sections
+  kept whole (so the "Safe areas & export details" card stays on a Technical page that can hold its section); then more of the optional
+  content kept; then the earlier rule (a mostly empty continuation page joins the next section). Before a card is pushed to a new page, a
+  detail inside it that the report gives elsewhere gives way (the diagram's "The other N placements are previewed in the report."), and
+  closing notes and the scoring-method line left off a full page now follow their section onto its continuation page instead of leaving a
+  card alone there. Notes no longer print the same title twice. Fixture page counts (`/qa/pdf-file?variant=`), before → after: video 4 → 4,
+  v3 4 → 4, static 3 → 3, carousel 3 → 3, long 6 → 6, limited 4 → 4, cut 4 → 4, static-ocr 3 → 3, video, static and v3 without
+  evidence 3 → 3 each, the production-shaped 3-placement report (`placements3`) 5 → 4, the 6-placement report (`placements6`) 6 → 6. The
+  card was alone on the last page in 6 of these 13 before; after, it is on the Technical page in 12, and in `placements6` it starts the last
+  page with the section's notes and method line.
+  **Trade-off (owner to confirm):** where the creative section ends with a short continuation (one or two findings) and the Technical
+  section fills a page by itself, the continuation page is now left part-empty (32 to 39% full in the fixtures) rather than splitting the
+  Technical section across two pages. **Remaining gap:** with five or more placements the readiness table and the card cannot share a page;
+  the card then starts the last page with the notes and method line. The card is tall mainly because the diagram's caption column is 84px
+  wide (a 205px card holding a 91px phone), so a stepped-guide caption wraps to about 15 lines; widening the caption or setting it under the
+  phone would let the card fit more often, but changes the approved PDF layout. Owner's call.
+- **Dates and times (SIG-027, decided).** One policy, in `src/app/signal/dates.ts` with the hook in `use-viewer-zone.ts`: (1) a calendar
+  date is written in UTC on the server and in the browser alike (`calendarDate`), as the overview, portfolio and brand page already did;
+  near midnight it is the UTC day, which can be a day off the viewer's calendar, but it never differs between the server, the browser and a
+  reload; (2) a time of day, a greeting or "today" belongs to the viewer's zone and is written only after mount (`useViewerZone`, or a store
+  whose server snapshot is null); before that the HTML carries a stand-in true anywhere ("16 Dec, 2:30 pm UTC", "Welcome back").
+  Applied: `report-context.tsx`, `share-button.tsx`, `report-brand.tsx` (calendar dates, UTC; the share dialog keeps its US date format),
+  `report-review.tsx` (times of day after mount), `dashboard/greeting.tsx` (was already after mount; now uses the shared helpers). Pinned by
+  `src/app/signal/dates.test.tsx` at 2026-12-16T14:30:00Z (16 Dec in UTC, 17 Dec 1:30 am in Sydney), including a server-in-UTC, browser-in-
+  Sydney hydration test. **Still local (shared components, not edited under the shared-component rule):** `src/components/app/AppSidebar.tsx`
+  (usage "resets" date) and `src/components/app/usage-meter.tsx` format a date in the runtime's zone and can mismatch at a day boundary.
+  Recommendation: `calendarDate` (or `timeZone: "UTC"`) there, checked against Outlier and `/workspace`.

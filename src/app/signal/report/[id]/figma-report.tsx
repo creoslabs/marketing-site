@@ -419,19 +419,31 @@ export function FigmaReport(p: FigmaReportProps) {
 
   // The preview takes the asset's own ratio (Figma: Analysis overview, one frame per format): tall assets keep the 250 x 405 box, wider ones are as wide as their ratio allows at that height.
   const ratio = aspectOf(asset);
+  // Inside that box the creative is drawn whole, at its own shape, on the dark stage: never cropped or stretched (SIG-021; it was cut to
+  // fill the box, losing about 8% of a 9:16 creative, the strip where safe-zone findings sit). The frame takes the picture's measured shape
+  // once it has loaded (the stored size can be missing on older analyses), so a recorded region is drawn on the picture itself.
+  const [shape, setShape] = useState<{ url: string; r: number } | null>(null);
+  const pictureRatio = shape && shape.url === frameUrl ? shape.r : ratio;
+  const measurePicture = (img: HTMLImageElement | null) => {
+    if (!img || !frameUrl || !img.complete || !img.naturalWidth || !img.naturalHeight) return;
+    const next = img.naturalWidth / img.naturalHeight;
+    setShape((cur) => (cur && cur.url === frameUrl && Math.abs(cur.r - next) < 1e-6 ? cur : { url: frameUrl, r: next }));
+  };
   const frameViewer = isVideo && frames.length > 0 ? (
     <FrameViewer frames={frames} index={Math.min(frameIdx, frames.length - 1)} onIndex={(i) => { setFrameIdx(i); setRequestedT(null); }} requested={requestedT} duration={duration} ratio={ratio} overlay={overlay} onOverlay={setOverlay} caption={title} />
   ) : null;
   const hero = frameViewer ?? (
     <div id="creative-preview" className={r.preview} data-fit={ratio < 0.66 ? "tall" : "native"} style={{ "--r": ratio } as React.CSSProperties}>
       <div className={r.previewImg}>
-        {frameUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a signed storage URL or a data URL, not a static asset next/image can optimize
-          <img src={frameUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-        ) : null}
-        {region && !isVideo && (
-          <span className={r.region} style={{ top: `${region.top}%`, left: `${region.left}%`, width: `${region.width}%`, height: `${region.height}%` }} role="img" aria-label={`Outlined: ${region.label}`} />
-        )}
+        <div className={r.previewFrame} style={{ "--fr": pictureRatio } as React.CSSProperties}>
+          {frameUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a signed storage URL or a data URL, not a static asset next/image can optimize
+            <img ref={measurePicture} onLoad={(e) => measurePicture(e.currentTarget)} src={frameUrl} alt="" className={r.previewPic} />
+          ) : null}
+          {region && !isVideo && (
+            <span className={r.region} style={{ top: `${region.top}%`, left: `${region.left}%`, width: `${region.width}%`, height: `${region.height}%` }} role="img" aria-label={`Outlined: ${region.label}`} />
+          )}
+        </div>
       </div>
       {/* A still: no play control is drawn, because nothing here plays. A video with no stored frames says what this image is. */}
       {isVideo && <span className={r.time}>Preview image · {formatClock(duration ?? 0)}</span>}
@@ -649,7 +661,8 @@ export function FigmaReport(p: FigmaReportProps) {
       <p className={r.ovEyebrow}>CREATIVE READINESS</p>
       <h2 className={r.incTitle}>Analysis incomplete</h2>
       <p className={r.ovLine}>The technical properties of this creative were verified, but not enough of its content could be assessed to give a reliable readiness score.</p>
-      {!shared && p.canEdit && (
+      {/* The action Signal can actually take (completeness.ts recoveryAction), the same one the library names (SIG-029). */}
+      {!shared && p.canEdit && asset.recovery !== "reupload" && (
         <div className={r.incActions}>
           <button type="button" className={r.incRetry} onClick={() => void retryAnalysis()} disabled={retrying}>
             {retrying ? "Retrying…" : "Retry analysis"}
@@ -657,6 +670,7 @@ export function FigmaReport(p: FigmaReportProps) {
           <span className={r.ovMuted}>It won’t count towards your analyses unless it can be scored.</span>
         </div>
       )}
+      {!shared && p.canEdit && asset.recovery === "reupload" && <p className={r.ovMuted}>Upload the creative again as a revision to score it.</p>}
       {retryNote && (
         <p className={r.ovWarn} role="alert">
           {retryNote}

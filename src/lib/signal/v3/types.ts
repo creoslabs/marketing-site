@@ -61,6 +61,11 @@ export type FindingV3 = {
   id: string;
   class: FindingClass;
   title: string;
+  // The model's own heading for the action, and what must stay as it is (SIG-030); checked before use (rec-heading.ts).
+  modelHeading?: string;
+  preserve?: string;
+  // A length finding written per placement (duration-advice.ts): its title and edit are final.
+  durationAdvice?: boolean;
   // The specific edit to make.
   edit: string;
   problem: string;

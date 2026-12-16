@@ -171,7 +171,7 @@ function safeZoneCheckGuided(e: AssetEvidence, p: Platform, g: SafeZoneGuide): C
   const pctH = (px: number) => (px / GUIDE_H) * 100;
   const pctW = (px: number) => (px / GUIDE_W) * 100;
   const stepPct = pctH(g.step.y);
-  type Hit = { short: number; edge: string; t: number; clearPx: number; needPx: number; what: string };
+  type Hit = { short: number; edge: string; t: number; clearPx: number; needPx: number; what: string; name: string; priority: number };
   const hits: Hit[] = [];
   let measuredFrames = 0;
   for (const f of e.frames) {
@@ -191,7 +191,7 @@ function safeZoneCheckGuided(e: AssetEvidence, p: Platform, g: SafeZoneGuide): C
       for (const [edge, clear, need, span] of edges) {
         // Content exactly on the drawn edge is inside it: a shortfall of a billionth of a point is floating-point subtraction, not a
         // position (SIG-009; the overlay draws the same edge from the same numbers).
-        if (need - clear > 1e-9) hits.push({ short: need - clear, edge, t: f.t, clearPx: Math.max(0, Math.round((clear / 100) * span)), needPx: Math.round((need / 100) * span), what: k.what });
+        if (need - clear > 1e-9) hits.push({ short: need - clear, edge, t: f.t, clearPx: Math.max(0, Math.round((clear / 100) * span)), needPx: Math.round((need / 100) * span), what: k.what, name: k.name, priority: k.priority });
       }
     }
   }
@@ -206,7 +206,14 @@ function safeZoneCheckGuided(e: AssetEvidence, p: Platform, g: SafeZoneGuide): C
   const at = (t: number) => (e.format === "video" ? ` at ${formatClock(t)}` : e.format === "carousel" ? ` on card ${t}` : "");
   const frames = framesAt(decide.edge);
   const what = decide.what.charAt(0).toUpperCase() + decide.what.slice(1);
-  const evidence = `${what} sits ${decide.clearPx}px from the ${decide.edge}${at(decide.t)}, inside the ${decide.needPx}px ${PLATFORM_LABEL[p]} keeps clear there${frames > 1 ? ` (${frames} of ${measuredFrames} sampled frames are affected)` : ""}.${!recurring.length ? " It appears in a single sampled frame only, so it is treated as a minor risk." : ""}${worst !== decide ? ` A larger single-frame shortfall${at(worst.t)} is not repeated in other frames.` : ""} Positions are estimated from sampled frames. ${guide}`;
+  // Every element under the interface, most important first (SIG-020): a disclosure before a claim before a call to action before the
+  // product, then captions. The level above is unchanged (the deciding shortfall); this decides what the recommendation names.
+  const pool = recurring.length ? recurring : hits;
+  const seen = new Map<string, Hit>();
+  for (const h of [...pool].sort((a, b) => a.priority - b.priority || b.short - a.short)) if (!seen.has(h.what)) seen.set(h.what, h);
+  const ranked = [...seen.values()].slice(0, 4);
+  const affected = ranked.length > 1 || ranked[0]?.what !== decide.what ? ` Under the interface, most important first: ${ranked.map((h) => `${h.what} (${h.edge}${at(h.t)})`).join("; ")}.` : "";
+  const evidence = `${what} sits ${decide.clearPx}px from the ${decide.edge}${at(decide.t)}, inside the ${decide.needPx}px ${PLATFORM_LABEL[p]} keeps clear there${frames > 1 ? ` (${frames} of ${measuredFrames} sampled frames are affected)` : ""}.${!recurring.length ? " It appears in a single sampled frame only, so it is treated as a minor risk." : ""}${worst !== decide ? ` A larger single-frame shortfall${at(worst.t)} is not repeated in other frames.` : ""}${affected} The safe-zone edges are exact; the positions of the elements are estimated from sampled frames. ${guide}`;
   return { id: "safe_zone", label: "Safe zones", status: "assessed", level, evidence, evidenceIds: [`F@${decide.t}`], source: "guideline" };
 }
 

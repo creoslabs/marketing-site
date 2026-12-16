@@ -28,7 +28,7 @@ async function render(variantName: string, brandName: string, includeEvidence = 
 }
 
 describe.skipIf(!run)("PDF export, rendered", () => {
-  for (const [v, b] of [["video", "signal"], ["v3", "signal"], ["static", "signal"], ["carousel", "signal"], ["long", "signal"], ["limited", "signal"], ["video", "co"], ["video", "white"], ["cut", "signal"], ["static", "white"], ["static", "co"], ["static-ocr", "signal"], ["static-ocr", "white"]] as const) {
+  for (const [v, b] of [["video", "signal"], ["v3", "signal"], ["static", "signal"], ["carousel", "signal"], ["long", "signal"], ["limited", "signal"], ["video", "co"], ["video", "white"], ["cut", "signal"], ["static", "white"], ["static", "co"], ["static-ocr", "signal"], ["static-ocr", "white"], ["placements3", "signal"], ["placements6", "signal"]] as const) {
     it(`${v} / ${b}: numbered from the real page count, no blank page, nothing cut`, async () => {
       const { pages, texts, model } = await render(v, b);
       expect(pages).toBeGreaterThanOrEqual(3);
@@ -61,10 +61,11 @@ describe.skipIf(!run)("PDF export, rendered", () => {
         expect(cats.length).toBe(model.bars.length);
         for (const p of ["Meta Reels", "TikTok", "Meta Feed"]) expect(cats.join(" ")).toContain(p);
       }
-      // A priority change is given in full once: the summary points to it instead of repeating its edit.
+      // A priority change is given in full once: the summary points to it instead of repeating its edit. (The long and placements
+      // fixtures repeat one change on purpose, so they are not checked.)
       for (const r of model.recs.filter((x) => !x.optional).slice(0, 3)) {
         const edit = r.edit.replace(/\s+/g, " ").slice(0, 60);
-        if (edit.length > 30 && v !== "long") expect(all.replace(/\s+/g, " ").split(edit).length - 1, r.title).toBeLessThanOrEqual(1);
+        if (edit.length > 30 && v !== "long" && !v.startsWith("placements")) expect(all.replace(/\s+/g, " ").split(edit).length - 1, r.title).toBeLessThanOrEqual(1);
       }
       // A long disclaimer is quoted whole, never cut mid-word (audit: "…a 2025 survey of 2,000 America").
       if (v === "static-ocr") {
@@ -98,4 +99,23 @@ describe.skipIf(!run)("PDF export, rendered", () => {
       expect(off.pages).toBeLessThanOrEqual(on.pages);
     }, 180_000);
   }
+
+  // SIG-026: where the Technical section fits on one page, the "Safe areas & export details" card is printed on the Technical page, never
+  // pushed alone onto a page of its own; where it cannot fit (six placements), the card starts the next page with the section's closing
+  // notes and scoring method rather than alone. The production-shaped three-placement report takes 4 pages (it took 5).
+  const pageOf = (texts: string[], re: RegExp) => texts.findIndex((t) => re.test(t));
+  for (const v of ["video", "v3", "static", "carousel", "limited", "cut", "long", "placements3"] as const) {
+    it(`${v}: the safe-areas card is on the Technical page`, async () => {
+      const { texts } = await render(v, "signal");
+      const technical = pageOf(texts, /Technical & platform checks/);
+      expect(technical).toBeGreaterThan(0);
+      expect(pageOf(texts, /Safe areas & export details/)).toBe(technical);
+    }, 120_000);
+  }
+  it("placements3: four pages; placements6: the card is followed by the scoring method", async () => {
+    expect((await render("placements3", "signal")).pages).toBe(4);
+    const six = await render("placements6", "signal");
+    const card = pageOf(six.texts, /Safe areas & export details/);
+    expect(six.texts[card]).toMatch(/Scoring method v/);
+  }, 180_000);
 });
