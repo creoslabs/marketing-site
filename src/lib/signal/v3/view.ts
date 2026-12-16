@@ -298,7 +298,9 @@ export function specificMeasured(f: Pick<FindingV3, "id" | "edit" | "title" | "e
     return null;
   })();
   const onScreen = f.evidence.map((ev) => ev.match(/^On-screen text(?: at (\d{1,2}:\d{2}))?: [“"](.+?)[”"]$/)).find(Boolean) ?? frameText;
-  const side = lines.map((ev) => ev.match(/\b\d+% from the (top|bottom|left|right)\b/i)?.[1]?.toLowerCase()).find(Boolean);
+  // "12% from the bottom" (3.0.0, 3.0.1) or "54px from the right, beside the buttons" (3.0.2's layouts).
+  const side = lines.map((ev) => ev.match(/\b\d+(?:\.\d+)?(?:%|px) from the (top|bottom|left|right)\b/i)?.[1]?.toLowerCase()).find(Boolean);
+  const besideButtons = lines.some((ev) => /from the right, beside the buttons/i.test(ev));
   if (/-safe_zone$/.test(f.id)) {
     if (onScreen) {
       const words = onScreen[2].trim();
@@ -309,6 +311,9 @@ export function specificMeasured(f: Pick<FindingV3, "id" | "edit" | "title" | "e
         title: isCta ? `Move the call to action inside the safe zone` : words.length <= 24 ? `Move “${words}” inside the safe zone` : "Move the on-screen text inside the safe zone",
         edit: `Move ${what}${time} up and inward so it sits inside the ${where ? `${where} ` : ""}safe zone, clear of the placement's interface.`,
       };
+    }
+    if (at != null && side === "right" && besideButtons) {
+      return { title: "Move content clear of the button column", edit: `Move the content beside the button column at ${clock(at)} to the left so it sits inside the ${where ? `${where} ` : ""}safe zone, clear of the placement's buttons.` };
     }
     if (at != null && side) {
       const away = side === "bottom" ? "up" : side === "top" ? "down" : "inward";

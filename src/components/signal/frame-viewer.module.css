@@ -32,26 +32,6 @@
   object-fit: contain;
 }
 
-.band {
-  position: absolute;
-  left: 0;
-  right: 0;
-  background: color-mix(in srgb, var(--sg-scrim) 55%, transparent);
-}
-
-.top {
-  top: 0;
-}
-
-.bottom {
-  bottom: 0;
-}
-
-.safe {
-  position: absolute;
-  border: 1px dashed var(--sg-success-soft);
-}
-
 .notice {
   margin: 0;
   padding: 8px 10px;
@@ -64,7 +44,16 @@
 .overlays {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
+}
+
+.overlayLabel {
+  margin-right: 4px;
+  font: var(--sg-type-overline);
+  letter-spacing: var(--sg-tracking-overline);
+  text-transform: uppercase;
+  color: var(--sg-ink-label);
 }
 
 .overlayBtn {

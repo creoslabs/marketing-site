@@ -1,0 +1,21 @@
+/* The safe-zone guide (safe-zone-guide.tsx): the same shading and dashed line as the earlier margin bands, as one stepped shape. */
+.guide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.shade {
+  fill: color-mix(in srgb, var(--sg-scrim) 55%, transparent);
+}
+
+/* The guide sits on the black stage in both themes (--sg-surface-inverse), so it uses the stage's own ink: cream in both themes. */
+.line {
+  fill: none;
+  stroke: var(--sg-ink-on-inverse);
+  stroke-width: 1.5px;
+  stroke-dasharray: 5 4;
+}

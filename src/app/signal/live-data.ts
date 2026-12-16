@@ -503,7 +503,7 @@ export function restsOnUnreadVisuals(r: Recommendation): boolean {
 // read, nothing visual is presented as observed: no "working well" verdicts, no visual-momentum peak, and each category's observation
 // says why it is missing (the recommendations are filtered the same way, below).
 export function withRecommendations(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
-  const out = briefOf(raw);
+  const out = forDisplay(briefOf(raw));
   if (raw.visualsRead !== false) return out;
   const unread = "Not assessed: the sampled frames could not be read.";
   return {
@@ -511,6 +511,22 @@ export function withRecommendations(raw: RawAssetDetail): Omit<AssetDetail, "acc
     exec: { ...out.exec, strengths: [] },
     momentum: [],
     assessments: out.assessments.map((a) => ({ ...a, strategic: a.strategic.map((x) => ({ ...x, evidence: /^Said at/i.test(x.evidence ?? "") ? x.evidence : unread })) })),
+  };
+}
+// What leaves the server once the brief is built. The stored assessment's raw recommendations, summary and reading of the creative
+// were turned into the brief above (claims checked, references resolved, headings written); the page never needs them, so they are
+// not sent, and the text the page does show from the assessment passes the same reference clean-up. Scores are untouched.
+function forDisplay(d: Omit<AssetDetail, "access">): Omit<AssetDetail, "access"> {
+  const tx = d.v3?.transcript;
+  const tidy = (t: string) => (t ? humaniseRefs(t, tx) : t);
+  const cat = <C extends { observation?: string; rationale?: string; checks?: { evidence: string }[] }>(c: C): C => ({ ...c, ...(c.observation !== undefined ? { observation: tidy(c.observation) } : {}), ...(c.rationale !== undefined ? { rationale: tidy(c.rationale) } : {}), ...(c.checks ? { checks: c.checks.map((k) => ({ ...k, evidence: tidy(k.evidence) })) } : {}) });
+  const assessments = d.assessments.map((a) => ({ ...a, strategic: a.strategic.map((x) => ({ ...x, evidence: tidy(x.evidence) })), technical: a.technical.map((x) => ({ ...x, evidence: tidy(x.evidence) })) }));
+  if (!d.v3) return { ...d, assessments };
+  const a = d.v3.assessment;
+  return {
+    ...d,
+    assessments,
+    v3: { ...d.v3, assessment: { ...a, findings: [], summary: "", understanding: null, strategy: a.strategy.map(cat), placements: a.placements.map((p) => ({ ...p, platform: p.platform.map(cat) })) } },
   };
 }
 function briefOf(raw: RawAssetDetail): Omit<AssetDetail, "access"> {

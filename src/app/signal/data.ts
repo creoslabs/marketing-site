@@ -1,4 +1,5 @@
 import { displayName } from "./labels";
+import { guideForPlatform, SAFE_ZONE_GUIDES } from "./safe-zone-guides";
 // Signal's data shapes. Real data comes from the analysis pipeline — see
 // live-data.ts. There are no fixtures here: every screen reads live data and
 // has its own empty state for the case where nothing has been analyzed yet.
@@ -564,6 +565,9 @@ function actionFor(criterion: string, verdict: "partial" | "fail", platform: Pla
     case "Message clarity in hook window":
       return `Make the core message clear ${hookWhen} on ${label}.`;
     default: {
+      // Meta's Reels and Stories and TikTok: their safe-zone layouts (safe-zone-guides.ts), as the report draws them.
+      const layout = guideForPlatform(platform);
+      if (layout) return `Keep text, logo and product inside the ${label} safe zone: ${SAFE_ZONE_GUIDES[layout].short}.`;
       const { topPct, bottomPct } = SAFE_ZONE_THRESHOLDS[platform];
       const side = SAFE_ZONE_SIDES[platform];
       const sides = side ? `, ${bottomPct}% from the bottom and ${side}% from each side` : ` and ${bottomPct}% from the bottom`;

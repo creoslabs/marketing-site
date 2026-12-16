@@ -1,6 +1,7 @@
 import styles from "./site.module.css";
 import { Accent, Emoji, Eyebrow, cx } from "./ui";
 import { CUT_PACE_THRESHOLDS, HOOK_WINDOW_SECONDS, PLATFORMS, SAFE_ZONE_THRESHOLDS, type Platform } from "@/app/signal/data";
+import { SAFE_ZONE_GUIDES } from "@/app/signal/safe-zone-guides";
 
 // The platforms and placements this page advertises, taken from the product's own
 // list (PLATFORMS in app/signal/data.ts) so this section can't name one the app
@@ -77,7 +78,7 @@ const EXAMPLE: { platform: Platform; logo: string; name: string; score: number; 
     logo: "instagram",
     name: "Meta Reels",
     score: 82,
-    opportunity: `Keep captions out of the bottom ${SAFE_ZONE_THRESHOLDS["Facebook & Instagram Reels"].bottomPct}% that the Reels interface covers.`,
+    opportunity: `Keep captions out of the bottom ${SAFE_ZONE_GUIDES.meta.bottom}px and the ${SAFE_ZONE_GUIDES.meta.step.right}px beside the buttons that the Reels interface covers.`,
   },
   {
     platform: "TikTok",

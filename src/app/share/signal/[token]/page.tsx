@@ -112,7 +112,7 @@ export default async function SharedReportPage(props: PageProps<"/share/signal/[
     <ToastProvider>
       <ConfirmProvider>
         <FigmaReport
-          v3={detail.v3 ?? null}
+          v3={clean(detail.v3 ?? null)}
           completeness={detail.completeness ?? null}
           asset={{ ...detail.asset, filename: shownName, displayName: shownName, clientId: null, campaign: null }}
           assessments={clean(detail.assessments)}

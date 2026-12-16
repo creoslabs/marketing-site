@@ -197,3 +197,18 @@ describe("reaction creative (8771f77c)", () => {
     expect(h).toBe("Insert a brief side-by-side or split-screen comparison frame");
   });
 });
+
+describe("what a report page sends to the browser (live sweep 2026-12-16)", () => {
+  it("carries the refined brief, never the stored assessment's raw recommendations or internal references", async () => {
+    vi.mock("server-only", () => ({}));
+    const { v3VideoFixture } = await import("@/app/qa/report/fixture");
+    const d = v3VideoFixture();
+    expect(d.recommendations.length).toBeGreaterThan(0);
+    expect(d.v3?.assessment.findings).toEqual([]);
+    expect(d.v3?.assessment.summary).toBe("");
+    expect(d.v3?.assessment.understanding).toBeNull();
+    // Scores are untouched.
+    expect(d.v3?.assessment.readiness).toBeGreaterThan(0);
+    expect(JSON.stringify(d)).not.toMatch(/\[F@\d+|\bF@\d+\]|\[S\d+\]|\bT@\d/);
+  });
+});

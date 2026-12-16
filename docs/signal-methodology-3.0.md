@@ -358,3 +358,20 @@ fewer gives way to the instruction's own words.
   placements and objective; an incomplete one is never the default.
 - **Sharing and errors.** The share route refuses an incomplete analysis on the server too. API routes return plain messages and log
   the underlying error (`public-error.ts`).
+
+## 3.0.2 (2026-12-16): safe zones from the placement layouts
+
+On the owner's decision, Meta's Reels and Stories and TikTok are measured against their safe-zone layouts on a 1080 x 1920 screen
+(`app/signal/safe-zone-guides.ts`), the same stepped shape the report and the PDF draw:
+
+| Placement | Top | Bottom | Sides | Beside the buttons |
+|---|---|---|---|---|
+| Meta Reels and Stories | 220px | 450px | 35px | 100px on the right, from about 1,170px down |
+| TikTok | 240px | 660px | 120px | 300px on the right, from 840px down |
+
+Each meaningful element (the 3.0.1 counting rules are unchanged) is checked against the top, bottom and left margins, and against the
+right margin, which is the wider button margin when the element reaches below the step. Shortfalls are compared in percent of the
+screen, as before, so the level bands (`safeZoneLevel`) are unchanged; the evidence states them in pixels ("sits 54px from the right,
+beside the buttons at 0:21, inside the 100px Meta Reels keeps clear there"). Feeds and YouTube keep their margins. Analyses made under
+3.0.0 and 3.0.1 keep their stored scores and are re-derived under their own rules; the advice text and the drawn guides use the layouts
+for every analysis. New analyses are 3.0.2, so like-for-like groups (Insights, Benchmarks, Compare) start a 3.0.2 group.

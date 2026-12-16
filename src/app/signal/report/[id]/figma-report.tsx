@@ -31,13 +31,13 @@ import type { ShareState } from "@/lib/signal/shares";
 import type { ReviewStatus } from "@/lib/signal/review";
 import type { CreativeLabels } from "@/lib/signal/label-edits";
 import { LabelsCard } from "./report-labels";
-import { FrameViewer, nearestFrameIndex, type FrameOverlay } from "@/components/signal/frame-viewer";
+import { FrameViewer, nearestFrameIndex } from "@/components/signal/frame-viewer";
+import { guideForPlatform, isVerticalRatio, SAFE_ZONE_GUIDES, type GuideId } from "@/app/signal/safe-zone-guides";
 import { REC_TIER_LABEL } from "@/lib/signal/rec-refine";
 import { scoreModel } from "@/lib/signal/score-model";
 import { bandWord } from "@/lib/signal/compare";
 import { ScoreExplainer } from "./score-explainer";
 import type { Completeness } from "@/lib/signal/completeness";
-import { SAFE_ZONE_SIDES } from "../../data";
 import r from "./figma-report.module.css";
 
 // The report as drawn in the Signal Design File: a header, four tabs (Overview, Creative, Technical, Platform), and in each a hero above a
@@ -349,7 +349,7 @@ export function FigmaReport(p: FigmaReportProps) {
   const frames = p.frames ?? [];
   const [frameIdx, setFrameIdx] = useState(0);
   const [requestedT, setRequestedT] = useState<number | null>(null);
-  const [overlay, setOverlay] = useState<string | null>(null);
+  const [overlay, setOverlay] = useState<GuideId | null>(null);
   const [showAll, setShowAll] = useState(false);
   // A still creative: the recorded region a finding points at, outlined on the preview until another is chosen.
   const [region, setRegion] = useState<NonNullable<Recommendation["region"]> | null>(null);
@@ -358,7 +358,6 @@ export function FigmaReport(p: FigmaReportProps) {
     if (tab !== "overview" && tab !== "creative") setTab("overview");
     requestAnimationFrame(() => document.getElementById("creative-preview")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
   };
-  const overlays: FrameOverlay[] = assessments.map((a) => ({ id: a.platform, label: PLATFORM_LABEL[a.platform], topPct: SAFE_ZONE_THRESHOLDS[a.platform].topPct, bottomPct: SAFE_ZONE_THRESHOLDS[a.platform].bottomPct, sidePct: SAFE_ZONE_SIDES[a.platform] }));
   const seek = (t: number) => {
     if (frames.length === 0) return;
     const { index, exact } = nearestFrameIndex(frames, t);
@@ -418,7 +417,7 @@ export function FigmaReport(p: FigmaReportProps) {
   // The preview takes the asset's own ratio (Figma: Analysis overview, one frame per format): tall assets keep the 250 x 405 box, wider ones are as wide as their ratio allows at that height.
   const ratio = aspectOf(asset);
   const frameViewer = isVideo && frames.length > 0 ? (
-    <FrameViewer frames={frames} index={Math.min(frameIdx, frames.length - 1)} onIndex={(i) => { setFrameIdx(i); setRequestedT(null); }} requested={requestedT} duration={duration} ratio={ratio} overlays={overlays} overlay={overlay} onOverlay={setOverlay} caption={title} />
+    <FrameViewer frames={frames} index={Math.min(frameIdx, frames.length - 1)} onIndex={(i) => { setFrameIdx(i); setRequestedT(null); }} requested={requestedT} duration={duration} ratio={ratio} overlay={overlay} onOverlay={setOverlay} caption={title} />
   ) : null;
   const hero = frameViewer ?? (
     <div id="creative-preview" className={r.preview} data-fit={ratio < 0.66 ? "tall" : "native"} style={{ "--r": ratio } as React.CSSProperties}>
@@ -592,6 +591,8 @@ export function FigmaReport(p: FigmaReportProps) {
 
   // The slide on screen: the placement's margins over it, and what was judged about it. A carousel's version of the attention timeline.
   const margins = SAFE_ZONE_THRESHOLDS[primary.platform];
+  // A vertical slide on Meta's Reels or Stories or on TikTok is drawn with that placement's safe-zone layout.
+  const slideGuide = asset.width && asset.height && isVerticalRatio(asset.width / asset.height) ? guideForPlatform(primary.platform) : null;
   const edge = (v: number | null) => (v === null ? "not measured" : `${Math.round(v)}%`);
   const slideCard = isCarousel && slide && (
     <>
@@ -600,10 +601,10 @@ export function FigmaReport(p: FigmaReportProps) {
         <h3 className={r.slideTitle}>Slide {String(slide.position).padStart(2, "0")} safe zone</h3>
         <p className={r.slideLede}>Dashed: keep key content inside. Shaded: the interface may cover it.</p>
         <div className={r.slideFrame}>
-          <SlideSafeZone url={slide.url} topPct={margins.topPct} bottomPct={margins.bottomPct} alt={`Slide ${slide.position} with the ${PLATFORM_LABEL[primary.platform]} margins drawn over it`} />
+          <SlideSafeZone url={slide.url} topPct={margins.topPct} bottomPct={margins.bottomPct} guide={slideGuide} alt={`Slide ${slide.position} with the ${PLATFORM_LABEL[primary.platform]} ${slideGuide ? "safe zone" : "margins"} drawn over it`} />
         </div>
         <p className={r.slideNote}>
-          Margins: {margins.topPct}% top, {margins.bottomPct}% bottom. Closest content to the top edge: {edge(slide.topClearancePct)}; to the bottom: {edge(slide.bottomClearancePct)}.
+          {slideGuide ? `Safe zone: ${SAFE_ZONE_GUIDES[slideGuide].short}.` : `Margins: ${margins.topPct}% top, ${margins.bottomPct}% bottom.`} Closest content to the top edge: {edge(slide.topClearancePct)}; to the bottom: {edge(slide.bottomClearancePct)}.
         </p>
       </aside>
       {slide.checks.length > 0 && (

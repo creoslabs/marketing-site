@@ -14,9 +14,11 @@ import type { Objective } from "@/app/signal/methodology";
 
 // 3.0.1 (2026-12-15): safe zones count only meaningful content and a single-frame shortfall no longer decides the level (score.ts
 // safeZoneCheck). 3.0.0 analyses keep their stored scores and are re-derived under 3.0.0's rules.
-export const V3_VERSION = "3.0.1";
+// 3.0.2 (2026-12-16): Meta's Reels and Stories and TikTok are measured against their safe-zone layouts (app/signal/safe-zone-guides.ts),
+// the stepped shape the report draws, instead of top, bottom and side percentages. 3.0.0 and 3.0.1 analyses keep their own rules.
+export const V3_VERSION = "3.0.2";
 // Every 3.x version the rollout switch accepts as "run methodology 3" (an environment or setting naming an earlier 3.x still runs the current one).
-export const V3_SWITCH_VALUES = ["3", "3.0.0", "3.0.1"];
+export const V3_SWITCH_VALUES = ["3", "3.0.0", "3.0.1", "3.0.2"];
 
 // True for an analysis scored under 3.0.0 or a later 3.x. Analyses made under 2.x and 1.0.0 are read under their own rules.
 export function isV3(version: string | null | undefined): boolean {

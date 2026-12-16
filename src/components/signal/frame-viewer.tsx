@@ -4,14 +4,16 @@ import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from "react
 import { formatClock } from "@/app/signal/format";
 import styles from "./slide-viewer.module.css";
 import f from "./frame-viewer.module.css";
+import { GUIDE_ORDER, isVerticalRatio, SAFE_ZONE_GUIDES, type GuideId } from "@/app/signal/safe-zone-guides";
+import { SafeZoneGuide } from "./safe-zone-guide";
 
 // The frames Signal sampled from a video, one at a time: the evidence the analysis looked at. It is never presented as playback: the
 // heading says "Sampled frame", each frame carries its real timestamp, and a moment asked for that was not sampled is named with the
 // nearest frame that was. Controlled, like the carousel viewer (same anatomy and styles), because recommendations and the timeline
-// choose frames from elsewhere in the report. Optional placement margins can be drawn over the frame.
+// choose frames from elsewhere in the report. On a vertical video, Meta's or TikTok's safe-zone guide can be drawn over the frame
+// (app/signal/safe-zone-guides.ts): a guide for the reviewer, not the scoring's measurement.
 
 export type SampledFrame = { t: number; url: string };
-export type FrameOverlay = { id: string; label: string; topPct: number; bottomPct: number; sidePct?: number };
 
 // The sampled frame nearest a moment, and whether it is that moment exactly.
 export function nearestFrameIndex(frames: SampledFrame[], t: number): { index: number; exact: boolean } {
@@ -28,7 +30,6 @@ export function FrameViewer({
   requested,
   duration,
   ratio,
-  overlays = [],
   overlay,
   onOverlay,
   caption,
@@ -40,9 +41,9 @@ export function FrameViewer({
   requested?: number | null;
   duration?: number | null;
   ratio: number;
-  overlays?: FrameOverlay[];
-  overlay?: string | null;
-  onOverlay?: (id: string | null) => void;
+  // The safe-zone guide shown, if any; a second press on the same one hides it.
+  overlay?: GuideId | null;
+  onOverlay?: (id: GuideId | null) => void;
   caption?: string;
 }) {
   const last = frames.length - 1;
@@ -60,7 +61,8 @@ export function FrameViewer({
     el?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [index]);
   if (!frame) return null;
-  const shown = overlays.find((o) => o.id === overlay) ?? null;
+  const guides = onOverlay && isVerticalRatio(ratio) ? GUIDE_ORDER : [];
+  const shown = overlay && guides.includes(overlay) ? overlay : null;
   const notSampled = requested != null && Math.abs(requested - frame.t) >= 0.5;
 
   return (
@@ -75,13 +77,7 @@ export function FrameViewer({
         <span className={f.frame}>
           {/* eslint-disable-next-line @next/next/no-img-element -- a signed storage URL, not a static asset next/image can optimize */}
           <img className={f.img} src={frame.url} alt={`${caption ? `${caption}: ` : ""}sampled frame at ${formatClock(frame.t)}`} />
-          {shown && (
-            <>
-              <span className={`${f.band} ${f.top}`} style={{ height: `${shown.topPct}%` }} aria-hidden="true" />
-              <span className={`${f.band} ${f.bottom}`} style={{ height: `${shown.bottomPct}%` }} aria-hidden="true" />
-              <span className={f.safe} style={{ top: `${shown.topPct}%`, bottom: `${shown.bottomPct}%`, left: `${shown.sidePct ?? 0}%`, right: `${shown.sidePct ?? 0}%` }} aria-hidden="true" />
-            </>
-          )}
+          {shown && <SafeZoneGuide id={shown} />}
         </span>
       </div>
       {notSampled && (
@@ -105,14 +101,14 @@ export function FrameViewer({
           </svg>
         </button>
       </div>
-      {overlays.length > 0 && onOverlay && (
-        <div className={f.overlays} role="group" aria-label="Placement margins">
-          <button type="button" className={f.overlayBtn} aria-pressed={!shown} onClick={() => onOverlay(null)}>
-            No margins
-          </button>
-          {overlays.map((o) => (
-            <button key={o.id} type="button" className={f.overlayBtn} aria-pressed={shown?.id === o.id} onClick={() => onOverlay(o.id)}>
-              {o.label}
+      {guides.length > 0 && onOverlay && (
+        <div className={f.overlays} role="group" aria-label="Safe zones">
+          <span className={f.overlayLabel} aria-hidden="true">
+            Safe zones
+          </span>
+          {guides.map((id) => (
+            <button key={id} type="button" className={f.overlayBtn} aria-pressed={shown === id} aria-label={`${SAFE_ZONE_GUIDES[id].label} safe zone`} title={SAFE_ZONE_GUIDES[id].describe} onClick={() => onOverlay(shown === id ? null : id)}>
+              {SAFE_ZONE_GUIDES[id].label}
             </button>
           ))}
         </div>

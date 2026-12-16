@@ -7,6 +7,7 @@
 
 import { CUT_PACE_THRESHOLDS, DURATION_THRESHOLDS, HOOK_WINDOW_SECONDS, PLATFORM_LABEL, SAFE_ZONE_SIDES, SAFE_ZONE_THRESHOLDS, ASPECT_TARGETS, type Platform } from "@/app/signal/data";
 import { clearanceInPlacement, fitInPlacement, placementDef } from "@/app/signal/placements";
+import { GUIDE_H, GUIDE_W, guideForPlatform, guideSentence, SAFE_ZONE_GUIDES, type SafeZoneGuide } from "@/app/signal/safe-zone-guides";
 import { specFor, ASPECT_TOLERANCE } from "@/app/signal/specs";
 import { formatClock } from "@/app/signal/format";
 import type { Objective } from "@/app/signal/methodology";
@@ -115,6 +116,10 @@ function openingWindow(e: AssetEvidence, p: Platform): CategoryResult {
 // (or the only frame measured). The evidence names the element, the edge, the moment and the placement.
 export function safeZoneCheck(e: AssetEvidence, p: Platform, version: string = V3_VERSION): CheckResult {
   if (version === "3.0.0") return safeZoneCheck300(e, p);
+  // 3.0.2: Meta's Reels and Stories and TikTok are measured against their safe-zone layouts (app/signal/safe-zone-guides.ts), the same
+  // shape the report draws. Other placements keep their margins. Analyses made under 3.0.0 and 3.0.1 keep their own rules.
+  const layout = guideForPlatform(p);
+  if (layout && !versionBefore(version, "3.0.2")) return safeZoneCheckGuided(e, p, SAFE_ZONE_GUIDES[layout]);
   const { topPct, bottomPct } = SAFE_ZONE_THRESHOLDS[p];
   const side = SAFE_ZONE_SIDES[p];
   const fit = fitInPlacement(p, e.file.width, e.file.height);
@@ -144,6 +149,61 @@ export function safeZoneCheck(e: AssetEvidence, p: Platform, version: string = V
   const frames = framesAt(decide.edge);
   const what = decide.what.charAt(0).toUpperCase() + decide.what.slice(1);
   const evidence = `${what} sits ${decide.clear}% from the ${decide.edge}${at(decide.t)}, ${Math.round(decide.short * 10) / 10} points inside ${PLATFORM_LABEL[p]}'s ${decide.need}% margin${frames > 1 ? ` (${frames} of ${measuredFrames} sampled frames are affected)` : ""}.${!recurring.length ? " It appears in a single sampled frame only, so it is treated as a minor risk." : ""}${worst !== decide ? ` A larger single-frame shortfall${at(worst.t)} is not repeated in other frames.` : ""} Positions are estimated from sampled frames. ${guide}`;
+  return { id: "safe_zone", label: "Safe zones", status: "assessed", level, evidence, evidenceIds: [`F@${decide.t}`], source: "guideline" };
+}
+
+// "3.0.1" is before "3.0.2"; "3.1.0" is not. Unknown or missing versions count as the current one.
+function versionBefore(version: string, than: string): boolean {
+  const a = version.split(".").map((n) => parseInt(n, 10));
+  const b = than.split(".").map((n) => parseInt(n, 10));
+  if (a.some((n) => !Number.isFinite(n))) return false;
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0);
+  return false;
+}
+
+// The safe zone as the placement's own layout on a 1080 x 1920 screen: clear of the top and bottom, of each side, and of the wider
+// right-hand margin beside the button column for content that reaches below the step. The same counting rules as 3.0.1 (meaningful
+// content only; a shortfall in a single frame does not decide the level). Shortfalls are compared in percent of the screen, as before;
+// the evidence gives them in pixels, as the layout does.
+function safeZoneCheckGuided(e: AssetEvidence, p: Platform, g: SafeZoneGuide): CheckResult {
+  const fit = fitInPlacement(p, e.file.width, e.file.height);
+  const pctH = (px: number) => (px / GUIDE_H) * 100;
+  const pctW = (px: number) => (px / GUIDE_W) * 100;
+  const stepPct = pctH(g.step.y);
+  type Hit = { short: number; edge: string; t: number; clearPx: number; needPx: number; what: string };
+  const hits: Hit[] = [];
+  let measuredFrames = 0;
+  for (const f of e.frames) {
+    const boxes = meaningfulBoxes(f);
+    if (boxes.length === 0) continue;
+    measuredFrames++;
+    for (const k of boxes) {
+      const inFrame = clearanceInPlacement(fit, k.box.y, 100 - (k.box.y + k.box.h));
+      const reachesStep = 100 - inFrame.bottomPct > stepPct;
+      const right = 100 - (k.box.x + k.box.w);
+      const edges: [string, number, number, number][] = [
+        ["top", inFrame.topPct, pctH(g.top), GUIDE_H],
+        ["bottom", inFrame.bottomPct, pctH(g.bottom), GUIDE_H],
+        ["left", k.box.x, pctW(g.left), GUIDE_W],
+        [reachesStep ? "right, beside the buttons" : "right", right, pctW(reachesStep ? g.step.right : g.right), GUIDE_W],
+      ];
+      for (const [edge, clear, need, span] of edges) {
+        if (need - clear > 0) hits.push({ short: need - clear, edge, t: f.t, clearPx: Math.max(0, Math.round((clear / 100) * span)), needPx: Math.round((need / 100) * span), what: k.what });
+      }
+    }
+  }
+  const guide = guideSentence(g, PLATFORM_LABEL[p]);
+  if (measuredFrames === 0) return { id: "safe_zone", label: "Safe zones", status: "assessed", level: 4, evidence: `No text, product or logo a viewer would need was observed in any sampled frame, so nothing meaningful sits under the interface. ${guide}`, evidenceIds: e.frames.slice(0, 1).map((f) => `F@${f.t}`), source: "guideline" };
+  if (hits.length === 0) return { id: "safe_zone", label: "Safe zones", status: "assessed", level: 4, evidence: `Meaningful text, products and logos stay inside the safe zone in all ${measuredFrames} sampled frames that show them. ${guide}`, evidenceIds: e.frames.slice(0, 1).map((f) => `F@${f.t}`), source: "guideline" };
+  const framesAt = (edge: string) => new Set(hits.filter((h) => h.edge === edge).map((h) => h.t)).size;
+  const recurring = hits.filter((h) => framesAt(h.edge) >= 2 || measuredFrames === 1);
+  const decide = (recurring.length ? recurring : hits).reduce((a, b) => (b.short > a.short ? b : a));
+  const worst = hits.reduce((a, b) => (b.short > a.short ? b : a));
+  const level = recurring.length ? safeZoneLevel(decide.short) : Math.max(3, safeZoneLevel(decide.short)) as Level;
+  const at = (t: number) => (e.format === "video" ? ` at ${formatClock(t)}` : e.format === "carousel" ? ` on card ${t}` : "");
+  const frames = framesAt(decide.edge);
+  const what = decide.what.charAt(0).toUpperCase() + decide.what.slice(1);
+  const evidence = `${what} sits ${decide.clearPx}px from the ${decide.edge}${at(decide.t)}, inside the ${decide.needPx}px ${PLATFORM_LABEL[p]} keeps clear there${frames > 1 ? ` (${frames} of ${measuredFrames} sampled frames are affected)` : ""}.${!recurring.length ? " It appears in a single sampled frame only, so it is treated as a minor risk." : ""}${worst !== decide ? ` A larger single-frame shortfall${at(worst.t)} is not repeated in other frames.` : ""} Positions are estimated from sampled frames. ${guide}`;
   return { id: "safe_zone", label: "Safe zones", status: "assessed", level, evidence, evidenceIds: [`F@${decide.t}`], source: "guideline" };
 }
 

@@ -364,3 +364,11 @@ The review workflow (eight statuses, reviewers, approval for testing) is replace
   rows on earlier methods keep the four-card limit.
 - **PDF priority steps.** Page 1's "What to change first" gives one sentence per change and points to its number ("See change 01"); the
   full text is given once, under Recommended changes.
+- **Safe-zone guides (owner's reference layouts, 2026-12-16).** The sampled-frame viewer's control is "Safe zones" with two toggles,
+  Meta and TikTok, shown for vertical creatives only (no "No margins" option: a second press hides the guide). The guide is one stepped
+  shape on a 1080 x 1920 screen (`app/signal/safe-zone-guides.ts`, `components/signal/safe-zone-guide.tsx`): Meta 220px top, 450px
+  bottom, 35px sides, 100px on the right beside the buttons from about 1,170px down (the step height is read from the drawing, which is
+  not to scale); TikTok 240px top, 660px bottom, 120px sides, 300px on the right from 840px down. The same guide is drawn in the
+  placement preview and the PDF. The line uses `--sg-ink-on-inverse` because the frame always sits on the black stage.
+  **Decided (owner, 2026-12-16):** only these layouts are used. From methodology 3.0.2 the scored check measures against the same
+  shapes (v3/score.ts `safeZoneCheckGuided`); 3.0.0 and 3.0.1 analyses keep the margins they were scored with.

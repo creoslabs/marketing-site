@@ -16,6 +16,7 @@ import {
   type Format,
   type Platform,
 } from "./data";
+import { guideForPlatform, SAFE_ZONE_GUIDES } from "./safe-zone-guides";
 
 export const PRACTICES_READ_ON = "2026-12-13";
 
@@ -176,8 +177,10 @@ const OFFICIAL: Record<Platform, Practice[]> = {
 function signalGuidance(platform: Platform, format: Format): Practice[] {
   const label = PLATFORM_LABEL[platform];
   const sz = SAFE_ZONE_THRESHOLDS[platform];
+  // Meta's Reels and Stories and TikTok: their safe-zone layouts (safe-zone-guides.ts), which the check measures from 3.0.2.
+  const layout = guideForPlatform(platform);
   const out: Practice[] = [
-    { topic: "Safe zone", basis: "signal", advice: `Keep text, logo and product at least ${sz.topPct}% from the top and ${sz.bottomPct}% from the bottom of the frame on ${label}.` },
+    { topic: "Safe zone", basis: "signal", advice: layout ? `Keep text, logo and product inside the ${label} safe zone: ${SAFE_ZONE_GUIDES[layout].short}.` : `Keep text, logo and product at least ${sz.topPct}% from the top and ${sz.bottomPct}% from the bottom of the frame on ${label}.` },
   ];
   if (format === "video") {
     const hook = HOOK_WINDOW_SECONDS[platform];

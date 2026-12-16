@@ -7,6 +7,7 @@ import { timestampLabel } from "@/app/signal/presentation";
 import type { ReportModel } from "./report-data";
 import { SAFE_ZONE_SIDES, SAFE_ZONE_THRESHOLDS } from "@/app/signal/data";
 import { fitInPlacement } from "@/app/signal/placements";
+import { guideForPlatform, guideSvg, SAFE_ZONE_GUIDES } from "@/app/signal/safe-zone-guides";
 import { displayName } from "@/app/signal/labels";
 
 const FIT = ["Aspect ratio fit", "Safe-zone overlap across full runtime", "Safe-zone overlap", "Duration", "Placement framing and safe zones", "Pacing and duration suitability", "Opening window and timing"];
@@ -342,11 +343,16 @@ export function renderFigmaReportHtml(m: ReportModel): string {
     const side = SAFE_ZONE_SIDES[firstPlatform] ?? 0;
     const sideBands = side ? `<i style="left:0;width:${side}%;top:${sz.topPct}%;bottom:${sz.bottomPct}%;background:rgba(18,14,10,.45)"></i><i style="right:0;width:${side}%;top:${sz.topPct}%;bottom:${sz.bottomPct}%;background:rgba(18,14,10,.45)"></i>` : "";
     const covered = side ? `the top ${sz.topPct}%, the bottom ${sz.bottomPct}% and ${side}% at each side, which` : `the top ${sz.topPct}% and bottom ${sz.bottomPct}%`;
+    // Meta's Reels and Stories and TikTok: the same stepped guide as the report (safe-zone-guides.ts), in the PDF's own palette.
+    const guide = guideForPlatform(firstPlatform);
+    const guideMarkup = guide ? guideSvg(SAFE_ZONE_GUIDES[guide], { shade: "rgba(18,14,10,.45)", line: "#8eddb0" }) : ""; /* sg-literal: the PDF diagram's existing shade and line colours */
     const pic = illo ? (fit ? `<img src="${esc(illo)}" alt="" style="position:absolute;top:${fit.contentTopPct}%;left:${fit.contentLeftPct}%;width:${fit.contentWidthPct}%;height:${fit.contentHeightPct}%;object-fit:contain">` : `<img src="${esc(illo)}" alt="">`) : "";
     const others = m.platforms.length > 1 ? ` The other ${m.platforms.length - 1} placement${m.platforms.length === 2 ? "" : "s"} are previewed in the report.` : "";
     const shown = m.platforms.find((p) => p.assessment.platform === firstPlatform) ?? m.platforms[0];
     const frameNote = safeFrame ? `Sampled frame at ${fmt(safeFrame.t)}${safeT != null && Math.abs(safeFrame.t - safeT) >= 0.5 ? ` (nearest to ${fmt(safeT)})` : ""}. Positions are estimated from sampled frames.` : m.file.kind === "video" ? "Opening frame." : "";
-    return `<div class="diagram"><div class="phone" style="width:${fw.toFixed(1)}px;height:${fh.toFixed(1)}px">${pic}<i style="left:0;right:0;top:0;height:${sz.topPct}%;background:rgba(18,14,10,.45)"></i><i style="left:0;right:0;bottom:0;height:${sz.bottomPct}%;background:rgba(18,14,10,.45)"></i>${sideBands}<i style="left:${side}%;right:${side}%;top:${sz.topPct}%;bottom:${sz.bottomPct}%;border:.6px dashed #8eddb0"></i></div><div class="diagText"><b>${esc(shown.label)}</b><span>Shaded: ${covered} the interface may cover (${m.brand.showSignal ? "Signal's guideline" : "published guidance"}).${others}</span>${frameNote ? `<em>${esc(frameNote)}</em>` : ""}${fit?.note ? `<em>${esc(fit.note)}</em>` : ""}</div></div>`;
+    const bands = guide ? guideMarkup : `<i style="left:0;right:0;top:0;height:${sz.topPct}%;background:rgba(18,14,10,.45)"></i><i style="left:0;right:0;bottom:0;height:${sz.bottomPct}%;background:rgba(18,14,10,.45)"></i>${sideBands}<i style="left:${side}%;right:${side}%;top:${sz.topPct}%;bottom:${sz.bottomPct}%;border:.6px dashed #8eddb0"></i>`;
+    const caption = guide ? `Safe zone guide: ${SAFE_ZONE_GUIDES[guide].short}.` : `Shaded: ${covered} the interface may cover (${m.brand.showSignal ? "Signal's guideline" : "published guidance"}).`;
+    return `<div class="diagram"><div class="phone" style="width:${fw.toFixed(1)}px;height:${fh.toFixed(1)}px">${pic}${bands}</div><div class="diagText"><b>${esc(shown.label)}</b><span>${esc(caption)}${others}</span>${frameNote ? `<em>${esc(frameNote)}</em>` : ""}${fit?.note ? `<em>${esc(fit.note)}</em>` : ""}</div></div>`;
   })();
   const p3 = page(
     m,
