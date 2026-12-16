@@ -586,16 +586,24 @@ export function CreatorRowMenu({ creatorId, handle }: { creatorId: string; handl
         button.current?.focus();
       }
     }
-    const close = () => setOpen(false);
+    // A scroll or resize moves the menu with its button, and closes it only once the button has left the screen. Closing on any scroll
+    // shut it as it opened on a phone: the browser scrolls a tapped button near the edge into view, and that scroll closed the menu.
+    const follow = () => {
+      const el = button.current;
+      if (!el) return setOpen(false);
+      const r = el.getBoundingClientRect();
+      if (r.bottom <= 0 || r.top >= window.innerHeight) return setOpen(false);
+      setPlace((p) => (p ? { ...p, style: menuStyle(r) } : p));
+    };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", close, true);
-    window.addEventListener("resize", close);
+    window.addEventListener("scroll", follow, true);
+    window.addEventListener("resize", follow);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", close, true);
-      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", follow, true);
+      window.removeEventListener("resize", follow);
     };
   }, [open]);
 
@@ -603,14 +611,7 @@ export function CreatorRowMenu({ creatorId, handle }: { creatorId: string; handl
     if (open) return setOpen(false);
     const el = button.current;
     if (!el) return;
-    const r = el.getBoundingClientRect();
-    // Opens below the button; above it when there is not room below.
-    const room = window.innerHeight - r.bottom;
-    const up = room < 90 && r.top > room;
-    setPlace({
-      root: el.closest(".ws") ?? document.body,
-      style: { position: "fixed", right: "auto", left: Math.max(8, Math.min(r.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8)), width: MENU_WIDTH, ...(up ? { top: "auto", bottom: window.innerHeight - r.top + 8 } : { top: r.bottom + 8 }) },
-    });
+    setPlace({ root: el.closest(".ws") ?? document.body, style: menuStyle(el.getBoundingClientRect()) });
     setOpen(true);
   }
 
@@ -643,6 +644,13 @@ export function CreatorRowMenu({ creatorId, handle }: { creatorId: string; handl
 
 // How often the scheduled pull re-scrapes one handle. "Auto" pulls daily while
 // the creator is posting a lot and weekly when they're quiet.
+// Where the row menu is drawn for a button at `r`: below it, or above it when there is not room below, never past the window's sides.
+function menuStyle(r: DOMRect): React.CSSProperties {
+  const room = window.innerHeight - r.bottom;
+  const up = room < 90 && r.top > room;
+  return { position: "fixed", right: "auto", left: Math.max(8, Math.min(r.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8)), width: MENU_WIDTH, ...(up ? { top: "auto", bottom: window.innerHeight - r.top + 8 } : { top: r.bottom + 8 }) };
+}
+
 export function HandleCadenceSelect({ handleId, handle, initial }: { handleId: string; handle: string; initial: Cadence }) {
   const toast = useToast();
   const [value, setValue] = useState<Cadence>(initial);

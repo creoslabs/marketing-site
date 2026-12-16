@@ -617,6 +617,12 @@ a.tr:hover,
   border-top: 0;
 }
 
+/* A control in that place (Subscribe on Billing) cannot wrap: it keeps its own width, and the text beside it wraps instead. It shrank
+   with the detail and ran 8px past a 390px phone. */
+.list small:has(button, a) {
+  flex: none;
+}
+
 /* The detail on the right keeps its line when it fits and wraps, right-aligned, when it does not (a 375px phone). */
 .list small {
   flex: 0 1 auto;

@@ -5,11 +5,13 @@ import fs from "node:fs";
 // text wider than its box (a word that does not fit, as the verdict at 912), and every status badge on screen. Text shortened on
 // purpose (an ellipsis) and content inside a scrolling container are not faults. Desktop project only: the width is set per check.
 const WIDTHS = [320, 360, 375, 390, 393, 412, 430, 480, 600, 768, 820, 912, 960, 1024, 1100, 1180, 1280, 1366, 1440, 1536, 1728, 1920];
-const SURFACES: { name: string; path: string; tabs?: string[]; view?: "grid" | "list" }[] = [
+const SURFACES: { name: string; path: string; tabs?: string[]; view?: "grid" | "list"; select?: boolean }[] = [
   { name: "dashboard", path: "/qa/overview" },
   { name: "new-analysis", path: "/qa/analyze" },
   { name: "library-grid", path: "/qa/library?delete=admin&incomplete=1", view: "grid" },
   { name: "library-list", path: "/qa/library?delete=admin&incomplete=1", view: "list" },
+  { name: "library-select-grid", path: "/qa/library?delete=admin&incomplete=1", view: "grid", select: true },
+  { name: "library-select-list", path: "/qa/library?delete=admin&incomplete=1", view: "list", select: true },
   { name: "report", path: "/qa/report?method=3&placements=all&shell=1", tabs: ["Overview", "Creative", "Technical", "Platform"] },
   { name: "report-incomplete", path: "/qa/report?method=3&completeness=incomplete&shell=1", tabs: ["Overview", "Platform"] },
   { name: "compare", path: "/qa/compare" },
@@ -54,6 +56,12 @@ test.describe("every surface at every width, in both themes", () => {
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.goto(surface.path, { waitUntil: "networkidle" });
       if (surface.view) await page.getByRole("button", { name: surface.view === "grid" ? "Grid view" : "List view" }).click();
+      if (surface.select) {
+        await page.getByRole("button", { name: "Select", exact: true }).click();
+        const boxes = page.getByRole("checkbox", { name: /^Select / });
+        await boxes.nth(0).check();
+        await boxes.nth(1).check();
+      }
       const found: string[] = [];
       for (const theme of ["dark", "light"]) {
         await page.evaluate((t) => document.querySelector(".ws.ws-signal")?.setAttribute("data-theme", t), theme);

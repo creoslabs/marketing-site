@@ -269,6 +269,51 @@ test("a library page restored from history fetches its status again, and a fresh
   await expect.poll(() => refreshes, { timeout: 5000 }).toBeGreaterThan(before);
 });
 
+test("the library selects several creatives, compares two, and deletes the ones you may delete after one confirmation", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "checked once");
+  // No real delete: the route the library calls is answered here, one call per creative.
+  const deleted: string[] = [];
+  await page.route("**/api/signal/assets/*", async (route) => {
+    if (route.request().method() !== "DELETE") return route.continue();
+    deleted.push(route.request().url().split("/").pop()!);
+    await route.fulfill({ status: 200, contentType: "application/json", body: "{\"ok\":true}" });
+  });
+  // A member: Delete applies to what they uploaded (every other fixture creative, starting with the first).
+  await page.goto("/qa/library?delete=member", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Grid view" }).click();
+  const select = page.getByRole("button", { name: "Select", exact: true });
+  await select.click();
+  await expect(select).toHaveAttribute("aria-pressed", "true");
+  // While choosing, a card is a checkbox, not a link, and its menu is hidden.
+  await expect(page.getByRole("button", { name: /^Actions for/ })).toHaveCount(0);
+  const bar = page.getByRole("region", { name: "Selected creatives" });
+  await expect(bar).toContainText("Choose creatives to act on them together.");
+  await page.getByRole("checkbox", { name: "Select Fixture testimonial 9x16" }).check();
+  await expect(bar.getByRole("button", { name: "Compare" })).toBeDisabled();
+  await page.getByRole("checkbox", { name: "Select Fixture offer cut 02" }).check();
+  await expect(bar).toContainText("2 selected");
+  await expect(bar.getByRole("button", { name: "Compare" })).toBeEnabled();
+  // One of the two was uploaded by someone else: only one is offered for deletion, and the confirmation says why.
+  await bar.getByRole("button", { name: "Delete 1" }).click();
+  const confirm = page.getByRole("dialog", { name: 'Delete "Fixture testimonial 9x16"?' });
+  await expect(confirm).toBeVisible();
+  await expect(confirm.getByText(/1 of the selected was uploaded by someone else and is not deleted/)).toBeVisible();
+  await confirm.getByRole("button", { name: "Delete" }).click();
+  await expect.poll(() => deleted.length).toBe(1);
+  await expect(page.getByText('Deleted "Fixture testimonial 9x16".')).toBeVisible();
+  await expect(select).toHaveAttribute("aria-pressed", "false");
+
+  // Select all takes every creative shown, and Escape leaves without doing anything.
+  await select.click();
+  const total = await page.getByRole("checkbox", { name: /^Select / }).count();
+  await bar.getByRole("button", { name: `Select all ${total}` }).click();
+  await expect(bar).toContainText(`${total} selected`);
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Actions for/ }).first()).toBeVisible();
+  expect(deleted.length).toBe(1);
+});
+
 test("the library offers Delete only on the creatives the person may delete, and asks first", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "content is checked once");
   // Every creative has a menu (Open report, Compare with…); a viewer (no `delete`) sees no Delete in it.

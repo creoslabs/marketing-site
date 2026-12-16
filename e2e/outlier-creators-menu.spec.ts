@@ -42,3 +42,27 @@ test("the menu closes when the page scrolls or a click lands elsewhere", async (
   await page.mouse.click(5, 5);
   await expect(menu).toBeHidden();
 });
+
+test("the menu moves with its button when the page scrolls, and closes once the button leaves the screen", async ({ page }) => {
+  // A short window, so the page can scroll on every device. On a phone the browser scrolls a tapped button near the edge into view,
+  // and that scroll used to close the menu as it opened.
+  const width = page.viewportSize()!.width;
+  await page.setViewportSize({ width, height: 420 });
+  await page.goto("/qa/outlier/creators", { waitUntil: "networkidle" });
+  const button = page.getByRole("button", { name: /More actions for @/ }).first();
+  await button.scrollIntoViewIfNeeded();
+  await button.click();
+  const menu = page.getByRole("menu", { name: /Actions for @/ });
+  await expect(menu).toBeVisible();
+  const gap = async () => { const b = (await button.boundingBox())!; const m = (await menu.boundingBox())!; return Math.min(Math.abs(m.y - (b.y + b.height)), Math.abs(b.y - (m.y + m.height))); };
+  expect(await gap()).toBeLessThanOrEqual(10);
+  // A small scroll: still open, still beside its button.
+  await page.evaluate(() => window.scrollBy(0, 30));
+  await expect(menu).toBeVisible();
+  await expect.poll(gap).toBeLessThanOrEqual(10);
+  // The button scrolled off screen: closed.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const b = await button.boundingBox();
+  test.skip(!!b && b.y + b.height > 0 && b.y < 420, "the page is too short to scroll the button away");
+  await expect(menu).toBeHidden();
+});

@@ -412,3 +412,17 @@ The review workflow (eight statuses, reviewers, approval for testing) is replace
   style; previously co-branded files showed Signal's mark only.
 - **Recommendation notes.** Customers see only notes that explain the recommendation as given; the refine step's record of what it
   changed is never shown. Decided under the audit's rule against exposing internal repair language.
+
+## Library: choosing several creatives (2026-12-16, owner's request; derived)
+
+- **"Select"** sits beside the view switch, in the toolbar's chip style, pressed while choosing. While choosing, each card and list row is
+  its creative's native checkbox (the whole card or row toggles it; in the list the box sits at the row's far right, in the menu's column,
+  owner's request), the "…" menus are hidden, and a chosen card takes the accent border,
+  drawn 2px (a ring, not a shadow) because 1px did not show on the cream card.
+- **The selection bar** is the toolbar's panel, sticky at the foot of the window: the count (a live region), "Select all N" / "Clear
+  selection", Compare (exactly two), Delete N (only what this person may delete; the confirmation says how many were left because
+  someone else uploaded them) and Done. Escape leaves. Deletes go one at a time through the existing per-creative route, which checks
+  permission again. No approved bulk-selection pattern existed: the closest were the option card's selected state and the
+  "Compare with…" notice row. Open: whether other bulk actions (move to a client, tag) belong in the bar.
+- **Outlier creators menu** moves with its button when the page scrolls and closes once the button leaves the screen (it closed on any
+  scroll, which shut it as it opened on a phone).

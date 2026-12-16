@@ -200,6 +200,87 @@
   border-color: var(--ws-accent);
 }
 
+/* ---------- Select: several creatives at once (derived; references/discrepancies-and-open-decisions.md) ---------- */
+
+/* Sits beside the view switch, in the toolbar's chip style; pressed while choosing. */
+.selectToggle {
+  flex: none;
+}
+
+/* While choosing, a card is its creative's checkbox: the whole card toggles it, and a chosen card takes the accent border (as the
+   card chosen for "Compare with…"). The box sits where the card's menu would be. */
+.cardSelectable {
+  position: relative;
+  cursor: pointer;
+}
+
+.cardCheck {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ws-accent);
+  cursor: pointer;
+}
+
+/* A chosen card's accent border is drawn 2px wide: at 1px it barely showed against the cream card. A ring, not a shadow. */
+.cardSelectable.cardPicked {
+  box-shadow: 0 0 0 2px var(--ws-accent);
+}
+
+.cardSelectable:has(.cardCheck:focus-visible) {
+  outline: 2px solid var(--ws-accent-text);
+  outline-offset: 2px;
+}
+
+.rowSelect {
+  cursor: pointer;
+}
+
+/* At the row's far right, in the column the row's menu uses (on a phone, its top right corner, as the menu). Above the stretched
+   label, so it takes its own clicks too. */
+.rowCheck {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0 3px;
+  accent-color: var(--ws-accent);
+  cursor: pointer;
+}
+
+/* The actions for what is chosen: the toolbar's panel, held at the foot of the window while the list scrolls. */
+.selectBar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 16px;
+  padding: 10px 12px 10px 16px;
+  background: var(--sg-surface-panel);
+  border: 1px solid var(--ws-hairline);
+  border-radius: 10px;
+}
+
+.selectCount {
+  font: var(--sg-type-label);
+  color: var(--ws-ink);
+}
+
+.selectActions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .views {
   display: flex;
   gap: 2px;
