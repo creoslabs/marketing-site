@@ -232,3 +232,16 @@ describe("what a report page sends to the browser (live sweep 2026-12-16)", () =
     expect(JSON.stringify(d)).not.toMatch(/\[F@\d+|\bF@\d+\]|\[S\d+\]|\bT@\d/);
   });
 });
+
+describe("Signal's own measured headings survive the refiner whole (production, 17 Dec)", () => {
+  it("keeps the placements in a length heading", () => {
+    const edit = "Cut a version of 15 seconds or less for Meta Stories and TikTok, and 30 seconds or less for Meta Reels and YouTube Shorts, by shortening the middle while keeping the opening hook, the core message and the closing call to action.";
+    const out = refineOne(rec("Cut a 15-second version for Meta Stories and TikTok", edit, { id: "v3-m-pacing_duration-duration", criteria: ["Pacing and duration suitability"], criteriaRaw: ["Pacing and duration suitability"] }));
+    expect(out.title).toBe("Cut a 15-second version for Meta Stories and TikTok");
+  });
+  it("keeps a prioritised safe-zone heading rather than the template", () => {
+    const edit = "Move the disclaimer “Results may vary” (at 0:44) and the purple strip (at 0:44) above the bottom interface so they sit inside the Meta Stories safe zone, clear of the placement's interface.";
+    const out = refineOne(rec("Move the disclaimer and the purple strip above the bottom interface", edit, { id: "v3-m-framing_safe_zones-safe_zone", criteria: ["Placement framing and safe zones"], criteriaRaw: ["Placement framing and safe zones"] }));
+    expect(out.title).toBe("Move the disclaimer and the purple strip above the bottom interface");
+  });
+});

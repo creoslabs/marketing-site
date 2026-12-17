@@ -82,3 +82,14 @@ Found on production, fixed locally (next push):
   possessive followed by a preposition, and the built heading ("Show a second person's before/after") wins.
 - Five texts with an unclosed reference list ("(at 0:35, 0:41, 0:45."): `boundText` cut long sentences at a comma inside brackets; now
   masked. Stored text is repaired at display by closing the list (`withClosedReferences`), words unchanged.
+
+## Production verification of f004330 (17 Dec)
+
+Live (prioritised safe-zone evidence present). All 18 reports re-read: headings failing the check 0 (was 40), category headings 0 (was
+31), damaged sentences 0 (was 6; one apparent "$2e" was React's reference to a text chunk sent separately, and the chunk's text is whole),
+scores unchanged, 159 recommendations, 37 optional. Safe zones now name the disclaimer first where one is in the margin (e.g. "Move the
+disclaimer and the purple strip above the bottom interface").
+
+Found and fixed locally (next push): the refiner shortened Signal's own measured headings: every length heading read "Cut a
+15-second version" without its placements (implying one target for all four), and four safe-zone headings fell back to "Move key content
+inside the safe zone". A complete measured heading is now used whole (rec-refine.ts titleFor); tests added.

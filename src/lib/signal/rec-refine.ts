@@ -1024,6 +1024,10 @@ function titleFor(r: Recommendation): { title: string; fallback: boolean; source
   const measured = /^v3-m-|^group-/.test(r.id);
   const candidates: HeadingCandidate[] = [];
   // The earlier method's candidates come in its order of preference: its first complete one stands for all of them.
+  // A measured finding's heading is Signal's own, written from its evidence (v3/view.ts specificMeasured, duration-advice.ts): when it
+  // is complete it is used whole, placements and all ("Cut a 15-second version for Meta Stories and TikTok"); the fixed template is only
+  // for one that is not (production, 17 Dec: shortening dropped the placements and implied one target for all four).
+  if (measured && r.title && headingProblems(r.title).length === 0 && !isCategoryHeading(r.title, r.criteria) && !/^(?:Move key content|Keep key content|Cut a shorter version)\b/.test(r.title)) return { title: r.title, fallback: false, source: "existing" };
   const earlier = titleCandidates(r).find((t) => t && titleProblems(t, full).length === 0 && headingProblems(t).length === 0);
   if (measured && earlier) return { title: earlier, fallback: false, source: "existing" };
   if (r.modelHeading && !measured) candidates.push({ text: r.modelHeading, source: "model" });
