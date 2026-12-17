@@ -45,7 +45,9 @@ combinations are in `regression.test.ts`.
 ## D. Automated test results
 
 - `npx vitest run`: 83 files, **1,436 passed, 0 failed, 27 skipped**.
-- `npm run test:regression` (13 files): **624 passed** in about 2 s; runs before every build (`prebuild`).
+- `npm run test:regression` (13 files): **624 passed** in about 2 s; runs before every build (`prebuild`). The first push (91981d0) failed
+  on Vercel at this gate: Vercel builds with `NODE_ENV=production`, under which 5 tests fail ("promisify is not a function", jsdom
+  environment). Production kept serving d9b2c73. The script now sets `NODE_ENV=test`; `NODE_ENV=production npm run build` passes.
 - `npx tsc --noEmit`, `npx eslint` (changed files), `npm run check:design`: clean. `npm run build`: exit 0. Route set identical to 6e4220d.
 - Reproduced the original failures on the pushed code (3e6641a/d9b2c73): `regression.test.ts` independent checks (5 fail on old code),
   `final-pass.test.ts` kept-apart headings, `coverage.test.ts` (asserts the old path has no CTA change), `safe-zone-priority.test.ts`
