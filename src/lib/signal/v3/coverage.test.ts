@@ -81,3 +81,12 @@ describe("every material weakness has a recommended change", () => {
     expect(c.assessment.strategy.map((s) => s.points)).toEqual(a.strategy.map((s) => s.points));
   });
 });
+
+describe("an action written from a rationale is an instruction, not a note on the scale", () => {
+  it("leaves out what the rationale says about levels", () => {
+    const a = build({ cta_objective: { level: 0, issues: [], rationale: "The close never asks for the purchase, which keeps this from the top level." } }, []);
+    const f = withWeaknessCoverage(a).assessment.findings.find((x) => x.category === "cta_objective");
+    expect(f?.edit).toMatch(/asks for the purchase/);
+    expect(f?.edit).not.toMatch(/level/);
+  });
+});

@@ -220,6 +220,8 @@ export function humaniseRefs(text: string, transcript?: RefineContext["transcrip
   // Unresolved template variables and stray internals.
   s = s.replace(/\{\{[^}]*\}\}|\$\{[^}]*\}|<%[^%]*%>/g, "").replace(/\b(?:undefined|NaN)\b/g, "").replace(/\[object Object\]/g, "");
   // Ids resolved one by one inside a bracket leave "( (at 0:57), (at 1:00))": read as one plain moment list.
+  // A text block's internal number written into a sentence ("the on-screen text-9"): the reader is told only that it is on-screen text.
+  s = s.replace(/\b(the on-screen text|on-screen text)-\d+\b/gi, "$1").replace(/\b(?:text|frame|segment|block)-\d+\b/gi, (m) => (/^text/i.test(m) ? "the on-screen text" : "the frame"));
   return tidyRefs(s.replace(/\(\s*\)|\[\s*\]/g, "").replace(/\s+([,.;:!?])/g, "$1").replace(/\s{2,}/g, " ").trim());
 }
 
@@ -507,7 +509,7 @@ function elementsIn(span: string): string[] {
 // whitening strip demonstration" over an instruction to keep the narration on that demonstration).
 const VERB_LEAD = /^(?:to|and|or|then|also|please|should|could|would|can|must|might|consider|try|just|simply|instead|first|next|finally|eg|ie|example|instance|perhaps|maybe|ideally)$/i;
 // What an instruction says not to do ("rather than switching to…", "instead of cutting…", "without removing…") is not an instruction.
-const NEGATED_ALTERNATIVE = /(?:rather than|instead of|without|not|never|no need to|avoid(?:ing)?)[^.;,]*/gi;
+const NEGATED_ALTERNATIVE = /\b(?:rather than|instead of|without|not|never|no need to|avoid(?:ing)?)\b[^.;,]*/gi;
 export function intentsOf(text: string): Intent[] {
   const out: Intent[] = [];
   for (const m of text.matchAll(MAINTAIN)) for (const el of elementsIn(`${m[1]} `)) out.push({ element: el, dir: "maintain" });

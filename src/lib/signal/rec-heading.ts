@@ -473,6 +473,11 @@ export function headingFromClause(clause: string, subject: string | null = null)
     const pe = clauseEnd(toks, stop, 12);
     if (pe > stop + 1) stop = pe;
   }
+  // An adjective that needs its preposition ("the tin next [to the mug]", "larger relative [to the lines]") keeps it and its object.
+  if (toks[stop - 1]?.kind === "word" && NEEDS_PREP_ADJ.has(toks[stop - 1].lower) && toks[stop] && PREPOSITION.has(toks[stop].lower)) {
+    const pe = nounPhrase(toks, stop + 1);
+    if (pe > stop + 1) stop = pe;
+  }
   return finish(join(toks.slice(0, stop)));
 }
 
@@ -618,6 +623,8 @@ export type ExcerptProblem = "deleted_content" | "cut_clause" | "cut_phrase";
 const SKIPPABLE = new Set(["briefly", "also", "then", "just", "clearly", "visibly", "explicitly", "slightly", "simply", "quickly", "perhaps", "ideally", "either", "consider", "try", "possibly", "maybe"]);
 // Words that open a clause of their own: a heading that contains one ends where the instruction's clause ends.
 const OPENS_CLAUSE = new Set(["so", "that", "which", "who", "where", "when", "while", "because", "whether", "if", "until", "unless", "how", "why", "what", "since", "once"]);
+// Adjectives that need a preposition after them to say anything ("relative to", "similar to", "consistent with").
+const NEEDS_PREP_ADJ = new Set(["relative", "relevant", "similar", "close", "next", "due", "prior", "related", "proportional", "comparable", "parallel", "compared", "according", "consistent", "compatible", "equal", "identical", "adjacent", "contrary", "opposite", "subject", "tied", "linked", "connected", "attached", "aligned", "matched"]);
 // Nouns that name a relation and need what they relate to ("the source of …", "the basis for …").
 const RELATIONAL = new Set(["source", "basis", "reason", "explanation", "context", "evidence", "proof", "citation", "reference", "credit", "origin", "rest", "remainder", "kind", "type", "amount", "number"]);
 // Adjectives that describe a state and, after a noun, need what says where or how ("a brand mark visible [on the box]").
@@ -750,6 +757,8 @@ function boundaryProblem(h: Tok[], s: Tok[], end: number): ExcerptProblem | null
     const p = h.map((x, q) => (q > 0 && x.kind === "word" && isParticiple(x.lower) ? q : -1)).filter((q) => q >= 0).pop();
     if (DESTINATION.has(n) && p !== undefined && !h.slice(p + 1).some((x) => x.kind === "word" && PREPOSITION.has(x.lower))) return "cut_phrase";
     if (RELATIONAL.has(lastWord.replace(/s$/, ""))) return "cut_phrase";
+    // An adjective that is incomplete without its preposition ("…larger relative [to the other lines]").
+    if (NEEDS_PREP_ADJ.has(lastWord)) return "cut_phrase";
     if (PREDICATIVE.has(lastWord) && !RESULT_VERB.has(words[0] ?? "")) return "cut_phrase";
     return null;
   }
@@ -796,9 +805,11 @@ function isVerbEnd(h: Tok[]): boolean {
 // What is wrong with a heading taken from an instruction: words taken out from between its words, or an end inside a phrase or
 // clause. A heading not taken from the instruction (the model's own, or Signal's) is not judged here.
 export function excerptProblems(heading: string, instruction: string): ExcerptProblem[] {
-  const h = tokenize(heading);
+  // "peroxide / maximum" and "peroxide/maximum" are the same words: spacing around a slash never decides whether a heading is an excerpt.
+  const slash = (t: string) => t.replace(/\s*\/\s*/g, "/");
+  const h = tokenize(slash(heading));
   if (h.length < 2 || h[0].kind !== "word") return [];
-  const s = tokenize(plainInstruction(instruction));
+  const s = tokenize(slash(plainInstruction(instruction)));
   const at = alignExcerpt(h, s);
   if (!at) return [];
   if ("deleted" in at) return at.deleted ? ["deleted_content"] : [];

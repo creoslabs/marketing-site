@@ -21,6 +21,20 @@ Scope: the "Mandatory root-cause remediation and regression prevention" brief, s
   0024590, pass now).
 - The first deploy (91981d0) failed at the new pre-build gate under Vercel's `NODE_ENV=production`; fixed in 0024590 (`NODE_ENV=test`).
 
+
+## Production check of d5eef58 (17 Dec, read-only, HiSmile)
+
+- 18/18 load and scored; **every score unchanged**. Against the capture before this round (d9b2c73): **no recommendation lost** except
+  19a2767d's safe-zone item, folded by the existing bottom-of-frame rule into "Add a call to action above the bottom safe zone" (its
+  instruction keeps "move key content up out of the bottom interface margin"). New: 19a2767d's 6 model recommendations and dfacb761's
+  message-clarity item (previously deleted by the static filter), 87e25941's legibility item (previously merged away), and one coverage
+  item on 80f902b8 (text legibility). Totals: 177 recommendations, 135 recommended changes, 42 optional.
+- An independent sweep (the older title checker, internal-label and scoring-language searches) found, on items newly visible on statics:
+  a heading cut on "relative" (dfacb761), a heading cut inside "peroxide / maximum" (6bae3db0), "the on-screen text-N" labels in problem
+  texts (dfacb761, 19a2767d), and scoring language in the coverage item's instruction ("which keeps this from the top level"). Also found:
+  a pre-existing regex in `intentsOf` written with backspace characters instead of word boundaries (it never matched); fixed, no live
+  output changes. All fixed with tests (pending push).
+
 ## A. Executive summary
 
 | | |

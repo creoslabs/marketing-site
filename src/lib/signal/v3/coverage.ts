@@ -112,7 +112,9 @@ export function withWeaknessCoverage(a: V3Assessment, only?: CategoryId[]): { as
       continue;
     }
     const action = categoryAction(label);
-    const edit = sentence(`${action}: ${w.rationale.charAt(0).toLowerCase()}${w.rationale.slice(1)}`);
+    // The rationale explains the level; what it says about the scale ("which keeps this from the top level") is not an instruction.
+    const reason = w.rationale.replace(/,?\s*(?:which|and this|this|that)\s+(?:keeps|holds|stops|prevents|limits|caps)[^.]*?\b(?:level|score|points?)\b[^.]*\./gi, ".").replace(/[^.]*\b(?:level [0-4]|top level|the score|scored)\b[^.]*\.\s*/gi, "").trim();
+    const edit = sentence(`${action}: ${(reason || w.rationale).charAt(0).toLowerCase()}${(reason || w.rationale).slice(1)}`);
     const id = forced ? `cov-${w.id}-r` : `cov-${w.id}`;
     findings.push({ ...base, id, title: action, edit, problem: sentence(w.observation || w.rationale) });
     added.push({ category: w.id, label, level: w.level, status: "from_rationale", recId: `v3-${id}` });

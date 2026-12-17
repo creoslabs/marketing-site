@@ -124,3 +124,22 @@ describe("a measured safe-zone edit is never folded into another kind of edit (p
     expect(out.map((r) => r.id).sort()).toEqual(["v3-j-pace-1", "v3-j-sound-1", "v3-m-framing_safe_zones-safe_zone"]);
   });
 });
+
+describe("found on the live reports after d5eef58 (generic wording)", () => {
+  it("never ends a heading on an adjective that needs its preposition", () => {
+    const text = "Increase the size of 'SMART-FIT SOLE' relative to the other label lines so the product name connects to the headline at a glance.";
+    const t = heading(rec(text));
+    expect(t).not.toMatch(/relative$/);
+    expect(independentProblems(t, text)).toEqual([]);
+  });
+  it("never ends inside a slash compound, however the slash is spaced", () => {
+    const text = "At 0:45-0:49, add a short on-screen text card stating the 3% retinol / maximum strength claim in full, not just a single caption word.";
+    const t = heading(rec(text));
+    expect(t).not.toMatch(/\/maximum$|maximum$/);
+  });
+  it("never shows a text block's internal number", () => {
+    const r = rec("Increase the size of the product name so it connects to the headline.", { issue: "The solution name ('SMART-FIT SOLE', the on-screen text-9) is much smaller than the headline (the on-screen text-3).", summary: "The solution name ('SMART-FIT SOLE', the on-screen text-9) is small." });
+    const out = refineRecommendations([r], { assessment: { platform: "x", objective: "general", technical: [], strategic: [], evidence: {} } as never, corpus: "" }).recs[0];
+    expect(`${out.issue} ${out.summary}`).not.toMatch(/text-\d/);
+  });
+});
