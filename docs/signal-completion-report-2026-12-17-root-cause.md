@@ -3,6 +3,24 @@
 Scope: the "Mandatory root-cause remediation and regression prevention" brief, sections 1–19. Reference dataset: the HiSmile workspace only
 (18 analyses). Statuses: PASS / FAIL / BLOCKED / NOT TESTED. This report is updated after the deploy is verified (section E).
 
+
+## Production check of 0024590 (17 Dec, read-only, HiSmile)
+
+- All 18 reports load and are scored; **every score unchanged**. Headings: 166 recommendations, 0 fail validation, 0 damaged texts,
+  0 duplicate headings, 0 "Improve …". The reported headings are fixed live: "Add captions showing the link", "Tighten the exchange",
+  "Add a brief on-screen note clarifying that brushing is to remove staining residue", "Add a clear 'hismile' brand marking visible from the
+  early application scenes", "Close the silent gap between the tease and reveal".
+- 19a2767d: the model had written six recommendations, including the CTA one; the static-format filter had removed all six because
+  their instructions named a time. With only the time removed they show, the CTA change leads ("Add a call to action above the bottom safe
+  zone"), agreeing with the summary. Coverage found the CTA already covered and added nothing.
+- **Regression found and fixed (pending push):** the safe-zone change gave its recommendation one moment per named element. Two
+  merge rules then folded unrelated recommendations into it (`sameProblem`'s caption rule: the safe-zone instruction names "the caption";
+  `sameEdit`'s same-element rule), and in duplicate mode two instructions were lost (a39a4f34 "Bring forward a brief visual cue",
+  86901487's legibility edit). Fix: the safe-zone recommendation carries only its most important element's moment (the others stay in its
+  evidence), and neither rule folds the safe-zone edit into an edit not about the interface. Regression tests reproduce both (fail on
+  0024590, pass now).
+- The first deploy (91981d0) failed at the new pre-build gate under Vercel's `NODE_ENV=production`; fixed in 0024590 (`NODE_ENV=test`).
+
 ## A. Executive summary
 
 | | |

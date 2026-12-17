@@ -644,6 +644,12 @@ function timeOverlap(a: number[], b: number[]): number {
 // Whether two recommendations ask for the same edit in substance: the same kind of change to the same thing at the same moment, or
 // near-identical work. Different kinds of edit at one moment are never the same edit.
 export function sameEdit(m: Recommendation, r: Recommendation): boolean {
+  // The measured safe-zone edit (move elements out of the interface) is the same edit only as another about the interface or safe
+  // zone; a hook, caption or credibility edit that names the same element is other work, and folding it in as a duplicate lost its
+  // instruction (production, 17 Dec: "Bring forward a brief visual cue" vanished into "Move … the caption … above the bottom interface").
+  const isSafeZone = (x: Recommendation) => /framing_safe_zones/.test(x.id);
+  const aboutInterface = (x: Recommendation) => /\b(?:safe[- ]?zones?|interface|margins?|clear of the|platform (?:ui|buttons|overlay)|covered by the|button column)\b/i.test(recText(x));
+  if ((isSafeZone(m) && !isSafeZone(r) && !aboutInterface(r)) || (isSafeZone(r) && !isSafeZone(m) && !aboutInterface(m))) return false;
   const mi = recIntents(m);
   const ri = recIntents(r);
   if (mi.some((x) => ri.some((y) => x.element === y.element && opposes(x.dir, y.dir)))) return false;
@@ -1559,11 +1565,20 @@ export function sameProblem(a: Recommendation, b: Recommendation): "pace" | "ear
   const ia = recIntents(a);
   const ib = recIntents(b);
   if (ia.some((x) => ib.some((y) => x.element === y.element && opposes(x.dir, y.dir)))) return null;
+  // A measured placement edit (moving elements out of the interface) is its own task: naming "the caption" among the elements to move
+  // does not make it a captioning edit, and its moments are not a stretch to shorten (production, 17 Dec: pacing, legibility and
+  // credibility edits were folded into the safe-zone recommendation once it listed several moments).
+  if ([a, b].some((r) => /framing_safe_zones/.test(r.id))) return null;
+  // Captioning one stretch is the same edit only when both ask for that kind of edit (different remedies for one stretch's pace are one
+  // problem by design, SIG-006).
+  const fa = familyOf(ta);
+  const fb = familyOf(tb);
+  const sameKind = fa === null || fb === null || fa === fb;
   const sa = spanOf(a);
   const sb = spanOf(b);
   if (sa && sb && PACE_REMEDY.test(ta) && PACE_REMEDY.test(tb) && spanOverlap(sa, sb) >= 0.6) return "pace";
   // Captioning a stretch of speech covers any single spoken line inside it: an on-screen echo of one line there is the same edit.
-  if (SPEECH_TEXT.test(ta) && SPEECH_TEXT.test(tb) && MIRRORS_SPEECH.test(ta) && MIRRORS_SPEECH.test(tb)) {
+  if (sameKind && SPEECH_TEXT.test(ta) && SPEECH_TEXT.test(tb) && MIRRORS_SPEECH.test(ta) && MIRRORS_SPEECH.test(tb)) {
     const at = (r: Recommendation, s: [number, number] | null): [number, number] | null => s ?? (r.timestamps.length ? [Math.min(...r.timestamps), Math.max(...r.timestamps)] : null);
     const xa = at(a, sa);
     const xb = at(b, sb);

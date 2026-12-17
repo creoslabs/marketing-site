@@ -142,7 +142,7 @@ function measuredFindings(scored: Scored, e: AssetEvidence): FindingV3[] {
       }
       // A disclosure or the headline under the interface outranks a product shot there (SIG-020): the recommendation's priority, not the score.
       const critical = checkId === "safe_zone" && /(?:^|most important first: )the (?:disclaimer|headline)\b/i.test(c.evidence);
-      out.push({ id: `m-${id}-${checkId}`, class: "execution", title: titleOf(edit), edit, problem: sentence(c.evidence), category: id, requirement: null, evidenceIds: c.evidenceIds, evidence: evidenceText(c.evidenceIds, e), timestamps: id === "framing_safe_zones" ? timesInOrder(c.evidenceIds, e) : timesOf(c.evidenceIds, e), placements: where, impact: stakeOf(id, scored), priority: (c.level ?? 4) <= 1 || critical ? "high" : "medium", source: "measured" });
+      out.push({ id: `m-${id}-${checkId}`, class: "execution", title: titleOf(edit), edit, problem: sentence(c.evidence), category: id, requirement: null, evidenceIds: c.evidenceIds, evidence: evidenceText(c.evidenceIds, e), timestamps: id === "framing_safe_zones" ? timesInOrder(c.evidenceIds, e).slice(0, 1) : timesOf(c.evidenceIds, e), placements: where, impact: stakeOf(id, scored), priority: (c.level ?? 4) <= 1 || critical ? "high" : "medium", source: "measured" });
     }
   }
   return out;

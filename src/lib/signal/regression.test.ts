@@ -107,3 +107,20 @@ describe("generated instructions: verbs, objects, quotations and clauses combine
             });
           }
 });
+
+describe("a measured safe-zone edit is never folded into another kind of edit (production, 17 Dec)", () => {
+  const sz = rec("Move the disclaimer “Results may vary” (at 0:30), the caption “so good” (at 0:10) and the product box (at 0:00) above the bottom interface.", { id: "v3-m-framing_safe_zones-safe_zone", title: "Move the disclaimer and the product box above the bottom interface", criteria: ["Placement framing and safe zones"], criteriaRaw: ["Placement framing and safe zones"], timestamps: [0, 10, 30], primaryTimestamps: [30] });
+  const captions = rec("Add burned-in captions during 0:05-0:20 that repeat the spoken line so muted viewers follow it.", { id: "v3-j-sound-1", title: "Add burned-in captions that repeat the spoken line", criteria: ["Sound-on and sound-off experience"], criteriaRaw: ["Sound-on and sound-off experience"], timestamps: [5, 20] });
+  const pace = rec("Trim the waiting segment between 0:10 and 0:20 so the pacing moves quicker.", { id: "v3-j-pace-1", title: "Trim the waiting segment", criteria: ["Pacing and duration suitability"], criteriaRaw: ["Pacing and duration suitability"], timestamps: [10, 20] });
+  it("never treats a hook edit that mentions a caption as a duplicate of it", () => {
+    const hook = rec("Bring forward a brief visual cue (e.g. part of the caption 'Watch this') to appear by 0:01 instead of 0:04, so viewers get context sooner.", { id: "v3-j-hook-6", title: "Bring forward a brief visual cue", criteria: ["Hook effectiveness"], criteriaRaw: ["Hook effectiveness"], timestamps: [1, 4] });
+    const zone = { ...sz, timestamps: [1], primaryTimestamps: [1] };
+    const out = refineRecommendations([zone, hook], { assessment: { platform: "x", objective: "general", technical: [], strategic: [], evidence: {} } as never, corpus: "" }).recs;
+    expect(out.map((r) => r.id).sort()).toEqual(["v3-j-hook-6", "v3-m-framing_safe_zones-safe_zone"]);
+    expect(out.find((r) => r.id === "v3-j-hook-6")!.actions[0].text).toMatch(/visual cue/);
+  });
+  it("keeps all three, each with its own instruction", () => {
+    const out = refineRecommendations([sz, captions, pace], { assessment: { platform: "x", objective: "general", technical: [], strategic: [], evidence: {} } as never, corpus: "" }).recs;
+    expect(out.map((r) => r.id).sort()).toEqual(["v3-j-pace-1", "v3-j-sound-1", "v3-m-framing_safe_zones-safe_zone"]);
+  });
+});
