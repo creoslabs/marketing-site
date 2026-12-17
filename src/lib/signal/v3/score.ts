@@ -214,7 +214,10 @@ function safeZoneCheckGuided(e: AssetEvidence, p: Platform, g: SafeZoneGuide): C
   const ranked = [...seen.values()].slice(0, 4);
   const affected = ranked.length > 1 || ranked[0]?.what !== decide.what ? ` Under the interface, most important first: ${ranked.map((h) => `${h.what} (${h.edge}${at(h.t)})`).join("; ")}.` : "";
   const evidence = `${what} sits ${decide.clearPx}px from the ${decide.edge}${at(decide.t)}, inside the ${decide.needPx}px ${PLATFORM_LABEL[p]} keeps clear there${frames > 1 ? ` (${frames} of ${measuredFrames} sampled frames are affected)` : ""}.${!recurring.length ? " It appears in a single sampled frame only, so it is treated as a minor risk." : ""}${worst !== decide ? ` A larger single-frame shortfall${at(worst.t)} is not repeated in other frames.` : ""}${affected} The safe-zone edges are exact; the positions of the elements are estimated from sampled frames. ${guide}`;
-  return { id: "safe_zone", label: "Safe zones", status: "assessed", level, evidence, evidenceIds: [`F@${decide.t}`], source: "guideline" };
+  // The frames of the elements named, most important first, then the deciding shortfall's: a recommendation about a disclaimer at 0:37
+  // opens at 0:37, not at the deepest shortfall elsewhere (17 Dec audit). The level is still the deciding shortfall's.
+  const evidenceIds = [...new Set([...ranked.map((h) => `F@${h.t}`), `F@${decide.t}`])];
+  return { id: "safe_zone", label: "Safe zones", status: "assessed", level, evidence, evidenceIds, source: "guideline" };
 }
 
 function safeZoneCheck300(e: AssetEvidence, p: Platform): CheckResult {

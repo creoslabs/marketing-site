@@ -140,7 +140,8 @@ describe("internal references", () => {
 describe("titles", () => {
   it("writes a short editorial title without the placement list or an ellipsis", () => {
     const t = shortTitle("Move the key text, logo or product inward so it clears the interface margins of Meta Stories, Meta Reels and TikTok; the tightest moment is named in the evidence.");
-    expect(t.length).toBeLessThanOrEqual(70);
+    // The cap is 84 characters since 17 Dec (a complete heading over a clipped one); the title still stops at a clause boundary.
+    expect(t.length).toBeLessThanOrEqual(84);
     expect(t).not.toMatch(/…|Meta|TikTok/);
     expect(t).toMatch(/^Move the key text, logo or product inward/);
   });

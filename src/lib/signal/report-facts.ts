@@ -1,5 +1,5 @@
 import type { Assessment } from "@/app/signal/methodology";
-import { reportCounts, type Recommendation, type ReportCounts } from "@/app/signal/presentation";
+import { reportCounts, type Recommendation, type ReportCounts, recCountText, recCounts } from "@/app/signal/presentation";
 import { placementState, type PlacementState } from "./placement-state";
 import { PLATFORM_LABEL, type Platform } from "@/app/signal/data";
 
@@ -58,7 +58,8 @@ export function headlineCounts(primary: Assessment, recommendations: Recommendat
   return {
     ...c,
     findingsText: plural(c.findings, "assessment finding", "assessment findings"),
-    changesText: plural(c.openTasks, "recommended change", "recommended changes"),
+    // Recommended changes only, optional refinements beside them (presentation.ts recCounts): the same count as every other surface.
+    changesText: recCountText(recCounts(recommendations.filter((r) => { const s = status[r.id] ?? "outstanding"; return s === "outstanding" || s === "in_progress"; }))),
     technicalText: c.technicalFailed > 0 ? plural(c.technicalFailed, "confirmed technical issue", "confirmed technical issues") : null,
   };
 }

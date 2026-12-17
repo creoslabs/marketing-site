@@ -22,11 +22,12 @@ describe("titles cut before what completes them are caught", () => {
   it("a participle whose object follows", () => {
     expect(titleProblems("Add a short note beside the pack identifying", "Consider adding a short note beside the pack identifying that ingredient, without adding new claims.")).toContain("cut_mid_phrase");
     const t = titleOf(rec({ title: "Add a short note beside the pack identifying", text: "If supporting detail is available (such as how the formula works), consider adding a short explanatory note beside the pack shot identifying that ingredient, without adding any new testing or results claim." }));
-    expect(t).toBe("Add a short explanatory note beside the pack shot");
+    // Either complete form: the note's place, or its place and what it identifies (17 Dec: a complete heading over a clipped one).
+    expect(t).toMatch(/^Add a short explanatory note beside the pack shot(?: identifying that ingredient)?$/);
   });
   it("a degree word whose adverb and participle follow", () => {
     expect(titleProblems("Trim the demo to the two steps most", "Consider trimming the demo to the two steps most clearly linked to the main claim, so it lands.")).toContain("cut_mid_phrase");
-    expect(titleOf(rec({ title: "Trim the demo to the two steps most", text: "Consider trimming the demonstration between 0:20 and 0:31 to the two steps most clearly linked to the main claim, keeping the rest brief, so the claim stays the takeaway." }))).toBe("Trim the demonstration to the two steps");
+    expect(titleOf(rec({ title: "Trim the demo to the two steps most", text: "Consider trimming the demonstration between 0:20 and 0:31 to the two steps most clearly linked to the main claim, keeping the rest brief, so the claim stays the takeaway." }))).toMatch(/^Trim the demonstration to the two steps(?: most clearly linked to the main claim)?$/);
   });
   it("a title left ending in 'rather' or 'instead'", () => {
     expect(titleProblems("Show the full line as one caption rather")).toContain("closed_class_end");

@@ -156,3 +156,12 @@ problem field this way, so it missed them. Fixed locally (pending push):
 - `withRepairedMoments` (editorial.ts) repairs the four shapes at read time; across all 678 text fields it changes only these 8.
 - The id rewriter (`humaniseRefs`) now reads lists separated by "and" or ending in a stray comma, and ids that label a quotation, so new
   analyses do not produce them.
+
+## Verification of d9b2c73 on production (17 Dec, read-only, HiSmile)
+
+18 reports, 169 recommendations, all scored. Against the 3b6d020 capture: scores, recommendation counts and headings identical; exactly
+the 8 intended text fields changed (the four problem texts, each in issue and summary), now whole: "(at 0:49) repeat", "(at 0:01, 0:02
+and 0:03)", "(at 0:47, 'strength')", "The text 'T&Cs apply only at …' is listed …". Damaged text: 0 apart from 2 quoted stumbles in speech
+("good good", "whitening whitening"), which are what the findings describe. Headings failing the check, generic or duplicated: 0.
+The PDF reads through the same gate but was not re-exported (UNVERIFIED for PDF). The id-rewriter change only affects new analyses;
+none has run since (UNVERIFIED live). Capture: `.signal-audit/production-after-d9b2c73.json`.

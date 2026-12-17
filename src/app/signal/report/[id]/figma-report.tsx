@@ -18,7 +18,7 @@ import { SlideSafeZone } from "@/components/signal/slide-safe-zone";
 import { formatClock } from "../../format";
 import { objectiveLabel, STRATEGIC_LABEL, TECHNICAL_LABEL, type Assessment, type ExecSummary } from "../../methodology";
 import { displayName } from "../../labels";
-import { assetTitle, timestampLabel, type Recommendation } from "../../presentation";
+import { assetTitle, recCountText, recCounts, timestampLabel, type Recommendation } from "../../presentation";
 import { FollowSystemTheme } from "@/components/app/follow-system-theme";
 import { AccentTitle } from "@/components/signal/accent-title";
 import { BAND_COLOUR } from "../../band-colour";
@@ -283,11 +283,15 @@ function v3TechnicalNote(a: Assessment): string {
   return met > 0 ? `technical requirements met (${met} verified)` : "technical requirements not verified";
 }
 
-// 3.0.0: the findings by class, in the order they are listed.
+// 3.0.0: the recommended changes by class, in the order they are listed, with the optional ones beside them. Counted over the list the
+// Overview shows (open items), so the line and the list agree; "execution changes", not "refinements", which names the optional ones.
 function v3CountsText(recs: Recommendation[]): string {
-  const n = (c: string) => recs.filter((x) => x.findingClass === c).length;
-  const parts = [[n("mandatory"), "mandatory publishing issue", "mandatory publishing issues"], [n("strategic"), "strategic improvement", "strategic improvements"], [n("execution"), "execution refinement", "execution refinements"]] as const;
-  return parts.filter(([k]) => k > 0).map(([k, one, many]) => `${k} ${k === 1 ? one : many}`).join(" · ") || "Nothing to change";
+  const changes = recs.filter((x) => !x.optional);
+  const n = (c: string) => changes.filter((x) => x.findingClass === c).length;
+  const parts = [[n("mandatory"), "mandatory publishing issue", "mandatory publishing issues"], [n("strategic"), "strategic improvement", "strategic improvements"], [n("execution"), "execution change", "execution changes"]] as const;
+  const optional = recCounts(recs).optional;
+  const main = parts.filter(([k]) => k > 0).map(([k, one, many]) => `${k} ${k === 1 ? one : many}`).join(" · ");
+  return [main || (optional ? "" : "Nothing to change"), optional ? `${optional} optional` : ""].filter(Boolean).join(" · ");
 }
 
 export function FigmaReport(p: FigmaReportProps) {
@@ -455,7 +459,6 @@ export function FigmaReport(p: FigmaReportProps) {
   // On the shared page the sections sit under the overview, so the preview is not drawn a second time.
   const sectionHero = shared ? null : viewer ?? hero;
   const slideFindings = p.slideFindings ?? [];
-  const count = (n: number) => `${n} recommended ${n === 1 ? "change" : "changes"}`;
   const list = (items: Recommendation[], passed: { where: string; title: string; body: string } | null, kicker: string, heading: string, countText: string, limit?: number, emptyText?: string) => {
     // On the shared page every finding is in the overview list; the sections add only what the overview does not say.
     if (shared && kicker !== "OVERVIEW FINDINGS") return null;
@@ -780,7 +783,7 @@ export function FigmaReport(p: FigmaReportProps) {
                 </button>
               )}
               <p className={r.ovMuted}>
-                {v3 ? v3CountsText(p.recommendations) : `${counts.technicalText ? `${counts.technicalText} · ` : ""}${counts.findingsText}`}
+                {v3 ? v3CountsText(open) : `${counts.technicalText ? `${counts.technicalText} · ` : ""}${counts.findingsText}`}
               </p>
             </div>
             <div className={r.ovFact}>
@@ -823,7 +826,7 @@ export function FigmaReport(p: FigmaReportProps) {
           scored ? "OVERVIEW FINDINGS" : "PARTIAL FINDINGS",
           scored ? "What to change first" : "What could be assessed",
           // "8 recommended changes · 5 optional": the optional ones are counted apart, never inside the recommended number.
-          `${count(open.filter((x) => !x.optional).length)}${open.some((x) => x.optional) ? ` · ${open.filter((x) => x.optional).length} optional` : ""}`,
+          recCountText(recCounts(open)),
           shared ? undefined : 3,
         )}
         <div className={r.side}>
@@ -939,7 +942,7 @@ export function FigmaReport(p: FigmaReportProps) {
             ))}
             {creativeRecs.length > 0 && (
               <p className={r.empty}>
-                {creativeRecs.length} creative change{creativeRecs.length === 1 ? " is" : "s are"} listed on the Overview, in priority order.{" "}
+                {recCountText(recCounts(creativeRecs), "creative change is", "creative changes are")} listed on the Overview, in priority order.{" "}
                 <button type="button" className={r.timeLink} onClick={() => setTab("overview")}>
                   Open the Overview
                 </button>
@@ -1109,7 +1112,7 @@ export function FigmaReport(p: FigmaReportProps) {
           passedTechnical ? { where: "Requirements", title: passedTechnical.name, body: passedTechnical.evidence } : null,
           "SECONDARY CHECKS",
           "Export details",
-          `${technicalRecs.length} ${technicalRecs.length === 1 ? "export recommendation" : "export recommendations"}`,
+          recCountText(recCounts(technicalRecs), "export recommendation", "export recommendations"),
         )}
         <div className={r.side}>
           <aside className={`${r.sideCard} ${r.note2}`}>
@@ -1223,7 +1226,7 @@ export function FigmaReport(p: FigmaReportProps) {
           null,
           "PLATFORM FINDINGS",
           "Placement-specific edits",
-          count(platformRecs.length),
+          recCountText(recCounts(platformRecs)),
           undefined,
           placementListState({
             assessed: scored,
@@ -1249,7 +1252,7 @@ export function FigmaReport(p: FigmaReportProps) {
     </>
   );
 
-  const techBadge = technicalRecs.length;
+  const techBadge = recCounts(technicalRecs).changes;
   const tabs: { id: Tab; label: string; badge?: number }[] = [
     { id: "overview", label: "Overview" },
     { id: "creative", label: "Creative" },

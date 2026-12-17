@@ -4,11 +4,13 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "npm run test:regression",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:regression": "vitest run src/lib/signal/regression.test.ts src/lib/signal/heading-challenge.test.ts src/lib/signal/final-pass.test.ts src/lib/signal/live-verification.test.ts src/lib/signal/rec-refine.test.ts src/lib/signal/remediation.test.ts src/lib/signal/v3/coverage.test.ts src/app/signal/rec-counts.test.ts src/lib/signal/v3/safe-zone-fixtures.test.ts src/lib/signal/v3/safe-zone-priority.test.ts src/lib/signal/v3/duration-advice.test.ts src/lib/signal/recover-rollback.test.ts src/lib/signal/editorial-refs.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:auth": "node e2e/save-auth.mjs",
     "qa:shots": "playwright test e2e/screenshots.spec.ts",

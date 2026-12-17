@@ -880,6 +880,22 @@ export type ReportCounts = {
   unverified: number;
 };
 
+// The one count of recommendations every surface shows (17 Dec: the Platform tab counted optional refinements as recommended changes,
+// the Creative tab counted them and left out technical ones, and the v3 Fix First line counted by class over every item). Recommended
+// changes and optional refinements are counted apart; each recommendation once, however many placements it names; the caller passes the
+// list it shows (open items, a placement's items) so the count and the list are the same set.
+export type RecCounts = { changes: number; optional: number; technical: number; creative: number; total: number };
+export function recCounts(recs: Recommendation[]): RecCounts {
+  const unique = [...new Map(recs.map((r) => [r.id, r])).values()];
+  const changes = unique.filter((r) => !r.optional);
+  return { changes: changes.length, optional: unique.length - changes.length, technical: changes.filter((r) => r.kind === "technical").length, creative: changes.filter((r) => r.kind !== "technical").length, total: unique.length };
+}
+// "6 recommended changes · 2 optional": the optional ones beside the recommended number, never inside it.
+export function recCountText(c: Pick<RecCounts, "changes" | "optional">, one = "recommended change", many = "recommended changes"): string {
+  const main = `${c.changes} ${c.changes === 1 ? one : many}`;
+  return c.optional ? `${main} · ${c.optional} optional` : main;
+}
+
 export function reportCounts(a: Assessment, recs: Recommendation[], status: Record<string, string> = {}): ReportCounts {
   const weak = a.strategic.filter((r) => r.status === "weak").length;
   const opportunity = a.strategic.filter((r) => r.status === "opportunity").length;

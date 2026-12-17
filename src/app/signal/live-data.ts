@@ -2,6 +2,7 @@ import { isV3 } from "@/lib/signal/v3/config";
 import type { V3Assessment } from "@/lib/signal/v3/types";
 import { VALIDATION_VERSION } from "@/lib/signal/rec-refine";
 import { withClosedReferences, withJoinedFragments, withoutDamagedClauses, withRepairedMoments } from "@/lib/signal/editorial";
+import { accountForWeaknesses, withWeaknessCoverage, type CoverageEntry } from "@/lib/signal/v3/coverage";
 import { ensureHeading } from "@/lib/signal/rec-refine";
 import { boxLookupOf, evidenceExtrasOf, readStoredV3, type BoxLookup, transcriptOf, v3Assessments, v3Exec, v3Recommendations, v3TestIdeas, type V3Detail } from "@/lib/signal/v3/view";
 import { MOMENT_LABEL } from "@/lib/signal/v3/evidence";
@@ -660,7 +661,24 @@ function briefOf(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
   // 3.0.0: the findings were classified, evidenced and validated when the analysis was made (v3/judgements.ts, recommendations.ts).
   // They are read as they were stored; the 2.x brief builder would re-derive them from 2.x criteria that a 3.0.0 analysis does not have.
   if (detail.v3) {
-    const { recs, notes } = refine(v3Recommendations(detail.v3.assessment, objective, (detail.frames ?? []).map((f) => f.t), detail.asset.format === "static" ? boxOf : undefined));
+    // Every material scored weakness is accounted for by a recommended change (v3/coverage.ts), with one bounded retry when the output
+    // checks removed the action that addressed it. The reasons are recorded with the report's integrity notes.
+    const toRecs = (a: V3Assessment) => refine(v3Recommendations(a, objective, (detail.frames ?? []).map((f) => f.t), detail.asset.format === "static" ? boxOf : undefined));
+    const first = withWeaknessCoverage(detail.v3.assessment);
+    let assessment = first.assessment;
+    let added = first.added;
+    let refined = toRecs(assessment);
+    let accounted = accountForWeaknesses(refined.recs, assessment);
+    const missing = accounted.entries.filter((e) => e.status === "unaddressed").map((e) => e.category);
+    if (missing.length) {
+      const again = withWeaknessCoverage(assessment, missing);
+      assessment = again.assessment;
+      added = [...added, ...again.added];
+      refined = toRecs(assessment);
+      accounted = accountForWeaknesses(refined.recs, assessment);
+    }
+    const recs = accounted.recs;
+    const notes = [...refined.notes, ...coverageNotes(added, accounted.entries)];
     const top = recs[0];
     return {
       ...detail,
@@ -668,7 +686,7 @@ function briefOf(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
       topFix: top ? { ...detail.topFix, title: top.title, body: top.summary, criteria: top.criteriaRaw, clears: top.criteriaRaw.length, timestamps: top.timestamps, priority: top.priority } : detail.topFix,
       exec: { ...detail.exec, assessment: withoutLeadingSentence(summaryText(detail.exec.assessment), detail.exec.tier), highestImpact: top?.title ?? detail.exec.highestImpact, priorities: recs.filter((r) => !r.optional).slice(0, 3).map((r) => ({ name: r.title, detail: r.summary })) },
       recommendations: recs,
-      testIdeas: visualsRead ? safeTestIdeas(v3TestIdeas(detail.v3.assessment), claimCorpus).map(withoutPerformancePromises) : [],
+      testIdeas: visualsRead ? safeTestIdeas(v3TestIdeas(assessment), claimCorpus).map(withoutPerformancePromises) : [],
       integrity: { issues: notes.map((n) => ({ severity: "warning" as const, code: "RECONCILED" as const, message: n.message, recId: n.recId })), errors: 0, warnings: notes.length },
     };
   }
@@ -1407,5 +1425,19 @@ export async function signPreviews(ids: string[]): Promise<Map<string, string>> 
       if (data?.signedUrl) out.set(r.id, data.signedUrl);
     })
   );
+  return out;
+}
+
+// What the coverage step did, as the report's integrity notes: never a score, only which weakness got which action and why.
+function coverageNotes(added: CoverageEntry[], entries: CoverageEntry[]): { code: string; message: string; recId?: string }[] {
+  const out: { code: string; message: string; recId?: string }[] = [];
+  for (const a of added) {
+    if (a.status === "promoted_experiment") out.push({ code: "COVERAGE", message: `${a.label} scored level ${a.level} of 4 with no recommended change: the model's creative experiment on it was made one.`, recId: a.recId ?? undefined });
+    if (a.status === "from_rationale") out.push({ code: "COVERAGE", message: `${a.label} scored level ${a.level} of 4 with no recommended change: one was written from the assessment's own rationale.`, recId: a.recId ?? undefined });
+  }
+  for (const e of entries) {
+    if (e.status === "promoted_optional") out.push({ code: "COVERAGE", message: `${e.label} scored level ${e.level} of 4 and its only action was optional: it is now a recommended change.`, recId: e.recId ?? undefined });
+    if (e.status === "unaddressed") out.push({ code: "COVERAGE_GAP", message: `${e.label} scored level ${e.level} of 4 and no action could be shown: ${e.reason ?? "no reason recorded"}.` });
+  }
   return out;
 }

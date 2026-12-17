@@ -24,7 +24,21 @@ export function durationTargets(placements: Platform[], durationSeconds: number)
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 const isStories = (p: Platform) => /Stories/.test(p);
 
-export function durationAdvice(placements: Platform[], durationSeconds: number): { title: string; edit: string; problem: string; placements: Platform[] } | null {
+// When the parts an edit must keep first appear in this creative (seconds), from its evidence; a part it does not have is null and is
+// never named ("keep the closing call to action" in a creative with none).
+export type KeepMoments = { hook?: number | null; product?: number | null; message?: number | null; cta?: number | null };
+
+function keepPhrase(m: KeepMoments | undefined): string {
+  if (!m) return "the opening hook, the core message and the closing call to action";
+  const at = (t: number | null | undefined) => (t == null ? "" : ` (at ${formatClock(t)})`);
+  const parts = [`the opening hook${at(m.hook)}`];
+  if (m.product != null) parts.push(`the product's first appearance${at(m.product)}`);
+  if (m.message != null && m.message !== m.product) parts.push(`the main message${at(m.message)}`);
+  if (m.cta != null) parts.push(`the call to action${at(m.cta)}`);
+  return list(parts);
+}
+
+export function durationAdvice(placements: Platform[], durationSeconds: number, moments?: KeepMoments): { title: string; edit: string; problem: string; placements: Platform[] } | null {
   const targets = durationTargets(placements, durationSeconds);
   if (targets.length === 0) return null;
   const byTarget = new Map<number, Platform[]>();
@@ -40,7 +54,7 @@ export function durationAdvice(placements: Platform[], durationSeconds: number):
   const serves = others.length ? ` A ${shortest}-second cut also fits ${names(others)}.` : "";
   return {
     title: `Cut a ${shortest}-second version for ${names(first)}`,
-    edit: `Cut a version of ${shortest} seconds or less for ${names(first)}${groups.length > 1 ? `, and ${groups.slice(1).map(([t, ps]) => `${t} seconds or less for ${names(ps)}`).join(", ")}` : ""}, by shortening the middle while keeping the opening hook, the core message and the closing call to action.${serves}`,
+    edit: `Cut a version of ${shortest} seconds or less for ${names(first)}${groups.length > 1 ? `, and ${groups.slice(1).map(([t, ps]) => `${t} seconds or less for ${names(ps)}`).join(", ")}` : ""}, by shortening the middle while keeping ${keepPhrase(moments)}.${serves}`,
     problem: `The creative runs ${formatClock(durationSeconds)}. Signal's length guideline (its own, not a platform rule): ${guideline}.${facts.length ? ` ${facts.join("; ")}.` : ""}`,
     placements: targets.map((t) => t.placement),
   };

@@ -132,6 +132,7 @@ const join = (toks: Tok[]) =>
     .replace(/\s+([,.;:!?)\]’”])/g, "$1")
     .replace(/([(\[“‘])\s+/g, "$1")
     .replace(/\s*\/\s*/g, "/")
+    .replace(/\s+\+(?=\s|$)/g, "+")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -145,7 +146,7 @@ export function plainInstruction(text: string): string {
   s = s.replace(/,?\s*\b(?:e\.g\.,?|eg,?|i\.e\.,?|for example,?|for instance,?|such as)\s+[^,.;]*?(?=[,.;]|$)/gi, "");
   s = s.replace(/\b(?:F|T|S)@\d+(?:#\d+)?\b/g, "");
   // Times never belong in a heading: "at 0:11", "during 0:29-0:40", "(currently at 0:34)", and a bare "0:10-0:19" before a noun.
-  s = s.replace(/,?\s*\b(?:currently\s+)?(?:at|around|from|between|during|by|until|after|before|near|through|to|within)\s+(?:about\s+|roughly\s+|approximately\s+)?\d{1,2}:\d{2}(?:\s*(?:[–-]|to|and)\s*\d{1,2}:\d{2})?s?\b(?:\s+onwards?)?/gi, "");
+  s = s.replace(/,?\s*\b(?:currently\s+)?(?:instead of|rather than|at|around|from|between|during|by|until|after|before|near|through|to|within)\s+(?:about\s+|roughly\s+|approximately\s+)?\d{1,2}:\d{2}(?:\s*(?:[–-]|to|and)\s*\d{1,2}:\d{2})?s?\b(?:\s+onwards?)?/gi, "");
   s = s.replace(/\b\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?s?\s+(?=[a-z])/gi, "");
   return s.replace(/\s+/g, " ").replace(/\s+([,.;:])/g, "$1").replace(/([,;:])(?:\s*[,;:])+/g, "$1").replace(/^[\s,;:]+/, "").trim();
 }
@@ -605,6 +606,269 @@ function specificity(h: string): number {
   return tokenize(h).filter((x) => x.kind === "quote" || x.kind === "num" || (x.kind === "word" && !DETERMINER.has(x.lower) && !PREPOSITION.has(x.lower) && !CONJUNCTION.has(x.lower) && !SUBORDINATOR.has(x.lower) && !AUXILIARY.has(x.lower) && !DEGREE.has(x.lower))).length;
 }
 
+// ---- A heading against the instruction it came from -------------------------------------------------------------------------
+//
+// headingProblems sees only the heading, so it cannot tell that a quotation was taken out of the middle ("Add a caption showing so
+// muted viewers know how to act") or that the heading stops inside a clause ("…clarifying that brushing is to remove"). Both read as
+// grammar. These checks compare a heading with its source (production, 17 Dec: every broken heading in the audit passed the grammar
+// check). They work on the instruction's own words and on word classes, never on a list of known headings.
+
+export type ExcerptProblem = "deleted_content" | "cut_clause" | "cut_phrase";
+// Words a heading may leave out of the instruction without changing what it says.
+const SKIPPABLE = new Set(["briefly", "also", "then", "just", "clearly", "visibly", "explicitly", "slightly", "simply", "quickly", "perhaps", "ideally", "either", "consider", "try", "possibly", "maybe"]);
+// Words that open a clause of their own: a heading that contains one ends where the instruction's clause ends.
+const OPENS_CLAUSE = new Set(["so", "that", "which", "who", "where", "when", "while", "because", "whether", "if", "until", "unless", "how", "why", "what", "since", "once"]);
+// Nouns that name a relation and need what they relate to ("the source of …", "the basis for …").
+const RELATIONAL = new Set(["source", "basis", "reason", "explanation", "context", "evidence", "proof", "citation", "reference", "credit", "origin", "rest", "remainder", "kind", "type", "amount", "number"]);
+// Adjectives that describe a state and, after a noun, need what says where or how ("a brand mark visible [on the box]").
+const PREDICATIVE = new Set(["visible", "legible", "readable", "prominent", "noticeable", "present", "available", "apparent", "obvious", "audible", "displayed", "shown"]);
+// Verbs whose object is followed by its resulting state ("Make the logo visible", "Keep the claim legible").
+const RESULT_VERB = new Set(["make", "keep", "leave", "hold", "get", "render", "have", "frame", "angle", "set", "place", "position", "turn", "stay"]);
+// Prepositions that carry the destination an -ing verb needs ("a caption directing viewers [to the link]").
+const DESTINATION = new Set(["to", "toward", "towards", "into", "onto"]);
+const quoteKey = (t: string) => t.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').toLowerCase();
+const sameTok = (h: Tok, x: Tok) =>
+  h.kind === "quote" || x.kind === "quote"
+    ? h.kind === x.kind && quoteKey(h.t) === quoteKey(x.t)
+    : h.lower === x.lower || (h.lower === "the" && /^(?:its|their|this|that)$/.test(x.lower)) || (x.kind === "word" && baseOf(x.lower) === h.lower);
+const containsRun = (s: Tok[], run: Tok[]) => run.length > 0 && s.some((_, j) => run.every((r, q) => !!s[j + q] && sameTok(r, s[j + q])));
+const isVerbOf = (h: Tok, x: Tok) => x.kind === "word" && (x.lower === h.lower || baseOf(x.lower) === h.lower);
+
+// Where the heading sits in the instruction: the index after its last word, or words taken out from between its words that leave a
+// word without what it needs. A heading that only shares its verb with the instruction is a paraphrase, not judged here (null).
+type Alignment = { end: number } | { deleted: true } | null;
+function alignFrom(h: Tok[], s: Tok[], i: number, k: number, gaps: number): Alignment {
+  while (i < h.length) {
+    const x = s[k];
+    if (!x) return null;
+    if (sameTok(h[i], x)) {
+      i++;
+      k++;
+      continue;
+    }
+    if (x.kind === "time" || (x.kind === "word" && SKIPPABLE.has(x.lower)) || (x.kind === "punct" && x.t === "," && h[i].t !== ",")) {
+      k++;
+      continue;
+    }
+    // A pronoun the heading names ("…but present it with higher contrast" as "Present the full wording with higher contrast"): the
+    // heading's words in its place must be a phrase the instruction itself uses.
+    if (x.kind === "word" && /^(?:it|them)$/.test(x.lower)) {
+      const after = s[k + 1];
+      const m = after ? h.findIndex((y, q) => q > i && sameTok(y, after)) : -1;
+      if (m > i && containsRun(s, h.slice(i, m))) {
+        i = m;
+        k++;
+        continue;
+      }
+      if (m === -1 && containsRun(s, h.slice(i))) return { end: k + 1 };
+    }
+    // Words of the instruction left out between two of the heading's words. Harmless when they only described a word that is
+    // complete without them ("a caption [repeating the line …] so viewers …", "a [short] call to action"); damage when the word before
+    // them needed them ("showing [the line] so", "the [colour-wheel] section", "a brief [side-by-side] or").
+    if (gaps > 0) return null;
+    for (let k2 = k + 1; k2 < Math.min(s.length, k + 30); k2++) {
+      if (!sameTok(h[i], s[k2])) continue;
+      const rest = alignFrom(h, s, i, k2, gaps + 1);
+      if (!rest || "deleted" in rest) continue;
+      const gap = s.slice(k, k2);
+      const before = h[i - 1];
+      const onlyModifiers = gap.every((g) => g.kind === "word" && (MODIFIER_END.has(g.lower) || /^[a-z]{4,}ly$/.test(g.lower)));
+      // A verb only where a verb stands: the heading's own, or one after "to", "or", "and" ("caption" is a noun after "an on-screen").
+      const asVerb = isAction(before.lower) && (i - 1 === 0 || ["to", "or", "and"].includes(h[i - 2]?.lower ?? ""));
+      const needs = before.kind === "word" && (DETERMINER.has(before.lower) || PREPOSITION.has(before.lower) || MODIFIER_END.has(before.lower) || isParticiple(before.lower) || asVerb || before.lower === "of");
+      return needs && !onlyModifiers ? { deleted: true } : rest;
+    }
+    return null;
+  }
+  return { end: k };
+}
+function alignExcerpt(h: Tok[], s: Tok[]): Alignment {
+  let found: Alignment = null;
+  for (let j = 0; j < s.length; j++) {
+    if (!isVerbOf(h[0], s[j])) continue;
+    const a = alignFrom(h, s, 1, j + 1, 0);
+    if (a && "end" in a) return a;
+    if (a) found = a;
+  }
+  return found;
+}
+
+function isParticiple(w: string): boolean {
+  return w.length >= 5 && w.endsWith("ing") && !ING_NOUN.has(w);
+}
+// Past participles that end a reduced clause ("the offer [shown at 0:50]").
+const IRREGULAR_PARTICIPLE = new Set(["shown", "seen", "given", "written", "drawn", "taken", "spoken", "known", "held", "said", "told", "made", "set", "put", "kept", "left", "built", "sent", "found", "worn", "read", "heard", "used"]);
+const isAdverbLike = (w: string) => /^[a-z]{4,}ly$/.test(w) || ["instead", "too", "again", "together", "first", "last", "next", "late", "early", "soon", "once", "twice", "here", "there", "now", "alone"].includes(w);
+// Adverbs that lead into the phrase after them.
+const PP_ADVERB = new Set(["partway", "halfway", "right", "just", "straight", "shortly", "immediately", "directly", "well", "all", "midway"]);
+// A verb after "to" makes an infinitive ("to appear", "to clarify"); a noun makes a destination ("to Shorts", "to camera").
+const isVerbWord = (w: string) => isAction(w) || BARE_VERB.has(w);
+function boundaryProblem(h: Tok[], s: Tok[], end: number): ExcerptProblem | null {
+  const next = s[end];
+  const last = h[h.length - 1];
+  // A bare infinitive at the end ("…a visual cue to appear", "…a transition to clarify"): what it was for was left behind.
+  if (h.length >= 3 && h[h.length - 2].lower === "to" && last.kind === "word" && isVerbWord(last.lower) && next) return "cut_clause";
+  // An adverb that leads into a phrase ("partway [through the section]", "right [before the reveal]").
+  if (last.kind === "word" && PP_ADVERB.has(last.lower) && next && next.kind === "word" && PREPOSITION.has(next.lower)) return "cut_phrase";
+  if (!next || (next.kind === "punct" && !["/", "'", "+", "&", "-"].includes(next.t))) return null;
+  const words = h.filter((x) => x.kind === "word").map((x) => x.lower);
+  const lastWord = last.kind === "word" ? last.lower : "";
+  const n = next.lower;
+  const inClause = words.slice(1).some((w) => OPENS_CLAUSE.has(w)) || h.some((x, q) => q > 1 && x.lower === "to" && h[q + 1]?.kind === "word" && isVerbWord(h[q + 1].lower));
+  // "from 'X' [to Y]": a range is one phrase.
+  if (next.kind === "word" && n === "to" && h.slice(-5).some((x) => x.lower === "from")) return "cut_phrase";
+  // A verb's own complement ("Replace the line [with …]", "Turn the box [into …]") belongs to the heading.
+  const needsPrep = COMPLEMENT_PREP[words[0] ?? ""];
+  if (next.kind === "word" && needsPrep?.includes(n) && !words.slice(1).some((w) => needsPrep.includes(w))) return "cut_phrase";
+  const after = s[end + 1];
+  // "a brief side-by-side [or split-screen of …]": an "or"/"and" joining two words of one phrase; one joining two whole phrases or
+  // clauses ("Show the box [or the brand name]", "[and keep …]") may be left out.
+  if (next.kind === "word" && (n === "or" || n === "and")) {
+    const a = after?.lower ?? "";
+    return after && after.kind === "word" && !DETERMINER.has(a) && !isAction(a) && !baseOf(a) && !isParticiple(a) && !SUBORDINATOR.has(a) && !PREPOSITION.has(a) && a !== "then" ? "cut_phrase" : null;
+  }
+  if (next.kind === "word" && (CONJUNCTION.has(n) || SUBORDINATOR.has(n))) return null;
+  // A word that says where or when, after a complete heading ("…mention of 'X' [earlier]"); inside a clause it is part of the clause
+  // ("…the strip staining the teeth [temporarily]").
+  // Inside a clause it may be left out after a verb that is whole without it ("how the two ingredients work [more clearly]"), not
+  // after one that needs it ("frames look [more different]", "is spoken [cleanly]").
+  if (next.kind === "word" && (DIRECTION.has(n) || isAdverbLike(n) || DEGREE.has(n))) return inClause && (isVerbEnd(h) || LINKING_VERB.has(lastWord.replace(/s$/, ""))) ? "cut_clause" : null;
+  // A clause in the heading without its verb ("Tighten the exchange so the move [from … happens]").
+  if (inClause && !clauseHasVerb(h)) return "cut_clause";
+  if (inClause) {
+    // A clause ends where the instruction's clause ends, or before a preposition after a word that is not its verb ("…signals the
+    // shift [from …]", "…are clearly visible together [in …]"); never on a verb whose complement follows ("…benefit happens [with …]").
+    if (next.kind === "word" && PREPOSITION.has(n) && n !== "of" && last.kind === "word" && !isVerbEnd(h)) return null;
+    if (next.kind === "quote" && last.kind === "word" && !isVerbEnd(h) && !isParticiple(lastWord) && !DETERMINER.has(lastWord) && !PREPOSITION.has(lastWord) && !MODIFIER_END.has(lastWord)) return null;
+    return "cut_clause";
+  }
+  if (next.kind === "word" && n === "of") return "cut_phrase";
+  if (next.kind === "word" && PREPOSITION.has(n)) {
+    // A past participle whose phrase follows ("the result already shown [in the headline]").
+    if ((/ed$/.test(lastWord) || IRREGULAR_PARTICIPLE.has(lastWord)) && h.length > 3 && !RESULT_VERB.has(words[0] ?? "")) return "cut_phrase";
+    // A participle in the heading with no preposition after it still needs its destination ("…a line linking the formula [to …]").
+    const p = h.map((x, q) => (q > 0 && x.kind === "word" && isParticiple(x.lower) ? q : -1)).filter((q) => q >= 0).pop();
+    if (DESTINATION.has(n) && p !== undefined && !h.slice(p + 1).some((x) => x.kind === "word" && PREPOSITION.has(x.lower))) return "cut_phrase";
+    if (RELATIONAL.has(lastWord.replace(/s$/, ""))) return "cut_phrase";
+    if (PREDICATIVE.has(lastWord) && !RESULT_VERB.has(words[0] ?? "")) return "cut_phrase";
+    return null;
+  }
+  // A quotation naming the noun the heading ends on ("the spoken line ['…']") may be left out; one a verb or participle needs may not.
+  if (next.kind === "quote") return last.kind === "word" && !isParticiple(lastWord) && !isAction(lastWord) && !DETERMINER.has(lastWord) && !PREPOSITION.has(lastWord) && !MODIFIER_END.has(lastWord) ? null : "cut_phrase";
+  // A participle phrase that describes a complete noun ("a note [clarifying that …]"), when it is one: the participle takes its own
+  // object next. Otherwise the word is part of the noun ("brand [marking] visible").
+  if (next.kind === "word" && isParticiple(n) && after && (after.kind === "quote" || after.kind === "num" || (after.kind === "word" && (DETERMINER.has(after.lower) || PREPOSITION.has(after.lower) || OPENS_CLAUSE.has(after.lower))))) return null;
+  if (next.kind === "word" && (/ed$/.test(n) || IRREGULAR_PARTICIPLE.has(n)) && (!after || after.kind === "punct" || (after.kind === "word" && PREPOSITION.has(after.lower)))) return null;
+  return "cut_phrase";
+}
+// Verbs and the preposition that introduces their own complement: "replace X with Y", "turn X into Y", "change X to Y".
+const COMPLEMENT_PREP: Record<string, string[]> = { replace: ["with"], swap: ["for", "with"], change: ["to", "into"], turn: ["into"], convert: ["into", "to"], split: ["into"], group: ["into"], merge: ["into", "with"], combine: ["with", "into"], pair: ["with"], condense: ["into", "to"], break: ["into"] };
+
+// Verbs that link a subject to the state that follows them.
+const LINKING_VERB = new Set(["look", "seem", "appear", "become", "remain", "stay", "sound", "feel", "read", "get", "turn", "grow"]);
+// Whether the heading's last clause (after its opener) has a verb of its own.
+const BARE_VERB = new Set(["know", "see", "get", "hear", "read", "follow", "understand", "feel", "look", "land", "stay", "come", "go", "work", "sit", "appear", "remain", "become", "match", "seem", "sound", "connect", "notice", "recognise", "recognize", "find", "need", "want"]);
+function clauseHasVerb(h: Tok[]): boolean {
+  const at = h.map((x, q) => (q > 0 && x.kind === "word" && (OPENS_CLAUSE.has(x.lower) || (x.lower === "to" && h[q + 1]?.kind === "word" && isVerbWord(h[q + 1].lower))) ? q : -1)).filter((q) => q >= 0).pop();
+  if (at === undefined) return true;
+  const clause = h.slice(at + 1);
+  if (h[at].lower === "to") return clause.length > 0;
+  return clause.some((x, q) => {
+    if (x.kind !== "word") return false;
+    const prev = clause[q - 1];
+    const afterDet = !!prev && prev.kind === "word" && (DETERMINER.has(prev.lower) || MODIFIER_END.has(prev.lower));
+    return AUXILIARY.has(x.lower) || (!afterDet && (BARE_VERB.has(x.lower) || isAction(x.lower) || /[^s']s$/.test(x.lower) || /ed$/.test(x.lower))) || (q === 0 && ["how", "what", "why"].includes(h[at].lower));
+  });
+}
+
+// Whether a clause in the heading ends on its verb: a verb Signal's instructions use, an auxiliary, "to" + verb, or a present-tense
+// verb after its subject ("the benefit happens").
+function isVerbEnd(h: Tok[]): boolean {
+  const last = h[h.length - 1];
+  const prev = h[h.length - 2];
+  if (!last || last.kind !== "word") return false;
+  const w = last.lower;
+  if (AUXILIARY.has(w) || prev?.lower === "to" || (prev && AUXILIARY.has(prev.lower))) return true;
+  if (prev && prev.kind === "word" && (DETERMINER.has(prev.lower) || MODIFIER_END.has(prev.lower) || PREPOSITION.has(prev.lower) || prev.lower.endsWith("'s"))) return false;
+  return isAction(w) || (/[^s]s$/.test(w) && !!prev && prev.kind !== "punct" && !AUXILIARY.has(prev.lower) && !CONJUNCTION.has(prev.lower));
+}
+
+// What is wrong with a heading taken from an instruction: words taken out from between its words, or an end inside a phrase or
+// clause. A heading not taken from the instruction (the model's own, or Signal's) is not judged here.
+export function excerptProblems(heading: string, instruction: string): ExcerptProblem[] {
+  const h = tokenize(heading);
+  if (h.length < 2 || h[0].kind !== "word") return [];
+  const s = tokenize(plainInstruction(instruction));
+  const at = alignExcerpt(h, s);
+  if (!at) return [];
+  if ("deleted" in at) return at.deleted ? ["deleted_content"] : [];
+  const b = boundaryProblem(h, s, at.end);
+  return b ? [b] : [];
+}
+
+// Headings taken whole from the instruction: each change clause up to every place it can stop (a clause boundary, never inside a
+// phrase), shortest first. Every one is a complete excerpt by construction, so there is always a faithful heading to fall back on.
+export function faithfulHeadings(instruction: string): string[] {
+  const out: string[] = [];
+  for (const clause of partsOf(instruction).change) {
+    const t = tokenize(clause);
+    if (!t[0] || !isAction(t[0].lower)) continue;
+    for (let e = 2; e <= Math.min(t.length, 26); e++) {
+      // A heading is one clause: it never runs past a comma that opens another ("…, so viewers …", "…, making it …").
+      if (t[e - 2]?.t === "," && t[e - 1].kind === "word" && (OPENS_CLAUSE.has(t[e - 1].lower) || SUBORDINATOR.has(t[e - 1].lower) || isParticiple(t[e - 1].lower))) break;
+      if (t[e - 1].kind === "punct") continue;
+      const h = finish(join(t.slice(0, e)));
+      if (out.includes(h)) continue;
+      if (headingProblems(h).length === 0 && excerptProblems(h, instruction).length === 0) out.push(h);
+    }
+  }
+  return out;
+}
+
+// Whether a heading is about what the recommendation is about: one of its content words (after the verb) is in the instruction or
+// the problem. A heading that names only general words cannot be judged and passes. Quotations in the source are left out, so a
+// spoken line cannot vouch for a heading (production, 17 Dec: "Caption the key spoken lines" on an edit about a silent gap).
+const GENERAL = new Set(["brief", "clear", "short", "small", "large", "larger", "smaller", "more", "less", "better", "key", "main", "visible", "screen", "on-screen", "text", "version", "part", "moment", "section", "creative", "video", "viewer", "viewers", "earlier", "later", "explicit", "plainly", "clearly", "directly", "easier", "intended", "specific", "whole", "single", "full"]);
+const stemOf = (w: string) => w.toLowerCase().replace(/['’]s$/, "").replace(/(?:ies)$/, "y").replace(/(?<=[a-z]{3})(?:es|s)$/, "");
+const contentWords = (t: string): string[] =>
+  (t.replace(/\bCTAs?\b/g, "call to action").toLowerCase().match(/[a-z][a-z-]{2,}/g) ?? []).flatMap((w) => (w.includes("-") ? [w, ...w.split("-").filter((x) => x.length >= 3)] : [w])).filter((w) => !DETERMINER.has(w) && !PREPOSITION.has(w) && !CONJUNCTION.has(w) && !SUBORDINATOR.has(w) && !AUXILIARY.has(w) && !DEGREE.has(w) && !GENERAL.has(w));
+// Kinds of edit, so a heading written apart from its instruction can be checked to ask for the same kind ("Tighten the stretch" on
+// an edit that says "Vary the visual" asks for something else). A verb outside every kind is not judged.
+const ACTION_FAMILY: Record<string, string[]> = {
+  add: ["add", "include", "insert", "introduce", "show", "display", "put", "overlay", "caption", "subtitle", "feature", "present", "state", "say", "mention", "name", "label", "write", "spell", "bring", "restate", "repeat", "recap", "summarise", "summarize", "fill", "reveal", "flash"],
+  reduce: ["remove", "delete", "drop", "cut", "trim", "shorten", "tighten", "condense", "compress", "close", "reduce", "lose", "speed", "declutter", "simplify"],
+  move: ["move", "bring", "shift", "place", "reposition", "raise", "lower", "lift", "push", "pull", "relocate", "front-load", "frontload", "lead", "open", "start", "position", "nudge", "slide"],
+  change: ["replace", "rewrite", "reword", "rephrase", "change", "swap", "adjust", "vary", "alter", "update", "fix", "correct", "revise", "make", "turn", "clarify", "distinguish", "align", "match", "tie", "link", "connect"],
+  emphasise: ["increase", "enlarge", "emphasise", "emphasize", "highlight", "boost", "brighten", "sharpen", "strengthen", "reinforce", "make", "bold", "thicken", "underline"],
+  extend: ["hold", "extend", "lengthen", "slow", "linger", "keep", "pause", "give"],
+  film: ["reshoot", "re-shoot", "film", "shoot", "record", "re-record", "rerecord", "frame", "angle", "crop", "zoom", "reframe", "re-edit", "recut"],
+  support: ["support", "cite", "source", "attribute", "substantiate", "back", "prove", "qualify", "display", "show", "add"],
+};
+function familiesOf(verb: string): Set<string> {
+  const v = verb.toLowerCase();
+  return new Set(Object.entries(ACTION_FAMILY).filter(([, vs]) => vs.includes(v)).map(([f]) => f));
+}
+// Whether a heading asks for the same kind of edit as the instruction (any of its change clauses). Unknown verbs are not judged.
+// Kinds that can describe the same edit: adding a caption reinforces a message; showing something earlier moves it.
+const COMPATIBLE: string[][] = [["add", "emphasise", "support"], ["add", "move"], ["change", "emphasise"], ["film", "add"], ["extend", "move"]];
+export function sameKindOfEdit(heading: string, instruction: string): boolean {
+  // A heading that says what to keep ("Keep the disclosure fully legible") is the safeguard on an edit, not a kind of edit.
+  if (PRESERVE.has(tokenize(heading)[0]?.lower ?? "")) return true;
+  const hv = familiesOf(tokenize(heading)[0]?.lower ?? "");
+  if (hv.size === 0) return true;
+  const iv = new Set(partsOf(instruction).change.flatMap((c) => [...familiesOf(tokenize(c)[0]?.lower ?? "")]));
+  if (iv.size === 0) return true;
+  return [...hv].some((f) => iv.has(f) || COMPATIBLE.some((g) => g.includes(f) && g.some((x) => iv.has(x))));
+}
+export function headingConsistent(heading: string, source: string): boolean {
+  const words = contentWords(heading.replace(/^\S+\s+(?:or\s+\S+\s+)?/, "")).filter((w) => !GENERAL.has(w));
+  if (words.length === 0) return true;
+  const plain = source.replace(/“[^”]*”|"[^"]*"|‘[^’]*’|(?<![\w])'(?:[^']|'(?=[A-Za-z]))+?'(?![A-Za-z])/g, " ");
+  const have = new Set(contentWords(plain).map(stemOf));
+  const prefixes = new Set([...have].filter((w) => w.length >= 5).map((w) => w.slice(0, 5)));
+  return words.some((w) => have.has(stemOf(w)) || (stemOf(w).length >= 5 && prefixes.has(stemOf(w).slice(0, 5))));
+}
+
 export type HeadingCandidate = { text: string; source: HeadingSource | "existing" };
 
 // The heading shown, chosen from every candidate (the model's, the earlier method's, the one built from the instruction's parts): the
@@ -621,7 +885,7 @@ export function normaliseModelHeading(h: string): string {
   );
 }
 // A model heading may open on any plain verb (it was asked for an imperative); the closed classes still cannot open one.
-function modelProblems(h: string): HeadingProblem[] {
+export function modelProblems(h: string): HeadingProblem[] {
   const first = tokenize(h).find((x) => x.kind === "word")?.lower ?? "";
   const plausibleVerb = /^[a-z][a-z-]{2,}$/.test(first) && !DETERMINER.has(first) && !PREPOSITION.has(first) && !CONJUNCTION.has(first) && !SUBORDINATOR.has(first) && !AUXILIARY.has(first) && !/(?:ing|ed|ly)$/.test(first);
   return headingProblems(h).filter((p) => !(p === "no_action" && plausibleVerb));
@@ -639,15 +903,24 @@ export function chooseHeading(candidates: HeadingCandidate[], instruction: strin
       const headTok = toks.filter((x) => x.kind === "word" || x.kind === "quote").pop();
       const vague = !!headTok && headTok.kind === "word" && VAGUE_HEAD.has(headTok.lower.replace(/s$/, "")) && (words <= 4 || PREPOSITION.has(toks[toks.length - 2]?.lower ?? ""));
       // The model's heading may draw on the finding's problem as well as its edit; its words must come from one of them.
-      const supported = c.source === "existing" || c.source === "constructed" || c.source === "clause" || sharesContent(text, `${instruction} ${support}`, 0.5);
+      // The model wrote its heading to stand alone, so it is judged on whether it is about this edit, not on sharing its words; a
+      // heading taken from the instruction must be whole: nothing taken out from between its words, no end inside a phrase or clause.
+      const supported = c.source === "model" ? headingConsistent(text, `${instruction} ${support}`) && sameKindOfEdit(text, instruction) : excerptProblems(text, instruction).length === 0;
       let score = Math.min(specificity(text), 8) * 3;
+      // A heading names what to change: one that ends on a general noun ("Add a brief on-screen note") loses to one that says which.
+      // Vague only when nothing before it says which ("a brief on-screen note", not "the colour-wheel/PAP+ section").
+      const lastIdx = toks.lastIndexOf(headTok!);
+      let q = lastIdx - 1;
+      while (q >= 0 && toks[q].kind === "word" && (MODIFIER_END.has(toks[q].lower) || GENERAL.has(toks[q].lower) || ["burned-in", "reminder", "summary", "text", "bridging", "connecting", "recap"].includes(toks[q].lower))) q--;
+      const endsVague = !!headTok && headTok.kind === "word" && VAGUE_HEAD.has(headTok.lower.replace(/s$/, "")) && (q < 0 || (toks[q].kind === "word" && (DETERMINER.has(toks[q].lower) || isAction(toks[q].lower))));
       if (words < 4) score -= 8;
-      if (words > 12) score -= (words - 12) * 3;
-      if (vague) score -= 6;
-      if (toks.some((x) => x.kind === "quote" && x.t.split(/\s+/).length > 7)) score -= 6;
-      // Readable at a glance: a heading over about 72 characters loses to a complete shorter one.
-      if (text.length > 72) score -= 12 + Math.floor((text.length - 72) / 8) * 2;
-      if (c.source === "model") score += 4;
+      if (words > 14) score -= (words - 14) * 3;
+      if (vague || endsVague) score -= 15;
+      if (toks.some((x) => x.kind === "quote" && x.t.split(/\s+/).length > 7)) score -= 3;
+      // Readable at a glance: a heading over about 80 characters loses to a complete shorter one.
+      if (text.length > 80) score -= 6 + Math.floor((text.length - 80) / 6) * 2;
+      // The model wrote its heading to stand alone (assess prompt 5): when it is whole and about this edit, it comes first.
+      if (c.source === "model") score += 12;
       if (c.source === "existing") score += 6;
       return { text, source: c.source, ok: problems.length === 0 && !category && supported, category, score };
     });

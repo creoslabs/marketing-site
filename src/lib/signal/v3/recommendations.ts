@@ -18,7 +18,7 @@ import type { Platform } from "@/app/signal/data";
 import { formatClock } from "@/app/signal/format";
 import { isConceptShift } from "@/app/signal/presentation";
 import { COMPONENT_WEIGHTS, FINDING_CLASS_ORDER, categoryDef, type CategoryId, type FindingClass } from "./config";
-import { MOMENT_LABEL, timeOfEvidence, type AssetEvidence } from "./evidence";
+import { MOMENT_LABEL, momentAt, timeOfEvidence, type AssetEvidence } from "./evidence";
 import type { Issue, Judgements } from "./judgements";
 import type { Scored } from "./score";
 import type { CategoryResult, FindingV3 } from "./types";
@@ -95,6 +95,11 @@ function evidenceText(ids: string[], e: AssetEvidence): string[] {
   });
 }
 
+// In the order the evidence lists them (the safe-zone check lists the most important element first).
+function timesInOrder(ids: string[], e: AssetEvidence): number[] {
+  if (e.format !== "video") return [];
+  return [...new Set(ids.map((id) => timeOfEvidence(id, e)).filter((t): t is number => t != null).map((t) => Math.floor(t)))].slice(0, 6);
+}
 function timesOf(ids: string[], e: AssetEvidence): number[] {
   if (e.format !== "video") return [];
   return [...new Set(ids.map((id) => timeOfEvidence(id, e)).filter((t): t is number => t != null).map((t) => Math.floor(t)))].sort((a, b) => a - b).slice(0, 6);
@@ -128,14 +133,16 @@ function measuredFindings(scored: Scored, e: AssetEvidence): FindingV3[] {
       if (!edit) continue;
       // Length (SIG-033): each placement's own target, grouped, never one placement's figure for all (duration-advice.ts).
       if (checkId === "duration" && e.file.durationSeconds) {
-        const advice = durationAdvice(where, e.file.durationSeconds);
+        // What this creative's cut must keep, from its own evidence (17 Dec audit: the same generic instruction on 14 of 15 videos).
+        const when = (k: "firstHook" | "firstProduct" | "primaryMessage" | "cta") => momentAt(e.moments?.[k]).at;
+        const advice = durationAdvice(where, e.file.durationSeconds, { hook: when("firstHook"), product: when("firstProduct"), message: when("primaryMessage"), cta: when("cta") });
         if (!advice) continue;
         out.push({ id: `m-${id}-${checkId}`, class: "execution", title: advice.title, edit: advice.edit, problem: advice.problem, category: id, requirement: null, evidenceIds: c.evidenceIds, evidence: evidenceText(c.evidenceIds, e), timestamps: timesOf(c.evidenceIds, e), placements: advice.placements, impact: stakeOf(id, scored), priority: (c.level ?? 4) <= 1 ? "high" : "medium", source: "measured", durationAdvice: true });
         continue;
       }
       // A disclosure or the headline under the interface outranks a product shot there (SIG-020): the recommendation's priority, not the score.
       const critical = checkId === "safe_zone" && /(?:^|most important first: )the (?:disclaimer|headline)\b/i.test(c.evidence);
-      out.push({ id: `m-${id}-${checkId}`, class: "execution", title: titleOf(edit), edit, problem: sentence(c.evidence), category: id, requirement: null, evidenceIds: c.evidenceIds, evidence: evidenceText(c.evidenceIds, e), timestamps: timesOf(c.evidenceIds, e), placements: where, impact: stakeOf(id, scored), priority: (c.level ?? 4) <= 1 || critical ? "high" : "medium", source: "measured" });
+      out.push({ id: `m-${id}-${checkId}`, class: "execution", title: titleOf(edit), edit, problem: sentence(c.evidence), category: id, requirement: null, evidenceIds: c.evidenceIds, evidence: evidenceText(c.evidenceIds, e), timestamps: id === "framing_safe_zones" ? timesInOrder(c.evidenceIds, e) : timesOf(c.evidenceIds, e), placements: where, impact: stakeOf(id, scored), priority: (c.level ?? 4) <= 1 || critical ? "high" : "medium", source: "measured" });
     }
   }
   return out;

@@ -63,3 +63,18 @@ describe("text the reading could not read", () => {
     expect(c.evidence).toMatch(/the disclaimer \(bottom at 0:10\)/);
   });
 });
+
+describe("the frame a safe-zone recommendation points to (17 Dec audit)", () => {
+  it("is the most important element's frame, not the deepest shortfall's", () => {
+    // A caption at 0:02 sits deeper in the interface than a disclaimer at 0:37; the recommendation names the disclaimer first, so it opens at 0:37.
+    const c = check([frame(2, [caption(97)]), frame(3, [caption(97)]), frame(37, [legal(92)]), frame(38, [legal(92)])]);
+    expect(c.evidence).toMatch(/most important first: the disclaimer/);
+    expect(c.evidenceIds[0]).toBe("F@37");
+    expect(c.evidenceIds).toContain("F@2");
+  });
+  it("keeps the level the deciding shortfall gives", () => {
+    const deep = check([frame(2, [caption(97)]), frame(3, [caption(97)])]);
+    const both = check([frame(2, [caption(97)]), frame(3, [caption(97)]), frame(37, [legal(92)]), frame(38, [legal(92)])]);
+    expect(both.level).toBe(deep.level);
+  });
+});

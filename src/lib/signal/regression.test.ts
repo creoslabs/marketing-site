@@ -1,0 +1,109 @@
+// Signal's permanent regression suite for recommendation integrity (17 Dec remediation). Run: npm run test:regression (also runs before
+// every build). The reported failures are here in generic wording (no customer text), with unseen variations from other industries and
+// generated cases. The checks on generated cases are independent of the heading code: plain rules about how a heading may end and
+// what it may leave out, not the validator's own verdict.
+import { describe, expect, it } from "vitest";
+import type { Recommendation } from "@/app/signal/presentation";
+import { headingValidation, refineRecommendations } from "./rec-refine";
+
+const rec = (text: string, over: Partial<Recommendation> = {}): Recommendation => ({
+  id: over.id ?? "v3-j-test-1", type: "scored", kind: "edit", title: over.title ?? "Improve message clarity", priority: "medium", timestamps: [], frameT: null, primaryTimestamps: [], supportingTimestamps: [],
+  summary: "", issue: "", actions: [{ id: "a", text, timestamps: [], criteria: [], source: "model" }], edit: text, benefit: "", criteria: ["Message clarity"], criteriaRaw: ["Message clarity"],
+  evidence: ["ai"], evidenceRefs: [], placements: [], objective: null, review: [], ...over,
+});
+const heading = (r: Recommendation) => refineRecommendations([r], { assessment: { platform: "x", objective: "general", technical: [], strategic: [], evidence: {} } as never, corpus: "" }).recs[0]?.title ?? "";
+
+// Independent rules: a heading never ends on a word that needs what follows it, never ends "to <verb>", never quotes text the
+// instruction does not quote, and never names an action of another kind than the instruction's (checked by the verb's first letters).
+const CLOSED_END = /\b(?:a|an|the|to|of|for|with|so|that|which|and|or|but|is|are|be|from|into|showing|stating|clarifying|directing|linking|reading|repeating|partway|very|more)$/i;
+function independentProblems(title: string, instruction: string): string[] {
+  const out: string[] = [];
+  const t = title.trim();
+  if (!t) return ["empty"];
+  if (CLOSED_END.test(t)) out.push("ends_on_a_word_that_needs_more");
+  if (/\bto [a-z]+$/.test(t) && !/\bto (?:camera|screen|frame|shorts|tiktok|reels|stories)$/i.test(t)) out.push("bare_infinitive_end");
+  for (const q of t.match(/'[^']+'|“[^”]+”/g) ?? []) if (!instruction.includes(q.slice(1, -1))) out.push("quote_not_in_instruction");
+  // Adjacent words of the heading that are never adjacent in the instruction, with a quotation between them there, where the word
+  // before the quotation needs it (a participle, a preposition, an article): the quotation was taken out ("…showing [quote] so…"). A
+  // quotation that only names a complete noun ("the closing line ['…'] with") may be left out.
+  const words = t.toLowerCase().split(/\s+/);
+  for (let i = 0; i + 1 < words.length; i++) {
+    const re = new RegExp(`\\b${words[i].replace(/[^a-z-]/g, "")}\\s+'[^']+'\\s+${words[i + 1].replace(/[^a-z-]/g, "")}\\b`, "i");
+    if (/(?:ing|^of|^the|^an?|^with|^from|^to|^says?|^reads?)$/.test(words[i]) && re.test(instruction) && !new RegExp(`\\b${words[i]}\\s+${words[i + 1]}\\b`, "i").test(instruction)) out.push("quote_removed_from_middle");
+  }
+  return out;
+}
+
+describe("the reported failures, in generic wording", () => {
+  const cases: [string, string, Partial<Recommendation>?][] = [
+    ["a quotation taken out of the middle", "Add a caption during 0:21-0:22 showing 'You can order it today from the link below' so muted viewers know how to act."],
+    ["a clause cut before its object", "Consider adding a brief on-screen note at 0:34 clarifying that rinsing is to remove leftover residue from the first step, since the footage shows residue before the rinse and a clean result after it."],
+    ["a result clause cut on its verb", "Tighten the 0:10-0:19 exchange so the move from 'that's the bit I hate' (at 0:11) to the fresh-feel benefit (at 0:15) happens with less repeated reaction dialogue in between."],
+    ["a phrase cut on a descriptive adjective", "Add a clear brand marking visible from the early application scenes, so the brand is known before the end."],
+  ];
+  for (const [name, text, over] of cases) {
+    it(name, () => {
+      const r = rec(text, over);
+      const t = heading(r);
+      expect(independentProblems(t, text), t).toEqual([]);
+      expect(headingValidation({ ...r, title: t }), t).toEqual([]);
+    });
+  }
+  it("a template heading that names another action is never put on an instruction", () => {
+    const r = rec("Trim or fill the gap between 0:20 and 0:23 with either continued narration or a visual cue so the audio experience stays continuous into the reveal.", {
+      criteria: ["Sound-on and sound-off experience"], criteriaRaw: ["Sound-on and sound-off experience"],
+      issue: "There is a pause in speech between two lines, leaving roughly 3 seconds without dialogue.", modelHeading: "Close the silent gap between the tease and reveal",
+    });
+    const t = heading(r);
+    expect(t).not.toBe("Caption the key spoken lines");
+    expect(headingValidation({ ...r, title: t })).toEqual([]);
+  });
+});
+
+describe("unseen variations: other industries and sentence shapes", () => {
+  const cases = [
+    "Add a caption at 0:05 reading 'Open an account in three minutes' so viewers without sound know the offer.",
+    "Consider adding a short on-screen note at 0:12 explaining that the card must be activated in the app before first use.",
+    "Shorten the 0:20-0:30 unboxing so the reveal of the sole (at 0:24) lands before the price card appears.",
+    "Add a brand mark visible on the shoebox during the try-on at 0:08, so the label is readable.",
+    "Replace the closing line 'whatever, just try it' with a clear spoken sign-off naming the app.",
+    "Move the 'Book a demo' button above the bottom interface at 0:41 so it is not covered by the caption bar.",
+    "Hold the before/after split-screen of the kitchen bench (0:14-0:17) for a beat longer so the change is visible.",
+    "Add a short on-screen line stating the plan's monthly price, without adding new claims.",
+    "Re-record or trim the stumble so the product name 'Northwind Trail Runner 2' is spoken cleanly once.",
+    "Include a brief side-by-side or split-screen of the two mattress layers so the comparison is visible directly.",
+    "Add on-screen text alongside the spoken call to action directing viewers to the booking page.",
+    "Bring forward a brief visual cue (e.g. part of the caption 'Watch what happens next') to appear by 0:01-0:02 instead of 0:04.",
+  ];
+  for (const text of cases) {
+    it(text.slice(0, 70), () => {
+      const r = rec(text);
+      const t = heading(r);
+      expect(independentProblems(t, text), t).toEqual([]);
+      expect(headingValidation({ ...r, title: t }), t).toEqual([]);
+    });
+  }
+});
+
+describe("generated instructions: verbs, objects, quotations and clauses combined", () => {
+  const verbs = ["Add", "Consider adding", "Insert", "Show"];
+  const objects = ["a caption", "a short on-screen line", "a brief text card", "a lower-third"];
+  const contents = ["", " reading 'Free returns for 30 days'", " stating the delivery time", " that names the brand"];
+  const tails = ["", " at 0:06", " during 0:10-0:14", " near the end card"];
+  const purposes = ["", " so muted viewers get the point", " so the offer is clear before the end", ", since the voiceover carries it alone"];
+  let n = 0;
+  for (const v of verbs)
+    for (const o of objects)
+      for (const c of contents)
+        for (const tl of tails)
+          for (const p of purposes) {
+            if (n++ % 7 !== 0) continue; // a spread of 37 of the 1,024 combinations, the same ones every run
+            const text = `${v} ${o}${tl}${c}${p}.`;
+            it(text, () => {
+              const r = rec(text);
+              const t = heading(r);
+              expect(independentProblems(t, text), t).toEqual([]);
+              expect(headingValidation({ ...r, title: t }), t).toEqual([]);
+            });
+          }
+});

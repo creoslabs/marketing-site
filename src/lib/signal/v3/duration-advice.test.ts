@@ -74,3 +74,17 @@ describe("pace advice never repeats the length advice", async () => {
     for (const t of ["Tighten the pause before the reveal.", "Trim the repeated reaction shots at 0:16.", "Cut the second product spin."]) expect(WHOLE_LENGTH.test(t), t).toBe(false);
   });
 });
+
+describe("the cut names what this creative must keep (17 Dec audit: one generic instruction on 14 of 15 videos)", () => {
+  it("names the moments the evidence has, with their times", () => {
+    const a = durationAdvice(["TikTok"], 45, { hook: 0, product: 19, message: 13, cta: 41 })!;
+    expect(a.edit).toMatch(/keeping the opening hook \(at 0:00\), the product's first appearance \(at 0:19\), the main message \(at 0:13\) and the call to action \(at 0:41\)/);
+  });
+  it("never tells the editor to keep a call to action the creative does not have", () => {
+    const a = durationAdvice(["TikTok"], 45, { hook: 1, product: 5, message: null, cta: null })!;
+    expect(a.edit).not.toMatch(/call to action/);
+  });
+  it("keeps the general wording when no moments are known", () => {
+    expect(durationAdvice(["TikTok"], 45)!.edit).toMatch(/the opening hook, the core message and the closing call to action/);
+  });
+});

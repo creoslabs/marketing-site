@@ -516,3 +516,18 @@ The review workflow (eight statuses, reviewers, approval for testing) is replace
   Sydney hydration test. **Still local (shared components, not edited under the shared-component rule):** `src/components/app/AppSidebar.tsx`
   (usage "resets" date) and `src/components/app/usage-meter.tsx` format a date in the runtime's zone and can mismatch at a day boundary.
   Recommendation: `calendarDate` (or `timeZone: "UTC"`) there, checked against Outlier and `/workspace`.
+
+## Recommendation counts and their wording (17 Dec, remediation)
+
+Every count of recommendations on the report now comes from one helper (`recCounts` / `recCountText`, `src/app/signal/presentation.ts`):
+recommended changes, with optional refinements beside them ("4 recommended changes · 2 optional"), over the same list the section shows.
+The v3 Fix First line's third class reads "execution changes" (was "execution refinements", which clashed with "Optional refinements").
+Layout, tokens and type roles are unchanged; checked at 1280 and 390 in dark and light on `/qa/report`. Open: the shared page counts
+resolved and dismissed items (it has no statuses by design) and the PDF prints no total; whether either should change is the owner's call.
+
+## Placement status "Review" (17 Dec, remediation; owner decision needed)
+
+A placement shows "Review" whenever its readiness is under 85 (`report-facts.ts` `READY_AT`). With the model's usual rubric level 3
+("achieves it, one minor refinement available") readiness tops out near 81, so almost no creative can show "Ready" (all 66 audited
+placements were "Review"). The safe-zone check itself separates compliant from non-compliant creatives (fixtures in
+`v3/safe-zone-fixtures.test.ts`). Changing the threshold or the level-to-points mapping is a scoring change and was not made.

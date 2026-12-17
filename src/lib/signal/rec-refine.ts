@@ -25,7 +25,7 @@
 //                scored weakness is marked optional, so it never reads as a route to a higher score.
 //   7. Titles    A short editorial title (under 70 characters) that never ends mid-phrase and never carries a placement list.
 
-import { buildHeading, chooseHeading, headingProblems, isCategoryHeading, type HeadingCandidate } from "./rec-heading";
+import { buildHeading, chooseHeading, excerptProblems, faithfulHeadings, headingConsistent, headingProblems, isCategoryHeading, modelProblems, normaliseModelHeading, sameKindOfEdit, type HeadingCandidate } from "./rec-heading";
 import { isPlacementCriterion, PLATFORM_LABEL, type Platform } from "@/app/signal/data";
 import { formatClock } from "@/app/signal/format";
 import type { Assessment, StrategicStatus } from "@/app/signal/methodology";
@@ -83,7 +83,7 @@ export type RefineNote = { code: "DISCLOSURE_PROTECTED" | "CLAIM_CONDITIONAL" | 
 // 2026-12-17.1: headings built from the instruction's change and checked by one grammar check (rec-heading.ts, SIG-030); quote-aware
 // sentences and reference handling (SIG-031); per-placement length advice (SIG-033); prioritised safe-zone elements (SIG-020). The
 // rules of 8478467 and a4b03a9 had kept 2026-12-16.1 (SIG-028).
-export const VALIDATION_VERSION = "2026-12-17.1";
+export const VALIDATION_VERSION = "2026-12-17.2";
 
 // ---------------------------------------------------------------------
 // 1. Readable text
@@ -432,6 +432,17 @@ export function safeTestIdeas(ideas: string[], corpus = ""): string[] {
 // ---------------------------------------------------------------------
 
 // Instructions only a video can follow (pace, sound, footage, a moment in time).
+// A still's text without the times a frame reference left in it ("at 0:00", "(at 0:00)", "around 0:00-0:00").
+export function withoutStillTimes(text: string): string {
+  return text
+    .replace(/\s*\((?:at\s+)?\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?(?:,\s*\d{1,2}:\d{2})*\)/g, "")
+    .replace(/,?\s*\b(?:at|around|from|during|between|by|near)\s+(?:about\s+|roughly\s+)?\d{1,2}:\d{2}(?:\s*(?:[–-]|to|and)\s*\d{1,2}:\d{2})?\b/gi, "")
+    .replace(/\s+([,.;:])/g, "$1")
+    .replace(/^\s*,\s*/, "")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .replace(/^[a-z]/, (c) => c.toUpperCase());
+}
 const VIDEO_ONLY = /\b(?:pacing|pace of the edit|voice\s?-?over|soundtrack|music|audio|transcript|footage|b-roll|cutaway|playback|\d{1,2}:\d{2}|first \d+ seconds?|in the opening seconds)\b/i;
 
 const HARD_CTA = /\b(?:shop now|buy now|order now|add to cart|sign up|subscribe|book now|get a quote|enquire now|claim (?:your|the) (?:offer|discount)|use (?:the )?code)\b/i;
@@ -668,7 +679,9 @@ export function sameEdit(m: Recommendation, r: Recommendation): boolean {
 // 7. Titles
 // ---------------------------------------------------------------------
 
-const MAX_TITLE = 70;
+// A complete heading over a clipped one: up to 84 characters and 14 words (production, 17 Dec: at 70 the only shorter headings were
+// vague or cut, e.g. "Add a brief on-screen note" for "…note clarifying that brushing is to remove staining residue").
+const MAX_TITLE = 84;
 const BREAKS = [/\s+(?:so that|so|because|since|given that|which|to make|to keep|to give|to help|in order to)\s+/i, /,\s+(?!(?:\w+\s+){0,2}or\b)/, /\s+(?:and|while|before|after|until|by|with|for|of)\s+/i];
 const TITLE_TRAIL = /(?:[,;:–—(-]|\b(?:and|or|but|then|so|to|of|for|with|in|on|at|by|the|a|an|than|rather|instead|into|its|their|your|this|that|so it|it|before|after|until|while|when|where|from|over|under|e\.?g|i\.?e|such as|like|including|showing|naming|stating|explaining|introducing|highlighting|featuring|using|making|giving|supporting|saying|reading|such|during|within|alongside|leading)\b)\.?\s*$/i;
 const SUBORDINATE = /^(?:where|if|when|while|although|though|because|since|unless|once|as)\b/i;
@@ -814,7 +827,7 @@ export function isGoodTitle(t: string): boolean {
   const s = t.trim();
   if (CONTEXT_DEPENDENT.test(s)) return false;
   const words = s.split(/\s+/);
-  if (words.length < 3 || words.length > 12 || s.length > MAX_TITLE) return false;
+  if (words.length < 3 || words.length > 16 || s.length > MAX_TITLE) return false;
   if (!TITLE_VERB.test(s) || SUBORDINATE.test(s)) return false;
   if (TITLE_TRAIL.test(s) || /[([{…]|\.\.\.|\b(?:e\.?g|i\.?e)\b|\d{1,2}:\d{2}|\[|\bF@|\bT@|X:/i.test(s)) return false;
   if (withoutBrokenQuote(s) !== s) return false;
@@ -1039,27 +1052,35 @@ function titleFor(r: Recommendation): { title: string; fallback: boolean; source
   // is complete it is used whole, placements and all ("Cut a 15-second version for Meta Stories and TikTok"); the fixed template is only
   // for one that is not (production, 17 Dec: shortening dropped the placements and implied one target for all four).
   if (measured && r.title && headingProblems(r.title).length === 0 && !isCategoryHeading(r.title, r.criteria) && !/^(?:Move key content|Keep key content|Cut a shorter version)\b/.test(r.title)) return { title: r.title, fallback: false, source: "existing" };
-  const earlier = titleCandidates(r).find((t) => t && titleProblems(t, full).length === 0 && headingProblems(t).length === 0);
+  const support = [r.issue, r.summary].filter(Boolean).join(" ");
+  // Every candidate must be whole against its own instruction and about this edit (headingValidation), not only grammatical.
+  const earlier = titleCandidates(r).find((t) => t && titleProblems(t, full).length === 0 && headingProblems(t).length === 0 && (measured || (excerptProblems(t, full).length === 0 && headingConsistent(t, `${full} ${support}`))));
   if (measured && earlier) return { title: earlier, fallback: false, source: "existing" };
   if (r.modelHeading && !measured) candidates.push({ text: r.modelHeading, source: "model" });
   if (earlier) candidates.push({ text: earlier, source: "existing" });
+  // Taken from the recommendation's first instruction: the heading names its lead action, never a later one merged into it.
+  // Both checks apply: the earlier one (titleProblems) still guards what it was written for, unless it would leave only a heading too
+  // short to say what changes.
+  const allFaithful = measured ? [] : faithfulHeadings(r.actions[0]?.text || r.edit);
+  const strict = allFaithful.filter((f) => titleProblems(f, full).length === 0);
+  const faithful = strict.some((f) => f.split(/\s+/).length >= 5) ? strict : allFaithful;
   if (!measured) {
     const built = buildHeading({ instruction: r.actions.map((a) => a.text).join(" ") || r.edit });
     if (built) candidates.push({ text: built.heading, source: built.source });
+    // Every place the instruction's change can stop whole: there is always a faithful heading to choose (no fallback needed).
+    for (const f of faithful) candidates.push({ text: f, source: "clause" });
   }
-  const chosen = chooseHeading(candidates, full, r.criteria, [r.issue, r.summary].filter(Boolean).join(" "));
+  const chosen = chooseHeading(candidates, full, r.criteria, support);
   if (chosen && !chosen.fallback) return { title: chosen.heading, fallback: false, source: chosen.source };
-  // Before any fallback, this finding's own words: the model's heading for it when complete (production, 17 Dec: a category action
-  // "Caption the key spoken lines" was put on an edit about trimming a silent gap), then the instruction's first clause, whole.
-  if (r.modelHeading && !measured) {
-    const m = chooseHeading([{ text: r.modelHeading, source: "model" }], `${full} ${r.issue} ${r.summary}`, r.criteria, "");
-    if (m && !m.fallback) return { title: m.heading, fallback: false, source: "model" };
-  }
-  const clause = buildHeading({ instruction: full });
-  if (clause && headingProblems(clause.heading).length === 0 && !isCategoryHeading(clause.heading, r.criteria)) return { title: clause.heading, fallback: false, source: clause.source };
+  // Fallbacks, each only when it is about this edit: a template that names another action is never put on an instruction (production,
+  // 17 Dec: "Caption the key spoken lines" on an edit about a silent gap).
   const structured = fallbackTitle(r);
-  if (headingProblems(structured).length === 0 && !isCategoryHeading(structured, r.criteria)) return { title: structured, fallback: false, source: "structured" };
-  return { title: categoryAction(r.criteria[0]), fallback: true, source: "category" };
+  if (headingProblems(structured).length === 0 && !isCategoryHeading(structured, r.criteria) && (measured || (excerptProblems(structured, full).length === 0 && headingConsistent(structured, `${full} ${support}`) && sameKindOfEdit(structured, r.actions[0]?.text || r.edit)))) return { title: structured, fallback: false, source: "structured" };
+  const category = categoryAction(r.criteria[0]);
+  if (measured || (headingConsistent(category, `${full} ${support}`) && sameKindOfEdit(category, r.actions[0]?.text || r.edit))) return { title: category, fallback: true, source: "category" };
+  // The instruction's own first clause, whole, before a template about something else.
+  const whole = faithful[faithful.length - 1];
+  return whole ? { title: whole, fallback: true, source: "clause" } : { title: category, fallback: true, source: "category" };
 }
 
 // A complete action for a check, for the rare instruction no heading can be built from. Named as an action, never as the check.
@@ -1086,9 +1107,24 @@ export function categoryAction(criterion: string | undefined): string {
 // The last check before a heading is shown (live-data.ts, the PDF and the shared page read the same recommendations): a heading that
 // fails the grammar check, or names only the check, is rebuilt. Never a broken sentence on screen.
 export function ensureHeading(r: Recommendation): { rec: Recommendation; rebuilt: boolean } {
-  if (headingProblems(r.title).length === 0 && !isCategoryHeading(r.title, r.criteria)) return { rec: r, rebuilt: false };
+  if (headingValidation(r).length === 0) return { rec: r, rebuilt: false };
   const t = titleFor(r);
   return { rec: { ...r, title: formatTitle(t.title) }, rebuilt: true };
+}
+
+// Every reason a recommendation's heading cannot be shown: its grammar, a heading that only names the check, and, for a heading taken
+// from the instruction, words taken out from between its words or an end inside a phrase; and a heading about something the
+// instruction and problem never mention. Signal's own measured headings are written from their evidence and are judged on grammar.
+export function headingValidation(r: Pick<Recommendation, "id" | "title" | "criteria" | "actions" | "edit" | "issue" | "summary" | "modelHeading">): string[] {
+  const own = !!r.modelHeading && normaliseModelHeading(r.modelHeading).toLowerCase() === r.title.toLowerCase();
+  const out: string[] = [...(own ? modelProblems(r.title) : headingProblems(r.title))];
+  if (isCategoryHeading(r.title, r.criteria)) out.push("category");
+  if (/^v3-m-|^group-/.test(r.id)) return out;
+  const full = [...r.actions.map((a) => a.text), r.edit].filter(Boolean).join(" ");
+  if (!own) out.push(...excerptProblems(r.title, full));
+  if (!headingConsistent(r.title, `${full} ${r.issue ?? ""} ${r.summary ?? ""}`)) out.push("inconsistent");
+  if (!sameKindOfEdit(r.title, r.actions[0]?.text || r.edit)) out.push("different_action");
+  return out;
 }
 
 // An edit whose only work is to make a disclosure or qualifier easier to read (larger, more contrast), never to reduce it.
@@ -1678,7 +1714,11 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
   if (ctx.format && ctx.format !== "video") {
     recs = recs
       .map((r) => {
-        const actions = r.actions.filter((a) => !VIDEO_ONLY.test(a.text)).map((a) => ({ ...a, timestamps: [] }));
+        // A time on a still is a reference to the image, not a video instruction: the time is taken out, the instruction kept (production,
+        // 17 Dec: an action that named "0:00" was removed whole, and with it a static's only edits).
+        const actions = r.actions
+          .map((a) => ({ ...a, text: withoutStillTimes(a.text), timestamps: [] }))
+          .filter((a) => a.text && !VIDEO_ONLY.test(a.text));
         if (actions.length < r.actions.length) note(r, "FORMAT", "Advice that only applies to video was left out: this is a still creative.");
         return { ...r, actions, edit: actions.map((a) => a.text).join(" ") || r.edit, timestamps: [], primaryTimestamps: [], supportingTimestamps: [], frameT: null };
       })
