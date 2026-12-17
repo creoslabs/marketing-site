@@ -101,3 +101,13 @@ describe("dataset A: reference lists stay closed (SIG-031, found on production 1
     expect((out.match(/\(/g) ?? []).length).toBe((out.match(/\)/g) ?? []).length);
   });
 });
+
+describe("dataset A: no sentence fragment starts in lower case (production, 17 Dec)", async () => {
+  const { withJoinedFragments } = await import("./editorial");
+  it("joins a fragment an earlier removal left behind", () => {
+    expect(withJoinedFragments("Add a recap caption that combines the restock and price points in one line. summarizing that the strips are $2.50 each.").text).toBe("Add a recap caption that combines the restock and price points in one line, summarizing that the strips are $2.50 each.");
+  });
+  it("leaves abbreviations, quotations and real sentences alone", () => {
+    for (const t of ["Add a direct line (e.g. prompting the viewer to shop).", "Compare the two (vs. the old one).", "Show 'it works. trust me' on screen.", "Trim the pause. Then add a caption."]) expect(withJoinedFragments(t).repaired, t).toBe(false);
+  });
+});

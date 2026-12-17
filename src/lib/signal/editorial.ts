@@ -331,3 +331,23 @@ export function withClosedReferences(text: string): { text: string; repaired: bo
   out = out.replace(/\(at ([^()]+)\) \(at ([^()]+)\)/g, "(at $1, $2)");
   return { text: out, repaired: out !== text };
 }
+
+// A full stop left in the middle of a sentence by an earlier removal ("…in one line. summarizing that the strips are $2.50 each"): a
+// sentence Signal writes never starts in lower case, so the stop becomes a comma. Abbreviations ("e.g. a", "vs. the") and quotations
+// are left alone. Production, 17 Dec (two edits, present before the sprint).
+const ABBREV_BEFORE = /\b(?:e\.g|i\.e|vs|etc|approx|incl|cf|al|Dr|Mr|Mrs|Ms|St|No|Fig)$/i;
+export function withJoinedFragments(text: string): { text: string; repaired: boolean } {
+  if (!text || !/[a-z0-9)”’'"]\. [a-z]/.test(text)) return { text, repaired: false };
+  const masked = maskedSpans(text);
+  let out = "";
+  let last = 0;
+  for (const m of masked.matchAll(/([a-z0-9)”’'"\uE300])\. (?=[a-z])/g)) {
+    const at = m.index! + 1;
+    const before = text.slice(0, at);
+    if (ABBREV_BEFORE.test(before)) continue;
+    out += text.slice(last, at) + ",";
+    last = at + 1;
+  }
+  out += text.slice(last);
+  return { text: out, repaired: out !== text };
+}
