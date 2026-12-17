@@ -63,8 +63,11 @@ export async function recoverIncomplete(admin: Db, args: { assetId: string; orgI
   // Another workspace's analysis is simply not found.
   if (!row || (args.orgId ? row.org_id !== args.orgId : row.user_id !== args.user.id)) return { ok: false, status: 404, code: "not_found", message: "That analysis isn't available." };
   if (row.status === "processing") return { ok: false, status: 409, code: "busy", message: "This analysis is already running." };
+  // An analysis a failed recovery left marked "failed" (before failures were rolled back, 17 Dec) still holds its finished, unscored
+  // record, so it is recovered like any incomplete one.
+  const stranded = row.status === "failed" && (row.completeness as { scored?: unknown } | null)?.scored === false;
   const c = resolveEligibility(eligibilityFactsFromRow(row as EligibilityRow));
-  if (row.status !== "done" || c.scored) return { ok: false, status: 409, code: "already_scored", message: "This analysis already has a readiness score." };
+  if (!stranded && (row.status !== "done" || c.scored)) return { ok: false, status: 409, code: "already_scored", message: "This analysis already has a readiness score." };
   const recoveries = Number(row.recoveries ?? 0) || 0;
   const autoRecoveries = Number(row.autoRecoveries ?? 0) || 0;
   if (args.automatic && autoRecoveries >= MAX_AUTO_RECOVERIES) return { ok: false, status: 429, code: "limit", message: "This analysis has already been recovered automatically." };
@@ -92,12 +95,15 @@ export async function recoverIncomplete(admin: Db, args: { assetId: string; orgI
     .from("signal_assets")
     .update({ status: "processing", error: null, attempts: (row.attempts ?? 1) + 1 })
     .eq("id", row.id)
-    .eq("status", "done")
+    .eq("status", stranded ? "failed" : "done")
     .select("id");
   if (!claimed || claimed.length === 0) return { ok: false, status: 409, code: "busy", message: "This analysis is already running." };
 
-  // The incomplete run's rows are replaced by the new run's, so nothing is listed twice.
-  await Promise.all(["signal_criteria", "signal_platform_scores", "signal_findings", "signal_beats"].map((t) => admin.from(t).delete().eq("asset_id", row.id)));
+  // The incomplete run's rows are replaced by the new run's, so nothing is listed twice. They are kept first: a recovery that fails puts
+  // the analysis back exactly as it was (production, 17 Dec: a failed retry left the analysis "failed", out of the library).
+  const ROW_TABLES = ["signal_criteria", "signal_platform_scores", "signal_findings", "signal_beats"] as const;
+  const kept = await Promise.all(ROW_TABLES.map(async (t) => ({ t, rows: ((await admin.from(t).select("*").eq("asset_id", row.id)).data ?? []) as Record<string, unknown>[] })));
+  await Promise.all(ROW_TABLES.map((t) => admin.from(t).delete().eq("asset_id", row.id)));
   logEvent("info", "signal analysis recovery started", { posthogDistinctId: args.user.id, asset_id: row.id, format: row.format, recovery: recoveries + 1, automatic: !!args.automatic, source: retained ? "retained_frames" : "original_file" });
 
   const placements = (row.platforms ?? (row.platform ? [row.platform] : [])).filter(isPlatform) as Platform[];
@@ -121,7 +127,11 @@ export async function recoverIncomplete(admin: Db, args: { assetId: string; orgI
   const { data: after } = await admin.from("signal_assets").select("status, methodology_version, analysis_meta").eq("id", row.id).maybeSingle<{ status: string | null; methodology_version: string | null; analysis_meta: Record<string, unknown> | null }>();
   // Both counts are carried over, so neither limit can be reset by a run replacing analysis_meta.
   if (after?.analysis_meta) await admin.from("signal_assets").update({ analysis_meta: { ...after.analysis_meta, recoveries: recoveries + (args.automatic ? 0 : 1), autoRecoveries: autoRecoveries + (args.automatic ? 1 : 0) } }).eq("id", row.id);
-  if (!outcome.ok) return { ok: false, status: 502, code: "failed", message: outcome.message };
+  if (!outcome.ok) {
+    await restoreAfterFailedRecovery(admin, row.id, kept);
+    logEvent("warn", "signal analysis recovery rolled back", { posthogDistinctId: args.user.id, asset_id: row.id, format: row.format, automatic: !!args.automatic });
+    return { ok: false, status: 502, code: "failed", message: outcome.message };
+  }
   // The same decision every screen makes (lib/signal/completeness.ts), on what the new run stored.
   return { ok: true, scored: after ? resolveEligibility(eligibilityFactsFromMeta(after)).scored : false };
 }
@@ -149,4 +159,13 @@ export function retainedFromStored(args: { methodologyVersion: string | null; co
     speech,
     frames: frames.map((f) => ({ t: f.t, storagePath: f.storage_path })),
   };
+}
+
+// A recovery that fails leaves no trace on the analysis: its rows are put back and it is a finished, unscored analysis again (not
+// "failed", which would take it out of the library and its report off the page). The run's own failure stays in the logs.
+export async function restoreAfterFailedRecovery(admin: Db, assetId: string, kept: { t: string; rows: Record<string, unknown>[] }[]): Promise<void> {
+  // Anything the failed run wrote is cleared before the kept rows go back, so nothing is listed twice.
+  await Promise.all(kept.map(({ t }) => admin.from(t).delete().eq("asset_id", assetId)));
+  for (const { t, rows } of kept) if (rows.length) await admin.from(t).insert(rows);
+  await admin.from("signal_assets").update({ status: "done", error: null, error_class: null, retry_after: null }).eq("id", assetId);
 }

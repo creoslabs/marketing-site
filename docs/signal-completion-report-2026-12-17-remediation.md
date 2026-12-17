@@ -179,3 +179,26 @@ None of these came from a newly generated analysis (none has run since deploy).
 PDFs agree, and no score changed. But the fixes are proven on existing reports, not on creative Signal has never seen; the strict
 frame reading that removes the main failure has not yet run on a real analysis; and completion after the fix is unmeasured. Those three
 need the authorised analyses in J before an independent commercial audit.
+
+## Update: authorised retries (17 Dec, on 0bad9d9)
+
+The owner authorised retrying the 3 incomplete analyses and a held-out set of 20. Retries ran through the new saved-frames path:
+
+| Analysis | Outcome | Time | Credit |
+|---|---|---|---|
+| a66ba448 | **scored** (first video recovered without a re-upload) | 136 s | 1 |
+| 80f902b8 | assessment step failed; the run threw and the analysis was marked failed, leaving the library and its report (defect, fixed below) | 133 s | 0 |
+| bce0d36c | still unscored: the frame reading was unreadable again | 123 s | 0 |
+
+Eventual completion of the 13 fresh videos is now 11 of 13 (85%); first-attempt completion after the fix is still not measured (no new
+analysis has run). This sample is far too small for the 98% target.
+
+Defects found by the retries, fixed locally (pending push): a failed recovery now rolls back (rows and status restored); the analysis the
+incident left "failed" can be recovered; the assessment's answer budget rises to 12,000/16,000 tokens for the new heading and preserve
+fields; each attempt records whether strict mode was used and the shape of an unusable answer. Whether the API accepts the strict
+schema is still unverified and is now the most important open question for SIG-029: bce0d36c's repeat is consistent with a refusal.
+
+The held-out set of 20 has not run: it needs creatives the owner is authorised to analyse, and a workspace to run them in (running
+another brand's creative in the HiSmile workspace would mix it into that client's library and insights).
+
+Gate 1 stays PARTIAL; the recommendation stays READY FOR CONTROLLED PILOTS ONLY.

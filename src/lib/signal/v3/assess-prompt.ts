@@ -258,7 +258,8 @@ export async function assessWithModel(args: {
     // A second attempt only when it fits before the deadline (the result still has to be saved after it).
     if (attempt > 1 && !roomForAnotherAttempt({ deadline: args.deadline, now: Date.now(), lastAttemptMs, reserveMs: ASSESS_RESERVE_MS })) break;
     const started = Date.now();
-    const message = await create(attempt === 1 ? 8000 : 12000);
+    // Room for each issue's heading and preserve fields (assess prompt 5): only what is written is billed.
+    const message = await create(attempt === 1 ? 12000 : 16000);
     lastAttemptMs = Date.now() - started;
     tokens.input += message.usage?.input_tokens ?? 0;
     tokens.output += message.usage?.output_tokens ?? 0;

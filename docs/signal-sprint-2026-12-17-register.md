@@ -93,3 +93,20 @@ disclaimer and the purple strip above the bottom interface").
 Found and fixed locally (next push): the refiner shortened Signal's own measured headings: every length heading read "Cut a
 15-second version" without its placements (implying one target for all four), and four safe-zone headings fell back to "Move key content
 inside the safe zone". A complete measured heading is now used whole (rec-refine.ts titleFor); tests added.
+
+## Authorised retries of the 3 incomplete analyses (0bad9d9, 17 Dec 01:09–01:16 UTC)
+
+| Analysis | Result | Time | Notes |
+|---|---|---|---|
+| a66ba448 (63 s) | scored | 136 s | read again from its saved frames; 1 credit (28 → 29) |
+| 80f902b8 (51 s) | failed: "came back incomplete" (the assessment step) | 133 s | the run threw, so it was marked failed: out of the library, report 404. No credit. |
+| bce0d36c (75 s) | still unscored: frame reading unreadable again | 123 s | report still shown; no credit |
+
+Findings and fixes (local, next push):
+- A failed recovery hid the analysis (status "failed"). Now the recovery keeps the incomplete run's rows and, if the run fails, puts
+  them back and the analysis to "done" (`restoreAfterFailedRecovery`); an analysis left "failed" by this (80f902b8) is accepted for
+  recovery.
+- The assessment answer grew with each issue's heading and preserve fields; its budget is now 12,000/16,000 tokens (was 8,000/12,000;
+  only what is written is billed). Suspected cause of 80f902b8, not confirmed (no record is kept for a run that throws).
+- bce0d36c's repeat suggests the strict schema may have been refused and the earlier mode used; unconfirmed. Each attempt now records
+  whether strict mode was used and, when unusable, the answer's shape (types and sizes only: `answerShape`).

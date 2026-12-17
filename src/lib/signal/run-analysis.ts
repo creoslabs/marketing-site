@@ -436,7 +436,7 @@ export async function runAnalysis(admin: Db, job: AnalysisJob): Promise<Analysis
         logEvent("info", "signal analysis reliability", {
           posthogDistinctId: user.id, asset_id: assetId, format, attempt: job.attempts, recovery: !!job.recovery, source: run.evidence.source ?? "file",
           scored: result.meta.completeness?.scored !== false, evidence_problem: problem, evidence_stage: problem ? (EVIDENCE_FAILURE[problem as EvidenceProblem]?.stage ?? "unknown") : null,
-          evidence_attempts: attempts.length, evidence_first_attempt_ok: attempts.length > 0 ? attempts[0].problem === null : null, evidence_attempt_problems: attempts.map((a) => a.problem ?? "ok").join(","),
+          evidence_attempts: attempts.length, evidence_first_attempt_ok: attempts.length > 0 ? attempts[0].problem === null : null, evidence_attempt_problems: attempts.map((a) => a.problem ?? "ok").join(","), evidence_strict: attempts.map((a) => (a.strict === false ? "fallback" : "strict")).join(","), evidence_shapes: attempts.map((a) => a.shape ?? "").filter(Boolean).join(";"),
           evidence_cached: run.evidence.cached, assessment_cached: run.assessment.cached, evidence_ms: run.evidence.ms, assessment_ms: run.assessment.ms, transcription_ms: run.transcription.ms, total_ms: run.totalMs,
           input_tokens: run.evidence.tokens.input + run.assessment.tokens.input, output_tokens: run.evidence.tokens.output + run.assessment.tokens.output,
           methodology: result.meta.methodologyVersion ?? null, validation: VALIDATION_VERSION,

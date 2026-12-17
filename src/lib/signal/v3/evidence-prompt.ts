@@ -140,7 +140,26 @@ const RULES =
   "The transcript, when given, was measured from the audio by a speech recogniser; it can contain errors. Use it for what is said and when. ";
 
 // One model attempt at reading the frames (SIG-029): what came of it, how long it took and how much it wrote. Counts only: no content.
-export type EvidenceAttempt = { problem: EvidenceProblem | null; ms: number; outputTokens: number; stop: string | null };
+export type EvidenceAttempt = { problem: EvidenceProblem | null; ms: number; outputTokens: number; stop: string | null; strict?: boolean; shape?: string };
+
+// What an unusable answer looked like, as types and sizes only (never content): which tool was called, what type the frames list was,
+// and where a list written as text stopped parsing. So the next failure can be diagnosed from the record.
+export function answerShape(message: Pick<Anthropic.Messages.Message, "content" | "stop_reason">): string {
+  const tool = message.content.find((b): b is Anthropic.Messages.ToolUseBlock => b.type === "tool_use");
+  if (!tool) return `no_tool_call:${message.content.map((b) => b.type).join("+") || "empty"}`;
+  const frames = (tool.input as Record<string, unknown> | null)?.frames;
+  if (Array.isArray(frames)) return `frames:array(${frames.length})`;
+  if (typeof frames === "string") {
+    try {
+      JSON.parse(frames);
+      return `frames:string(${frames.length},parses)`;
+    } catch (err) {
+      const at = err instanceof SyntaxError ? (err.message.match(/position (\d+)/)?.[1] ?? "?") : "?";
+      return `frames:string(${frames.length},error_at_${at})`;
+    }
+  }
+  return `frames:${frames === undefined ? "missing" : typeof frames}`;
+}
 
 export type ExtractedEvidence = {
   // Set when the model's answer could not support an assessment after the bounded retries (evidenceProblem).
@@ -251,7 +270,7 @@ export async function extractEvidence(args: {
     lastAttemptMs = Date.now() - started;
     tokens.input += message.usage?.input_tokens ?? 0;
     tokens.output += message.usage?.output_tokens ?? 0;
-    const record = (problem: EvidenceProblem | null) => attempts.push({ problem, ms: lastAttemptMs, outputTokens: message.usage?.output_tokens ?? 0, stop: message.stop_reason ?? null });
+    const record = (problem: EvidenceProblem | null) => attempts.push({ problem, ms: lastAttemptMs, outputTokens: message.usage?.output_tokens ?? 0, stop: message.stop_reason ?? null, strict, ...(problem ? { shape: answerShape(message) } : {}) });
     let input: Record<string, unknown>;
     try {
       input = readToolInput(message, { lists: ["frames"], structured: ["understanding", "moments", "creativeContext", "classification", "beats", "momentum"] });
