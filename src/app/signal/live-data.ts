@@ -614,7 +614,7 @@ export function withoutUnconfirmedText(d: Omit<AssetDetail, "access">): Omit<Ass
   const { uncertainText: _unconfirmed, ...v3 } = d.v3;
   return { ...d, v3 };
 }
-function forDisplay(d: Omit<AssetDetail, "access">, opts: { still: boolean; recorded: string[] } = { still: false, recorded: [] }): Omit<AssetDetail, "access"> {
+export function forDisplay(d: Omit<AssetDetail, "access">, opts: { still: boolean; recorded: string[] } = { still: false, recorded: [] }): Omit<AssetDetail, "access"> {
   const tx = d.v3?.transcript;
   // One rule for every sentence the page, the share page and the PDF show: references as moments (no time on a still), quotations
   // whole or visibly shortened, completed from the recorded text when they were stored cut short (lib/signal/editorial.ts).
@@ -634,7 +634,15 @@ function forDisplay(d: Omit<AssetDetail, "access">, opts: { still: boolean; reco
   const cat = <C extends { observation?: string; rationale?: string; checks?: { evidence: string }[] }>(c: C): C => ({ ...c, ...(c.observation !== undefined ? { observation: tidy(c.observation) } : {}), ...(c.rationale !== undefined ? { rationale: tidy(c.rationale) } : {}), ...(c.checks ? { checks: c.checks.map((k) => ({ ...k, evidence: tidy(k.evidence) })) } : {}) });
   const assessments = d.assessments.map((a) => ({ ...a, strategic: a.strategic.map((x) => ({ ...x, evidence: tidy(x.evidence) })), technical: a.technical.map((x) => ({ ...x, evidence: tidy(x.evidence) })) }));
   // The summary's strengths and the timeline's moments read the same way: transcript ids as moments, never as ids.
-  const exec = { ...d.exec, strengths: d.exec.strengths.map((x) => ({ ...x, detail: tidy(x.detail) })) };
+  // Every line of the summary and the Fix First card, not only its strengths (17 Dec: a still's priorities showed "(at 0:00, …)").
+  const exec = {
+    ...d.exec,
+    assessment: tidy(d.exec.assessment),
+    highestImpact: tidy(d.exec.highestImpact),
+    strengths: d.exec.strengths.map((x) => ({ ...x, detail: tidy(x.detail) })),
+    priorities: d.exec.priorities.map((x) => ({ ...x, name: tidy(x.name), detail: tidy(x.detail) })),
+  };
+  d = { ...d, topFix: { ...d.topFix, title: tidy(d.topFix.title), body: tidy(d.topFix.body) } };
   if (!d.v3) return { ...d, assessments, exec };
   const a = d.v3.assessment;
   return {

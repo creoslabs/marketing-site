@@ -171,3 +171,16 @@ describe("found in the exported PDFs (17 Dec)", async () => {
     for (const t of ["The disclaimer at the bottom (at 0:00, 'Results may vary') is small.", "The claim 'Best in class' (at 0:00) is stated as fact.", "The headline at 0:00 is large."]) expect(stillWording(t, true)).not.toMatch(/0:00/);
   });
 });
+
+describe("a still's summary lines and Fix First card read like its recommendations (17 Dec)", async () => {
+  const { forDisplay } = await import("@/app/signal/live-data");
+  it("removes times and block numbers from every summary line", () => {
+    const d = {
+      recommendations: [], assessments: [],
+      exec: { assessment: "The claim (the on-screen text at 0:00) is stated.", highestImpact: "Add a source line", strengths: [], priorities: [{ name: "Make the disclosure text easier to read", detail: "The disclaimer at the bottom (at 0:00, 'Results may vary') is small." }] },
+      topFix: { title: "Add a source line", body: "The claim 'Best in class' (at 0:00) is stated as fact." },
+    } as never;
+    const out = forDisplay(d, { still: true, recorded: [] }) as unknown as { exec: { assessment: string; priorities: { detail: string }[] }; topFix: { body: string } };
+    expect(`${out.exec.assessment} ${out.exec.priorities[0].detail} ${out.topFix.body}`).not.toMatch(/0:00|text-\d/);
+  });
+});

@@ -35,6 +35,17 @@ Scope: the "Mandatory root-cause remediation and regression prevention" brief, s
   a pre-existing regex in `intentsOf` written with backspace characters instead of word boundaries (it never matched); fixed, no live
   output changes. All fixed with tests (pending push).
 
+
+## Production check of 717a8bb (17 Dec, read-only, HiSmile)
+
+18/18 load and scored, **every score unchanged**; 177 recommendations (135 changes, 42 optional), none lost against the pre-round capture
+except 19a2767d's safe-zone item (folded by design into the CTA change). 0 headings failing validation, 0 damaged texts, 0 duplicate
+headings, 0 "Improve …", 0 leaked block labels ("text-N") on any page. Live: "Reshoot or re-edit the sequence so the viewer sees the can
+being used", "…relative to the other label lines". The older checker flags 2 headings judged acceptable ("…near the close": noun;
+"Show a second person's before/after": the instruction's own noun). Remaining: on the two statics, the summary's top-priority lines still
+showed "(at 0:00, …)" — they were copied before the still-image tidy and never passed through it; fixed locally (`forDisplay` now tidies
+every summary line and the Fix First card), test added, pending push.
+
 ## A. Executive summary
 
 | | |
@@ -76,8 +87,8 @@ combinations are in `regression.test.ts`.
 
 ## D. Automated test results
 
-- `npx vitest run`: 83 files, **1,451 passed, 0 failed, 27 skipped** (after the fixes found on production).
-- `npm run test:regression` (13 files): **639 passed** in about 2 s; runs before every build (`prebuild`). The first push (91981d0) failed
+- `npx vitest run`: 83 files, **1,452 passed, 0 failed, 27 skipped** (after the fixes found on production).
+- `npm run test:regression` (13 files): **640 passed** in about 2 s; runs before every build (`prebuild`). The first push (91981d0) failed
   on Vercel at this gate: Vercel builds with `NODE_ENV=production`, under which 5 tests fail ("promisify is not a function", jsdom
   environment). Production kept serving d9b2c73. The script now sets `NODE_ENV=test`; `NODE_ENV=production npm run build` passes.
 - `npx tsc --noEmit`, `npx eslint` (changed files), `npm run check:design`: clean. `npm run build`: exit 0. Route set identical to 6e4220d.
