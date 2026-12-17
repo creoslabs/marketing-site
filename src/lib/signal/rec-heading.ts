@@ -228,10 +228,13 @@ function isPreserveClause(clause: string): boolean {
 export function partsOf(text: string): { change: string[]; preserve: string[] } {
   const change: string[] = [];
   const preserve: string[] = [];
+  const plain = plainInstruction(text).toLowerCase();
   for (const raw of clausesOf(text)) {
     const c = leadStripped(raw);
     if (!c) continue;
-    if (isPreserveClause(c)) preserve.push(c);
+    // "Keep X, but change Y": a keep clause that a "but" turns from is what stays, marked or not.
+    const keptBeforeBut = PRESERVE.has(c.split(/\s+/)[0]?.toLowerCase() ?? "") && plain.includes(`${raw.toLowerCase().replace(/[.!?]+$/, "")}, but `);
+    if (isPreserveClause(c) || keptBeforeBut) preserve.push(c);
     else change.push(c);
   }
   return { change, preserve };
@@ -368,7 +371,9 @@ export function headingFromClause(clause: string, subject: string | null = null)
   // A possessive pronoun opening the object ("adjust its placement") reads as "the"; an object pronoun ("show it") stands for the
   // subject of the lead condition when there is one, and otherwise leaves the clause without a usable heading.
   clause = clause.replace(/^(\S+(?:\s+(?:or|and)\s+\S+)?)\s+(?:its|their)\s+/i, "$1 the ");
-  if (subject) clause = clause.replace(/^(\S+(?:\s+(?:or|and)\s+\S+)?)\s+(?:it|them)\b/i, `$1 ${subject}`);
+  // A singular "it" stands for one thing: the first of "the full wording and timing".
+  const pronounObject = !!subject && /^(\S+(?:\s+(?:or|and)\s+\S+)?)\s+(?:it|them)\b/i.test(clause);
+  if (subject) clause = clause.replace(/^(\S+(?:\s+(?:or|and)\s+\S+)?)\s+(it|them)\b/i, (_m, v: string, p: string) => `${v} ${p.toLowerCase() === "it" && !/[“"‘']/.test(subject) ? subject.split(/\s+and\s+/)[0] : subject}`);
   const toks = tokenize(clause);
   if (toks.length === 0 || toks[0].kind !== "word") return null;
   let verbEnd = 1;
@@ -446,6 +451,12 @@ export function headingFromClause(clause: string, subject: string | null = null)
     else if (vagueHead && toks[next]?.lower === "so") next = clauseEnd(toks, next);
   }
   let stop = Math.max(next, end);
+  // When the object was a pronoun for something the instruction keeps, the change is what follows it ("Keep the wording, but present it
+  // with higher contrast"): the heading keeps that phrase, or it would only name the thing being kept.
+  if (pronounObject && stop === end) {
+    const c = contentPhrase(toks, end);
+    if (c > end) stop = c;
+  }
   // A verb's natural complement ("Group the captions into short phrases", "Replace the line with a direct offer").
   const OPTIONAL: Record<string, string[]> = { raise: ["above", "to", "into", "over"], lower: ["under", "below", "beneath", "to"], group: ["into"], split: ["into"], combine: ["into", "with"], convert: ["into", "to"], change: ["to", "into"], swap: ["for", "with"], replace: ["with"], turn: ["into"], pair: ["with"], merge: ["into", "with"], break: ["into", "up"], condense: ["into", "to"], shorten: ["to"], trim: ["to"], reduce: ["to"], cut: ["to"] };
   if (OPTIONAL[verb]?.includes(toks[stop]?.lower ?? "")) {
@@ -509,6 +520,8 @@ export function headingProblems(heading: string): HeadingProblem[] {
   }
   if (/\bupside down\s+(?:up|down|higher|lower)\b/i.test(h)) out.add("stacked_direction");
   if (/\bas\s+[a-z]+$/i.test(h) && !/\bas (?:shown|needed|planned|before|well|written|is)$/i.test(h)) out.add("dangling_end");
+  // An adverb that needs its reference point ("…of the core benefit immediately", "…shortly"): the "before what" was cut.
+  if (/\b(?:immediately|shortly|directly|right|just|soon|straight)$/i.test(h) && !/^(?:act|start|begin|cut|stop)\b/i.test(h)) out.add("dangling_end");
   // "… 34 seconds or less" ends on a degree word that completes it.
   if (/\b(?:or|and) (?:less|more|fewer|shorter|longer|under|over)$/i.test(h)) out.delete("dangling_end");
   if (toks.some((x) => x.kind === "time")) out.add("timestamp");
@@ -579,12 +592,12 @@ export function buildHeading(args: { instruction: string; modelHeading?: string 
 }
 
 // Whether a heading's content words come from the instruction (never invented specificity).
-export function sharesContent(heading: string, instruction: string): boolean {
+export function sharesContent(heading: string, instruction: string, threshold = 0.6): boolean {
   const content = (s: string) => new Set(s.toLowerCase().match(/[a-z][a-z'-]{3,}/g)?.filter((w) => !DETERMINER.has(w) && !PREPOSITION.has(w) && !CONJUNCTION.has(w)) ?? []);
   const h = [...content(heading)];
   const ins = content(instruction);
   if (h.length === 0) return false;
-  return h.filter((w) => ins.has(w) || ins.has(w.replace(/s$/, "")) || ins.has(`${w}s`)).length / h.length >= 0.6;
+  return h.filter((w) => ins.has(w) || ins.has(w.replace(/s$/, "")) || ins.has(`${w}s`)).length / h.length >= threshold;
 }
 
 // How specific a heading is: the words that name things, not the words that hold a sentence together.
@@ -597,18 +610,36 @@ export type HeadingCandidate = { text: string; source: HeadingSource | "existing
 // The heading shown, chosen from every candidate (the model's, the earlier method's, the one built from the instruction's parts): the
 // complete ones only; among those, the most specific within a readable length. A category heading is used only when no complete
 // action exists, and the choice says so (fallback: true).
-export function chooseHeading(candidates: HeadingCandidate[], instruction: string, criteria: string[] = []): { heading: string; source: HeadingCandidate["source"]; fallback: boolean } | null {
+// The model's heading with what it should not carry removed rather than refused: a time ("earlier than 0:58" → "earlier", "around
+// 0:03-0:08" → nothing). Signal states times beside the heading, not in it.
+export function normaliseModelHeading(h: string): string {
+  return finish(
+    h
+      .replace(/\s+(earlier|later|sooner)\s+than\s+(?:the\s+)?\d{1,2}:\d{2}\b/gi, " $1")
+      .replace(/\s*\(?\b(?:around|at|from|between|by|before|after|until|during|in|near)\s+(?:the\s+)?\d{1,2}:\d{2}(?:\s*(?:[-–]|to|and)\s*\d{1,2}:\d{2})?s?\)?/gi, "")
+      .replace(/[.!?]+$/, "")
+  );
+}
+// A model heading may open on any plain verb (it was asked for an imperative); the closed classes still cannot open one.
+function modelProblems(h: string): HeadingProblem[] {
+  const first = tokenize(h).find((x) => x.kind === "word")?.lower ?? "";
+  const plausibleVerb = /^[a-z][a-z-]{2,}$/.test(first) && !DETERMINER.has(first) && !PREPOSITION.has(first) && !CONJUNCTION.has(first) && !SUBORDINATOR.has(first) && !AUXILIARY.has(first) && !/(?:ing|ed|ly)$/.test(first);
+  return headingProblems(h).filter((p) => !(p === "no_action" && plausibleVerb));
+}
+
+export function chooseHeading(candidates: HeadingCandidate[], instruction: string, criteria: string[] = [], support = ""): { heading: string; source: HeadingCandidate["source"]; fallback: boolean } | null {
   const scored = candidates
     .filter((c) => c.text && c.text.trim())
     .map((c) => {
-      const text = finish(c.text.replace(/[.!?]+$/, ""));
-      const problems = headingProblems(text);
+      const text = c.source === "model" ? normaliseModelHeading(c.text) : finish(c.text.replace(/[.!?]+$/, ""));
+      const problems = c.source === "model" ? modelProblems(text) : headingProblems(text);
       const category = isCategoryHeading(text, criteria);
       const words = text.split(/\s+/).length;
       const toks = tokenize(text);
       const headTok = toks.filter((x) => x.kind === "word" || x.kind === "quote").pop();
       const vague = !!headTok && headTok.kind === "word" && VAGUE_HEAD.has(headTok.lower.replace(/s$/, "")) && (words <= 4 || PREPOSITION.has(toks[toks.length - 2]?.lower ?? ""));
-      const supported = c.source === "existing" || c.source === "constructed" || c.source === "clause" || sharesContent(text, instruction);
+      // The model's heading may draw on the finding's problem as well as its edit; its words must come from one of them.
+      const supported = c.source === "existing" || c.source === "constructed" || c.source === "clause" || sharesContent(text, `${instruction} ${support}`, 0.5);
       let score = Math.min(specificity(text), 8) * 3;
       if (words < 4) score -= 8;
       if (words > 12) score -= (words - 12) * 3;

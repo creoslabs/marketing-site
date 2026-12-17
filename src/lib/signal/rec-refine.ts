@@ -1036,8 +1036,16 @@ function titleFor(r: Recommendation): { title: string; fallback: boolean; source
     const built = buildHeading({ instruction: r.actions.map((a) => a.text).join(" ") || r.edit });
     if (built) candidates.push({ text: built.heading, source: built.source });
   }
-  const chosen = chooseHeading(candidates, full, r.criteria);
+  const chosen = chooseHeading(candidates, full, r.criteria, [r.issue, r.summary].filter(Boolean).join(" "));
   if (chosen && !chosen.fallback) return { title: chosen.heading, fallback: false, source: chosen.source };
+  // Before any fallback, this finding's own words: the model's heading for it when complete (production, 17 Dec: a category action
+  // "Caption the key spoken lines" was put on an edit about trimming a silent gap), then the instruction's first clause, whole.
+  if (r.modelHeading && !measured) {
+    const m = chooseHeading([{ text: r.modelHeading, source: "model" }], `${full} ${r.issue} ${r.summary}`, r.criteria, "");
+    if (m && !m.fallback) return { title: m.heading, fallback: false, source: "model" };
+  }
+  const clause = buildHeading({ instruction: full });
+  if (clause && headingProblems(clause.heading).length === 0 && !isCategoryHeading(clause.heading, r.criteria)) return { title: clause.heading, fallback: false, source: clause.source };
   const structured = fallbackTitle(r);
   if (headingProblems(structured).length === 0 && !isCategoryHeading(structured, r.criteria)) return { title: structured, fallback: false, source: "structured" };
   return { title: categoryAction(r.criteria[0]), fallback: true, source: "category" };
@@ -1172,13 +1180,30 @@ export function cutShort(title: string, full: string): boolean {
   return new RegExp(`\\b${esc}[a-z]`, "i").test(full) && !new RegExp(`\\b${esc}\\b`, "i").test(full);
 }
 
+// A heading of the recommendation's own that no other recommendation in the report already uses: the model's heading for it, then its
+// instruction's first clause. Null when it has none that passes the grammar check.
+function distinctHeading(r: Recommendation, taken: Set<string>): string | null {
+  const instruction = [...r.actions.map((a) => a.text), r.edit].join(" ");
+  const candidates: HeadingCandidate[] = [];
+  if (r.modelHeading) candidates.push({ text: r.modelHeading, source: "model" });
+  const clause = buildHeading({ instruction: r.actions[0]?.text ?? r.edit });
+  if (clause) candidates.push({ text: clause.heading, source: clause.source });
+  for (const c of candidates) {
+    const chosen = chooseHeading([c], instruction, r.criteria, [r.issue, r.summary].filter(Boolean).join(" "));
+    if (chosen && !chosen.fallback && !taken.has(chosen.heading.toLowerCase()) && !isCategoryHeading(chosen.heading, r.criteria)) return chosen.heading;
+  }
+  return null;
+}
+
 // A measured instruction names its placements in its own field; the sentence does not repeat them.
 function withoutPlacementList(text: string, placements: Platform[]): string {
   if (placements.length === 0) return text;
   const labels = placements.map((p) => PLATFORM_LABEL[p]).sort((a, b) => b.length - a.length);
   let s = text;
   const list = labels.map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  s = s.replace(new RegExp(String.raw`,?\s+(?:of|for|on|in|across)\s+(?:${list})(?:(?:,\s*|\s+and\s+)(?:${list}))*`, "g"), "");
+  // Only a list that names every placement repeats the field; one that names some of them says which ("15 seconds or less for Meta
+  // Stories and TikTok, and 30 seconds for Meta Reels and YouTube Shorts") and stays (production, 17 Dec).
+  s = s.replace(new RegExp(String.raw`,?\s+(?:of|for|on|in|across)\s+(?:${list})(?:(?:,\s*|\s+and\s+)(?:${list}))*`, "g"), (m) => (labels.every((l) => m.includes(l)) ? "" : m));
   return s.replace(/\s+([;,.])/g, "$1").replace(/,([.;])/g, "$1");
 }
 
@@ -1843,6 +1868,33 @@ export function refineRecommendations(input: Recommendation[], ctx: RefineContex
     if (g.rebuilt) notes.push({ code: "TITLE_FALLBACK", message: "A heading failed the final check and was rebuilt from the instruction.", recId: r.id });
     return g.rec;
   });
+  // Two recommendations that end with the same heading are the same edit said twice (production, 17 Dec: "Make the disclosure text
+  // easier to read" twice): one recommendation, keeping both instructions' distinct parts. A recommended change leads an optional one.
+  const byHeading = new Map<string, number>();
+  const deduped: Recommendation[] = [];
+  for (const r of recs) {
+    const key = `${r.kind === "technical" ? "t" : "e"}|${r.title.toLowerCase()}`;
+    const at = byHeading.get(key);
+    // Edits at different moments are different instances (two disclosures at 0:05 and 0:40) and stay apart.
+    const apart = at !== undefined && deduped[at].timestamps.length > 0 && r.timestamps.length > 0 && !deduped[at].timestamps.some((t) => r.timestamps.some((u) => Math.abs(t - u) <= 1));
+    if (at === undefined || apart) {
+      if (at !== undefined) {
+        // Kept apart, so they must not read as one: the later one takes its own heading (the model's, or its instruction's) when it has
+        // a complete one that differs (production, 17 Dec: two different disclaimers, both "Make the disclosure text easier to read").
+        const own = distinctHeading(r, new Set(deduped.map((d) => d.title.toLowerCase())));
+        deduped.push(own ? { ...r, title: own } : r);
+        continue;
+      }
+      byHeading.set(key, deduped.length);
+      deduped.push(r);
+      continue;
+    }
+    const first = deduped[at];
+    const [lead, other] = first.optional && !r.optional ? [r, first] : [first, r];
+    deduped[at] = { ...merge(lead, other, false, "duplicate"), optional: lead.optional && other.optional };
+    notes.push({ code: "CONSOLIDATED", message: "Folded into the recommendation with the same heading: the same edit.", recId: r.id });
+  }
+  recs = deduped;
   return { recs, notes };
 }
 

@@ -202,3 +202,9 @@ The held-out set of 20 has not run: it needs creatives the owner is authorised t
 another brand's creative in the HiSmile workspace would mix it into that client's library and insights).
 
 Gate 1 stays PARTIAL; the recommendation stays READY FOR CONTROLLED PILOTS ONLY.
+
+## Update: retries after the rollback fix (17 Dec, on 3e6641a)
+
+80f902b8 (repaired) and bce0d36c both scored (65 and 62). All 13 fresh videos are now scored, 3 after one recovery each; the library has no
+analysis waiting for a retry or re-upload. Five presentation defects found in the recovered reports are fixed locally and pending push
+(register, "Retries after 3e6641a"). First-attempt completion after the SIG-029 fix remains unmeasured; gate 1 stays PARTIAL.

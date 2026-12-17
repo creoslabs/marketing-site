@@ -246,7 +246,9 @@ export function meaningfulBoxes(f: FrameObservation): KeyBox[] {
     .filter((t) => MEANINGFUL_TEXT.has(t.role) && t.text.trim().length > 0)
     .map((t) => {
       const noun = t.role === "cta" ? "call to action" : t.role === "legal" ? "disclaimer" : t.role;
-      return { box: t.box, what: `the ${noun} “${quoteText(t.text)}”`, name: `the ${noun}`, priority: TEXT_PRIORITY[t.role] ?? 6 };
+      // A placeholder the reading wrote for text it could not read ("[small legal text, illegible]") is not a quotation.
+      const placeholder = /^\s*\[[^\]]*\]\s*$/.test(t.text);
+      return { box: t.box, what: placeholder ? `the ${noun}` : `the ${noun} “${quoteText(t.text)}”`, name: `the ${noun}`, priority: TEXT_PRIORITY[t.role] ?? 6 };
     });
   const els = f.elements
     .filter((e) => MEANINGFUL_KINDS.includes(e.kind) && e.box.w * e.box.h < 5000)

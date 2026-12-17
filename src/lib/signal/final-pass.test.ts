@@ -245,3 +245,46 @@ describe("Signal's own measured headings survive the refiner whole (production, 
     expect(out.title).toBe("Move the disclaimer and the purple strip above the bottom interface");
   });
 });
+
+describe("found in the first output the new code generated (production, 17 Dec)", () => {
+  it("keeps a placement list that names only some placements", () => {
+    const edit = "Cut a version of 15 seconds or less for Meta Stories and TikTok, and 30 seconds or less for Meta Reels and YouTube Shorts, by shortening the middle.";
+    const out = refineOne(rec("Cut a 15-second version for Meta Stories and TikTok", edit, { id: "v3-m-pacing_duration-duration", placements: ["Meta Stories", "Meta", "TikTok", "YouTube Shorts"] }));
+    expect(out.actions[0].text).toMatch(/15 seconds or less for Meta Stories and TikTok, and 30 seconds or less for Meta Reels and YouTube Shorts/);
+  });
+  it("uses the model's own heading for a finding rather than a category action that contradicts the edit", () => {
+    const out = refineOne(rec("Improve sound-on and sound-off experience", "Trim or fill the gap between 0:20 and 0:23 with either continued narration or a visual cue so the audio experience stays continuous into the reveal.", { criteria: ["Sound-on and sound-off experience"], criteriaRaw: ["Sound-on and sound-off experience"], issue: "There is a silent gap between the tease and the reveal.", modelHeading: "Close the silent gap between the tease and reveal" }));
+    expect(out.title).not.toBe("Caption the key spoken lines");
+    expect(out.title).toMatch(/gap/i);
+  });
+  it("takes the model's heading without its times, and accepts any plain verb", async () => {
+    const { normaliseModelHeading, chooseHeading } = await import("./rec-heading");
+    expect(normaliseModelHeading("Introduce the brand name earlier than 0:43")).toBe("Introduce the brand name earlier");
+    expect(normaliseModelHeading("Give the five-ingredient list at 0:43-0:60 more breathing room")).toBe("Give the five-ingredient list more breathing room");
+    const c = chooseHeading([{ text: "Distinguish dramatised visuals from the literal verbal claims more clearly", source: "model" }], "Pair the technical claims with a visual that is not labelled as dramatised.", [], "The dramatised visuals carry the literal verbal claims.");
+    expect(c?.heading).toBe("Distinguish dramatised visuals from the literal verbal claims more clearly");
+  });
+  it("folds two recommendations that end with the same heading into one", () => {
+    const legible = { criteria: ["Text legibility"], criteriaRaw: ["Text legibility"] };
+    const a = rec("Increase contrast on the recurring dramatisation disclaimer", "Keep the full wording of the disclaimer exactly as is, but increase its contrast (e.g. brighter white text or added background plate) so it is easier to read against the frame.", { ...legible, id: "v3-j-text_legibility-1", modelHeading: "Increase contrast on the recurring dramatisation disclaimer", timestamps: [0, 36, 42] });
+    const b = rec("Text legibility", "Keep the full disclosure wording and timing, but present it with higher contrast (e.g. solid background band or brighter text colour) so it is easier to read.", { ...legible, id: "v3-j-text_legibility-2" });
+    const out = refineRecommendations([a, b], ctx("")).recs;
+    expect(out).toHaveLength(1);
+    expect(out[0].actions.length).toBeGreaterThanOrEqual(1);
+  });
+  it("gives two kept-apart recommendations different headings", () => {
+    // The shape of a production pair (17 Dec), with the brand and wording made generic: two different disclosures, at different moments.
+    const legible = { criteria: ["Text presentation and legibility"], criteriaRaw: ["Text presentation and legibility"] };
+    const issue = "At 0:00-0:05 and again at 0:36-0:42 the text 'This is a dramatisation' is shown at only medium contrast and ~2% screen height, making it harder to read quickly on a phone.";
+    const a = rec("Text presentation and legibility", "Keep the full wording of the disclaimer exactly as is, but increase its contrast (e.g. brighter white text or added background plate) so it is easier to read against the frame.", { ...legible, id: "v3-j-text_legibility-1", timestamps: [0, 36, 42], primaryTimestamps: [0], supportingTimestamps: [36, 42], issue, summary: issue, modelHeading: "Increase contrast on the recurring dramatisation disclaimer" });
+    const b = rec("Text presentation and legibility", "Keep the full disclosure wording and timing, but present it with higher contrast (e.g. solid background band or brighter text colour) so it is easier to read.", { ...legible, id: "v3-j-text_legibility-2", timestamps: [60], primaryTimestamps: [60] });
+    const out = refineRecommendations([a, b], ctx("")).recs;
+    expect(out).toHaveLength(2);
+    expect(new Set(out.map((r) => r.title)).size).toBe(2);
+    for (const r of out) expect(headingProblems(r.title)).toEqual([]);
+  });
+  it("never ends a heading on an adverb that needs its reference point", async () => {
+    const { headingProblems } = await import("./rec-heading");
+    expect(headingProblems("Add a brief restatement of the core benefit immediately")).toContain("dangling_end");
+  });
+});

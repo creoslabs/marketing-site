@@ -54,3 +54,12 @@ describe("safe zones name what matters most", () => {
     expect(elementName("whitening strips box")).toBe("whitening strips box");
   });
 });
+
+describe("text the reading could not read", () => {
+  it("is named, not quoted", () => {
+    const placeholder: Txt = { text: "[small legal disclaimer text, illegible in full]", role: "legal", box: { x: 10, y: 93, w: 80, h: 3 }, sizePct: 2, contrast: "low" };
+    const c = check([frame(10, [placeholder, caption(90)]), frame(11, [placeholder, caption(90)])]);
+    expect(c.evidence).not.toMatch(/“\[/);
+    expect(c.evidence).toMatch(/the disclaimer \(bottom at 0:10\)/);
+  });
+});
