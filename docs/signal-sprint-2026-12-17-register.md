@@ -59,3 +59,26 @@ production captures are kept out of the repository in `.signal-audit/` (git-igno
   (2) `sentencesOf` and `withoutForbiddenClaims` split sentences inside straight quotes, so a claim filter dropped half a quoted
   disclaimer ("T&Cs apply only at hismileteeth.com' so it is…"); now quote-aware. (3) Validator flags an infinitive without its verb
   ("easier to."). (4) Display gate leaves out only a damaged last clause when the rest is whole (`withoutDamagedClauses`).
+
+## Production verification of 55df655 (17 Dec)
+
+Deployed and confirmed live (library offers "Retry to score" on the 3 incomplete analyses, 0 "Reupload"). All 18 reports re-read from
+production with the baseline method:
+
+| Measure (18 reports, 159 recommendations) | Before deploy | After 55df655 |
+|---|---|---|
+| Headings failing the grammar check | 40 | 0 |
+| Category-only ("Improve …") headings | 31 | 0 |
+| Generic or broken Fix First | 0 | 0 |
+| Recommendations / optional | 159 / 37 | 159 / 37 |
+| Scores changed | — | none |
+| Texts with damaged sentences | 6 | 5 (all five pre-existing, unchanged) |
+
+Found on production, fixed locally (next push):
+- Measured findings (length, safe zones) on stored reports still showed the old wording: reports read their stored findings. Now the
+  measured findings are presented from today's re-derivation of the stored evidence when it scores exactly as the record
+  (`withCurrentMeasuredFindings`); scores stay the stored ones.
+- One heading had lost its noun ("Show a second person's alongside …") via the earlier candidate method; the grammar check now rejects a
+  possessive followed by a preposition, and the built heading ("Show a second person's before/after") wins.
+- Five texts with an unclosed reference list ("(at 0:35, 0:41, 0:45."): `boundText` cut long sentences at a comma inside brackets; now
+  masked. Stored text is repaired at display by closing the list (`withClosedReferences`), words unchanged.

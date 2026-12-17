@@ -34,7 +34,7 @@ describe("dataset A: the production failure patterns", () => {
     });
   }
   it("the broken headings seen live all fail the check", () => {
-    for (const bad of ["Show a second person's before/", "Frame the shot so both the top", "Add a single summary line late in the video that states plainly", "Add an on-screen caption to see a difference'", "Move the purple product box upside down up", "Keep the disclosure exactly as shown", "Keep the disclosure wording in full but adjust its to feel native", "Add a brief", "Trim the repeated", "Move the product boxes in"]) {
+    for (const bad of ["Show a second person's before/", "Frame the shot so both the top", "Add a single summary line late in the video that states plainly", "Add an on-screen caption to see a difference'", "Move the purple product box upside down up", "Keep the disclosure exactly as shown", "Keep the disclosure wording in full but adjust its to feel native", "Add a brief", "Trim the repeated", "Move the product boxes in", "Show a second person's alongside the existing demo"]) {
       expect(headingProblems(bad), bad).not.toEqual([]);
     }
   });
@@ -86,4 +86,18 @@ describe(`dataset B: ${CHALLENGE_CASES.length} independent challenge cases`, () 
       expect(sharesContent(h!, c.instruction)).toBe(true);
     });
   }
+});
+
+describe("dataset A: reference lists stay closed (SIG-031, found on production 17 Dec)", async () => {
+  const { withClosedReferences, boundText } = await import("./editorial");
+  it("closes a list an earlier cut left open, and merges two that touch", () => {
+    expect(withClosedReferences("with no supporting on-screen text (at 0:35, 0:41, 0:45.").text).toBe("with no supporting on-screen text (at 0:35, 0:41, 0:45).");
+    expect(withClosedReferences("across many frames (at 0:00, 0:26 (at 0:38, 0:44.").text).toBe("across many frames (at 0:00, 0:26, 0:38, 0:44).");
+    expect(withClosedReferences("Fine (at 0:10, 0:12) here.").repaired).toBe(false);
+  });
+  it("never cuts a long sentence inside a bracket", () => {
+    const long = `The text ${"is small and ".repeat(40)}hard to read (F@35, F@41, F@45, T@45#2) and ${"more ".repeat(200)}words.`;
+    const out = boundText(long, 400);
+    expect((out.match(/\(/g) ?? []).length).toBe((out.match(/\)/g) ?? []).length);
+  });
 });

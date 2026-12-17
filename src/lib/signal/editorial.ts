@@ -52,8 +52,10 @@ export function boundText(v: unknown, max: number): string {
   const first = parts[0] ?? t;
   if (first.length <= max * 2) return first;
   const cut = first.slice(0, max);
-  const clause = Math.max(cut.lastIndexOf(", "), cut.lastIndexOf("; "), cut.lastIndexOf(" – "), cut.lastIndexOf(" — "), cut.lastIndexOf(": "));
-  const base = clause > max * 0.5 ? cut.slice(0, clause) : cut.slice(0, Math.max(0, cut.lastIndexOf(" ")));
+  // A clause boundary inside brackets or a quotation is not one: cutting there left "(F@35, F@41" open (SIG-031, 17 Dec).
+  const masked = maskedSpans(cut);
+  const clause = Math.max(masked.lastIndexOf(", "), masked.lastIndexOf("; "), masked.lastIndexOf(" – "), masked.lastIndexOf(" — "), masked.lastIndexOf(": "));
+  const base = clause > max * 0.5 ? cut.slice(0, clause) : cut.slice(0, Math.max(0, masked.lastIndexOf(" ")));
   return `${base.replace(/[\s,;:–—-]+$/, "")}.`;
 }
 
@@ -310,4 +312,22 @@ export function withoutDamagedClauses(text: string): { text: string; repaired: b
     return kept;
   });
   return { text: out.join(" "), repaired };
+}
+
+// The text with bracketed asides and quotations (including one left open at the end) replaced by placeholders of the same length, so a
+// search for a clause boundary never lands inside one.
+export function maskedSpans(t: string): string {
+  let out = t.replace(/“[^”]*(?:”|$)|"[^"]*(?:"|$)|(?<![\w])'(?:[^']|'(?=[A-Za-z]))*?(?:'(?![A-Za-z])|$)/g, (q) => "\uE300".repeat(q.length));
+  for (let i = 0; i < 3; i++) out = out.replace(/\([^()]*(?:\)|$)/g, (q) => "\uE300".repeat(q.length));
+  return out;
+}
+
+// Reference lists Signal wrote and an earlier cut left open ("(at 0:35, 0:41, 0:45." or "(at 0:00, 0:26 (at 0:38, 0:44."): the missing
+// bracket is added and two touching lists become one. Words are never changed; only a list of moments is closed.
+export function withClosedReferences(text: string): { text: string; repaired: boolean } {
+  if (!text || !/\(at \d/.test(text)) return { text, repaired: false };
+  const LIST = String.raw`\(at \d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?(?:, \d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?)*`;
+  let out = text.replace(new RegExp(`(${LIST})(?!\\)|, \\d|[–-]\\d|\\d)`, "g"), "$1)");
+  out = out.replace(/\(at ([^()]+)\) \(at ([^()]+)\)/g, "(at $1, $2)");
+  return { text: out, repaired: out !== text };
 }

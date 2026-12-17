@@ -1,6 +1,7 @@
 import { isV3 } from "@/lib/signal/v3/config";
+import type { V3Assessment } from "@/lib/signal/v3/types";
 import { VALIDATION_VERSION } from "@/lib/signal/rec-refine";
-import { withoutDamagedClauses } from "@/lib/signal/editorial";
+import { withClosedReferences, withoutDamagedClauses } from "@/lib/signal/editorial";
 import { ensureHeading } from "@/lib/signal/rec-refine";
 import { boxLookupOf, evidenceExtrasOf, readStoredV3, type BoxLookup, transcriptOf, v3Assessments, v3Exec, v3Recommendations, v3TestIdeas, type V3Detail } from "@/lib/signal/v3/view";
 import { MOMENT_LABEL } from "@/lib/signal/v3/evidence";
@@ -537,8 +538,9 @@ function gateHeadings<T extends { recommendations: Recommendation[]; topFix?: { 
     changed ||= g.rebuilt;
     // Every sentence Signal wrote is whole (SIG-031): a damaged last clause is left out rather than shown.
     const fix = (t: string) => {
-      const x = withoutDamagedClauses(t);
-      changed ||= x.repaired;
+      const closed = withClosedReferences(t);
+      const x = withoutDamagedClauses(closed.text);
+      changed ||= x.repaired || closed.repaired;
       return x.text;
     };
     const rec = g.rec;
@@ -547,6 +549,17 @@ function gateHeadings<T extends { recommendations: Recommendation[]; topFix?: { 
   if (!changed) return d;
   const topFix = d.topFix && recommendations[0] && d.topFix.title === before[0] ? { ...d.topFix, title: recommendations[0].title } : d.topFix;
   return { ...d, recommendations, ...(d.topFix ? { topFix } : {}) };
+}
+
+// The stored assessment with its measured findings rewritten from today's re-derivation (SIG-020, SIG-033), only when that re-derivation
+// scores exactly as the record did; otherwise the record as it is. Exported for testing.
+export function withCurrentMeasuredFindings(stored: V3Assessment, again: V3Assessment | null): V3Assessment {
+  if (!again || again.readiness !== stored.readiness) return stored;
+  const scoresMatch = stored.placements.every((p) => again.placements.find((q) => q.placement === p.placement)?.readiness === p.readiness);
+  if (!scoresMatch) return stored;
+  const fresh = again.findings.filter((f) => f.source === "measured");
+  const kept = stored.findings.filter((f) => f.source !== "measured");
+  return { ...stored, findings: [...kept, ...fresh] };
 }
 
 export function withRecommendations(raw: RawAssetDetail): Omit<AssetDetail, "access"> {
@@ -913,7 +926,11 @@ async function loadRawAssetDetail(supabase: DbClient, id: string, options: { his
       const n = normaliseBrandMentions(seg.text, brandNames);
       return n.changed.length ? { ...seg, text: n.text, heardAs: seg.text } : seg;
     });
-    v3 = { assessment: storedV3, transcript, speechNote: spoken.note, uncertainSpeech: spoken.uncertain, uncertainText: spoken.uncertainText, derivedReadiness: again && again.readiness !== storedV3.readiness ? again.readiness : null, ...extras, moments: extras.moments?.map((m) => ({ ...m, what: fix(m.what) })) };
+    // Signal's own measured findings (safe zones, length, timing) are written by the current rules from the stored evidence, when that
+    // re-derivation gives the same score as the record: the score stays the stored one, only the wording follows today's rules (the
+    // report says which version presents it, SIG-028). Model findings stay as recorded.
+    const presented = withCurrentMeasuredFindings(storedV3, again);
+    v3 = { assessment: presented, transcript, speechNote: spoken.note, uncertainSpeech: spoken.uncertain, uncertainText: spoken.uncertainText, derivedReadiness: again && again.readiness !== storedV3.readiness ? again.readiness : null, ...extras, moments: extras.moments?.map((m) => ({ ...m, what: fix(m.what) })) };
     if (v3.derivedReadiness != null && assessments[0]) assessments[0].derivedReadiness = v3.derivedReadiness;
   }
 

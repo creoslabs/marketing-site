@@ -519,6 +519,11 @@ export function headingProblems(heading: string): HeadingProblem[] {
   // The object is a bare pronoun ("Show it", "Increase its size"): the heading does not say what to change.
   const second = words[1]?.lower ?? "";
   if ((/^(?:it|them|this|that|these|those|its|their|they)$/.test(second) && !(CLAUSE_VERB.has(first) && /^(?:that|how|what|why)$/.test(second))) || (words[1] && /^(?:or|and)$/.test(second) && /^(?:it|them|its|their)$/.test(words[3]?.lower ?? ""))) out.add("pronoun_object");
+  // A possessive with no noun after it ("a second person's alongside the demo"): the thing possessed was removed.
+  for (let i = 0; i + 1 < toks.length; i++) {
+    const a = toks[i], b = toks[i + 1];
+    if (a.kind === "word" && /['’]s$/.test(a.lower) && b.kind === "word" && (PREPOSITION.has(b.lower) || CONJUNCTION.has(b.lower) || SUBORDINATOR.has(b.lower) || DETERMINER.has(b.lower) || AUXILIARY.has(b.lower))) out.add("broken_phrase");
+  }
   // A phrase left without its parts ("between and", "from to", "at that"): what joined them was removed.
   if (/\b(?:between|from)\s+(?:and|to)\b|\b(?:at|in|on|around)\s+(?:that|and|or|so)\b|\b(?:and|or)\s+(?:and|or|so)\b/i.test(h)) out.add("broken_phrase");
 
