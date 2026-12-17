@@ -134,3 +134,25 @@ the pushed code; across the 150 recommendations captured from 18 reports the fix
    the kept thing lost the change after it ("with higher contrast").
 5. "…of the core benefit immediately" (the "before what" cut) now fails the grammar check; and a placeholder for unreadable text
    ("[small legal disclaimer text]") is named, not quoted, in the safe-zone evidence.
+
+## Verification of 3b6d020 on production (17 Dec 02:07 UTC, read-only, HiSmile)
+
+18 reports, 169 recommendations (38 optional), all 18 scored; no retry or re-upload labels. Capture: `.signal-audit/production-after-3b6d020.json`.
+
+| Check | Result |
+|---|---|
+| Headings failing the grammar check | 0 |
+| Category or "Improve …" headings | 0 |
+| Duplicate headings within a report | 0 (a66ba448's two disclosures now differ) |
+| Duration instruction says which length applies where | yes, all 15 duration recommendations |
+| Placeholder quoted as text | 0 |
+| Scores | the 15 previously scored unchanged; a66ba448 70, 80f902b8 65, bce0d36c 62 |
+| Damaged text | 4 real (each in issue and summary), 2 false alarms (quoted speech: "good good", "whitening whitening") |
+
+The four damaged problem texts predate this push (three are identical in the pre-sprint baseline capture; bce0d36c's was regenerated with
+the same fault). All come from turning frame ids into times: "(at 0:49),)", "(at 0:01, 0:02) and 0:03,)", "(at 0:47) 'strength')", and a
+problem that starts mid-quotation ("T&Cs apply only at …') is listed …"). The earlier "damaged sentences 6 → 0" measure did not check the
+problem field this way, so it missed them. Fixed locally (pending push):
+- `withRepairedMoments` (editorial.ts) repairs the four shapes at read time; across all 678 text fields it changes only these 8.
+- The id rewriter (`humaniseRefs`) now reads lists separated by "and" or ending in a stray comma, and ids that label a quotation, so new
+  analyses do not produce them.

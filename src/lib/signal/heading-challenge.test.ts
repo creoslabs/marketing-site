@@ -111,3 +111,24 @@ describe("dataset A: no sentence fragment starts in lower case (production, 17 D
     for (const t of ["Add a direct line (e.g. prompting the viewer to shop).", "Compare the two (vs. the old one).", "Show 'it works. trust me' on screen.", "Trim the pause. Then add a caption."]) expect(withJoinedFragments(t).repaired, t).toBe(false);
   });
 });
+
+describe("moment lists a reference rewrite broke (production, 17 Dec; stored text)", async () => {
+  const { withRepairedMoments, sentenceProblems } = await import("./editorial");
+  const { humaniseRefs } = await import("./rec-refine");
+  it("repairs the stored shapes without changing a word", () => {
+    expect(withRepairedMoments("the close-up shots (at 0:49),) repeat similar framing.").text).toBe("the close-up shots (at 0:49) repeat similar framing.");
+    expect(withRepairedMoments("across 0:00-0:11 (at 0:01, 0:02) and 0:03,), making it harder to read.").text).toBe("across 0:00-0:11 (at 0:01, 0:02 and 0:03), making it harder to read.");
+    expect(withRepairedMoments("the caption at that point (at 0:47) 'strength') is only a single word.").text).toBe("the caption at that point (at 0:47, 'strength') is only a single word.");
+    expect(withRepairedMoments("Terms apply at example.com') is shown small, beside the caption 'for you.'.").text).toBe("The text 'Terms apply at example.com' is shown small, beside the caption 'for you.'.");
+    for (const t of ["the close-up shots (at 0:49),) repeat.", "the caption (at 0:47) 'strength') is short."]) expect(sentenceProblems(withRepairedMoments(t).text)).toEqual([]);
+  });
+  it("leaves whole text alone", () => {
+    for (const t of ["Fine (at 0:10, 0:12) here.", "The caption (at 0:47, 'strength') is short.", "Keep the line ('as is') in place.", "Results (see the end card) vary."]) expect(withRepairedMoments(t).repaired).toBe(false);
+  });
+  it("turns id lists into moments however the model separates them", () => {
+    expect(humaniseRefs("Between 0:43 and 0:56 the shots (F@43, F@49, F@56,) repeat.")).toBe("Between 0:43 and 0:56 the shots (at 0:49) repeat.");
+    expect(humaniseRefs("Shown small across 0:00-0:11 (F@1, F@2 and F@3), so hard to read.")).toBe("Shown small across 0:00-0:11 (at 0:01, 0:02, 0:03), so hard to read.");
+    expect(humaniseRefs("The caption at that point (F@47: 'strength') is one word.")).toBe("The caption at that point (at 0:47, 'strength') is one word.");
+    expect(humaniseRefs("The caption at 0:47 (T@47#2 'strength') is one word.")).toBe("The caption at 0:47 ('strength') is one word.");
+  });
+});

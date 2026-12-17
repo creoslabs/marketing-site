@@ -1,7 +1,7 @@
 import { isV3 } from "@/lib/signal/v3/config";
 import type { V3Assessment } from "@/lib/signal/v3/types";
 import { VALIDATION_VERSION } from "@/lib/signal/rec-refine";
-import { withClosedReferences, withJoinedFragments, withoutDamagedClauses } from "@/lib/signal/editorial";
+import { withClosedReferences, withJoinedFragments, withoutDamagedClauses, withRepairedMoments } from "@/lib/signal/editorial";
 import { ensureHeading } from "@/lib/signal/rec-refine";
 import { boxLookupOf, evidenceExtrasOf, readStoredV3, type BoxLookup, transcriptOf, v3Assessments, v3Exec, v3Recommendations, v3TestIdeas, type V3Detail } from "@/lib/signal/v3/view";
 import { MOMENT_LABEL } from "@/lib/signal/v3/evidence";
@@ -539,9 +539,10 @@ function gateHeadings<T extends { recommendations: Recommendation[]; topFix?: { 
     // Every sentence Signal wrote is whole (SIG-031): a damaged last clause is left out rather than shown.
     const fix = (t: string) => {
       const closed = withClosedReferences(t);
-      const joined = withJoinedFragments(closed.text);
+      const moments = withRepairedMoments(closed.text);
+      const joined = withJoinedFragments(moments.text);
       const x = withoutDamagedClauses(joined.text);
-      changed ||= x.repaired || closed.repaired || joined.repaired;
+      changed ||= x.repaired || closed.repaired || moments.repaired || joined.repaired;
       return x.text;
     };
     const rec = g.rec;

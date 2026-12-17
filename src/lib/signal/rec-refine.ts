@@ -107,7 +107,12 @@ const MOMENT_WORDS: Record<string, string> = {
   cta: "the call to action",
 };
 const ID = String.raw`(?:F@\d+|T@\d+#\d+|S\d+|M:[A-Za-z]+|X:[a-z]+)`;
-const GROUP = new RegExp(String.raw`\s*[\[(]\s*${ID}(?:\s*[,;/]\s*(?:and\s+)?${ID})*\s*[\])]`, "g");
+// Ids in a list: "F@1, F@2", "F@1; F@2", "F@1 and F@2", "F@1, and F@2", with a stray separator allowed before the close (production,
+// 17 Dec: "(F@43, F@49, F@56,)" was left for a later pass, which broke the bracket).
+const ID_SEP = String.raw`(?:\s*[,;/]\s*(?:and\s+)?|\s+and\s+)`;
+const GROUP = new RegExp(String.raw`\s*[\[(]\s*${ID}(?:${ID_SEP}${ID})*\s*[,;]?\s*[\])]`, "g");
+// Ids followed by the text they point to: "(F@47: 'strength')".
+const LABELLED_GROUP = new RegExp(String.raw`\s*\(\s*(${ID}(?:${ID_SEP}${ID})*)\s*[:,]?\s*((?:'[^']*'|‘[^’]*’|“[^”]*”|"[^"]*"))\s*\)`, "g");
 const BARE = new RegExp(String.raw`(?<![\w@#:])(F@\d+|T@\d+#\d+|M:[A-Za-z]+|X:[a-z]+)(?![\w@#])`, "g");
 
 function timeOfId(id: string, transcript?: RefineContext["transcript"]): number | null {
@@ -187,6 +192,12 @@ export function humaniseRefs(text: string, transcript?: RefineContext["transcrip
   if (opts.still) text = text.replace(/(?<![\w@#:])T@\d+#\d+(?![\w@#])/g, "the on-screen text").replace(/(?<![\w@#:])F@\d+(?![\w@#])/g, "the image");
   // A range of frames ("F@1-F@5") is one span of time, not two phrases ("the frame at 0:01-the frame at 0:05").
   let s = text.replace(/(?<![\w@#:])(?:the frame at\s+)?F@(\d+)\s*[-–]\s*(?:the frame at\s+)?F@(\d+)(?![\w@#])/g, (_m, a: string, b: string) => `${formatClock(Number(a))}–${formatClock(Number(b))}`);
+  // Ids that label a quotation keep it: "(F@47: 'strength')" is "(at 0:47, 'strength')", or "('strength')" when the moment is given.
+  s = s.replace(LABELLED_GROUP, (m, ids: string, quote: string) => {
+    if (!transcript && /\bS\d/.test(ids)) return m;
+    const g = replaceGroup(`(${ids})`).trim();
+    return g.startsWith("(at ") ? ` ${g.slice(0, -1)}, ${quote})` : ` (${quote})`;
+  });
   // A bracket of ids that names only moments the sentence already gives is removed, and with it the word that introduced it ("…against
   // the dark background, per (F@11, T@11#2)." was "…background, per.", SIG-005).
   // "see" is a reference's introducer only after a comma ("…, see (F@12)"); "easier to see (F@59)" keeps its verb (SIG-031).

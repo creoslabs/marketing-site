@@ -332,6 +332,28 @@ export function withClosedReferences(text: string): { text: string; repaired: bo
   return { text: out, repaired: out !== text };
 }
 
+// Moment lists an earlier reference rewrite broke ("(at 0:49),)", "(at 0:01, 0:02) and 0:03,)", "(at 0:47) 'strength')"), and a
+// quotation whose opening an earlier cut removed ("T&Cs apply only at example.com') is listed …"). Words are never changed: brackets
+// and quotation marks go back where the text shows they belong. Production, 17 Dec (stored text, present before the sprint).
+const CLOCK = String.raw`\d{1,2}:\d{2}(?:[–-]\d{1,2}:\d{2})?`;
+const QUOTED = String.raw`(?:'[^']*'|‘[^’]*’|“[^”]*”|"[^"]*")`;
+export function withRepairedMoments(text: string): { text: string; repaired: boolean } {
+  if (!text || !/\)/.test(text)) return { text, repaired: false };
+  let out = text
+    // A separator and a close left after the list had closed: "(at 0:49),)".
+    .replace(/\(at ([^()]+?)\)\s*[,;]\s*\)/g, "(at $1)")
+    // The list closed before its last moment: "(at 0:01, 0:02) and 0:03,)".
+    .replace(new RegExp(String.raw`\(at ([^()]+?)\),?\s+and\s+(${CLOCK})\s*[,;]?\s*\)`, "g"), "(at $1 and $2)")
+    // The list closed before the text it names: "(at 0:47) 'strength')".
+    .replace(new RegExp(String.raw`\(at ([^()]+?)\)\s*[:,]?\s*(${QUOTED})\s*\)`, "g"), "(at $1, $2)")
+    // A separator before the close: "(at 0:10, 0:12,)".
+    .replace(/\(at ([^()]+?)\s*[,;]\s*\)/g, "(at $1)");
+  // A quotation's tail at the very start, its opening lost: the quotation is closed again and named as text.
+  const tail = out.match(/^([A-Z0-9][^'‘’“”"()]{2,200}?)['’]\)\s+(?=[a-z])/);
+  if (tail) out = `The text '${tail[1]}' ${out.slice(tail[0].length)}`;
+  return { text: out, repaired: out !== text };
+}
+
 // A full stop left in the middle of a sentence by an earlier removal ("…in one line. summarizing that the strips are $2.50 each"): a
 // sentence Signal writes never starts in lower case, so the stop becomes a comma. Abbreviations ("e.g. a", "vs. the") and quotations
 // are left alone. Production, 17 Dec (two edits, present before the sprint).
