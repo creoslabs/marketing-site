@@ -188,7 +188,9 @@ export function humaniseRefs(text: string, transcript?: RefineContext["transcrip
   if (!text) return text;
   // A run of text blocks in one frame ("T@0#1-#7", "T@3#2-T@3#5") is one reference to that frame's text, never "…at 0:00-#7". A still
   // image has no time: its text and its picture are named without one.
-  text = text.replace(/(?<![\w@#:])T@(\d+)#\d+\s*[-–]\s*(?:T@\d+)?#\d+(?![\w@#])/g, (_m, t: string) => (opts.still ? "the on-screen text" : `the on-screen text at ${formatClock(Number(t))}`));
+  // The second number may be written without its "#" ("T@0#9-11", production 17 Dec: it became "the on-screen text at 0:00-11", then
+  // "the on-screen text-11" once a still's time was removed).
+  text = text.replace(/(?<![\w@#:])T@(\d+)#\d+\s*[-–]\s*(?:T@\d+)?#?\d+(?![\w@#:])/g, (_m, t: string) => (opts.still ? "the on-screen text" : `the on-screen text at ${formatClock(Number(t))}`));
   if (opts.still) text = text.replace(/(?<![\w@#:])T@\d+#\d+(?![\w@#])/g, "the on-screen text").replace(/(?<![\w@#:])F@\d+(?![\w@#])/g, "the image");
   // A range of frames ("F@1-F@5") is one span of time, not two phrases ("the frame at 0:01-the frame at 0:05").
   let s = text.replace(/(?<![\w@#:])(?:the frame at\s+)?F@(\d+)\s*[-–]\s*(?:the frame at\s+)?F@(\d+)(?![\w@#])/g, (_m, a: string, b: string) => `${formatClock(Number(a))}–${formatClock(Number(b))}`);

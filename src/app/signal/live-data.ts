@@ -593,7 +593,15 @@ export function stillWording(t: string, still: boolean): string {
     .replace(/\bthe (on-screen text|text) at 0:00\b/gi, "the $1")
     .replace(/\bthe frame at 0:00\b/gi, "the image")
     .replace(/\s*\(at 0:00\)/g, "")
-    .replace(/[-–]#\d+\b/g, "");
+    // "(at 0:00, 'Results may vary')" and "… (at 0:00) is stated": a still has no time, wherever one was written.
+    .replace(/\(at 0:00,\s*/g, "(")
+    .replace(/,?\s+at 0:00\b(?!\s*[-–:])/g, "")
+    .replace(/[-–]#\d+\b/g, "")
+    // The last step for a still, so nothing an earlier step left of a block number is shown: "the on-screen text-11", "at 0:00#3",
+    // and "the on-screen text the on-screen text" from an id written after its own description.
+    .replace(/\b(the on-screen text|on-screen text)(?:\s+at\s+0:00)?(?:[-–]#?|#)\d+\b/gi, "$1")
+    .replace(/\b(\d{1,2}:\d{2})#\d+\b/g, "$1")
+    .replace(/\b(the on-screen text),?\s+(?:the\s+)?on-screen text\b/gi, "$1");
 }
 // What leaves the server once the brief is built. The stored assessment's raw recommendations, summary and reading of the creative
 // were turned into the brief above (claims checked, references resolved, headings written); the page never needs them, so they are

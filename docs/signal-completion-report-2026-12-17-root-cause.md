@@ -76,8 +76,8 @@ combinations are in `regression.test.ts`.
 
 ## D. Automated test results
 
-- `npx vitest run`: 83 files, **1,436 passed, 0 failed, 27 skipped**.
-- `npm run test:regression` (13 files): **624 passed** in about 2 s; runs before every build (`prebuild`). The first push (91981d0) failed
+- `npx vitest run`: 83 files, **1,451 passed, 0 failed, 27 skipped** (after the fixes found on production).
+- `npm run test:regression` (13 files): **639 passed** in about 2 s; runs before every build (`prebuild`). The first push (91981d0) failed
   on Vercel at this gate: Vercel builds with `NODE_ENV=production`, under which 5 tests fail ("promisify is not a function", jsdom
   environment). Production kept serving d9b2c73. The script now sets `NODE_ENV=test`; `NODE_ENV=production npm run build` passes.
 - `npx tsc --noEmit`, `npx eslint` (changed files), `npm run check:design`: clean. `npm run build`: exit 0. Route set identical to 6e4220d.
@@ -89,9 +89,20 @@ combinations are in `regression.test.ts`.
 
 ## E. Historical analysis verification
 
-Pending the push. All fixes run at read time (refinement, coverage, the final gate), so the 18 stored reports change without reanalysis;
-measured findings (safe-zone frames, duration moments) are re-derived only when the re-derivation scores identically. Scores must not
-change. To be recorded per analysis after deploy: heading, classification, counts, CTA coverage, PDF parity.
+Read-only checks of all 18 HiSmile reports on production (captures in `.signal-audit/`, git-ignored), after 0024590, d5eef58 and 6a455cd.
+Every fix applies at read time; no analysis was re-run and no score changed (18/18 identical at every check).
+
+| Analysis | Before (d9b2c73) | After (6a455cd) | Historical or systemic | Reanalysis needed |
+|---|---|---|---|---|
+| 86901487 | "Add a caption showing so muted viewers know how to act"; "Tighten the exchange so the move from '…' to the breath-fresh benefit happens" | "Add captions showing the link"; "Tighten the exchange" | Systemic (heading checks) | No |
+| 44cacfef | "…clarifying that brushing is to remove"; "Add a clear 'hismile' brand marking visible" | "…to remove staining residue"; "…visible from the early application scenes" | Systemic | No |
+| 80f902b8 | "Caption the key spoken lines" on a gap-trimming edit | "Close the silent gap between the tease and reveal"; a text-legibility change added by coverage | Systemic | No |
+| 19a2767d | 1 recommended change; CTA only as an experiment | 3 recommended changes + 3 optional; first: "Add a call to action above the bottom safe zone" (material weakness), matching the summary | Systemic (static filter) | No |
+| d8480bb8 | 6 changes + 5 optional (audit: "6 recommended changes" on the Platform tab over 4 + 2) | 6 changes + 5 optional; every count now from one helper | Systemic (counts) | No |
+| a66ba448, bce0d36c | incomplete before 17 Dec retries | scored 70 / 62; headings valid | Historical | Retried earlier (authorised) |
+| all 18 | — | 177 recommendations (135 changes, 42 optional); 0 headings failing validation; 0 damaged texts; 0 duplicate headings; 0 "Improve …" | — | — |
+
+Survives refresh and export: yes (the report page, shared page and PDF read the same assembled data; checked by reloading and exporting).
 
 ## F. Fresh analysis verification
 
@@ -104,8 +115,15 @@ counts, COVERAGE notes, duration; (5) run `npm run test:regression` locally agai
 
 ## G. Output consistency
 
-Report page, shared page and PDF read the same assembled detail (`live-data.ts`: refinement, coverage, `gateHeadings`). The shared page
-includes resolved/dismissed items by design (no statuses); the PDF prints no total. Production comparison pending.
+PDFs exported from production (6a455cd) and compared with the app's data for the same report:
+
+| Report | Pages | App (changes / optional) | PDF (changes / optional) | First change, app = PDF | Headings |
+|---|---|---|---|---|---|
+| 19a2767d (static) | 5 | 3 / 3 | 3 / 3 | "Add a call to action above the bottom safe zone" | identical |
+| 86901487 (video) | 9 | 7 / 6 | 7 / 6 | "Reshoot or re-edit the sequence" | identical |
+
+Layout: no split cards or orphaned headings; some pages end part-empty (pagination unchanged this round). The PDFs showed two text
+defects also present in the app, fixed in the next push: on a still, "(the on-screen text-11)" block numbers and "(at 0:00, …)" times.
 
 ## H. Performance and cost
 
@@ -115,26 +133,26 @@ No additional AI calls or tokens. Deterministic refinement time per report: 19.1
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| Zero incomplete headings in the verification set | BLOCKED | fresh set unavailable; HiSmile capture 14 → 0 locally |
-| Zero contradictory heading/instruction pairs | BLOCKED | as above; consistency + kind checks in every heading |
-| Zero unexplained missing material weaknesses | BLOCKED | coverage step + COVERAGE_GAP notes; tests |
-| Zero critical findings only as optional experiments | BLOCKED | coverage promotes experiments and optional items |
-| Zero summary/action-plan contradictions | NOT TESTED | coverage makes the summary's weakness a change; ordering to be checked live |
-| Zero incorrect recommendation–evidence associations | NOT TESTED | safe-zone frames fixed; live check pending |
-| Zero unresolved P0 regression failures | PASS | 624/624 regression tests |
-| Counts reconcile across surfaces | NOT TESTED | one helper; UI checked on fixture; live pending |
-| Optional refinements independently classified | PASS | `rec-counts.test.ts`; coverage promotion recorded |
-| Safe-zone tests distinguish compliant/non-compliant | PASS | 18 fixtures, 3 placements |
-| Evidence timestamps match affected elements | NOT TESTED | test passes; live pending |
-| Platform requirements vs recommendations distinguished | NOT TESTED | duration wording unchanged ("Signal's guideline, not a platform rule") |
-| Historical compatibility verified | NOT TESTED | pending push |
-| Existing functionality preserved | NOT TESTED | full suite passes; live pending |
-| Shared report and PDF match validated data | NOT TESTED | pending push |
-| Permanent regression tests implemented | PASS | `test:regression` + prebuild |
+| Zero incomplete headings in the verification set | BLOCKED | fresh set unavailable; HiSmile: 14 → 0 by the validator, 0 by an independent sweep after the last fix (local) |
+| Zero contradictory heading/instruction pairs | BLOCKED | fresh set unavailable; HiSmile 80f902b8 fixed live; consistency + kind checks |
+| Zero unexplained missing material weaknesses | BLOCKED | fresh set unavailable; HiSmile 19a2767d and 80f902b8 covered live; COVERAGE notes |
+| Zero critical findings only as optional experiments | BLOCKED | fresh set unavailable; coverage step live |
+| Zero summary/action-plan contradictions | BLOCKED | fresh set unavailable; 19a2767d summary and first change now agree live |
+| Zero incorrect recommendation–evidence associations | BLOCKED | fresh set unavailable; safe-zone moment fixed and merge regression fixed live (d5eef58) |
+| Zero unresolved P0 regression failures | PASS | 639/639 regression tests (gate) |
+| Counts reconcile across surfaces | PASS | one helper; app = PDF counts (2 reports); UI checked on fixture at 1280/390 both themes |
+| Optional refinements independently classified | PASS | `rec-counts.test.ts`; app and PDF list them apart |
+| Safe-zone tests distinguish compliant/non-compliant | PASS | 18 controlled fixtures, 3 placements |
+| Evidence timestamps match affected elements | PASS | test fails on old code, passes; live safe-zone items open on the named element's frame |
+| Platform requirements vs recommendations distinguished | PASS | duration says "Signal's length guideline (its own, not a platform rule)"; requirements are a separate tier |
+| Historical compatibility verified | PASS | section E: 18/18, scores identical |
+| Existing functionality preserved | PASS | full suite 1,451; scores, counts, headings checked live; no recommendation lost vs d9b2c73 after d5eef58 |
+| Shared report and PDF match validated data | PASS (PDF) / NOT TESTED (shared page) | PDF parity above; the shared page renders the same component and data but was not opened live |
+| Permanent regression tests implemented | PASS | `test:regression`, runs before every build |
 | Fresh analysis verification passes | BLOCKED | section F |
-| PDF pagination reviewed | NOT TESTED | not changed this round (owner decision from earlier sprint) |
-| Avoidable generic recommendations reduced | NOT TESTED | duration instruction specific; live pending |
-| Validation diagnostics available | PASS | COVERAGE / COVERAGE_GAP / TITLE_FALLBACK notes; `VALIDATION_VERSION` 2026-12-17.2 |
+| PDF pagination reviewed | PASS (reviewed) | reviewed; part-empty pages remain; change needs the owner's decision |
+| Avoidable generic recommendations reduced | PASS | duration instruction names this creative's moments; vague headings replaced (e.g. 86901487 next push) |
+| Validation diagnostics available | PASS | COVERAGE / COVERAGE_GAP / TITLE_FALLBACK notes; validation version 2026-12-17.2 |
 | Performance and cost measured | PASS | section H |
 
 ## J. Remaining risks
@@ -148,4 +166,7 @@ No additional AI calls or tokens. Deterministic refinement time per report: 19.1
 
 ## K. Final release verdict
 
-Provisional: **2. IMPLEMENTED BUT AWAITING FRESH ANALYSIS VERIFICATION** (to be confirmed after the production check).
+**2. IMPLEMENTED BUT AWAITING FRESH ANALYSIS VERIFICATION.** Every reported failure class is fixed at its cause and verified on the 18
+HiSmile reports in production, with a regression gate on every build. The verification set of fresh analyses on previously unseen
+creatives (section F) has not been run: no authorised creatives or test workspace were available. Until it is, the P0 criteria stay
+BLOCKED, not PASS.

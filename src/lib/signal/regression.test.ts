@@ -143,3 +143,31 @@ describe("found on the live reports after d5eef58 (generic wording)", () => {
     expect(`${out.issue} ${out.summary}`).not.toMatch(/text-\d/);
   });
 });
+
+describe("a still's text never shows a block number (production, 17 Dec: 'the on-screen text-11')", async () => {
+  const { humaniseRefs } = await import("./rec-refine");
+  const { stillWording } = await import("@/app/signal/live-data");
+  const read = (t: string) => stillWording(humaniseRefs(humaniseRefs(t, []), [], { still: true }), true);
+  for (const t of ["The claim (T@0#9-11) is stated on the label.", "The claim (T@0#9-#11) is stated.", "The name ('X', T@0#9) is small.", "The claim (the on-screen text T@0#11) is stated.", "The headline (the on-screen text at 0:00#3) is large.", "The claim (the on-screen text-11) is stated."]) {
+    it(t, () => {
+      const out = read(t);
+      expect(out).not.toMatch(/text-\d|#\d|T@\d|on-screen text,? (?:the )?on-screen text/);
+    });
+  }
+});
+
+describe("found in the exported PDFs (17 Dec)", async () => {
+  const { stillWording } = await import("@/app/signal/live-data");
+  it("names which part to change rather than a general noun, when the instruction says", () => {
+    const text = "Reshoot or re-edit the 0:02-0:05 sequence so the viewer sees the bottle being used (e.g. pouring, wiping) immediately before the result appears, making the cause visible.";
+    const t = heading(rec(text, { title: "Reshoot or re-edit the sequence" }));
+    expect(t).toMatch(/^Reshoot or re-edit the sequence so the viewer sees the bottle being used/);
+  });
+  it("never ends on an adjective whose noun follows ('a direct, actionable [next step]')", () => {
+    const text = "Add an on-screen prompt alongside the spoken close to give the viewer a direct, actionable next step, such as visiting the store page.";
+    expect(heading(rec(text, { title: "Add an on-screen prompt alongside the spoken close" }))).not.toMatch(/actionable$/);
+  });
+  it("shows no time on a still, wherever it was written", () => {
+    for (const t of ["The disclaimer at the bottom (at 0:00, 'Results may vary') is small.", "The claim 'Best in class' (at 0:00) is stated as fact.", "The headline at 0:00 is large."]) expect(stillWording(t, true)).not.toMatch(/0:00/);
+  });
+});

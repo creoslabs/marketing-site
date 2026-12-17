@@ -705,7 +705,8 @@ function isParticiple(w: string): boolean {
 }
 // Past participles that end a reduced clause ("the offer [shown at 0:50]").
 const IRREGULAR_PARTICIPLE = new Set(["shown", "seen", "given", "written", "drawn", "taken", "spoken", "known", "held", "said", "told", "made", "set", "put", "kept", "left", "built", "sent", "found", "worn", "read", "heard", "used"]);
-const isAdverbLike = (w: string) => /^[a-z]{4,}ly$/.test(w) || ["instead", "too", "again", "together", "first", "last", "next", "late", "early", "soon", "once", "twice", "here", "there", "now", "alone"].includes(w);
+// "first", "last" and "next" are left out: before a noun they are adjectives ("a direct, actionable [next step]").
+const isAdverbLike = (w: string) => /^[a-z]{4,}ly$/.test(w) || ["instead", "too", "again", "together", "late", "early", "soon", "once", "twice", "here", "there", "now", "alone"].includes(w);
 // Adverbs that lead into the phrase after them.
 const PP_ADVERB = new Set(["partway", "halfway", "right", "just", "straight", "shortly", "immediately", "directly", "well", "all", "midway"]);
 // A verb after "to" makes an infinitive ("to appear", "to clarify"); a noun makes a destination ("to Shorts", "to camera").
@@ -735,6 +736,8 @@ function boundaryProblem(h: Tok[], s: Tok[], end: number): ExcerptProblem | null
     return after && after.kind === "word" && !DETERMINER.has(a) && !isAction(a) && !baseOf(a) && !isParticiple(a) && !SUBORDINATOR.has(a) && !PREPOSITION.has(a) && a !== "then" ? "cut_phrase" : null;
   }
   if (next.kind === "word" && (CONJUNCTION.has(n) || SUBORDINATOR.has(n))) return null;
+  // A time phrase led by an adverb ("…the can being used [immediately before the residue appears]") can be left out, as a time can.
+  if (next.kind === "word" && PP_ADVERB.has(n) && after?.kind === "word" && (PREPOSITION.has(after.lower) || SUBORDINATOR.has(after.lower))) return null;
   // A word that says where or when, after a complete heading ("…mention of 'X' [earlier]"); inside a clause it is part of the clause
   // ("…the strip staining the teeth [temporarily]").
   // Inside a clause it may be left out after a verb that is whole without it ("how the two ingredients work [more clearly]"), not
